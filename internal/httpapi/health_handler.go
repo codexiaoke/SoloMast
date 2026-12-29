@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 
+	"solomast/internal/access"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
@@ -19,6 +20,7 @@ type apiHandler struct {
 	version string
 	db      DatabasePinger
 	clock   clock.Clock
+	access  *access.Service
 }
 
 // GetHealth returns the panel health snapshot and dedicated database status.

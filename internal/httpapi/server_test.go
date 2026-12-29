@@ -147,18 +147,19 @@ func TestOpenAPISpecAndM1AContractRoutes(t *testing.T) {
 		}
 	}
 
-	stubReq := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/auth/bootstrap-status", nil)
-	stubRec := httptest.NewRecorder()
-	srv.ServeHTTP(stubRec, stubReq)
+	// Protected endpoints must reject unauthenticated callers by default.
+	unauthReq := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/auth/me", nil)
+	unauthRec := httptest.NewRecorder()
+	srv.ServeHTTP(unauthRec, unauthReq)
 
-	if stubRec.Code != http.StatusNotImplemented {
-		t.Fatalf("stub endpoint status = %d, want %d; body=%s", stubRec.Code, http.StatusNotImplemented, stubRec.Body.String())
+	if unauthRec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated /auth/me status = %d, want %d; body=%s", unauthRec.Code, http.StatusUnauthorized, unauthRec.Body.String())
 	}
 	var errResp generated.ErrorResponse
-	if err := json.Unmarshal(stubRec.Body.Bytes(), &errResp); err != nil {
-		t.Fatalf("decode stub error: %v", err)
+	if err := json.Unmarshal(unauthRec.Body.Bytes(), &errResp); err != nil {
+		t.Fatalf("decode unauth error: %v", err)
 	}
-	if errResp.Code != "NOT_IMPLEMENTED" || !strings.HasPrefix(errResp.RequestId, "req_") {
-		t.Fatalf("unexpected stub error response: %+v", errResp)
+	if errResp.Code != "UNAUTHENTICATED" || !strings.HasPrefix(errResp.RequestId, "req_") {
+		t.Fatalf("unexpected unauth error response: %+v", errResp)
 	}
 }

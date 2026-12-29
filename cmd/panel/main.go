@@ -15,9 +15,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"solomast/internal/access"
+	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/httpapi"
 	"solomast/internal/mcp"
 	"solomast/internal/platform/clock"
+	"solomast/internal/platform/crypto"
 	"solomast/internal/platform/pgdb"
 	"solomast/internal/platform/redact"
 	"solomast/internal/worker"
@@ -57,18 +60,37 @@ func run(parent context.Context) error {
 		logger.Warn("SOLOMAST_DATABASE_URL not set; starting panel without database connection")
 	}
 
-	var pinger httpapi.DatabasePinger
+	var (
+		pinger    httpapi.DatabasePinger
+		accessSvc *access.Service
+	)
 	if pool != nil {
 		pinger = pool
+		cipher, err := loadEnvelopeCipher(logger)
+		if err != nil {
+			return fmt.Errorf("init envelope cipher: %w", err)
+		}
+		accessSvc, err = access.New(accesspg.New(pool), access.Config{
+			Cipher:         cipher,
+			Clock:          clock.Real(),
+			AdminEntryPath: strings.TrimSpace(os.Getenv("SOLOMAST_ADMIN_ENTRY_PATH")),
+		})
+		if err != nil {
+			return fmt.Errorf("init access service: %w", err)
+		}
 	}
 
 	handler := httpapi.NewServer(httpapi.Deps{
-		Version: panelVersion,
-		Logger:  logger,
-		DB:      pinger,
-		Clock:   clock.Real(),
-		MCP:     mcp.NewGateway(),
-		SSE:     httpapi.NewSSEBroker(),
+		Version:           panelVersion,
+		Logger:            logger,
+		DB:                pinger,
+		Clock:             clock.Real(),
+		Access:            accessSvc,
+		MCP:               mcp.NewGateway(),
+		SSE:               httpapi.NewSSEBroker(),
+		CookieSecure:      envBool("SOLOMAST_COOKIE_SECURE"),
+		RequireAdminEntry: envBool("SOLOMAST_REQUIRE_ADMIN_ENTRY"),
+		TrustProxyHeaders: envBool("SOLOMAST_TRUST_PROXY_HEADERS"),
 	})
 
 	httpSrv := &http.Server{
@@ -134,4 +156,29 @@ func envOrDefault(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func envBool(key string) bool {
+	v := strings.TrimSpace(os.Getenv(key))
+	return strings.EqualFold(v, "true") || v == "1"
+}
+
+func loadEnvelopeCipher(logger *slog.Logger) (*crypto.EnvelopeCipher, error) {
+	if raw := strings.TrimSpace(os.Getenv("SOLOMAST_MASTER_KEY")); raw != "" {
+		return crypto.DeriveEnvelopeCipher(raw)
+	}
+	if keyFile := strings.TrimSpace(os.Getenv("SOLOMAST_MASTER_KEY_FILE")); keyFile != "" {
+		data, err := os.ReadFile(keyFile) //nolint:gosec // G304: master key file path is configured explicitly by the host administrator
+		if err != nil {
+			return nil, fmt.Errorf("read master key file: %w", err)
+		}
+		return crypto.DeriveEnvelopeCipher(string(data))
+	}
+
+	ephemeral, err := crypto.RandomToken(32)
+	if err != nil {
+		return nil, fmt.Errorf("generate ephemeral master key: %w", err)
+	}
+	logger.Warn("SOLOMAST_MASTER_KEY not set; using ephemeral master key (encrypted secrets will not persist across restarts)")
+	return crypto.DeriveEnvelopeCipher(ephemeral)
 }

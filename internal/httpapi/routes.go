@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"solomast/internal/access"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/mcp"
 	"solomast/internal/platform/apperr"
@@ -15,12 +16,16 @@ import (
 
 // Deps bundles explicit HTTP transport dependencies constructed in cmd/panel.
 type Deps struct {
-	Version string
-	Logger  *slog.Logger
-	DB      DatabasePinger
-	Clock   clock.Clock
-	MCP     *mcp.Gateway
-	SSE     *SSEBroker
+	Version           string
+	Logger            *slog.Logger
+	DB                DatabasePinger
+	Clock             clock.Clock
+	Access            *access.Service
+	MCP               *mcp.Gateway
+	SSE               *SSEBroker
+	CookieSecure      bool
+	RequireAdminEntry bool
+	TrustProxyHeaders bool
 }
 
 // NewServer maps the entire panel HTTP surface in a single centralized router.
@@ -43,20 +48,32 @@ func NewServer(deps Deps) http.Handler {
 	r.Use(recoverPanic(logger))
 	r.Use(requestLogger(logger))
 
+	authCfg := authMiddlewareConfig{
+		access:            deps.Access,
+		cookieSecure:      deps.CookieSecure,
+		requireAdminEntry: deps.RequireAdminEntry,
+		trustProxyHeaders: deps.TrustProxyHeaders,
+	}
+
 	// OpenAPI v1 contract-driven routes.
 	strictImpl := &apiHandler{
 		version: version,
 		db:      deps.DB,
 		clock:   clk,
+		access:  deps.Access,
 	}
-	strictHandler := generated.NewStrictHandlerWithOptions(strictImpl, nil, generated.StrictHTTPServerOptions{
-		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			writeError(w, r, logger, apperr.InvalidArgument("INVALID_REQUEST", err.Error()))
+	strictHandler := generated.NewStrictHandlerWithOptions(
+		strictImpl,
+		[]generated.StrictMiddlewareFunc{strictAuthMiddleware(authCfg)},
+		generated.StrictHTTPServerOptions{
+			RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+				writeError(w, r, logger, apperr.InvalidArgument("INVALID_REQUEST", err.Error()))
+			},
+			ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+				writeError(w, r, logger, err)
+			},
 		},
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			writeError(w, r, logger, err)
-		},
-	})
+	)
 	generated.HandlerWithOptions(strictHandler, generated.ChiServerOptions{
 		BaseRouter: r,
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
@@ -64,15 +81,22 @@ func NewServer(deps Deps) http.Handler {
 		},
 	})
 
+	// Secure admin entry gate (issues HttpOnly entry cookie; still requires login).
+	r.Get("/entry/{entryPath}", handleAdminEntry(authCfg, logger))
+
 	// Embedded OpenAPI specification endpoint for Scalar API docs.
 	r.Get("/api/openapi.json", serveOpenAPISpec(logger))
 
-	// Real-time SSE stream endpoint.
+	// Real-time SSE stream endpoint (requires valid session when auth is configured).
 	sseBroker := deps.SSE
 	if sseBroker == nil {
 		sseBroker = NewSSEBroker()
 	}
-	r.Handle("/api/v1/events/stream", sseBroker)
+	if deps.Access != nil {
+		r.With(requireSessionHTTP(deps.Access, logger)).Handle("/api/v1/events/stream", sseBroker)
+	} else {
+		r.Handle("/api/v1/events/stream", sseBroker)
+	}
 
 	// Remote Streamable HTTP MCP gateway (explicitly separated from management API).
 	mcpGateway := deps.MCP
