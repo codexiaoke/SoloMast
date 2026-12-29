@@ -27,6 +27,33 @@ func TestTypeIDRoundTripAndValidation(t *testing.T) {
 		t.Fatalf("ParseWorkspace accepted a project ID %q", prj)
 	}
 
+	ses := id.NewSession()
+	if !strings.HasPrefix(ses.String(), "ses_") {
+		t.Fatalf("expected ses_ prefix, got %q", ses)
+	}
+	if parsedSes, err := id.ParseSession(ses.String()); err != nil || parsedSes != ses {
+		t.Fatalf("ParseSession(%q) = (%q, %v), want (%q, nil)", ses, parsedSes, err, ses)
+	}
+	if _, err := id.ParseEvent(ses.String()); err == nil {
+		t.Fatalf("ParseEvent accepted a session ID %q", ses)
+	}
+
+	evt := id.NewEvent()
+	if !strings.HasPrefix(evt.String(), "evt_") {
+		t.Fatalf("expected evt_ prefix, got %q", evt)
+	}
+	if parsedEvt, err := id.ParseEvent(evt.String()); err != nil || parsedEvt != evt {
+		t.Fatalf("ParseEvent(%q) = (%q, %v), want (%q, nil)", evt, parsedEvt, err, evt)
+	}
+
+	aud := id.NewAudit()
+	if !strings.HasPrefix(aud.String(), "aud_") {
+		t.Fatalf("expected aud_ prefix, got %q", aud)
+	}
+	if parsedAud, err := id.ParseAudit(aud.String()); err != nil || parsedAud != aud {
+		t.Fatalf("ParseAudit(%q) = (%q, %v), want (%q, nil)", aud, parsedAud, err, aud)
+	}
+
 	invalidCases := []struct {
 		name string
 		raw  string

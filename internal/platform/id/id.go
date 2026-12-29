@@ -51,6 +51,15 @@ type OperationID string
 // RequestID uniquely identifies a single inbound network request.
 type RequestID string
 
+// SessionID uniquely identifies an authenticated user session.
+type SessionID string
+
+// EventID uniquely identifies a persisted timeline event.
+type EventID string
+
+// AuditID uniquely identifies an immutable security audit log entry.
+type AuditID string
+
 // NewWorkspace generates a new prefixed workspace identifier.
 func NewWorkspace() WorkspaceID { return WorkspaceID(mustGenerate("wks")) }
 
@@ -71,6 +80,15 @@ func NewOperation() OperationID { return OperationID(mustGenerate("opr")) }
 
 // NewRequest generates a new prefixed request identifier.
 func NewRequest() RequestID { return RequestID(mustGenerate("req")) }
+
+// NewSession generates a new prefixed session identifier.
+func NewSession() SessionID { return SessionID(mustGenerate("ses")) }
+
+// NewEvent generates a new prefixed timeline event identifier.
+func NewEvent() EventID { return EventID(mustGenerate("evt")) }
+
+// NewAudit generates a new prefixed audit log identifier.
+func NewAudit() AuditID { return AuditID(mustGenerate("aud")) }
 
 // ParseWorkspace validates that raw is a well-formed workspace TypeID.
 func ParseWorkspace(raw string) (WorkspaceID, error) {
@@ -120,6 +138,30 @@ func ParseOperation(raw string) (OperationID, error) {
 	return OperationID(raw), nil
 }
 
+// ParseSession validates that raw is a well-formed session TypeID.
+func ParseSession(raw string) (SessionID, error) {
+	if err := validate(raw, "ses"); err != nil {
+		return "", err
+	}
+	return SessionID(raw), nil
+}
+
+// ParseEvent validates that raw is a well-formed timeline event TypeID.
+func ParseEvent(raw string) (EventID, error) {
+	if err := validate(raw, "evt"); err != nil {
+		return "", err
+	}
+	return EventID(raw), nil
+}
+
+// ParseAudit validates that raw is a well-formed audit log TypeID.
+func ParseAudit(raw string) (AuditID, error) {
+	if err := validate(raw, "aud"); err != nil {
+		return "", err
+	}
+	return AuditID(raw), nil
+}
+
 // String returns the canonical string representation.
 func (v WorkspaceID) String() string { return string(v) }
 
@@ -161,6 +203,24 @@ func (v RequestID) String() string { return string(v) }
 
 // IsZero reports whether the identifier is empty.
 func (v RequestID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v SessionID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v SessionID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v EventID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v EventID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v AuditID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v AuditID) IsZero() bool { return v == "" }
 
 func mustGenerate(prefix string) string {
 	u, err := uuid.NewV7()

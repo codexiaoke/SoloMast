@@ -23,6 +23,10 @@ const (
 	KindNotFound
 	// KindConflict represents a state conflict, stale plan, or reused idempotency key.
 	KindConflict
+	// KindTooManyRequests represents a rate-limited or brute-force throttled request.
+	KindTooManyRequests
+	// KindNotImplemented represents an endpoint or capability not yet implemented.
+	KindNotImplemented
 	// KindUnavailable represents a temporarily unavailable dependency.
 	KindUnavailable
 )
@@ -61,6 +65,10 @@ func (e *Error) HTTPStatus() int {
 		return http.StatusNotFound
 	case KindConflict:
 		return http.StatusConflict
+	case KindTooManyRequests:
+		return http.StatusTooManyRequests
+	case KindNotImplemented:
+		return http.StatusNotImplemented
 	case KindUnavailable:
 		return http.StatusServiceUnavailable
 	case KindInternal:
@@ -93,6 +101,16 @@ func NotFound(code, msg string) *Error {
 // Conflict constructs a state or idempotency conflict error.
 func Conflict(code, msg string) *Error {
 	return &Error{Kind: KindConflict, Code: code, Message: msg}
+}
+
+// TooManyRequests constructs a retryable rate-limit rejection error.
+func TooManyRequests(code, msg string) *Error {
+	return &Error{Kind: KindTooManyRequests, Code: code, Message: msg, Retryable: true}
+}
+
+// NotImplemented constructs an explicit unimplemented endpoint error.
+func NotImplemented(code, msg string) *Error {
+	return &Error{Kind: KindNotImplemented, Code: code, Message: msg}
 }
 
 // Unavailable constructs a transient dependency unavailability error.

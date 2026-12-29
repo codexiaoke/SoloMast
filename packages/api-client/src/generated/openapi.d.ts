@@ -21,6 +21,316 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/bootstrap-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check whether initial administrator setup has completed */
+        get: operations["getBootstrapStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Initialize the first super administrator, secure entry path, and default personal workspace */
+        post: operations["bootstrapAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in with username and password or initiate a TOTP challenge */
+        post: operations["loginWithPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete login by verifying a 6-digit TOTP or recovery code */
+        post: operations["verifyLoginTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke the current session and clear the session cookie */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the authenticated user profile, TOTP state, and default personal workspace */
+        get: operations["getAuthMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate a pending TOTP secret and otpauth URI for authenticator enrollment */
+        post: operations["setupTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm pending TOTP enrollment with a 6-digit code and issue recovery codes */
+        post: operations["confirmTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disable TOTP authentication for the current user after re-verification */
+        delete: operations["disableTotp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active login sessions for the current user */
+        get: operations["listAuthSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a specific login session belonging to the current user */
+        delete: operations["revokeAuthSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List workspaces accessible to the current user */
+        get: operations["listWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List and filter ideas in a workspace */
+        get: operations["listIdeas"];
+        put?: never;
+        /** Quickly capture a new idea without triggering automatic research */
+        post: operations["createIdea"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/ideas/{ideaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a single idea by ID within a workspace */
+        get: operations["getIdea"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit an idea's content, classification, pin/star flags, or shelve/archive status */
+        patch: operations["updateIdea"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Idempotently convert an idea into a managed project */
+        post: operations["convertIdeaToProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List and filter projects in a workspace */
+        get: operations["listProjects"];
+        put?: never;
+        /** Manually register a project directly without going through the idea pool */
+        post: operations["createProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a single project by ID within a workspace */
+        get: operations["getProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update project name, summary, lifecycle stage, repository URL, or metadata */
+        patch: operations["updateProject"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Query paginated operation timeline events within a workspace */
+        get: operations["listTimelineEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -47,9 +357,350 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** @enum {string} */
+        UserRole: "super_admin" | "member" | "temporary";
+        /** @enum {string} */
+        WorkspaceKind: "personal" | "team";
+        /** @enum {string} */
+        WorkspaceRole: "owner" | "admin" | "member";
+        /** @enum {string} */
+        IdeaStatus: "active" | "shelved" | "archived" | "converted";
+        /**
+         * @description Manually assignable idea status; converted is set exclusively by project conversion.
+         * @enum {string}
+         */
+        MutableIdeaStatus: "active" | "shelved" | "archived";
+        /** @enum {string} */
+        ProjectStage: "discovery" | "planning" | "building" | "testing" | "launched" | "paused" | "archived";
+        /** @enum {string} */
+        ProjectVisibility: "private" | "team" | "members";
+        AuthUser: {
+            /** @example usr_01j9abc0000000000000000000 */
+            id: string;
+            username: string;
+            displayName: string;
+            role: components["schemas"]["UserRole"];
+            isActive: boolean;
+            totpEnabled: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AuthSession: {
+            /** @example ses_01j9abc0000000000000000000 */
+            id: string;
+            userAgent: string;
+            ipAddr: string;
+            current: boolean;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Workspace: {
+            /** @example wks_01j9abc0000000000000000000 */
+            id: string;
+            slug: string;
+            name: string;
+            kind: components["schemas"]["WorkspaceKind"];
+            role: components["schemas"]["WorkspaceRole"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BootstrapStatusResponse: {
+            bootstrapped: boolean;
+            adminEntryConfigured: boolean;
+        };
+        BootstrapRequest: {
+            username: string;
+            password: string;
+            displayName?: string;
+            workspaceName?: string;
+            /** @description Optional custom secure admin entry segment; generated randomly when omitted. */
+            adminEntryPath?: string;
+        };
+        BootstrapResponse: {
+            user: components["schemas"]["AuthUser"];
+            defaultWorkspace: components["schemas"]["Workspace"];
+            adminEntryPath: string;
+            session: components["schemas"]["AuthSession"];
+        };
+        LoginRequest: {
+            username: string;
+            password: string;
+        };
+        LoginResponse: {
+            /** @enum {string} */
+            status: "authenticated" | "totp_required";
+            /** @description Short-lived opaque token presented when status is totp_required. */
+            totpChallengeToken?: string;
+            /** Format: date-time */
+            challengeExpiresAt?: string;
+            user?: components["schemas"]["AuthUser"];
+            defaultWorkspaceId?: string;
+            session?: components["schemas"]["AuthSession"];
+        };
+        LoginTotpRequest: {
+            challengeToken: string;
+            /** @description 6-digit TOTP code or a single-use recovery code. */
+            code: string;
+        };
+        AuthSessionResponse: {
+            user: components["schemas"]["AuthUser"];
+            defaultWorkspaceId: string;
+            session: components["schemas"]["AuthSession"];
+        };
+        AuthMeResponse: {
+            user: components["schemas"]["AuthUser"];
+            totpEnabled: boolean;
+            defaultWorkspace: components["schemas"]["Workspace"];
+            currentSessionId: string;
+            /** @description Populated for super_admin users to inspect the active secure entry segment. */
+            adminEntryPath?: string;
+        };
+        TotpSetupResponse: {
+            secret: string;
+            otpauthUri: string;
+            issuer: string;
+            accountName: string;
+        };
+        TotpConfirmRequest: {
+            code: string;
+        };
+        TotpConfirmResponse: {
+            enabled: boolean;
+            /** Format: date-time */
+            confirmedAt: string;
+            recoveryCodes: string[];
+        };
+        TotpDisableRequest: {
+            password: string;
+            code?: string;
+        };
+        AuthSessionListResponse: {
+            items: components["schemas"]["AuthSession"][];
+        };
+        WorkspaceListResponse: {
+            items: components["schemas"]["Workspace"][];
+        };
+        Idea: {
+            /** @example idea_01j9abc0000000000000000000 */
+            id: string;
+            workspaceId: string;
+            title: string;
+            summary: string;
+            category: string;
+            tags: string[];
+            status: components["schemas"]["IdeaStatus"];
+            starred: boolean;
+            pinned: boolean;
+            projectId: string | null;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        IdeaListResponse: {
+            items: components["schemas"]["Idea"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        CreateIdeaRequest: {
+            title: string;
+            summary?: string;
+            category?: string;
+            tags?: string[];
+            starred?: boolean;
+            pinned?: boolean;
+        };
+        UpdateIdeaRequest: {
+            title?: string;
+            summary?: string;
+            category?: string;
+            tags?: string[];
+            status?: components["schemas"]["MutableIdeaStatus"];
+            starred?: boolean;
+            pinned?: boolean;
+        };
+        ConvertIdeaRequest: {
+            name?: string;
+            slug?: string;
+            summary?: string;
+            stage?: components["schemas"]["ProjectStage"];
+            visibility?: components["schemas"]["ProjectVisibility"];
+        };
+        ConvertIdeaResponse: {
+            projectId: string;
+            created: boolean;
+            project: components["schemas"]["Project"];
+        };
+        Project: {
+            /** @example prj_01j9abc0000000000000000000 */
+            id: string;
+            workspaceId: string;
+            name: string;
+            slug: string;
+            summary: string;
+            stage: components["schemas"]["ProjectStage"];
+            visibility: components["schemas"]["ProjectVisibility"];
+            repoUrl: string;
+            metadata: {
+                [key: string]: unknown;
+            };
+            sourceIdeaId: string | null;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ProjectListResponse: {
+            items: components["schemas"]["Project"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        CreateProjectRequest: {
+            name: string;
+            slug?: string;
+            summary?: string;
+            stage?: components["schemas"]["ProjectStage"];
+            visibility?: components["schemas"]["ProjectVisibility"];
+            repoUrl?: string;
+            metadata?: {
+                [key: string]: unknown;
+            };
+        };
+        UpdateProjectRequest: {
+            name?: string;
+            slug?: string;
+            summary?: string;
+            stage?: components["schemas"]["ProjectStage"];
+            visibility?: components["schemas"]["ProjectVisibility"];
+            repoUrl?: string;
+            metadata?: {
+                [key: string]: unknown;
+            };
+        };
+        TimelineEvent: {
+            /** @example evt_01j9abc0000000000000000000 */
+            id: string;
+            workspaceId: string;
+            operationId: string | null;
+            eventType: string;
+            actorId: string | null;
+            projectId: string | null;
+            resourceType: string;
+            resourceId: string;
+            summary: string;
+            metadata: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            receivedAt: string;
+        };
+        TimelineEventListResponse: {
+            items: components["schemas"]["TimelineEvent"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
     };
-    responses: never;
-    parameters: never;
+    responses: {
+        /** @description Invalid request input */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Missing, expired, or revoked authentication credentials */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Authenticated caller lacks permission for the target resource */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Target resource does not exist or is not visible in the workspace */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description State or uniqueness conflict */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Request rate limit or brute-force throttle exceeded */
+        TooManyRequests: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Unexpected server error */
+        InternalError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Panel dependency degraded or temporarily unavailable */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+    };
+    parameters: {
+        /** @description Workspace TypeID (wks_...) */
+        WorkspaceId: string;
+        /** @description Idea TypeID (idea_...) */
+        IdeaId: string;
+        /** @description Project TypeID (prj_...) */
+        ProjectId: string;
+        /** @description Maximum number of records to return (1-100) */
+        Limit: number;
+        /** @description Number of records to skip for offset pagination */
+        Offset: number;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -74,15 +725,632 @@ export interface operations {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
             };
-            /** @description Panel dependency degraded */
-            503: {
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getBootstrapStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bootstrap status */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["BootstrapStatusResponse"];
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    bootstrapAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BootstrapRequest"];
+            };
+        };
+        responses: {
+            /** @description Panel bootstrapped and administrator signed in */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BootstrapResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    loginWithPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Login succeeded or requires second-factor TOTP verification */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    verifyLoginTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginTotpRequest"];
+            };
+        };
+        responses: {
+            /** @description Second-factor verified and session cookie issued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSessionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getAuthMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authenticated identity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthMeResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setupTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending TOTP enrollment parameters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpSetupResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    confirmTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description TOTP enabled and one-time recovery codes issued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpConfirmResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    disableTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpDisableRequest"];
+            };
+        };
+        responses: {
+            /** @description TOTP disabled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAuthSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active sessions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSessionListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeAuthSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session TypeID (ses_...) */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accessible workspaces */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listIdeas: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["IdeaStatus"];
+                category?: string;
+                tag?: string;
+                starred?: boolean;
+                pinned?: boolean;
+                /** @description Case-insensitive keyword substring matching idea title or summary */
+                q?: string;
+                /** @description Maximum number of records to return (1-100) */
+                limit?: components["parameters"]["Limit"];
+                /** @description Number of records to skip for offset pagination */
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated idea list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createIdea: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateIdeaRequest"];
+            };
+        };
+        responses: {
+            /** @description Created idea */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Idea"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getIdea: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Idea TypeID (idea_...) */
+                ideaId: components["parameters"]["IdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Idea detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Idea"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateIdea: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Idea TypeID (idea_...) */
+                ideaId: components["parameters"]["IdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIdeaRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated idea */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Idea"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    convertIdeaToProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Idea TypeID (idea_...) */
+                ideaId: components["parameters"]["IdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConvertIdeaRequest"];
+            };
+        };
+        responses: {
+            /** @description Idea was already converted; returns the existing linked project */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConvertIdeaResponse"];
+                };
+            };
+            /** @description Idea converted into a newly created project */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConvertIdeaResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: {
+                stage?: components["schemas"]["ProjectStage"];
+                /** @description Case-insensitive keyword substring matching project name, slug, or summary */
+                q?: string;
+                /** @description Maximum number of records to return (1-100) */
+                limit?: components["parameters"]["Limit"];
+                /** @description Number of records to skip for offset pagination */
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated project list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Created project */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Project TypeID (prj_...) */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Project detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Project TypeID (prj_...) */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated project */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listTimelineEvents: {
+        parameters: {
+            query?: {
+                /** @description Filter by project TypeID (prj_...) */
+                projectId?: string;
+                /** @description Filter by operation TypeID (opr_...) */
+                operationId?: string;
+                /** @description Filter by exact domain event type (e.g. idea.converted) */
+                eventType?: string;
+                /** @description Inclusive lower bound for occurredAt (RFC 3339 UTC timestamp) */
+                from?: string;
+                /** @description Inclusive upper bound for occurredAt (RFC 3339 UTC timestamp) */
+                to?: string;
+                /** @description Maximum number of records to return (1-100) */
+                limit?: components["parameters"]["Limit"];
+                /** @description Number of records to skip for offset pagination */
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated timeline events ordered newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineEventListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

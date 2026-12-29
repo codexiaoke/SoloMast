@@ -35,3 +35,4 @@ packages/*/dist/
 *.log
 tmp/
 .data/
+.tasteprint/

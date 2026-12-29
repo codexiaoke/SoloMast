@@ -95,3 +95,70 @@ func TestGetHealth(t *testing.T) {
 		}
 	})
 }
+
+func TestOpenAPISpecAndM1AContractRoutes(t *testing.T) {
+	t.Parallel()
+
+	discardLogger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	srv := httpapi.NewServer(httpapi.Deps{
+		Version: "0.1.0-test",
+		Logger:  discardLogger,
+	})
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/openapi.json", nil)
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/openapi.json status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	var spec struct {
+		Paths map[string]any `json:"paths"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &spec); err != nil {
+		t.Fatalf("decode openapi spec: %v", err)
+	}
+
+	requiredPaths := []string{
+		"/api/v1/health",
+		"/api/v1/auth/bootstrap-status",
+		"/api/v1/auth/bootstrap",
+		"/api/v1/auth/login",
+		"/api/v1/auth/login/totp",
+		"/api/v1/auth/logout",
+		"/api/v1/auth/me",
+		"/api/v1/auth/totp/setup",
+		"/api/v1/auth/totp/confirm",
+		"/api/v1/auth/totp",
+		"/api/v1/auth/sessions",
+		"/api/v1/auth/sessions/{sessionId}",
+		"/api/v1/workspaces",
+		"/api/v1/workspaces/{workspaceId}/ideas",
+		"/api/v1/workspaces/{workspaceId}/ideas/{ideaId}",
+		"/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project",
+		"/api/v1/workspaces/{workspaceId}/projects",
+		"/api/v1/workspaces/{workspaceId}/projects/{projectId}",
+		"/api/v1/workspaces/{workspaceId}/timeline",
+	}
+	for _, p := range requiredPaths {
+		if _, ok := spec.Paths[p]; !ok {
+			t.Errorf("embedded OpenAPI spec missing path %q", p)
+		}
+	}
+
+	stubReq := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/auth/bootstrap-status", nil)
+	stubRec := httptest.NewRecorder()
+	srv.ServeHTTP(stubRec, stubReq)
+
+	if stubRec.Code != http.StatusNotImplemented {
+		t.Fatalf("stub endpoint status = %d, want %d; body=%s", stubRec.Code, http.StatusNotImplemented, stubRec.Body.String())
+	}
+	var errResp generated.ErrorResponse
+	if err := json.Unmarshal(stubRec.Body.Bytes(), &errResp); err != nil {
+		t.Fatalf("decode stub error: %v", err)
+	}
+	if errResp.Code != "NOT_IMPLEMENTED" || !strings.HasPrefix(errResp.RequestId, "req_") {
+		t.Fatalf("unexpected stub error response: %+v", errResp)
+	}
+}

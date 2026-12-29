@@ -8,7 +8,9 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -59,6 +61,293 @@ func (e HealthResponseStatus) Valid() bool {
 	}
 }
 
+// Defines values for IdeaStatus.
+const (
+	IdeaStatusActive    IdeaStatus = "active"
+	IdeaStatusArchived  IdeaStatus = "archived"
+	IdeaStatusConverted IdeaStatus = "converted"
+	IdeaStatusShelved   IdeaStatus = "shelved"
+)
+
+// Valid indicates whether the value is a known member of the IdeaStatus enum.
+func (e IdeaStatus) Valid() bool {
+	switch e {
+	case IdeaStatusActive:
+		return true
+	case IdeaStatusArchived:
+		return true
+	case IdeaStatusConverted:
+		return true
+	case IdeaStatusShelved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoginResponseStatus.
+const (
+	Authenticated LoginResponseStatus = "authenticated"
+	TotpRequired  LoginResponseStatus = "totp_required"
+)
+
+// Valid indicates whether the value is a known member of the LoginResponseStatus enum.
+func (e LoginResponseStatus) Valid() bool {
+	switch e {
+	case Authenticated:
+		return true
+	case TotpRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MutableIdeaStatus.
+const (
+	MutableIdeaStatusActive   MutableIdeaStatus = "active"
+	MutableIdeaStatusArchived MutableIdeaStatus = "archived"
+	MutableIdeaStatusShelved  MutableIdeaStatus = "shelved"
+)
+
+// Valid indicates whether the value is a known member of the MutableIdeaStatus enum.
+func (e MutableIdeaStatus) Valid() bool {
+	switch e {
+	case MutableIdeaStatusActive:
+		return true
+	case MutableIdeaStatusArchived:
+		return true
+	case MutableIdeaStatusShelved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectStage.
+const (
+	ProjectStageArchived  ProjectStage = "archived"
+	ProjectStageBuilding  ProjectStage = "building"
+	ProjectStageDiscovery ProjectStage = "discovery"
+	ProjectStageLaunched  ProjectStage = "launched"
+	ProjectStagePaused    ProjectStage = "paused"
+	ProjectStagePlanning  ProjectStage = "planning"
+	ProjectStageTesting   ProjectStage = "testing"
+)
+
+// Valid indicates whether the value is a known member of the ProjectStage enum.
+func (e ProjectStage) Valid() bool {
+	switch e {
+	case ProjectStageArchived:
+		return true
+	case ProjectStageBuilding:
+		return true
+	case ProjectStageDiscovery:
+		return true
+	case ProjectStageLaunched:
+		return true
+	case ProjectStagePaused:
+		return true
+	case ProjectStagePlanning:
+		return true
+	case ProjectStageTesting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectVisibility.
+const (
+	ProjectVisibilityMembers ProjectVisibility = "members"
+	ProjectVisibilityPrivate ProjectVisibility = "private"
+	ProjectVisibilityTeam    ProjectVisibility = "team"
+)
+
+// Valid indicates whether the value is a known member of the ProjectVisibility enum.
+func (e ProjectVisibility) Valid() bool {
+	switch e {
+	case ProjectVisibilityMembers:
+		return true
+	case ProjectVisibilityPrivate:
+		return true
+	case ProjectVisibilityTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UserRole.
+const (
+	UserRoleMember     UserRole = "member"
+	UserRoleSuperAdmin UserRole = "super_admin"
+	UserRoleTemporary  UserRole = "temporary"
+)
+
+// Valid indicates whether the value is a known member of the UserRole enum.
+func (e UserRole) Valid() bool {
+	switch e {
+	case UserRoleMember:
+		return true
+	case UserRoleSuperAdmin:
+		return true
+	case UserRoleTemporary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkspaceKind.
+const (
+	WorkspaceKindPersonal WorkspaceKind = "personal"
+	WorkspaceKindTeam     WorkspaceKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceKind enum.
+func (e WorkspaceKind) Valid() bool {
+	switch e {
+	case WorkspaceKindPersonal:
+		return true
+	case WorkspaceKindTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkspaceRole.
+const (
+	WorkspaceRoleAdmin  WorkspaceRole = "admin"
+	WorkspaceRoleMember WorkspaceRole = "member"
+	WorkspaceRoleOwner  WorkspaceRole = "owner"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceRole enum.
+func (e WorkspaceRole) Valid() bool {
+	switch e {
+	case WorkspaceRoleAdmin:
+		return true
+	case WorkspaceRoleMember:
+		return true
+	case WorkspaceRoleOwner:
+		return true
+	default:
+		return false
+	}
+}
+
+// AuthMeResponse defines model for AuthMeResponse.
+type AuthMeResponse struct {
+	// AdminEntryPath Populated for super_admin users to inspect the active secure entry segment.
+	AdminEntryPath   *string   `json:"adminEntryPath,omitempty"`
+	CurrentSessionId string    `json:"currentSessionId"`
+	DefaultWorkspace Workspace `json:"defaultWorkspace"`
+	TotpEnabled      bool      `json:"totpEnabled"`
+	User             AuthUser  `json:"user"`
+}
+
+// AuthSession defines model for AuthSession.
+type AuthSession struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Current   bool      `json:"current"`
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Id Example: ses_01j9abc0000000000000000000
+	Id         string    `json:"id"`
+	IpAddr     string    `json:"ipAddr"`
+	LastSeenAt time.Time `json:"lastSeenAt"`
+	UserAgent  string    `json:"userAgent"`
+}
+
+// AuthSessionListResponse defines model for AuthSessionListResponse.
+type AuthSessionListResponse struct {
+	Items []AuthSession `json:"items"`
+}
+
+// AuthSessionResponse defines model for AuthSessionResponse.
+type AuthSessionResponse struct {
+	DefaultWorkspaceId string      `json:"defaultWorkspaceId"`
+	Session            AuthSession `json:"session"`
+	User               AuthUser    `json:"user"`
+}
+
+// AuthUser defines model for AuthUser.
+type AuthUser struct {
+	CreatedAt   time.Time `json:"createdAt"`
+	DisplayName string    `json:"displayName"`
+
+	// Id Example: usr_01j9abc0000000000000000000
+	Id          string    `json:"id"`
+	IsActive    bool      `json:"isActive"`
+	Role        UserRole  `json:"role"`
+	TotpEnabled bool      `json:"totpEnabled"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+	Username    string    `json:"username"`
+}
+
+// BootstrapRequest defines model for BootstrapRequest.
+type BootstrapRequest struct {
+	// AdminEntryPath Optional custom secure admin entry segment; generated randomly when omitted.
+	AdminEntryPath *string `json:"adminEntryPath,omitempty"`
+	DisplayName    *string `json:"displayName,omitempty"`
+	Password       string  `json:"password"`
+	Username       string  `json:"username"`
+	WorkspaceName  *string `json:"workspaceName,omitempty"`
+}
+
+// BootstrapResponse defines model for BootstrapResponse.
+type BootstrapResponse struct {
+	AdminEntryPath   string      `json:"adminEntryPath"`
+	DefaultWorkspace Workspace   `json:"defaultWorkspace"`
+	Session          AuthSession `json:"session"`
+	User             AuthUser    `json:"user"`
+}
+
+// BootstrapStatusResponse defines model for BootstrapStatusResponse.
+type BootstrapStatusResponse struct {
+	AdminEntryConfigured bool `json:"adminEntryConfigured"`
+	Bootstrapped         bool `json:"bootstrapped"`
+}
+
+// ConvertIdeaRequest defines model for ConvertIdeaRequest.
+type ConvertIdeaRequest struct {
+	Name       *string            `json:"name,omitempty"`
+	Slug       *string            `json:"slug,omitempty"`
+	Stage      *ProjectStage      `json:"stage,omitempty"`
+	Summary    *string            `json:"summary,omitempty"`
+	Visibility *ProjectVisibility `json:"visibility,omitempty"`
+}
+
+// ConvertIdeaResponse defines model for ConvertIdeaResponse.
+type ConvertIdeaResponse struct {
+	Created   bool    `json:"created"`
+	Project   Project `json:"project"`
+	ProjectId string  `json:"projectId"`
+}
+
+// CreateIdeaRequest defines model for CreateIdeaRequest.
+type CreateIdeaRequest struct {
+	Category *string   `json:"category,omitempty"`
+	Pinned   *bool     `json:"pinned,omitempty"`
+	Starred  *bool     `json:"starred,omitempty"`
+	Summary  *string   `json:"summary,omitempty"`
+	Tags     *[]string `json:"tags,omitempty"`
+	Title    string    `json:"title"`
+}
+
+// CreateProjectRequest defines model for CreateProjectRequest.
+type CreateProjectRequest struct {
+	Metadata   *map[string]any    `json:"metadata,omitempty"`
+	Name       string             `json:"name"`
+	RepoUrl    *string            `json:"repoUrl,omitempty"`
+	Slug       *string            `json:"slug,omitempty"`
+	Stage      *ProjectStage      `json:"stage,omitempty"`
+	Summary    *string            `json:"summary,omitempty"`
+	Visibility *ProjectVisibility `json:"visibility,omitempty"`
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	// Code Example: INTERNAL_ERROR
@@ -89,19 +378,540 @@ type HealthResponseDatabase string
 // HealthResponseStatus defines model for HealthResponse.Status.
 type HealthResponseStatus string
 
+// Idea defines model for Idea.
+type Idea struct {
+	Category  string    `json:"category"`
+	CreatedAt time.Time `json:"createdAt"`
+	CreatedBy string    `json:"createdBy"`
+
+	// Id Example: idea_01j9abc0000000000000000000
+	Id          string     `json:"id"`
+	Pinned      bool       `json:"pinned"`
+	ProjectId   *string    `json:"projectId"`
+	Starred     bool       `json:"starred"`
+	Status      IdeaStatus `json:"status"`
+	Summary     string     `json:"summary"`
+	Tags        []string   `json:"tags"`
+	Title       string     `json:"title"`
+	UpdatedAt   time.Time  `json:"updatedAt"`
+	WorkspaceId string     `json:"workspaceId"`
+}
+
+// IdeaListResponse defines model for IdeaListResponse.
+type IdeaListResponse struct {
+	Items  []Idea `json:"items"`
+	Limit  int    `json:"limit"`
+	Offset int    `json:"offset"`
+	Total  int    `json:"total"`
+}
+
+// IdeaStatus defines model for IdeaStatus.
+type IdeaStatus string
+
+// LoginRequest defines model for LoginRequest.
+type LoginRequest struct {
+	Password string `json:"password"`
+	Username string `json:"username"`
+}
+
+// LoginResponse defines model for LoginResponse.
+type LoginResponse struct {
+	ChallengeExpiresAt *time.Time          `json:"challengeExpiresAt,omitempty"`
+	DefaultWorkspaceId *string             `json:"defaultWorkspaceId,omitempty"`
+	Session            *AuthSession        `json:"session,omitempty"`
+	Status             LoginResponseStatus `json:"status"`
+
+	// TotpChallengeToken Short-lived opaque token presented when status is totp_required.
+	TotpChallengeToken *string   `json:"totpChallengeToken,omitempty"`
+	User               *AuthUser `json:"user,omitempty"`
+}
+
+// LoginResponseStatus defines model for LoginResponse.Status.
+type LoginResponseStatus string
+
+// LoginTotpRequest defines model for LoginTotpRequest.
+type LoginTotpRequest struct {
+	ChallengeToken string `json:"challengeToken"`
+
+	// Code 6-digit TOTP code or a single-use recovery code.
+	Code string `json:"code"`
+}
+
+// MutableIdeaStatus Manually assignable idea status; converted is set exclusively by project conversion.
+type MutableIdeaStatus string
+
+// Project defines model for Project.
+type Project struct {
+	CreatedAt time.Time `json:"createdAt"`
+	CreatedBy string    `json:"createdBy"`
+
+	// Id Example: prj_01j9abc0000000000000000000
+	Id           string            `json:"id"`
+	Metadata     map[string]any    `json:"metadata"`
+	Name         string            `json:"name"`
+	RepoUrl      string            `json:"repoUrl"`
+	Slug         string            `json:"slug"`
+	SourceIdeaId *string           `json:"sourceIdeaId"`
+	Stage        ProjectStage      `json:"stage"`
+	Summary      string            `json:"summary"`
+	UpdatedAt    time.Time         `json:"updatedAt"`
+	Visibility   ProjectVisibility `json:"visibility"`
+	WorkspaceId  string            `json:"workspaceId"`
+}
+
+// ProjectListResponse defines model for ProjectListResponse.
+type ProjectListResponse struct {
+	Items  []Project `json:"items"`
+	Limit  int       `json:"limit"`
+	Offset int       `json:"offset"`
+	Total  int       `json:"total"`
+}
+
+// ProjectStage defines model for ProjectStage.
+type ProjectStage string
+
+// ProjectVisibility defines model for ProjectVisibility.
+type ProjectVisibility string
+
+// TimelineEvent defines model for TimelineEvent.
+type TimelineEvent struct {
+	ActorId   *string `json:"actorId"`
+	EventType string  `json:"eventType"`
+
+	// Id Example: evt_01j9abc0000000000000000000
+	Id           string         `json:"id"`
+	Metadata     map[string]any `json:"metadata"`
+	OccurredAt   time.Time      `json:"occurredAt"`
+	OperationId  *string        `json:"operationId"`
+	ProjectId    *string        `json:"projectId"`
+	ReceivedAt   time.Time      `json:"receivedAt"`
+	ResourceId   string         `json:"resourceId"`
+	ResourceType string         `json:"resourceType"`
+	Summary      string         `json:"summary"`
+	WorkspaceId  string         `json:"workspaceId"`
+}
+
+// TimelineEventListResponse defines model for TimelineEventListResponse.
+type TimelineEventListResponse struct {
+	Items  []TimelineEvent `json:"items"`
+	Limit  int             `json:"limit"`
+	Offset int             `json:"offset"`
+	Total  int             `json:"total"`
+}
+
+// TotpConfirmRequest defines model for TotpConfirmRequest.
+type TotpConfirmRequest struct {
+	Code string `json:"code"`
+}
+
+// TotpConfirmResponse defines model for TotpConfirmResponse.
+type TotpConfirmResponse struct {
+	ConfirmedAt   time.Time `json:"confirmedAt"`
+	Enabled       bool      `json:"enabled"`
+	RecoveryCodes []string  `json:"recoveryCodes"`
+}
+
+// TotpDisableRequest defines model for TotpDisableRequest.
+type TotpDisableRequest struct {
+	Code     *string `json:"code,omitempty"`
+	Password string  `json:"password"`
+}
+
+// TotpSetupResponse defines model for TotpSetupResponse.
+type TotpSetupResponse struct {
+	AccountName string `json:"accountName"`
+	Issuer      string `json:"issuer"`
+	OtpauthUri  string `json:"otpauthUri"`
+	Secret      string `json:"secret"`
+}
+
+// UpdateIdeaRequest defines model for UpdateIdeaRequest.
+type UpdateIdeaRequest struct {
+	Category *string `json:"category,omitempty"`
+	Pinned   *bool   `json:"pinned,omitempty"`
+	Starred  *bool   `json:"starred,omitempty"`
+
+	// Status Manually assignable idea status; converted is set exclusively by project conversion.
+	Status  *MutableIdeaStatus `json:"status,omitempty"`
+	Summary *string            `json:"summary,omitempty"`
+	Tags    *[]string          `json:"tags,omitempty"`
+	Title   *string            `json:"title,omitempty"`
+}
+
+// UpdateProjectRequest defines model for UpdateProjectRequest.
+type UpdateProjectRequest struct {
+	Metadata   *map[string]any    `json:"metadata,omitempty"`
+	Name       *string            `json:"name,omitempty"`
+	RepoUrl    *string            `json:"repoUrl,omitempty"`
+	Slug       *string            `json:"slug,omitempty"`
+	Stage      *ProjectStage      `json:"stage,omitempty"`
+	Summary    *string            `json:"summary,omitempty"`
+	Visibility *ProjectVisibility `json:"visibility,omitempty"`
+}
+
+// UserRole defines model for UserRole.
+type UserRole string
+
+// Workspace defines model for Workspace.
+type Workspace struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Id Example: wks_01j9abc0000000000000000000
+	Id        string        `json:"id"`
+	Kind      WorkspaceKind `json:"kind"`
+	Name      string        `json:"name"`
+	Role      WorkspaceRole `json:"role"`
+	Slug      string        `json:"slug"`
+	UpdatedAt time.Time     `json:"updatedAt"`
+}
+
+// WorkspaceKind defines model for WorkspaceKind.
+type WorkspaceKind string
+
+// WorkspaceListResponse defines model for WorkspaceListResponse.
+type WorkspaceListResponse struct {
+	Items []Workspace `json:"items"`
+}
+
+// WorkspaceRole defines model for WorkspaceRole.
+type WorkspaceRole string
+
+// IdeaId defines model for IdeaId.
+type IdeaId = string
+
+// Limit defines model for Limit.
+type Limit = int
+
+// Offset defines model for Offset.
+type Offset = int
+
+// ProjectId defines model for ProjectId.
+type ProjectId = string
+
+// WorkspaceId defines model for WorkspaceId.
+type WorkspaceId = string
+
+// BadRequest defines model for BadRequest.
+type BadRequest = ErrorResponse
+
+// Conflict defines model for Conflict.
+type Conflict = ErrorResponse
+
+// Forbidden defines model for Forbidden.
+type Forbidden = ErrorResponse
+
+// InternalError defines model for InternalError.
+type InternalError = ErrorResponse
+
+// NotFound defines model for NotFound.
+type NotFound = ErrorResponse
+
+// ServiceUnavailable defines model for ServiceUnavailable.
+type ServiceUnavailable = ErrorResponse
+
+// TooManyRequests defines model for TooManyRequests.
+type TooManyRequests = ErrorResponse
+
+// Unauthorized defines model for Unauthorized.
+type Unauthorized = ErrorResponse
+
+// ListIdeasParams defines parameters for ListIdeas.
+type ListIdeasParams struct {
+	Status   *IdeaStatus `form:"status,omitempty" json:"status,omitempty"`
+	Category *string     `form:"category,omitempty" json:"category,omitempty"`
+	Tag      *string     `form:"tag,omitempty" json:"tag,omitempty"`
+	Starred  *bool       `form:"starred,omitempty" json:"starred,omitempty"`
+	Pinned   *bool       `form:"pinned,omitempty" json:"pinned,omitempty"`
+
+	// Q Case-insensitive keyword substring matching idea title or summary
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Limit Maximum number of records to return (1-100)
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Number of records to skip for offset pagination
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListProjectsParams defines parameters for ListProjects.
+type ListProjectsParams struct {
+	Stage *ProjectStage `form:"stage,omitempty" json:"stage,omitempty"`
+
+	// Q Case-insensitive keyword substring matching project name, slug, or summary
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Limit Maximum number of records to return (1-100)
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Number of records to skip for offset pagination
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListTimelineEventsParams defines parameters for ListTimelineEvents.
+type ListTimelineEventsParams struct {
+	// ProjectId Filter by project TypeID (prj_...)
+	ProjectId *string `form:"projectId,omitempty" json:"projectId,omitempty"`
+
+	// OperationId Filter by operation TypeID (opr_...)
+	OperationId *string `form:"operationId,omitempty" json:"operationId,omitempty"`
+
+	// EventType Filter by exact domain event type (e.g. idea.converted)
+	EventType *string `form:"eventType,omitempty" json:"eventType,omitempty"`
+
+	// From Inclusive lower bound for occurredAt (RFC 3339 UTC timestamp)
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Inclusive upper bound for occurredAt (RFC 3339 UTC timestamp)
+	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
+
+	// Limit Maximum number of records to return (1-100)
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Number of records to skip for offset pagination
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// BootstrapAdminJSONRequestBody defines body for BootstrapAdmin for application/json ContentType.
+type BootstrapAdminJSONRequestBody = BootstrapRequest
+
+// LoginWithPasswordJSONRequestBody defines body for LoginWithPassword for application/json ContentType.
+type LoginWithPasswordJSONRequestBody = LoginRequest
+
+// VerifyLoginTotpJSONRequestBody defines body for VerifyLoginTotp for application/json ContentType.
+type VerifyLoginTotpJSONRequestBody = LoginTotpRequest
+
+// DisableTotpJSONRequestBody defines body for DisableTotp for application/json ContentType.
+type DisableTotpJSONRequestBody = TotpDisableRequest
+
+// ConfirmTotpJSONRequestBody defines body for ConfirmTotp for application/json ContentType.
+type ConfirmTotpJSONRequestBody = TotpConfirmRequest
+
+// CreateIdeaJSONRequestBody defines body for CreateIdea for application/json ContentType.
+type CreateIdeaJSONRequestBody = CreateIdeaRequest
+
+// UpdateIdeaJSONRequestBody defines body for UpdateIdea for application/json ContentType.
+type UpdateIdeaJSONRequestBody = UpdateIdeaRequest
+
+// ConvertIdeaToProjectJSONRequestBody defines body for ConvertIdeaToProject for application/json ContentType.
+type ConvertIdeaToProjectJSONRequestBody = ConvertIdeaRequest
+
+// CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
+type CreateProjectJSONRequestBody = CreateProjectRequest
+
+// UpdateProjectJSONRequestBody defines body for UpdateProject for application/json ContentType.
+type UpdateProjectJSONRequestBody = UpdateProjectRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// BootstrapAdmin Initialize the first super administrator, secure entry path, and default personal workspace
+	// (POST /api/v1/auth/bootstrap)
+	BootstrapAdmin(w http.ResponseWriter, r *http.Request)
+	// GetBootstrapStatus Check whether initial administrator setup has completed
+	// (GET /api/v1/auth/bootstrap-status)
+	GetBootstrapStatus(w http.ResponseWriter, r *http.Request)
+	// LoginWithPassword Sign in with username and password or initiate a TOTP challenge
+	// (POST /api/v1/auth/login)
+	LoginWithPassword(w http.ResponseWriter, r *http.Request)
+	// VerifyLoginTotp Complete login by verifying a 6-digit TOTP or recovery code
+	// (POST /api/v1/auth/login/totp)
+	VerifyLoginTotp(w http.ResponseWriter, r *http.Request)
+	// Logout Revoke the current session and clear the session cookie
+	// (POST /api/v1/auth/logout)
+	Logout(w http.ResponseWriter, r *http.Request)
+	// GetAuthMe Get the authenticated user profile, TOTP state, and default personal workspace
+	// (GET /api/v1/auth/me)
+	GetAuthMe(w http.ResponseWriter, r *http.Request)
+	// ListAuthSessions List active login sessions for the current user
+	// (GET /api/v1/auth/sessions)
+	ListAuthSessions(w http.ResponseWriter, r *http.Request)
+	// RevokeAuthSession Revoke a specific login session belonging to the current user
+	// (DELETE /api/v1/auth/sessions/{sessionId})
+	RevokeAuthSession(w http.ResponseWriter, r *http.Request, sessionId string)
+	// DisableTotp Disable TOTP authentication for the current user after re-verification
+	// (DELETE /api/v1/auth/totp)
+	DisableTotp(w http.ResponseWriter, r *http.Request)
+	// ConfirmTotp Confirm pending TOTP enrollment with a 6-digit code and issue recovery codes
+	// (POST /api/v1/auth/totp/confirm)
+	ConfirmTotp(w http.ResponseWriter, r *http.Request)
+	// SetupTotp Generate a pending TOTP secret and otpauth URI for authenticator enrollment
+	// (POST /api/v1/auth/totp/setup)
+	SetupTotp(w http.ResponseWriter, r *http.Request)
 	// GetHealth Check panel and database health
 	// (GET /api/v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListWorkspaces List workspaces accessible to the current user
+	// (GET /api/v1/workspaces)
+	ListWorkspaces(w http.ResponseWriter, r *http.Request)
+	// ListIdeas List and filter ideas in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/ideas)
+	ListIdeas(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListIdeasParams)
+	// CreateIdea Quickly capture a new idea without triggering automatic research
+	// (POST /api/v1/workspaces/{workspaceId}/ideas)
+	CreateIdea(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// GetIdea Get a single idea by ID within a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/ideas/{ideaId})
+	GetIdea(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId)
+	// UpdateIdea Edit an idea's content, classification, pin/star flags, or shelve/archive status
+	// (PATCH /api/v1/workspaces/{workspaceId}/ideas/{ideaId})
+	UpdateIdea(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId)
+	// ConvertIdeaToProject Idempotently convert an idea into a managed project
+	// (POST /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project)
+	ConvertIdeaToProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId)
+	// ListProjects List and filter projects in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/projects)
+	ListProjects(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListProjectsParams)
+	// CreateProject Manually register a project directly without going through the idea pool
+	// (POST /api/v1/workspaces/{workspaceId}/projects)
+	CreateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// GetProject Get a single project by ID within a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId})
+	GetProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
+	// UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
+	// (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
+	UpdateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
+	// ListTimelineEvents Query paginated operation timeline events within a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/timeline)
+	ListTimelineEvents(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListTimelineEventsParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
 
+// BootstrapAdmin Initialize the first super administrator, secure entry path, and default personal workspace
+// (POST /api/v1/auth/bootstrap)
+func (_ Unimplemented) BootstrapAdmin(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetBootstrapStatus Check whether initial administrator setup has completed
+// (GET /api/v1/auth/bootstrap-status)
+func (_ Unimplemented) GetBootstrapStatus(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LoginWithPassword Sign in with username and password or initiate a TOTP challenge
+// (POST /api/v1/auth/login)
+func (_ Unimplemented) LoginWithPassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VerifyLoginTotp Complete login by verifying a 6-digit TOTP or recovery code
+// (POST /api/v1/auth/login/totp)
+func (_ Unimplemented) VerifyLoginTotp(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Logout Revoke the current session and clear the session cookie
+// (POST /api/v1/auth/logout)
+func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAuthMe Get the authenticated user profile, TOTP state, and default personal workspace
+// (GET /api/v1/auth/me)
+func (_ Unimplemented) GetAuthMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAuthSessions List active login sessions for the current user
+// (GET /api/v1/auth/sessions)
+func (_ Unimplemented) ListAuthSessions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeAuthSession Revoke a specific login session belonging to the current user
+// (DELETE /api/v1/auth/sessions/{sessionId})
+func (_ Unimplemented) RevokeAuthSession(w http.ResponseWriter, r *http.Request, sessionId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DisableTotp Disable TOTP authentication for the current user after re-verification
+// (DELETE /api/v1/auth/totp)
+func (_ Unimplemented) DisableTotp(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ConfirmTotp Confirm pending TOTP enrollment with a 6-digit code and issue recovery codes
+// (POST /api/v1/auth/totp/confirm)
+func (_ Unimplemented) ConfirmTotp(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetupTotp Generate a pending TOTP secret and otpauth URI for authenticator enrollment
+// (POST /api/v1/auth/totp/setup)
+func (_ Unimplemented) SetupTotp(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetHealth Check panel and database health
 // (GET /api/v1/health)
 func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWorkspaces List workspaces accessible to the current user
+// (GET /api/v1/workspaces)
+func (_ Unimplemented) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListIdeas List and filter ideas in a workspace
+// (GET /api/v1/workspaces/{workspaceId}/ideas)
+func (_ Unimplemented) ListIdeas(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListIdeasParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateIdea Quickly capture a new idea without triggering automatic research
+// (POST /api/v1/workspaces/{workspaceId}/ideas)
+func (_ Unimplemented) CreateIdea(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetIdea Get a single idea by ID within a workspace
+// (GET /api/v1/workspaces/{workspaceId}/ideas/{ideaId})
+func (_ Unimplemented) GetIdea(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateIdea Edit an idea's content, classification, pin/star flags, or shelve/archive status
+// (PATCH /api/v1/workspaces/{workspaceId}/ideas/{ideaId})
+func (_ Unimplemented) UpdateIdea(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ConvertIdeaToProject Idempotently convert an idea into a managed project
+// (POST /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project)
+func (_ Unimplemented) ConvertIdeaToProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListProjects List and filter projects in a workspace
+// (GET /api/v1/workspaces/{workspaceId}/projects)
+func (_ Unimplemented) ListProjects(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListProjectsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateProject Manually register a project directly without going through the idea pool
+// (POST /api/v1/workspaces/{workspaceId}/projects)
+func (_ Unimplemented) CreateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetProject Get a single project by ID within a workspace
+// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId})
+func (_ Unimplemented) GetProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
+// (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
+func (_ Unimplemented) UpdateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTimelineEvents Query paginated operation timeline events within a workspace
+// (GET /api/v1/workspaces/{workspaceId}/timeline)
+func (_ Unimplemented) ListTimelineEvents(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListTimelineEventsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -114,11 +924,752 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+// BootstrapAdmin operation middleware
+func (siw *ServerInterfaceWrapper) BootstrapAdmin(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BootstrapAdmin(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBootstrapStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetBootstrapStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBootstrapStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LoginWithPassword operation middleware
+func (siw *ServerInterfaceWrapper) LoginWithPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoginWithPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyLoginTotp operation middleware
+func (siw *ServerInterfaceWrapper) VerifyLoginTotp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyLoginTotp(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Logout operation middleware
+func (siw *ServerInterfaceWrapper) Logout(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Logout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuthMe operation middleware
+func (siw *ServerInterfaceWrapper) GetAuthMe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuthMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAuthSessions operation middleware
+func (siw *ServerInterfaceWrapper) ListAuthSessions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAuthSessions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeAuthSession operation middleware
+func (siw *ServerInterfaceWrapper) RevokeAuthSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeAuthSession(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisableTotp operation middleware
+func (siw *ServerInterfaceWrapper) DisableTotp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableTotp(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmTotp operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmTotp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmTotp(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetupTotp operation middleware
+func (siw *ServerInterfaceWrapper) SetupTotp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetupTotp(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkspaces operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkspaces(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIdeas operation middleware
+func (siw *ServerInterfaceWrapper) ListIdeas(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListIdeasParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category", r.URL.Query(), &params.Category, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tag" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tag"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tag", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "starred" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "starred", r.URL.Query(), &params.Starred, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "starred"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "starred", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pinned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pinned", r.URL.Query(), &params.Pinned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pinned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pinned", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIdeas(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateIdea operation middleware
+func (siw *ServerInterfaceWrapper) CreateIdea(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateIdea(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIdea operation middleware
+func (siw *ServerInterfaceWrapper) GetIdea(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ideaId" -------------
+	var ideaId IdeaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ideaId", chi.URLParam(r, "ideaId"), &ideaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ideaId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIdea(w, r, workspaceId, ideaId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateIdea operation middleware
+func (siw *ServerInterfaceWrapper) UpdateIdea(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ideaId" -------------
+	var ideaId IdeaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ideaId", chi.URLParam(r, "ideaId"), &ideaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ideaId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateIdea(w, r, workspaceId, ideaId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConvertIdeaToProject operation middleware
+func (siw *ServerInterfaceWrapper) ConvertIdeaToProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ideaId" -------------
+	var ideaId IdeaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ideaId", chi.URLParam(r, "ideaId"), &ideaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ideaId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConvertIdeaToProject(w, r, workspaceId, ideaId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProjects operation middleware
+func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProjectsParams
+
+	// ------------- Optional query parameter "stage" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "stage", r.URL.Query(), &params.Stage, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "stage"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stage", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjects(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateProject operation middleware
+func (siw *ServerInterfaceWrapper) CreateProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateProject(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProject operation middleware
+func (siw *ServerInterfaceWrapper) GetProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProject(w, r, workspaceId, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateProject operation middleware
+func (siw *ServerInterfaceWrapper) UpdateProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateProject(w, r, workspaceId, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTimelineEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListTimelineEvents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTimelineEventsParams
+
+	// ------------- Optional query parameter "projectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectId", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "operationId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "operationId", r.URL.Query(), &params.OperationId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "operationId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "operationId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "eventType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "eventType", r.URL.Query(), &params.EventType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "eventType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "eventType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTimelineEvents(w, r, workspaceId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -245,8 +1796,645 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/health", wrapper.GetHealth)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/auth/bootstrap-status", wrapper.GetBootstrapStatus)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/bootstrap", wrapper.BootstrapAdmin)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/login", wrapper.LoginWithPassword)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/login/totp", wrapper.VerifyLoginTotp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/auth/me", wrapper.GetAuthMe)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/totp/setup", wrapper.SetupTotp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/totp/confirm", wrapper.ConfirmTotp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/auth/totp", wrapper.DisableTotp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/auth/sessions", wrapper.ListAuthSessions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/auth/sessions/{sessionId}", wrapper.RevokeAuthSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces", wrapper.ListWorkspaces)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/ideas", wrapper.ListIdeas)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/ideas", wrapper.CreateIdea)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/ideas/{ideaId}", wrapper.GetIdea)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/workspaces/{workspaceId}/ideas/{ideaId}", wrapper.UpdateIdea)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project", wrapper.ConvertIdeaToProject)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects", wrapper.ListProjects)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects", wrapper.CreateProject)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}", wrapper.GetProject)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}", wrapper.UpdateProject)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/timeline", wrapper.ListTimelineEvents)
+	})
 
 	return r
+}
+
+type BadRequestJSONResponse ErrorResponse
+
+type ConflictJSONResponse ErrorResponse
+
+type ForbiddenJSONResponse ErrorResponse
+
+type InternalErrorJSONResponse ErrorResponse
+
+type NotFoundJSONResponse ErrorResponse
+
+type ServiceUnavailableJSONResponse ErrorResponse
+
+type TooManyRequestsJSONResponse ErrorResponse
+
+type UnauthorizedJSONResponse ErrorResponse
+
+type BootstrapAdminRequestObject struct {
+	Body *BootstrapAdminJSONRequestBody
+}
+
+type BootstrapAdminResponseObject interface {
+	VisitBootstrapAdminResponse(w http.ResponseWriter) error
+}
+
+type BootstrapAdmin201JSONResponse BootstrapResponse
+
+func (response BootstrapAdmin201JSONResponse) VisitBootstrapAdminResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BootstrapAdmin400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response BootstrapAdmin400JSONResponse) VisitBootstrapAdminResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BootstrapAdmin409JSONResponse struct{ ConflictJSONResponse }
+
+func (response BootstrapAdmin409JSONResponse) VisitBootstrapAdminResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBootstrapStatusRequestObject struct {
+}
+
+type GetBootstrapStatusResponseObject interface {
+	VisitGetBootstrapStatusResponse(w http.ResponseWriter) error
+}
+
+type GetBootstrapStatus200JSONResponse BootstrapStatusResponse
+
+func (response GetBootstrapStatus200JSONResponse) VisitGetBootstrapStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBootstrapStatus500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetBootstrapStatus500JSONResponse) VisitGetBootstrapStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithPasswordRequestObject struct {
+	Body *LoginWithPasswordJSONRequestBody
+}
+
+type LoginWithPasswordResponseObject interface {
+	VisitLoginWithPasswordResponse(w http.ResponseWriter) error
+}
+
+type LoginWithPassword200JSONResponse LoginResponse
+
+func (response LoginWithPassword200JSONResponse) VisitLoginWithPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithPassword400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response LoginWithPassword400JSONResponse) VisitLoginWithPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithPassword401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response LoginWithPassword401JSONResponse) VisitLoginWithPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithPassword403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response LoginWithPassword403JSONResponse) VisitLoginWithPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithPassword429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response LoginWithPassword429JSONResponse) VisitLoginWithPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooManyRequestsJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyLoginTotpRequestObject struct {
+	Body *VerifyLoginTotpJSONRequestBody
+}
+
+type VerifyLoginTotpResponseObject interface {
+	VisitVerifyLoginTotpResponse(w http.ResponseWriter) error
+}
+
+type VerifyLoginTotp200JSONResponse AuthSessionResponse
+
+func (response VerifyLoginTotp200JSONResponse) VisitVerifyLoginTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyLoginTotp400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response VerifyLoginTotp400JSONResponse) VisitVerifyLoginTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyLoginTotp401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response VerifyLoginTotp401JSONResponse) VisitVerifyLoginTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyLoginTotp429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response VerifyLoginTotp429JSONResponse) VisitVerifyLoginTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooManyRequestsJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LogoutRequestObject struct {
+}
+
+type LogoutResponseObject interface {
+	VisitLogoutResponse(w http.ResponseWriter) error
+}
+
+type Logout204Response struct {
+}
+
+func (response Logout204Response) VisitLogoutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type Logout401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response Logout401JSONResponse) VisitLogoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthMeRequestObject struct {
+}
+
+type GetAuthMeResponseObject interface {
+	VisitGetAuthMeResponse(w http.ResponseWriter) error
+}
+
+type GetAuthMe200JSONResponse AuthMeResponse
+
+func (response GetAuthMe200JSONResponse) VisitGetAuthMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthMe401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAuthMe401JSONResponse) VisitGetAuthMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAuthSessionsRequestObject struct {
+}
+
+type ListAuthSessionsResponseObject interface {
+	VisitListAuthSessionsResponse(w http.ResponseWriter) error
+}
+
+type ListAuthSessions200JSONResponse AuthSessionListResponse
+
+func (response ListAuthSessions200JSONResponse) VisitListAuthSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAuthSessions401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListAuthSessions401JSONResponse) VisitListAuthSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAuthSessionRequestObject struct {
+	SessionId string `json:"sessionId"`
+}
+
+type RevokeAuthSessionResponseObject interface {
+	VisitRevokeAuthSessionResponse(w http.ResponseWriter) error
+}
+
+type RevokeAuthSession204Response struct {
+}
+
+func (response RevokeAuthSession204Response) VisitRevokeAuthSessionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeAuthSession400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RevokeAuthSession400JSONResponse) VisitRevokeAuthSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAuthSession401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RevokeAuthSession401JSONResponse) VisitRevokeAuthSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAuthSession404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RevokeAuthSession404JSONResponse) VisitRevokeAuthSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableTotpRequestObject struct {
+	Body *DisableTotpJSONRequestBody
+}
+
+type DisableTotpResponseObject interface {
+	VisitDisableTotpResponse(w http.ResponseWriter) error
+}
+
+type DisableTotp204Response struct {
+}
+
+func (response DisableTotp204Response) VisitDisableTotpResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DisableTotp400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DisableTotp400JSONResponse) VisitDisableTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableTotp401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DisableTotp401JSONResponse) VisitDisableTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableTotp404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DisableTotp404JSONResponse) VisitDisableTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmTotpRequestObject struct {
+	Body *ConfirmTotpJSONRequestBody
+}
+
+type ConfirmTotpResponseObject interface {
+	VisitConfirmTotpResponse(w http.ResponseWriter) error
+}
+
+type ConfirmTotp200JSONResponse TotpConfirmResponse
+
+func (response ConfirmTotp200JSONResponse) VisitConfirmTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmTotp400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ConfirmTotp400JSONResponse) VisitConfirmTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmTotp401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ConfirmTotp401JSONResponse) VisitConfirmTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmTotp409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ConfirmTotp409JSONResponse) VisitConfirmTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetupTotpRequestObject struct {
+}
+
+type SetupTotpResponseObject interface {
+	VisitSetupTotpResponse(w http.ResponseWriter) error
+}
+
+type SetupTotp200JSONResponse TotpSetupResponse
+
+func (response SetupTotp200JSONResponse) VisitSetupTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetupTotp401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetupTotp401JSONResponse) VisitSetupTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetupTotp409JSONResponse struct{ ConflictJSONResponse }
+
+func (response SetupTotp409JSONResponse) VisitSetupTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetHealthRequestObject struct {
@@ -270,12 +2458,12 @@ func (response GetHealth200JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	return err
 }
 
-type GetHealth503JSONResponse ErrorResponse
+type GetHealth503JSONResponse struct{ ServiceUnavailableJSONResponse }
 
 func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -284,11 +2472,905 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	return err
 }
 
+type ListWorkspacesRequestObject struct {
+}
+
+type ListWorkspacesResponseObject interface {
+	VisitListWorkspacesResponse(w http.ResponseWriter) error
+}
+
+type ListWorkspaces200JSONResponse WorkspaceListResponse
+
+func (response ListWorkspaces200JSONResponse) VisitListWorkspacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkspaces401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListWorkspaces401JSONResponse) VisitListWorkspacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeasRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Params      ListIdeasParams
+}
+
+type ListIdeasResponseObject interface {
+	VisitListIdeasResponse(w http.ResponseWriter) error
+}
+
+type ListIdeas200JSONResponse IdeaListResponse
+
+func (response ListIdeas200JSONResponse) VisitListIdeasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeas400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListIdeas400JSONResponse) VisitListIdeasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeas401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListIdeas401JSONResponse) VisitListIdeasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeas403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListIdeas403JSONResponse) VisitListIdeasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIdeaRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Body        *CreateIdeaJSONRequestBody
+}
+
+type CreateIdeaResponseObject interface {
+	VisitCreateIdeaResponse(w http.ResponseWriter) error
+}
+
+type CreateIdea201JSONResponse Idea
+
+func (response CreateIdea201JSONResponse) VisitCreateIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIdea400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateIdea400JSONResponse) VisitCreateIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIdea401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateIdea401JSONResponse) VisitCreateIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIdea403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateIdea403JSONResponse) VisitCreateIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIdeaRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	IdeaId      IdeaId      `json:"ideaId"`
+}
+
+type GetIdeaResponseObject interface {
+	VisitGetIdeaResponse(w http.ResponseWriter) error
+}
+
+type GetIdea200JSONResponse Idea
+
+func (response GetIdea200JSONResponse) VisitGetIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIdea400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetIdea400JSONResponse) VisitGetIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIdea401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetIdea401JSONResponse) VisitGetIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIdea403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetIdea403JSONResponse) VisitGetIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIdea404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetIdea404JSONResponse) VisitGetIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdeaRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	IdeaId      IdeaId      `json:"ideaId"`
+	Body        *UpdateIdeaJSONRequestBody
+}
+
+type UpdateIdeaResponseObject interface {
+	VisitUpdateIdeaResponse(w http.ResponseWriter) error
+}
+
+type UpdateIdea200JSONResponse Idea
+
+func (response UpdateIdea200JSONResponse) VisitUpdateIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdea400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateIdea400JSONResponse) VisitUpdateIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdea401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateIdea401JSONResponse) VisitUpdateIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdea403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateIdea403JSONResponse) VisitUpdateIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdea404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateIdea404JSONResponse) VisitUpdateIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdea409JSONResponse struct{ ConflictJSONResponse }
+
+func (response UpdateIdea409JSONResponse) VisitUpdateIdeaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConvertIdeaToProjectRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	IdeaId      IdeaId      `json:"ideaId"`
+	Body        *ConvertIdeaToProjectJSONRequestBody
+}
+
+type ConvertIdeaToProjectResponseObject interface {
+	VisitConvertIdeaToProjectResponse(w http.ResponseWriter) error
+}
+
+type ConvertIdeaToProject200JSONResponse ConvertIdeaResponse
+
+func (response ConvertIdeaToProject200JSONResponse) VisitConvertIdeaToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConvertIdeaToProject201JSONResponse ConvertIdeaResponse
+
+func (response ConvertIdeaToProject201JSONResponse) VisitConvertIdeaToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConvertIdeaToProject400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ConvertIdeaToProject400JSONResponse) VisitConvertIdeaToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConvertIdeaToProject401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ConvertIdeaToProject401JSONResponse) VisitConvertIdeaToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConvertIdeaToProject403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ConvertIdeaToProject403JSONResponse) VisitConvertIdeaToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConvertIdeaToProject404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ConvertIdeaToProject404JSONResponse) VisitConvertIdeaToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConvertIdeaToProject409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ConvertIdeaToProject409JSONResponse) VisitConvertIdeaToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectsRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Params      ListProjectsParams
+}
+
+type ListProjectsResponseObject interface {
+	VisitListProjectsResponse(w http.ResponseWriter) error
+}
+
+type ListProjects200JSONResponse ProjectListResponse
+
+func (response ListProjects200JSONResponse) VisitListProjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjects400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListProjects400JSONResponse) VisitListProjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjects401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListProjects401JSONResponse) VisitListProjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjects403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListProjects403JSONResponse) VisitListProjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProjectRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Body        *CreateProjectJSONRequestBody
+}
+
+type CreateProjectResponseObject interface {
+	VisitCreateProjectResponse(w http.ResponseWriter) error
+}
+
+type CreateProject201JSONResponse Project
+
+func (response CreateProject201JSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProject400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateProject400JSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProject401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateProject401JSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProject403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateProject403JSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProject409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateProject409JSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ProjectId   ProjectId   `json:"projectId"`
+}
+
+type GetProjectResponseObject interface {
+	VisitGetProjectResponse(w http.ResponseWriter) error
+}
+
+type GetProject200JSONResponse Project
+
+func (response GetProject200JSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProject400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetProject400JSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProject401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetProject401JSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProject403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetProject403JSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProject404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetProject404JSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ProjectId   ProjectId   `json:"projectId"`
+	Body        *UpdateProjectJSONRequestBody
+}
+
+type UpdateProjectResponseObject interface {
+	VisitUpdateProjectResponse(w http.ResponseWriter) error
+}
+
+type UpdateProject200JSONResponse Project
+
+func (response UpdateProject200JSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProject400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateProject400JSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProject401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateProject401JSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProject403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateProject403JSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProject404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateProject404JSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProject409JSONResponse struct{ ConflictJSONResponse }
+
+func (response UpdateProject409JSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTimelineEventsRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Params      ListTimelineEventsParams
+}
+
+type ListTimelineEventsResponseObject interface {
+	VisitListTimelineEventsResponse(w http.ResponseWriter) error
+}
+
+type ListTimelineEvents200JSONResponse TimelineEventListResponse
+
+func (response ListTimelineEvents200JSONResponse) VisitListTimelineEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTimelineEvents400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListTimelineEvents400JSONResponse) VisitListTimelineEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTimelineEvents401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListTimelineEvents401JSONResponse) VisitListTimelineEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTimelineEvents403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListTimelineEvents403JSONResponse) VisitListTimelineEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// BootstrapAdmin Initialize the first super administrator, secure entry path, and default personal workspace
+	// (POST /api/v1/auth/bootstrap)
+	BootstrapAdmin(ctx context.Context, request BootstrapAdminRequestObject) (BootstrapAdminResponseObject, error)
+	// GetBootstrapStatus Check whether initial administrator setup has completed
+	// (GET /api/v1/auth/bootstrap-status)
+	GetBootstrapStatus(ctx context.Context, request GetBootstrapStatusRequestObject) (GetBootstrapStatusResponseObject, error)
+	// LoginWithPassword Sign in with username and password or initiate a TOTP challenge
+	// (POST /api/v1/auth/login)
+	LoginWithPassword(ctx context.Context, request LoginWithPasswordRequestObject) (LoginWithPasswordResponseObject, error)
+	// VerifyLoginTotp Complete login by verifying a 6-digit TOTP or recovery code
+	// (POST /api/v1/auth/login/totp)
+	VerifyLoginTotp(ctx context.Context, request VerifyLoginTotpRequestObject) (VerifyLoginTotpResponseObject, error)
+	// Logout Revoke the current session and clear the session cookie
+	// (POST /api/v1/auth/logout)
+	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
+	// GetAuthMe Get the authenticated user profile, TOTP state, and default personal workspace
+	// (GET /api/v1/auth/me)
+	GetAuthMe(ctx context.Context, request GetAuthMeRequestObject) (GetAuthMeResponseObject, error)
+	// ListAuthSessions List active login sessions for the current user
+	// (GET /api/v1/auth/sessions)
+	ListAuthSessions(ctx context.Context, request ListAuthSessionsRequestObject) (ListAuthSessionsResponseObject, error)
+	// RevokeAuthSession Revoke a specific login session belonging to the current user
+	// (DELETE /api/v1/auth/sessions/{sessionId})
+	RevokeAuthSession(ctx context.Context, request RevokeAuthSessionRequestObject) (RevokeAuthSessionResponseObject, error)
+	// DisableTotp Disable TOTP authentication for the current user after re-verification
+	// (DELETE /api/v1/auth/totp)
+	DisableTotp(ctx context.Context, request DisableTotpRequestObject) (DisableTotpResponseObject, error)
+	// ConfirmTotp Confirm pending TOTP enrollment with a 6-digit code and issue recovery codes
+	// (POST /api/v1/auth/totp/confirm)
+	ConfirmTotp(ctx context.Context, request ConfirmTotpRequestObject) (ConfirmTotpResponseObject, error)
+	// SetupTotp Generate a pending TOTP secret and otpauth URI for authenticator enrollment
+	// (POST /api/v1/auth/totp/setup)
+	SetupTotp(ctx context.Context, request SetupTotpRequestObject) (SetupTotpResponseObject, error)
 	// GetHealth Check panel and database health
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// ListWorkspaces List workspaces accessible to the current user
+	// (GET /api/v1/workspaces)
+	ListWorkspaces(ctx context.Context, request ListWorkspacesRequestObject) (ListWorkspacesResponseObject, error)
+	// ListIdeas List and filter ideas in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/ideas)
+	ListIdeas(ctx context.Context, request ListIdeasRequestObject) (ListIdeasResponseObject, error)
+	// CreateIdea Quickly capture a new idea without triggering automatic research
+	// (POST /api/v1/workspaces/{workspaceId}/ideas)
+	CreateIdea(ctx context.Context, request CreateIdeaRequestObject) (CreateIdeaResponseObject, error)
+	// GetIdea Get a single idea by ID within a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/ideas/{ideaId})
+	GetIdea(ctx context.Context, request GetIdeaRequestObject) (GetIdeaResponseObject, error)
+	// UpdateIdea Edit an idea's content, classification, pin/star flags, or shelve/archive status
+	// (PATCH /api/v1/workspaces/{workspaceId}/ideas/{ideaId})
+	UpdateIdea(ctx context.Context, request UpdateIdeaRequestObject) (UpdateIdeaResponseObject, error)
+	// ConvertIdeaToProject Idempotently convert an idea into a managed project
+	// (POST /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project)
+	ConvertIdeaToProject(ctx context.Context, request ConvertIdeaToProjectRequestObject) (ConvertIdeaToProjectResponseObject, error)
+	// ListProjects List and filter projects in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/projects)
+	ListProjects(ctx context.Context, request ListProjectsRequestObject) (ListProjectsResponseObject, error)
+	// CreateProject Manually register a project directly without going through the idea pool
+	// (POST /api/v1/workspaces/{workspaceId}/projects)
+	CreateProject(ctx context.Context, request CreateProjectRequestObject) (CreateProjectResponseObject, error)
+	// GetProject Get a single project by ID within a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId})
+	GetProject(ctx context.Context, request GetProjectRequestObject) (GetProjectResponseObject, error)
+	// UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
+	// (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
+	UpdateProject(ctx context.Context, request UpdateProjectRequestObject) (UpdateProjectResponseObject, error)
+	// ListTimelineEvents Query paginated operation timeline events within a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/timeline)
+	ListTimelineEvents(ctx context.Context, request ListTimelineEventsRequestObject) (ListTimelineEventsResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -333,6 +3415,307 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// BootstrapAdmin operation middleware
+func (sh *strictHandler) BootstrapAdmin(w http.ResponseWriter, r *http.Request) {
+	var request BootstrapAdminRequestObject
+
+	var body BootstrapAdminJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BootstrapAdmin(ctx, request.(BootstrapAdminRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BootstrapAdmin")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BootstrapAdminResponseObject); ok {
+		if err := validResponse.VisitBootstrapAdminResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBootstrapStatus operation middleware
+func (sh *strictHandler) GetBootstrapStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetBootstrapStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBootstrapStatus(ctx, request.(GetBootstrapStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBootstrapStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBootstrapStatusResponseObject); ok {
+		if err := validResponse.VisitGetBootstrapStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LoginWithPassword operation middleware
+func (sh *strictHandler) LoginWithPassword(w http.ResponseWriter, r *http.Request) {
+	var request LoginWithPasswordRequestObject
+
+	var body LoginWithPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoginWithPassword(ctx, request.(LoginWithPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoginWithPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoginWithPasswordResponseObject); ok {
+		if err := validResponse.VisitLoginWithPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyLoginTotp operation middleware
+func (sh *strictHandler) VerifyLoginTotp(w http.ResponseWriter, r *http.Request) {
+	var request VerifyLoginTotpRequestObject
+
+	var body VerifyLoginTotpJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VerifyLoginTotp(ctx, request.(VerifyLoginTotpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyLoginTotp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyLoginTotpResponseObject); ok {
+		if err := validResponse.VisitVerifyLoginTotpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Logout operation middleware
+func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	var request LogoutRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Logout(ctx, request.(LogoutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Logout")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LogoutResponseObject); ok {
+		if err := validResponse.VisitLogoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAuthMe operation middleware
+func (sh *strictHandler) GetAuthMe(w http.ResponseWriter, r *http.Request) {
+	var request GetAuthMeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAuthMe(ctx, request.(GetAuthMeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAuthMe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAuthMeResponseObject); ok {
+		if err := validResponse.VisitGetAuthMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAuthSessions operation middleware
+func (sh *strictHandler) ListAuthSessions(w http.ResponseWriter, r *http.Request) {
+	var request ListAuthSessionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAuthSessions(ctx, request.(ListAuthSessionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAuthSessions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAuthSessionsResponseObject); ok {
+		if err := validResponse.VisitListAuthSessionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeAuthSession operation middleware
+func (sh *strictHandler) RevokeAuthSession(w http.ResponseWriter, r *http.Request, sessionId string) {
+	var request RevokeAuthSessionRequestObject
+
+	request.SessionId = sessionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeAuthSession(ctx, request.(RevokeAuthSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeAuthSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeAuthSessionResponseObject); ok {
+		if err := validResponse.VisitRevokeAuthSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisableTotp operation middleware
+func (sh *strictHandler) DisableTotp(w http.ResponseWriter, r *http.Request) {
+	var request DisableTotpRequestObject
+
+	var body DisableTotpJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DisableTotp(ctx, request.(DisableTotpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisableTotp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisableTotpResponseObject); ok {
+		if err := validResponse.VisitDisableTotpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmTotp operation middleware
+func (sh *strictHandler) ConfirmTotp(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmTotpRequestObject
+
+	var body ConfirmTotpJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmTotp(ctx, request.(ConfirmTotpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmTotp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmTotpResponseObject); ok {
+		if err := validResponse.VisitConfirmTotpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetupTotp operation middleware
+func (sh *strictHandler) SetupTotp(w http.ResponseWriter, r *http.Request) {
+	var request SetupTotpRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetupTotp(ctx, request.(SetupTotpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetupTotp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetupTotpResponseObject); ok {
+		if err := validResponse.VisitSetupTotpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealth operation middleware
 func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthRequestObject
@@ -357,22 +3740,417 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListWorkspaces operation middleware
+func (sh *strictHandler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
+	var request ListWorkspacesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWorkspaces(ctx, request.(ListWorkspacesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWorkspaces")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWorkspacesResponseObject); ok {
+		if err := validResponse.VisitListWorkspacesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIdeas operation middleware
+func (sh *strictHandler) ListIdeas(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListIdeasParams) {
+	var request ListIdeasRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIdeas(ctx, request.(ListIdeasRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIdeas")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIdeasResponseObject); ok {
+		if err := validResponse.VisitListIdeasResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateIdea operation middleware
+func (sh *strictHandler) CreateIdea(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request CreateIdeaRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	var body CreateIdeaJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateIdea(ctx, request.(CreateIdeaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateIdea")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateIdeaResponseObject); ok {
+		if err := validResponse.VisitCreateIdeaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIdea operation middleware
+func (sh *strictHandler) GetIdea(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId) {
+	var request GetIdeaRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.IdeaId = ideaId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetIdea(ctx, request.(GetIdeaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIdea")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIdeaResponseObject); ok {
+		if err := validResponse.VisitGetIdeaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateIdea operation middleware
+func (sh *strictHandler) UpdateIdea(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId) {
+	var request UpdateIdeaRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.IdeaId = ideaId
+
+	var body UpdateIdeaJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateIdea(ctx, request.(UpdateIdeaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateIdea")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateIdeaResponseObject); ok {
+		if err := validResponse.VisitUpdateIdeaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConvertIdeaToProject operation middleware
+func (sh *strictHandler) ConvertIdeaToProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId) {
+	var request ConvertIdeaToProjectRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.IdeaId = ideaId
+
+	var body ConvertIdeaToProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConvertIdeaToProject(ctx, request.(ConvertIdeaToProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConvertIdeaToProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConvertIdeaToProjectResponseObject); ok {
+		if err := validResponse.VisitConvertIdeaToProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProjects operation middleware
+func (sh *strictHandler) ListProjects(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListProjectsParams) {
+	var request ListProjectsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProjects(ctx, request.(ListProjectsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProjects")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProjectsResponseObject); ok {
+		if err := validResponse.VisitListProjectsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateProject operation middleware
+func (sh *strictHandler) CreateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request CreateProjectRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	var body CreateProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateProject(ctx, request.(CreateProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateProjectResponseObject); ok {
+		if err := validResponse.VisitCreateProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProject operation middleware
+func (sh *strictHandler) GetProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	var request GetProjectRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProject(ctx, request.(GetProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProjectResponseObject); ok {
+		if err := validResponse.VisitGetProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateProject operation middleware
+func (sh *strictHandler) UpdateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	var request UpdateProjectRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ProjectId = projectId
+
+	var body UpdateProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateProject(ctx, request.(UpdateProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateProjectResponseObject); ok {
+		if err := validResponse.VisitUpdateProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTimelineEvents operation middleware
+func (sh *strictHandler) ListTimelineEvents(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListTimelineEventsParams) {
+	var request ListTimelineEventsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTimelineEvents(ctx, request.(ListTimelineEventsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTimelineEvents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTimelineEventsResponseObject); ok {
+		if err := validResponse.VisitListTimelineEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"NBodHP5zf7w/3j84+nH84zhaXC/+LwAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -1,0 +1,221 @@
+-- Access domain SQL queries covering bootstrap settings, users, TOTP,
+-- sessions, login challenges, workspace memberships, and security audit logs.
+
+-- name: GetSystemSettings :one
+SELECT id, admin_entry_path, bootstrapped_at, bootstrapped_by, default_workspace_id, created_at, updated_at
+FROM system_settings
+WHERE id = 1;
+
+-- name: InsertSystemSettings :one
+INSERT INTO system_settings (
+    id,
+    admin_entry_path,
+    bootstrapped_at,
+    bootstrapped_by,
+    default_workspace_id
+) VALUES (1, $1, $2, $3, $4)
+RETURNING id, admin_entry_path, bootstrapped_at, bootstrapped_by, default_workspace_id, created_at, updated_at;
+
+-- name: CreateUser :one
+INSERT INTO users (
+    id,
+    username,
+    display_name,
+    password_hash,
+    role,
+    is_active
+) VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, username, display_name, password_hash, role, is_active, created_at, updated_at;
+
+-- name: GetUserByID :one
+SELECT id, username, display_name, password_hash, role, is_active, created_at, updated_at
+FROM users
+WHERE id = $1;
+
+-- name: GetUserByUsername :one
+SELECT id, username, display_name, password_hash, role, is_active, created_at, updated_at
+FROM users
+WHERE LOWER(username) = LOWER($1);
+
+-- name: CreateWorkspace :one
+INSERT INTO workspaces (
+    id,
+    slug,
+    name,
+    kind
+) VALUES ($1, $2, $3, $4)
+RETURNING id, slug, name, kind, created_at, updated_at;
+
+-- name: InsertWorkspaceMember :one
+INSERT INTO workspace_members (
+    workspace_id,
+    user_id,
+    role
+) VALUES ($1, $2, $3)
+RETURNING workspace_id, user_id, role, created_at;
+
+-- name: GetWorkspaceMember :one
+SELECT workspace_id, user_id, role, created_at
+FROM workspace_members
+WHERE workspace_id = $1 AND user_id = $2;
+
+-- name: ListWorkspacesForUser :many
+SELECT
+    w.id,
+    w.slug,
+    w.name,
+    w.kind,
+    wm.role,
+    w.created_at,
+    w.updated_at
+FROM workspaces w
+JOIN workspace_members wm ON wm.workspace_id = w.id
+WHERE wm.user_id = $1
+ORDER BY (w.kind = 'personal') DESC, w.created_at ASC, w.id ASC;
+
+-- name: GetWorkspaceForUser :one
+SELECT
+    w.id,
+    w.slug,
+    w.name,
+    w.kind,
+    wm.role,
+    w.created_at,
+    w.updated_at
+FROM workspaces w
+JOIN workspace_members wm ON wm.workspace_id = w.id
+WHERE w.id = $1 AND wm.user_id = $2;
+
+-- name: GetUserTOTP :one
+SELECT user_id, secret_ciphertext, enabled, recovery_codes_hash, last_used_step, confirmed_at, created_at, updated_at
+FROM user_totp
+WHERE user_id = $1;
+
+-- name: UpsertPendingUserTOTP :one
+INSERT INTO user_totp (
+    user_id,
+    secret_ciphertext,
+    enabled,
+    recovery_codes_hash,
+    last_used_step,
+    confirmed_at
+) VALUES ($1, $2, FALSE, '{}', NULL, NULL)
+ON CONFLICT (user_id) DO UPDATE
+SET
+    secret_ciphertext = EXCLUDED.secret_ciphertext,
+    enabled = FALSE,
+    recovery_codes_hash = '{}',
+    last_used_step = NULL,
+    confirmed_at = NULL,
+    updated_at = NOW()
+WHERE user_totp.enabled = FALSE
+RETURNING user_id, secret_ciphertext, enabled, recovery_codes_hash, last_used_step, confirmed_at, created_at, updated_at;
+
+-- name: ConfirmUserTOTP :one
+UPDATE user_totp
+SET
+    enabled = TRUE,
+    recovery_codes_hash = $2,
+    last_used_step = $3,
+    confirmed_at = $4,
+    updated_at = NOW()
+WHERE user_id = $1 AND enabled = FALSE
+RETURNING user_id, secret_ciphertext, enabled, recovery_codes_hash, last_used_step, confirmed_at, created_at, updated_at;
+
+-- name: UpdateUserTOTPLastUsedStep :execrows
+UPDATE user_totp
+SET
+    last_used_step = $2,
+    updated_at = NOW()
+WHERE user_id = $1 AND enabled = TRUE AND (last_used_step IS NULL OR last_used_step < $2);
+
+-- name: UpdateUserTOTPRecoveryCodes :exec
+UPDATE user_totp
+SET
+    recovery_codes_hash = $2,
+    updated_at = NOW()
+WHERE user_id = $1 AND enabled = TRUE;
+
+-- name: DeleteUserTOTP :execrows
+DELETE FROM user_totp
+WHERE user_id = $1;
+
+-- name: CreateUserSession :one
+INSERT INTO user_sessions (
+    id,
+    user_id,
+    token_hash,
+    user_agent,
+    ip_addr,
+    expires_at,
+    last_seen_at
+) VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, user_id, token_hash, user_agent, ip_addr, expires_at, revoked_at, last_seen_at, created_at;
+
+-- name: GetActiveSessionByTokenHash :one
+SELECT id, user_id, token_hash, user_agent, ip_addr, expires_at, revoked_at, last_seen_at, created_at
+FROM user_sessions
+WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > $2;
+
+-- name: TouchUserSession :exec
+UPDATE user_sessions
+SET last_seen_at = $2
+WHERE id = $1 AND revoked_at IS NULL;
+
+-- name: ListActiveUserSessions :many
+SELECT id, user_id, token_hash, user_agent, ip_addr, expires_at, revoked_at, last_seen_at, created_at
+FROM user_sessions
+WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > $2
+ORDER BY created_at DESC, id DESC;
+
+-- name: RevokeUserSession :execrows
+UPDATE user_sessions
+SET revoked_at = $3
+WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL;
+
+-- name: RevokeAllUserSessions :exec
+UPDATE user_sessions
+SET revoked_at = $2
+WHERE user_id = $1 AND revoked_at IS NULL;
+
+-- name: CreateAuthChallenge :one
+INSERT INTO auth_challenges (
+    token_hash,
+    user_id,
+    purpose,
+    ip_addr,
+    user_agent,
+    expires_at
+) VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING token_hash, user_id, purpose, ip_addr, user_agent, attempts, expires_at, consumed_at, created_at;
+
+-- name: GetAuthChallengeByTokenHash :one
+SELECT token_hash, user_id, purpose, ip_addr, user_agent, attempts, expires_at, consumed_at, created_at
+FROM auth_challenges
+WHERE token_hash = $1;
+
+-- name: IncrementAuthChallengeAttempts :one
+UPDATE auth_challenges
+SET attempts = attempts + 1
+WHERE token_hash = $1 AND consumed_at IS NULL
+RETURNING attempts;
+
+-- name: ConsumeAuthChallenge :execrows
+UPDATE auth_challenges
+SET consumed_at = $2
+WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > $2;
+
+-- name: InsertAuditLog :one
+INSERT INTO audit_logs (
+    id,
+    workspace_id,
+    operation_id,
+    actor_id,
+    action,
+    target_type,
+    target_id,
+    result,
+    ip_addr,
+    details
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING id, workspace_id, operation_id, actor_id, action, target_type, target_id, result, ip_addr, details, created_at;

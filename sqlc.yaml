@@ -1,4 +1,69 @@
 version: "2"
 
-# sqlc query packages are registered here as domain pgstore/queries.sql files are introduced in M1+.
-sql: []
+overrides:
+  go:
+    overrides:
+      - db_type: "timestamptz"
+        go_type:
+          import: "time"
+          type: "Time"
+      - db_type: "timestamptz"
+        nullable: true
+        go_type:
+          import: "time"
+          type: "Time"
+          pointer: true
+      - db_type: "text"
+        nullable: true
+        go_type:
+          type: "string"
+          pointer: true
+      - db_type: "pg_catalog.int8"
+        nullable: true
+        go_type:
+          type: "int64"
+          pointer: true
+      - db_type: "bigint"
+        nullable: true
+        go_type:
+          type: "int64"
+          pointer: true
+      - db_type: "pg_catalog.bool"
+        nullable: true
+        go_type:
+          type: "bool"
+          pointer: true
+
+sql:
+  - engine: "postgresql"
+    queries: "internal/access/pgstore/queries.sql"
+    schema: "internal/migrations"
+    gen:
+      go:
+        package: "dbgen"
+        out: "internal/access/pgstore/dbgen"
+        sql_package: "pgx/v5"
+        emit_json_tags: false
+        emit_empty_slices: false
+
+  - engine: "postgresql"
+    queries: "internal/projects/pgstore/queries.sql"
+    schema: "internal/migrations"
+    gen:
+      go:
+        package: "dbgen"
+        out: "internal/projects/pgstore/dbgen"
+        sql_package: "pgx/v5"
+        emit_json_tags: false
+        emit_empty_slices: false
+
+  - engine: "postgresql"
+    queries: "internal/system/pgstore/queries.sql"
+    schema: "internal/migrations"
+    gen:
+      go:
+        package: "dbgen"
+        out: "internal/system/pgstore/dbgen"
+        sql_package: "pgx/v5"
+        emit_json_tags: false
+        emit_empty_slices: false
