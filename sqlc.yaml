@@ -28,6 +28,16 @@ overrides:
         go_type:
           type: "int64"
           pointer: true
+      - db_type: "pg_catalog.int2"
+        nullable: true
+        go_type:
+          type: "int16"
+          pointer: true
+      - db_type: "smallint"
+        nullable: true
+        go_type:
+          type: "int16"
+          pointer: true
       - db_type: "pg_catalog.bool"
         nullable: true
         go_type:
@@ -64,6 +74,17 @@ sql:
       go:
         package: "dbgen"
         out: "internal/system/pgstore/dbgen"
+        sql_package: "pgx/v5"
+        emit_json_tags: false
+        emit_empty_slices: false
+
+  - engine: "postgresql"
+    queries: "internal/harness/pgstore/queries.sql"
+    schema: "internal/migrations"
+    gen:
+      go:
+        package: "dbgen"
+        out: "internal/harness/pgstore/dbgen"
         sql_package: "pgx/v5"
         emit_json_tags: false
         emit_empty_slices: false

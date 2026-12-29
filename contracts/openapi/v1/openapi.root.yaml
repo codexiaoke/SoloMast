@@ -52,6 +52,25 @@ paths:
   /api/v1/workspaces/{workspaceId}/timeline:
     $ref: "./paths/timeline.yaml#/timeline"
 
+  /api/v1/workspaces/{workspaceId}/secrets:
+    $ref: "./paths/secrets.yaml#/secrets"
+  /api/v1/workspaces/{workspaceId}/secrets/{secretId}:
+    $ref: "./paths/secrets.yaml#/secretById"
+
+  /api/v1/workspaces/{workspaceId}/tasks:
+    $ref: "./paths/tasks.yaml#/tasks"
+  /api/v1/workspaces/{workspaceId}/tasks/{taskId}:
+    $ref: "./paths/tasks.yaml#/taskById"
+  /api/v1/workspaces/{workspaceId}/tasks/{taskId}/cancel:
+    $ref: "./paths/tasks.yaml#/taskCancel"
+
+  /api/v1/workspaces/{workspaceId}/models:
+    $ref: "./paths/models.yaml#/models"
+  /api/v1/workspaces/{workspaceId}/models/usage:
+    $ref: "./paths/models.yaml#/modelUsage"
+  /api/v1/workspaces/{workspaceId}/models/{modelId}:
+    $ref: "./paths/models.yaml#/modelById"
+
 components:
   securitySchemes:
     sessionCookie:

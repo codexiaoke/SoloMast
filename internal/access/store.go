@@ -23,6 +23,8 @@ var (
 	ErrTOTPAlreadyEnabled = errors.New("access: totp already enabled")
 	// ErrTOTPNotPending reports that no pending TOTP enrollment exists to confirm.
 	ErrTOTPNotPending = errors.New("access: totp not pending")
+	// ErrSecretInUse reports that a secret is still referenced by a model or service.
+	ErrSecretInUse = errors.New("access: secret in use")
 )
 
 // UserRole classifies a user's panel-wide account level.
@@ -227,4 +229,9 @@ type Tx interface {
 	ConsumeAuthChallenge(ctx context.Context, tokenHash string, consumedAt time.Time) (bool, error)
 
 	InsertAuditLog(ctx context.Context, entry AuditEntry) error
+
+	CreateSecret(ctx context.Context, secret SecretRecord) (SecretRecord, error)
+	GetSecret(ctx context.Context, workspaceID id.WorkspaceID, secretID id.SecretID) (SecretRecord, error)
+	ListSecretsVisibleToUser(ctx context.Context, workspaceID id.WorkspaceID, userID id.UserID, kind SecretKind) ([]SecretSummary, error)
+	DeleteSecret(ctx context.Context, workspaceID id.WorkspaceID, secretID id.SecretID) (bool, error)
 }

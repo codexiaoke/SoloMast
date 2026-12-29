@@ -1,0 +1,95 @@
+tasks:
+  get:
+    operationId: listBackgroundTasks
+    summary: List paginated background tasks within a workspace
+    tags:
+      - tasks
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: "../components/tasks.yaml#/schemas/BackgroundTaskStatus"
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: ideaId
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: "../components/common.yaml#/parameters/Limit"
+      - $ref: "../components/common.yaml#/parameters/Offset"
+    responses:
+      "200":
+        description: Paginated background tasks
+        content:
+          application/json:
+            schema:
+              $ref: "../components/tasks.yaml#/schemas/BackgroundTaskListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+taskById:
+  get:
+    operationId: getBackgroundTask
+    summary: Get details of a specific background task in a workspace
+    tags:
+      - tasks
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/TaskId"
+    responses:
+      "200":
+        description: Background task detail
+        content:
+          application/json:
+            schema:
+              $ref: "../components/tasks.yaml#/schemas/BackgroundTask"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+taskCancel:
+  post:
+    operationId: cancelBackgroundTask
+    summary: Request cancellation of a queued or running background task
+    tags:
+      - tasks
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/TaskId"
+    responses:
+      "200":
+        description: Updated background task status (canceled or canceling)
+        content:
+          application/json:
+            schema:
+              $ref: "../components/tasks.yaml#/schemas/BackgroundTask"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"

@@ -60,6 +60,18 @@ type EventID string
 // AuditID uniquely identifies an immutable security audit log entry.
 type AuditID string
 
+// TaskID uniquely identifies a tracked background task in the task center.
+type TaskID string
+
+// SecretID uniquely identifies an encrypted credential stored in the secret vault.
+type SecretID string
+
+// ModelID uniquely identifies a configured AI model profile.
+type ModelID string
+
+// UsageID uniquely identifies an AI token and cost usage record.
+type UsageID string
+
 // NewWorkspace generates a new prefixed workspace identifier.
 func NewWorkspace() WorkspaceID { return WorkspaceID(mustGenerate("wks")) }
 
@@ -89,6 +101,18 @@ func NewEvent() EventID { return EventID(mustGenerate("evt")) }
 
 // NewAudit generates a new prefixed audit log identifier.
 func NewAudit() AuditID { return AuditID(mustGenerate("aud")) }
+
+// NewTask generates a new prefixed background task identifier.
+func NewTask() TaskID { return TaskID(mustGenerate("tsk")) }
+
+// NewSecret generates a new prefixed secret vault identifier.
+func NewSecret() SecretID { return SecretID(mustGenerate("sec")) }
+
+// NewModel generates a new prefixed AI model profile identifier.
+func NewModel() ModelID { return ModelID(mustGenerate("mdl")) }
+
+// NewUsage generates a new prefixed AI usage record identifier.
+func NewUsage() UsageID { return UsageID(mustGenerate("usg")) }
 
 // ParseWorkspace validates that raw is a well-formed workspace TypeID.
 func ParseWorkspace(raw string) (WorkspaceID, error) {
@@ -162,6 +186,38 @@ func ParseAudit(raw string) (AuditID, error) {
 	return AuditID(raw), nil
 }
 
+// ParseTask validates that raw is a well-formed background task TypeID.
+func ParseTask(raw string) (TaskID, error) {
+	if err := validate(raw, "tsk"); err != nil {
+		return "", err
+	}
+	return TaskID(raw), nil
+}
+
+// ParseSecret validates that raw is a well-formed secret vault TypeID.
+func ParseSecret(raw string) (SecretID, error) {
+	if err := validate(raw, "sec"); err != nil {
+		return "", err
+	}
+	return SecretID(raw), nil
+}
+
+// ParseModel validates that raw is a well-formed AI model profile TypeID.
+func ParseModel(raw string) (ModelID, error) {
+	if err := validate(raw, "mdl"); err != nil {
+		return "", err
+	}
+	return ModelID(raw), nil
+}
+
+// ParseUsage validates that raw is a well-formed AI usage record TypeID.
+func ParseUsage(raw string) (UsageID, error) {
+	if err := validate(raw, "usg"); err != nil {
+		return "", err
+	}
+	return UsageID(raw), nil
+}
+
 // String returns the canonical string representation.
 func (v WorkspaceID) String() string { return string(v) }
 
@@ -221,6 +277,30 @@ func (v AuditID) String() string { return string(v) }
 
 // IsZero reports whether the identifier is empty.
 func (v AuditID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v TaskID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v TaskID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v SecretID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v SecretID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v ModelID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v ModelID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v UsageID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v UsageID) IsZero() bool { return v == "" }
 
 func mustGenerate(prefix string) string {
 	u, err := uuid.NewV7()

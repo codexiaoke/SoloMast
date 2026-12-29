@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"solomast/internal/access"
+	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
@@ -25,6 +26,7 @@ type apiHandler struct {
 	access   *access.Service
 	projects *projects.Service
 	system   *system.Service
+	harness  *harness.Service
 }
 
 // GetHealth returns the panel health snapshot and dedicated database status.

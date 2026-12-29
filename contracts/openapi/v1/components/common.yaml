@@ -20,6 +20,27 @@ parameters:
     description: Project TypeID (prj_...)
     schema:
       type: string
+  SecretId:
+    name: secretId
+    in: path
+    required: true
+    description: Secret TypeID (sec_...)
+    schema:
+      type: string
+  TaskId:
+    name: taskId
+    in: path
+    required: true
+    description: Background task TypeID (tsk_...)
+    schema:
+      type: string
+  ModelId:
+    name: modelId
+    in: path
+    required: true
+    description: AI model profile TypeID (mdl_...)
+    schema:
+      type: string
   Limit:
     name: limit
     in: query

@@ -45,6 +45,7 @@ type memoryStore struct {
 	totps      map[id.UserID]access.TOTPConfig
 	sessions   map[id.SessionID]access.Session
 	challenges map[string]access.AuthChallenge
+	secrets    map[id.SecretID]access.SecretRecord
 	audits     []access.AuditEntry
 }
 
@@ -56,6 +57,7 @@ func newMemoryStore() *memoryStore {
 		totps:      make(map[id.UserID]access.TOTPConfig),
 		sessions:   make(map[id.SessionID]access.Session),
 		challenges: make(map[string]access.AuthChallenge),
+		secrets:    make(map[id.SecretID]access.SecretRecord),
 	}
 }
 
@@ -79,6 +81,7 @@ func (m *memoryStore) cloneLocked() *memoryTx {
 		totps:      make(map[id.UserID]access.TOTPConfig, len(m.totps)),
 		sessions:   make(map[id.SessionID]access.Session, len(m.sessions)),
 		challenges: make(map[string]access.AuthChallenge, len(m.challenges)),
+		secrets:    make(map[id.SecretID]access.SecretRecord, len(m.secrets)),
 		audits:     append([]access.AuditEntry(nil), m.audits...),
 	}
 	if m.settings != nil {
@@ -95,6 +98,7 @@ func (m *memoryStore) cloneLocked() *memoryTx {
 	}
 	maps.Copy(tx.sessions, m.sessions)
 	maps.Copy(tx.challenges, m.challenges)
+	maps.Copy(tx.secrets, m.secrets)
 	return tx
 }
 
@@ -106,6 +110,7 @@ func (m *memoryStore) restoreLocked(tx *memoryTx) {
 	m.totps = tx.totps
 	m.sessions = tx.sessions
 	m.challenges = tx.challenges
+	m.secrets = tx.secrets
 	m.audits = tx.audits
 }
 
@@ -120,6 +125,7 @@ func (m *memoryStore) withView(fn func(*memoryTx) error) error {
 		totps:      m.totps,
 		sessions:   m.sessions,
 		challenges: m.challenges,
+		secrets:    m.secrets,
 		audits:     m.audits,
 	}
 	err := fn(tx)
@@ -366,6 +372,46 @@ func (m *memoryStore) InsertAuditLog(ctx context.Context, entry access.AuditEntr
 	})
 }
 
+func (m *memoryStore) CreateSecret(ctx context.Context, secret access.SecretRecord) (access.SecretRecord, error) {
+	var out access.SecretRecord
+	err := m.withView(func(tx *memoryTx) error {
+		var e error
+		out, e = tx.CreateSecret(ctx, secret)
+		return e
+	})
+	return out, err
+}
+
+func (m *memoryStore) GetSecret(ctx context.Context, workspaceID id.WorkspaceID, secretID id.SecretID) (access.SecretRecord, error) {
+	var out access.SecretRecord
+	err := m.withView(func(tx *memoryTx) error {
+		var e error
+		out, e = tx.GetSecret(ctx, workspaceID, secretID)
+		return e
+	})
+	return out, err
+}
+
+func (m *memoryStore) ListSecretsVisibleToUser(ctx context.Context, workspaceID id.WorkspaceID, userID id.UserID, kind access.SecretKind) ([]access.SecretSummary, error) {
+	var out []access.SecretSummary
+	err := m.withView(func(tx *memoryTx) error {
+		var e error
+		out, e = tx.ListSecretsVisibleToUser(ctx, workspaceID, userID, kind)
+		return e
+	})
+	return out, err
+}
+
+func (m *memoryStore) DeleteSecret(ctx context.Context, workspaceID id.WorkspaceID, secretID id.SecretID) (bool, error) {
+	var out bool
+	err := m.withView(func(tx *memoryTx) error {
+		var e error
+		out, e = tx.DeleteSecret(ctx, workspaceID, secretID)
+		return e
+	})
+	return out, err
+}
+
 type memoryTx struct {
 	settings   *access.SystemSettings
 	users      map[id.UserID]access.User
@@ -374,6 +420,7 @@ type memoryTx struct {
 	totps      map[id.UserID]access.TOTPConfig
 	sessions   map[id.SessionID]access.Session
 	challenges map[string]access.AuthChallenge
+	secrets    map[id.SecretID]access.SecretRecord
 	audits     []access.AuditEntry
 }
 
@@ -605,6 +652,53 @@ func (t *memoryTx) ConsumeAuthChallenge(_ context.Context, tokenHash string, con
 func (t *memoryTx) InsertAuditLog(_ context.Context, entry access.AuditEntry) error {
 	t.audits = append(t.audits, entry)
 	return nil
+}
+
+func (t *memoryTx) CreateSecret(_ context.Context, secret access.SecretRecord) (access.SecretRecord, error) {
+	for _, existing := range t.secrets {
+		if existing.WorkspaceID == secret.WorkspaceID &&
+			existing.Scope == secret.Scope &&
+			existing.OwnerUserID == secret.OwnerUserID &&
+			strings.EqualFold(existing.Name, secret.Name) {
+			return access.SecretRecord{}, access.ErrAlreadyExists
+		}
+	}
+	t.secrets[secret.ID] = secret
+	return secret, nil
+}
+
+func (t *memoryTx) GetSecret(_ context.Context, workspaceID id.WorkspaceID, secretID id.SecretID) (access.SecretRecord, error) {
+	sec, ok := t.secrets[secretID]
+	if !ok || sec.WorkspaceID != workspaceID {
+		return access.SecretRecord{}, access.ErrNotFound
+	}
+	return sec, nil
+}
+
+func (t *memoryTx) ListSecretsVisibleToUser(_ context.Context, workspaceID id.WorkspaceID, userID id.UserID, kind access.SecretKind) ([]access.SecretSummary, error) {
+	var out []access.SecretSummary
+	for _, sec := range t.secrets {
+		if sec.WorkspaceID != workspaceID {
+			continue
+		}
+		if sec.Scope == access.SecretScopePersonal && sec.OwnerUserID != userID {
+			continue
+		}
+		if kind != "" && sec.Kind != kind {
+			continue
+		}
+		out = append(out, sec.SecretSummary)
+	}
+	return out, nil
+}
+
+func (t *memoryTx) DeleteSecret(_ context.Context, workspaceID id.WorkspaceID, secretID id.SecretID) (bool, error) {
+	sec, ok := t.secrets[secretID]
+	if !ok || sec.WorkspaceID != workspaceID {
+		return false, nil
+	}
+	delete(t.secrets, secretID)
+	return true, nil
 }
 
 func newTestService(t *testing.T) (*access.Service, *memoryStore, *mutableClock) {
@@ -948,6 +1042,73 @@ func TestSessionRevocationRejectsImmediately(t *testing.T) {
 	if ae, ok := apperr.As(err); !ok || ae.Kind != apperr.KindForbidden {
 		t.Fatalf("CheckWorkspaceAccess foreign workspace err = %v, want 403 Forbidden", err)
 	}
+}
+
+func TestSecretVaultEncryptionPersonalIsolationAndRedaction(t *testing.T) {
+	t.Parallel()
+
+	svc, store, _ := newTestService(t)
+	ctx := t.Context()
+
+	boot, err := svc.Bootstrap(ctx, access.BootstrapInput{
+		Username: "vaultowner",
+		Password: "vault-owner-password-2026!",
+	})
+	if err != nil {
+		t.Fatalf("Bootstrap: %v", err)
+	}
+	wsID := boot.DefaultWorkspace.ID
+	ownerID := boot.User.ID
+
+	// Add a second member to the same workspace to verify personal secret isolation.
+	peer, err := store.CreateUser(ctx, access.User{
+		ID:          id.NewUser(),
+		Username:    "peer",
+		DisplayName: "Peer",
+		Role:        access.RoleMember,
+		IsActive:    true,
+	})
+	if err != nil {
+		t.Fatalf("CreateUser peer: %v", err)
+	}
+	if _, err := store.InsertWorkspaceMember(ctx, access.WorkspaceMember{
+		WorkspaceID: wsID,
+		UserID:      peer.ID,
+		Role:        access.WorkspaceRoleMember,
+	}); err != nil {
+		t.Fatalf("InsertWorkspaceMember peer: %v", err)
+	}
+
+	rawKey := "sk-ant-secret-key-personal-4321"
+	sec, err := svc.CreateSecret(ctx, access.CreateSecretInput{
+		ActorID:     ownerID,
+		WorkspaceID: wsID,
+		Scope:       access.SecretScopePersonal,
+		Kind:        access.SecretKindLLMAPIKey,
+		Name:        "Anthropic Personal",
+		Value:       rawKey,
+	})
+	if err != nil {
+		t.Fatalf("CreateSecret: %v", err)
+	}
+	if sec.Hint != "sk-...4321" {
+		t.Fatalf("unexpected hint %q", sec.Hint)
+	}
+
+	// Owner can resolve plaintext internally; peer in same workspace cannot see or resolve it.
+	gotPlain, err := svc.ResolveSecretValue(ctx, ownerID, wsID, sec.ID)
+	if err != nil || gotPlain != rawKey {
+		t.Fatalf("owner ResolveSecretValue = (%q, %v), want %q", gotPlain, err, rawKey)
+	}
+	if _, err := svc.ResolveSecretValue(ctx, peer.ID, wsID, sec.ID); err == nil {
+		t.Fatalf("expected peer to be denied owner's personal secret")
+	}
+	peerList, err := svc.ListSecrets(ctx, peer.ID, wsID, "")
+	if err != nil || len(peerList) != 0 {
+		t.Fatalf("peer ListSecrets = (%+v, %v), want empty", peerList, err)
+	}
+
+	assertAuditsContainNoSecrets(t, store.audits, rawKey)
 }
 
 func mustGenerateTOTP(t *testing.T, secret string, now time.Time) string {

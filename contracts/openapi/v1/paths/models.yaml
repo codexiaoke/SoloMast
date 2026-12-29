@@ -1,0 +1,171 @@
+models:
+  get:
+    operationId: listAIModels
+    summary: List AI model profiles visible to the caller in a workspace
+    tags:
+      - models
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Configured AI model profiles
+        content:
+          application/json:
+            schema:
+              $ref: "../components/models.yaml#/schemas/AIModelListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+  post:
+    operationId: createAIModel
+    summary: Register a personal, team, or local AI model profile with optional budget limit
+    tags:
+      - models
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/models.yaml#/schemas/CreateAIModelRequest"
+    responses:
+      "201":
+        description: Created AI model profile
+        content:
+          application/json:
+            schema:
+              $ref: "../components/models.yaml#/schemas/AIModel"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+modelById:
+  get:
+    operationId: getAIModel
+    summary: Get details of a specific AI model profile
+    tags:
+      - models
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ModelId"
+    responses:
+      "200":
+        description: AI model profile detail
+        content:
+          application/json:
+            schema:
+              $ref: "../components/models.yaml#/schemas/AIModel"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+  patch:
+    operationId: updateAIModel
+    summary: Update an AI model profile's endpoint, secret reference, enabled flag, or budget
+    tags:
+      - models
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ModelId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/models.yaml#/schemas/UpdateAIModelRequest"
+    responses:
+      "200":
+        description: Updated AI model profile
+        content:
+          application/json:
+            schema:
+              $ref: "../components/models.yaml#/schemas/AIModel"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+  delete:
+    operationId: deleteAIModel
+    summary: Remove an AI model profile from the workspace
+    tags:
+      - models
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ModelId"
+    responses:
+      "204":
+        description: AI model profile deleted
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+modelUsage:
+  get:
+    operationId: getAIUsageSummary
+    summary: Aggregate AI token usage and estimated costs in a workspace
+    tags:
+      - models
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: modelId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: ideaId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+    responses:
+      "200":
+        description: Token and estimated cost summary
+        content:
+          application/json:
+            schema:
+              $ref: "../components/models.yaml#/schemas/AIUsageSummaryResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"

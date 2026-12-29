@@ -111,5 +111,8 @@ func OpenTestPool(t *testing.T) *pgxpool.Pool {
 	if err := migrations.Up(ctx, stdDB); err != nil {
 		t.Fatalf("apply test migrations in schema %q: %v", schema, err)
 	}
+	if _, err := migrations.UpRiver(ctx, pool); err != nil {
+		t.Fatalf("apply river migrations in schema %q: %v", schema, err)
+	}
 	return pool
 }

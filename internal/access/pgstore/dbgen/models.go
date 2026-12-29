@@ -8,6 +8,46 @@ import (
 	"time"
 )
 
+type AiModel struct {
+	ID                    string
+	WorkspaceID           string
+	Name                  string
+	Provider              string
+	ModelName             string
+	BaseUrl               string
+	AccessMode            string
+	OwnerUserID           *string
+	SecretID              *string
+	DeviceLabel           string
+	Enabled               bool
+	InputCostPer1mMicros  int64
+	OutputCostPer1mMicros int64
+	CostKnown             bool
+	MonthlyBudgetMicros   *int64
+	MaxTokensPerRequest   int32
+	CreatedBy             string
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
+type AiUsageRecord struct {
+	ID                  string
+	WorkspaceID         string
+	ModelID             string
+	ActorID             string
+	OperationID         *string
+	ProjectID           *string
+	IdeaID              *string
+	Provider            string
+	ModelName           string
+	InputTokens         int64
+	OutputTokens        int64
+	TotalTokens         int64
+	EstimatedCostMicros *int64
+	CostBasis           string
+	CreatedAt           time.Time
+}
+
 type AuditLog struct {
 	ID          string
 	WorkspaceID *string
@@ -32,6 +72,35 @@ type AuthChallenge struct {
 	ExpiresAt  time.Time
 	ConsumedAt *time.Time
 	CreatedAt  time.Time
+}
+
+type BackgroundTask struct {
+	ID                string
+	WorkspaceID       string
+	OperationID       string
+	Kind              string
+	Queue             string
+	Title             string
+	Status            string
+	CurrentStep       string
+	Progress          *int16
+	ResourceType      string
+	ResourceID        string
+	ProjectID         *string
+	IdeaID            *string
+	ActorID           string
+	RiverJobID        *int64
+	Payload           []byte
+	Result            []byte
+	ErrorCode         string
+	ErrorMessage      string
+	Attempts          int32
+	StartedAt         *time.Time
+	FinishedAt        *time.Time
+	CancelRequestedAt *time.Time
+	CancelRequestedBy *string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 type Idea struct {
@@ -64,6 +133,21 @@ type Project struct {
 	CreatedBy    string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+}
+
+type Secret struct {
+	ID          string
+	WorkspaceID string
+	Scope       string
+	OwnerUserID *string
+	Name        string
+	Kind        string
+	Description string
+	Ciphertext  string
+	Hint        string
+	CreatedBy   string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type SystemSetting struct {

@@ -219,3 +219,37 @@ INSERT INTO audit_logs (
     details
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING id, workspace_id, operation_id, actor_id, action, target_type, target_id, result, ip_addr, details, created_at;
+
+-- Secret vault queries (every query explicitly scopes by workspace_id = $1).
+
+-- name: CreateSecret :one
+INSERT INTO secrets (
+    id,
+    workspace_id,
+    scope,
+    owner_user_id,
+    name,
+    kind,
+    description,
+    ciphertext,
+    hint,
+    created_by
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING id, workspace_id, scope, owner_user_id, name, kind, description, ciphertext, hint, created_by, created_at, updated_at;
+
+-- name: GetSecret :one
+SELECT id, workspace_id, scope, owner_user_id, name, kind, description, ciphertext, hint, created_by, created_at, updated_at
+FROM secrets
+WHERE workspace_id = $1 AND id = $2;
+
+-- name: ListSecretsVisibleToUser :many
+SELECT id, workspace_id, scope, owner_user_id, name, kind, description, hint, created_by, created_at, updated_at
+FROM secrets
+WHERE workspace_id = $1
+  AND (scope <> 'personal' OR owner_user_id = $2)
+  AND (sqlc.narg('kind')::text IS NULL OR kind = sqlc.narg('kind')::text)
+ORDER BY updated_at DESC, id DESC;
+
+-- name: DeleteSecret :execrows
+DELETE FROM secrets
+WHERE workspace_id = $1 AND id = $2;

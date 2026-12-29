@@ -10,6 +10,84 @@ import (
 	"time"
 )
 
+const attachBackgroundTaskRiverJob = `-- name: AttachBackgroundTaskRiverJob :one
+UPDATE background_tasks
+SET river_job_id = $3, updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
+`
+
+type AttachBackgroundTaskRiverJobParams struct {
+	WorkspaceID string
+	ID          string
+	RiverJobID  *int64
+}
+
+func (q *Queries) AttachBackgroundTaskRiverJob(ctx context.Context, arg AttachBackgroundTaskRiverJobParams) (BackgroundTask, error) {
+	row := q.db.QueryRow(ctx, attachBackgroundTaskRiverJob, arg.WorkspaceID, arg.ID, arg.RiverJobID)
+	var i BackgroundTask
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OperationID,
+		&i.Kind,
+		&i.Queue,
+		&i.Title,
+		&i.Status,
+		&i.CurrentStep,
+		&i.Progress,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.ProjectID,
+		&i.IdeaID,
+		&i.ActorID,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.Attempts,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.CancelRequestedAt,
+		&i.CancelRequestedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const countBackgroundTasks = `-- name: CountBackgroundTasks :one
+SELECT COUNT(*)::bigint
+FROM background_tasks
+WHERE workspace_id = $1
+  AND ($2::text IS NULL OR status = $2::text)
+  AND ($3::text IS NULL OR kind = $3::text)
+  AND ($4::text IS NULL OR project_id = $4::text)
+  AND ($5::text IS NULL OR idea_id = $5::text)
+`
+
+type CountBackgroundTasksParams struct {
+	WorkspaceID string
+	Status      *string
+	Kind        *string
+	ProjectID   *string
+	IdeaID      *string
+}
+
+func (q *Queries) CountBackgroundTasks(ctx context.Context, arg CountBackgroundTasksParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countBackgroundTasks,
+		arg.WorkspaceID,
+		arg.Status,
+		arg.Kind,
+		arg.ProjectID,
+		arg.IdeaID,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countTimelineEvents = `-- name: CountTimelineEvents :one
 SELECT COUNT(*)::bigint
 FROM timeline_events
@@ -42,6 +120,140 @@ func (q *Queries) CountTimelineEvents(ctx context.Context, arg CountTimelineEven
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const createBackgroundTask = `-- name: CreateBackgroundTask :one
+
+INSERT INTO background_tasks (
+    id,
+    workspace_id,
+    operation_id,
+    kind,
+    queue,
+    title,
+    status,
+    current_step,
+    progress,
+    resource_type,
+    resource_id,
+    project_id,
+    idea_id,
+    actor_id,
+    payload
+) VALUES ($2, $1, $3, $4, $5, $6, 'queued', $7, $8, $9, $10, $11, $12, $13, $14)
+RETURNING id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
+`
+
+type CreateBackgroundTaskParams struct {
+	WorkspaceID  string
+	ID           string
+	OperationID  string
+	Kind         string
+	Queue        string
+	Title        string
+	CurrentStep  string
+	Progress     *int16
+	ResourceType string
+	ResourceID   string
+	ProjectID    *string
+	IdeaID       *string
+	ActorID      string
+	Payload      []byte
+}
+
+// Background task center queries (every query explicitly scopes by workspace_id = $1).
+func (q *Queries) CreateBackgroundTask(ctx context.Context, arg CreateBackgroundTaskParams) (BackgroundTask, error) {
+	row := q.db.QueryRow(ctx, createBackgroundTask,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.OperationID,
+		arg.Kind,
+		arg.Queue,
+		arg.Title,
+		arg.CurrentStep,
+		arg.Progress,
+		arg.ResourceType,
+		arg.ResourceID,
+		arg.ProjectID,
+		arg.IdeaID,
+		arg.ActorID,
+		arg.Payload,
+	)
+	var i BackgroundTask
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OperationID,
+		&i.Kind,
+		&i.Queue,
+		&i.Title,
+		&i.Status,
+		&i.CurrentStep,
+		&i.Progress,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.ProjectID,
+		&i.IdeaID,
+		&i.ActorID,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.Attempts,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.CancelRequestedAt,
+		&i.CancelRequestedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getBackgroundTask = `-- name: GetBackgroundTask :one
+SELECT id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
+FROM background_tasks
+WHERE workspace_id = $1 AND id = $2
+`
+
+type GetBackgroundTaskParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+func (q *Queries) GetBackgroundTask(ctx context.Context, arg GetBackgroundTaskParams) (BackgroundTask, error) {
+	row := q.db.QueryRow(ctx, getBackgroundTask, arg.WorkspaceID, arg.ID)
+	var i BackgroundTask
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OperationID,
+		&i.Kind,
+		&i.Queue,
+		&i.Title,
+		&i.Status,
+		&i.CurrentStep,
+		&i.Progress,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.ProjectID,
+		&i.IdeaID,
+		&i.ActorID,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.Attempts,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.CancelRequestedAt,
+		&i.CancelRequestedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const insertTimelineEvent = `-- name: InsertTimelineEvent :one
@@ -113,6 +325,84 @@ func (q *Queries) InsertTimelineEvent(ctx context.Context, arg InsertTimelineEve
 	return i, err
 }
 
+const listBackgroundTasks = `-- name: ListBackgroundTasks :many
+SELECT id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
+FROM background_tasks
+WHERE workspace_id = $1
+  AND ($2::text IS NULL OR status = $2::text)
+  AND ($3::text IS NULL OR kind = $3::text)
+  AND ($4::text IS NULL OR project_id = $4::text)
+  AND ($5::text IS NULL OR idea_id = $5::text)
+ORDER BY created_at DESC, id DESC
+LIMIT $6::int
+OFFSET $7::int
+`
+
+type ListBackgroundTasksParams struct {
+	WorkspaceID string
+	Status      *string
+	Kind        *string
+	ProjectID   *string
+	IdeaID      *string
+	LimitRows   int32
+	OffsetRows  int32
+}
+
+func (q *Queries) ListBackgroundTasks(ctx context.Context, arg ListBackgroundTasksParams) ([]BackgroundTask, error) {
+	rows, err := q.db.Query(ctx, listBackgroundTasks,
+		arg.WorkspaceID,
+		arg.Status,
+		arg.Kind,
+		arg.ProjectID,
+		arg.IdeaID,
+		arg.LimitRows,
+		arg.OffsetRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BackgroundTask
+	for rows.Next() {
+		var i BackgroundTask
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.OperationID,
+			&i.Kind,
+			&i.Queue,
+			&i.Title,
+			&i.Status,
+			&i.CurrentStep,
+			&i.Progress,
+			&i.ResourceType,
+			&i.ResourceID,
+			&i.ProjectID,
+			&i.IdeaID,
+			&i.ActorID,
+			&i.RiverJobID,
+			&i.Payload,
+			&i.Result,
+			&i.ErrorCode,
+			&i.ErrorMessage,
+			&i.Attempts,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.CancelRequestedAt,
+			&i.CancelRequestedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTimelineEvents = `-- name: ListTimelineEvents :many
 SELECT id, workspace_id, operation_id, event_type, actor_id, project_id, resource_type, resource_id, summary, metadata, occurred_at, received_at
 FROM timeline_events
@@ -178,4 +468,133 @@ func (q *Queries) ListTimelineEvents(ctx context.Context, arg ListTimelineEvents
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockBackgroundTask = `-- name: LockBackgroundTask :one
+SELECT id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
+FROM background_tasks
+WHERE workspace_id = $1 AND id = $2
+FOR UPDATE
+`
+
+type LockBackgroundTaskParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+func (q *Queries) LockBackgroundTask(ctx context.Context, arg LockBackgroundTaskParams) (BackgroundTask, error) {
+	row := q.db.QueryRow(ctx, lockBackgroundTask, arg.WorkspaceID, arg.ID)
+	var i BackgroundTask
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OperationID,
+		&i.Kind,
+		&i.Queue,
+		&i.Title,
+		&i.Status,
+		&i.CurrentStep,
+		&i.Progress,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.ProjectID,
+		&i.IdeaID,
+		&i.ActorID,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.Attempts,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.CancelRequestedAt,
+		&i.CancelRequestedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateBackgroundTaskState = `-- name: UpdateBackgroundTaskState :one
+UPDATE background_tasks
+SET
+    status = $3,
+    current_step = $4,
+    progress = $5,
+    result = $6,
+    error_code = $7,
+    error_message = $8,
+    attempts = $9,
+    started_at = $10,
+    finished_at = $11,
+    cancel_requested_at = $12,
+    cancel_requested_by = $13,
+    updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
+`
+
+type UpdateBackgroundTaskStateParams struct {
+	WorkspaceID       string
+	ID                string
+	Status            string
+	CurrentStep       string
+	Progress          *int16
+	Result            []byte
+	ErrorCode         string
+	ErrorMessage      string
+	Attempts          int32
+	StartedAt         *time.Time
+	FinishedAt        *time.Time
+	CancelRequestedAt *time.Time
+	CancelRequestedBy *string
+}
+
+func (q *Queries) UpdateBackgroundTaskState(ctx context.Context, arg UpdateBackgroundTaskStateParams) (BackgroundTask, error) {
+	row := q.db.QueryRow(ctx, updateBackgroundTaskState,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.Status,
+		arg.CurrentStep,
+		arg.Progress,
+		arg.Result,
+		arg.ErrorCode,
+		arg.ErrorMessage,
+		arg.Attempts,
+		arg.StartedAt,
+		arg.FinishedAt,
+		arg.CancelRequestedAt,
+		arg.CancelRequestedBy,
+	)
+	var i BackgroundTask
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OperationID,
+		&i.Kind,
+		&i.Queue,
+		&i.Title,
+		&i.Status,
+		&i.CurrentStep,
+		&i.Progress,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.ProjectID,
+		&i.IdeaID,
+		&i.ActorID,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.Attempts,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.CancelRequestedAt,
+		&i.CancelRequestedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

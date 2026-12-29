@@ -114,6 +114,68 @@ func (q *Queries) CreateAuthChallenge(ctx context.Context, arg CreateAuthChallen
 	return i, err
 }
 
+const createSecret = `-- name: CreateSecret :one
+
+INSERT INTO secrets (
+    id,
+    workspace_id,
+    scope,
+    owner_user_id,
+    name,
+    kind,
+    description,
+    ciphertext,
+    hint,
+    created_by
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING id, workspace_id, scope, owner_user_id, name, kind, description, ciphertext, hint, created_by, created_at, updated_at
+`
+
+type CreateSecretParams struct {
+	WorkspaceID string
+	ID          string
+	Scope       string
+	OwnerUserID *string
+	Name        string
+	Kind        string
+	Description string
+	Ciphertext  string
+	Hint        string
+	CreatedBy   string
+}
+
+// Secret vault queries (every query explicitly scopes by workspace_id = $1).
+func (q *Queries) CreateSecret(ctx context.Context, arg CreateSecretParams) (Secret, error) {
+	row := q.db.QueryRow(ctx, createSecret,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.Scope,
+		arg.OwnerUserID,
+		arg.Name,
+		arg.Kind,
+		arg.Description,
+		arg.Ciphertext,
+		arg.Hint,
+		arg.CreatedBy,
+	)
+	var i Secret
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Scope,
+		&i.OwnerUserID,
+		&i.Name,
+		&i.Kind,
+		&i.Description,
+		&i.Ciphertext,
+		&i.Hint,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (
     id,
@@ -242,6 +304,24 @@ func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams
 	return i, err
 }
 
+const deleteSecret = `-- name: DeleteSecret :execrows
+DELETE FROM secrets
+WHERE workspace_id = $1 AND id = $2
+`
+
+type DeleteSecretParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+func (q *Queries) DeleteSecret(ctx context.Context, arg DeleteSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSecret, arg.WorkspaceID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteUserTOTP = `-- name: DeleteUserTOTP :execrows
 DELETE FROM user_totp
 WHERE user_id = $1
@@ -302,6 +382,37 @@ func (q *Queries) GetAuthChallengeByTokenHash(ctx context.Context, tokenHash str
 		&i.ExpiresAt,
 		&i.ConsumedAt,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getSecret = `-- name: GetSecret :one
+SELECT id, workspace_id, scope, owner_user_id, name, kind, description, ciphertext, hint, created_by, created_at, updated_at
+FROM secrets
+WHERE workspace_id = $1 AND id = $2
+`
+
+type GetSecretParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+func (q *Queries) GetSecret(ctx context.Context, arg GetSecretParams) (Secret, error) {
+	row := q.db.QueryRow(ctx, getSecret, arg.WorkspaceID, arg.ID)
+	var i Secret
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Scope,
+		&i.OwnerUserID,
+		&i.Name,
+		&i.Kind,
+		&i.Description,
+		&i.Ciphertext,
+		&i.Hint,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -632,6 +743,67 @@ func (q *Queries) ListActiveUserSessions(ctx context.Context, arg ListActiveUser
 			&i.RevokedAt,
 			&i.LastSeenAt,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSecretsVisibleToUser = `-- name: ListSecretsVisibleToUser :many
+SELECT id, workspace_id, scope, owner_user_id, name, kind, description, hint, created_by, created_at, updated_at
+FROM secrets
+WHERE workspace_id = $1
+  AND (scope <> 'personal' OR owner_user_id = $2)
+  AND ($3::text IS NULL OR kind = $3::text)
+ORDER BY updated_at DESC, id DESC
+`
+
+type ListSecretsVisibleToUserParams struct {
+	WorkspaceID string
+	OwnerUserID *string
+	Kind        *string
+}
+
+type ListSecretsVisibleToUserRow struct {
+	ID          string
+	WorkspaceID string
+	Scope       string
+	OwnerUserID *string
+	Name        string
+	Kind        string
+	Description string
+	Hint        string
+	CreatedBy   string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) ListSecretsVisibleToUser(ctx context.Context, arg ListSecretsVisibleToUserParams) ([]ListSecretsVisibleToUserRow, error) {
+	rows, err := q.db.Query(ctx, listSecretsVisibleToUser, arg.WorkspaceID, arg.OwnerUserID, arg.Kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSecretsVisibleToUserRow
+	for rows.Next() {
+		var i ListSecretsVisibleToUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Scope,
+			&i.OwnerUserID,
+			&i.Name,
+			&i.Kind,
+			&i.Description,
+			&i.Hint,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}

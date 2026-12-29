@@ -331,6 +331,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List encrypted secret metadata visible to the caller in a workspace */
+        get: operations["listSecrets"];
+        put?: never;
+        /** Store a new secret encrypted at rest and return its metadata without plaintext */
+        post: operations["createSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/secrets/{secretId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an encrypted secret when no configured model references it */
+        delete: operations["deleteSecret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List paginated background tasks within a workspace */
+        get: operations["listBackgroundTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get details of a specific background task in a workspace */
+        get: operations["getBackgroundTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request cancellation of a queued or running background task */
+        post: operations["cancelBackgroundTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List AI model profiles visible to the caller in a workspace */
+        get: operations["listAIModels"];
+        put?: never;
+        /** Register a personal, team, or local AI model profile with optional budget limit */
+        post: operations["createAIModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/models/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aggregate AI token usage and estimated costs in a workspace */
+        get: operations["getAIUsageSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/models/{modelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get details of a specific AI model profile */
+        get: operations["getAIModel"];
+        put?: never;
+        post?: never;
+        /** Remove an AI model profile from the workspace */
+        delete: operations["deleteAIModel"];
+        options?: never;
+        head?: never;
+        /** Update an AI model profile's endpoint, secret reference, enabled flag, or budget */
+        patch: operations["updateAIModel"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -614,6 +754,172 @@ export interface components {
             limit: number;
             offset: number;
         };
+        /** @enum {string} */
+        SecretKind: "llm_api_key" | "generic";
+        /** @enum {string} */
+        SecretScope: "personal" | "workspace" | "project" | "environment";
+        /** @description Non-sensitive metadata for an encrypted secret; plaintext is never returned. */
+        SecretSummary: {
+            /** @example sec_01j9abc0000000000000000000 */
+            id: string;
+            workspaceId: string;
+            scope: components["schemas"]["SecretScope"];
+            ownerUserId?: string | null;
+            name: string;
+            kind: components["schemas"]["SecretKind"];
+            description: string;
+            /** @description Masked preview such as sk-...8a2f; never exposes full credential material. */
+            hint: string;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SecretListResponse: {
+            items: components["schemas"]["SecretSummary"][];
+        };
+        CreateSecretRequest: {
+            name: string;
+            scope: components["schemas"]["SecretScope"];
+            kind: components["schemas"]["SecretKind"];
+            description?: string;
+            /** @description Plaintext secret value accepted once and sealed with AES-256-GCM at rest. */
+            value: string;
+        };
+        /** @enum {string} */
+        BackgroundTaskStatus: "queued" | "running" | "canceling" | "canceled" | "succeeded" | "failed";
+        BackgroundTask: {
+            /** @example tsk_01j9abc0000000000000000000 */
+            id: string;
+            workspaceId: string;
+            /** @example opr_01j9abc0000000000000000000 */
+            operationId: string;
+            kind: string;
+            queue: string;
+            title: string;
+            status: components["schemas"]["BackgroundTaskStatus"];
+            currentStep: string;
+            progress: number | null;
+            resourceType: string;
+            resourceId: string;
+            projectId: string | null;
+            ideaId: string | null;
+            actorId: string;
+            result: {
+                [key: string]: unknown;
+            };
+            errorCode: string;
+            errorMessage: string;
+            attempts: number;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: date-time */
+            cancelRequestedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BackgroundTaskListResponse: {
+            items: components["schemas"]["BackgroundTask"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        /** @enum {string} */
+        AIModelProvider: "openai_compatible" | "anthropic" | "gemini" | "ollama";
+        /** @enum {string} */
+        AIModelAccessMode: "personal" | "team" | "local";
+        AIModel: {
+            /** @example mdl_01j9abc0000000000000000000 */
+            id: string;
+            workspaceId: string;
+            name: string;
+            provider: components["schemas"]["AIModelProvider"];
+            modelName: string;
+            baseUrl: string;
+            accessMode: components["schemas"]["AIModelAccessMode"];
+            ownerUserId: string | null;
+            /** @description Reference to an encrypted secret in the vault; plaintext API keys are never returned. */
+            secretId: string | null;
+            deviceLabel: string;
+            enabled: boolean;
+            /** Format: double */
+            inputCostPer1mUsd: number;
+            /** Format: double */
+            outputCostPer1mUsd: number;
+            costKnown: boolean;
+            /** Format: double */
+            monthlyBudgetUsd: number | null;
+            maxTokensPerRequest: number;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AIModelListResponse: {
+            items: components["schemas"]["AIModel"][];
+        };
+        CreateAIModelRequest: {
+            name: string;
+            provider: components["schemas"]["AIModelProvider"];
+            modelName: string;
+            baseUrl?: string;
+            accessMode: components["schemas"]["AIModelAccessMode"];
+            secretId?: string | null;
+            deviceLabel?: string;
+            enabled?: boolean;
+            /** Format: double */
+            inputCostPer1mUsd?: number;
+            /** Format: double */
+            outputCostPer1mUsd?: number;
+            costKnown?: boolean;
+            /** Format: double */
+            monthlyBudgetUsd?: number | null;
+            maxTokensPerRequest?: number;
+        };
+        AIModelUsageBreakdown: {
+            modelId: string;
+            provider: string;
+            modelName: string;
+            requestCount: number;
+            inputTokens: number;
+            outputTokens: number;
+            totalTokens: number;
+            /** Format: double */
+            estimatedCostUsd: number | null;
+            unknownCostRequests: number;
+        };
+        AIUsageSummaryResponse: {
+            totalRequests: number;
+            inputTokens: number;
+            outputTokens: number;
+            totalTokens: number;
+            /** Format: double */
+            estimatedCostUsd: number | null;
+            unknownCostRequests: number;
+            byModel: components["schemas"]["AIModelUsageBreakdown"][];
+        };
+        UpdateAIModelRequest: {
+            name?: string;
+            modelName?: string;
+            baseUrl?: string;
+            secretId?: string | null;
+            deviceLabel?: string;
+            enabled?: boolean;
+            /** Format: double */
+            inputCostPer1mUsd?: number;
+            /** Format: double */
+            outputCostPer1mUsd?: number;
+            costKnown?: boolean;
+            /** Format: double */
+            monthlyBudgetUsd?: number | null;
+            maxTokensPerRequest?: number;
+        };
     };
     responses: {
         /** @description Panel dependency degraded or temporarily unavailable */
@@ -700,6 +1006,12 @@ export interface components {
         IdeaId: string;
         /** @description Project TypeID (prj_...) */
         ProjectId: string;
+        /** @description Secret TypeID (sec_...) */
+        SecretId: string;
+        /** @description Background task TypeID (tsk_...) */
+        TaskId: string;
+        /** @description AI model profile TypeID (mdl_...) */
+        ModelId: string;
     };
     requestBodies: never;
     headers: never;
@@ -1351,6 +1663,365 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listSecrets: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["SecretKind"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Secret metadata list (never contains plaintext) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description Encrypted secret created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Secret TypeID (sec_...) */
+                secretId: components["parameters"]["SecretId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Secret deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listBackgroundTasks: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["BackgroundTaskStatus"];
+                kind?: string;
+                projectId?: string;
+                ideaId?: string;
+                /** @description Maximum number of records to return (1-100) */
+                limit?: components["parameters"]["Limit"];
+                /** @description Number of records to skip for offset pagination */
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated background tasks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundTaskListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBackgroundTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Background task TypeID (tsk_...) */
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Background task detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundTask"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelBackgroundTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Background task TypeID (tsk_...) */
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated background task status (canceled or canceling) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundTask"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listAIModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured AI model profiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIModelListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAIModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAIModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Created AI model profile */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIModel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAIUsageSummary: {
+        parameters: {
+            query?: {
+                modelId?: string;
+                projectId?: string;
+                ideaId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Token and estimated cost summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIUsageSummaryResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAIModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description AI model profile TypeID (mdl_...) */
+                modelId: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AI model profile detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIModel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAIModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description AI model profile TypeID (mdl_...) */
+                modelId: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AI model profile deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateAIModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description AI model profile TypeID (mdl_...) */
+                modelId: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAIModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated AI model profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIModel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

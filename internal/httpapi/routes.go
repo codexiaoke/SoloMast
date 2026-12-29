@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"solomast/internal/access"
+	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/mcp"
 	"solomast/internal/platform/apperr"
@@ -25,6 +26,7 @@ type Deps struct {
 	Access            *access.Service
 	Projects          *projects.Service
 	System            *system.Service
+	Harness           *harness.Service
 	MCP               *mcp.Gateway
 	SSE               *SSEBroker
 	CookieSecure      bool
@@ -67,6 +69,7 @@ func NewServer(deps Deps) http.Handler {
 		access:   deps.Access,
 		projects: deps.Projects,
 		system:   deps.System,
+		harness:  deps.Harness,
 	}
 	strictHandler := generated.NewStrictHandlerWithOptions(
 		strictImpl,
@@ -93,12 +96,13 @@ func NewServer(deps Deps) http.Handler {
 	// Embedded OpenAPI specification endpoint for Scalar API docs.
 	r.Get("/api/openapi.json", serveOpenAPISpec(logger))
 
-	// Real-time SSE stream endpoint (requires valid session when auth is configured).
+	// Real-time SSE stream endpoint (requires valid session and workspace read access when auth is configured).
 	sseBroker := deps.SSE
 	if sseBroker == nil {
 		sseBroker = NewSSEBroker()
 	}
 	if deps.Access != nil {
+		sseBroker.SetAccessChecker(deps.Access)
 		r.With(requireSessionHTTP(deps.Access, logger)).Handle("/api/v1/events/stream", sseBroker)
 	} else {
 		r.Handle("/api/v1/events/stream", sseBroker)

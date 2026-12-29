@@ -54,6 +54,23 @@ func TestTypeIDRoundTripAndValidation(t *testing.T) {
 		t.Fatalf("ParseAudit(%q) = (%q, %v), want (%q, nil)", aud, parsedAud, err, aud)
 	}
 
+	tsk := id.NewTask()
+	if parsed, err := id.ParseTask(tsk.String()); err != nil || parsed != tsk || !strings.HasPrefix(tsk.String(), "tsk_") {
+		t.Fatalf("TaskID roundtrip failed: %q err=%v", tsk, err)
+	}
+	sec := id.NewSecret()
+	if parsed, err := id.ParseSecret(sec.String()); err != nil || parsed != sec || !strings.HasPrefix(sec.String(), "sec_") {
+		t.Fatalf("SecretID roundtrip failed: %q err=%v", sec, err)
+	}
+	mdl := id.NewModel()
+	if parsed, err := id.ParseModel(mdl.String()); err != nil || parsed != mdl || !strings.HasPrefix(mdl.String(), "mdl_") {
+		t.Fatalf("ModelID roundtrip failed: %q err=%v", mdl, err)
+	}
+	usg := id.NewUsage()
+	if parsed, err := id.ParseUsage(usg.String()); err != nil || parsed != usg || !strings.HasPrefix(usg.String(), "usg_") {
+		t.Fatalf("UsageID roundtrip failed: %q err=%v", usg, err)
+	}
+
 	invalidCases := []struct {
 		name string
 		raw  string

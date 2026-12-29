@@ -18,6 +18,8 @@ import (
 
 	"solomast/internal/access"
 	accesspg "solomast/internal/access/pgstore"
+	"solomast/internal/harness"
+	harnesspg "solomast/internal/harness/pgstore"
 	"solomast/internal/httpapi"
 	"solomast/internal/mcp"
 	"solomast/internal/platform/clock"
@@ -70,13 +72,25 @@ func run(parent context.Context) error {
 		accessSvc   *access.Service
 		projectsSvc *projects.Service
 		systemSvc   *system.Service
+		harnessSvc  *harness.Service
+		bgWorker    *worker.Runner
 	)
+	sseBroker := httpapi.NewSSEBroker()
+
 	if pool != nil {
 		pinger = pool
 		clk := clock.Real()
 		cipher, err := loadEnvelopeCipher(logger)
 		if err != nil {
 			return fmt.Errorf("init envelope cipher: %w", err)
+		}
+
+		bgWorker, err = worker.New(worker.Config{
+			Pool:   pool,
+			Logger: logger,
+		})
+		if err != nil {
+			return fmt.Errorf("init river worker: %w", err)
 		}
 
 		accessStore := accesspg.New(pool)
@@ -89,10 +103,22 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init access service: %w", err)
 		}
 
-		systemStore := systempg.New(pool)
-		systemSvc, err = system.New(systemStore, accessSvc, clk)
+		systemStore := systempg.New(pool, bgWorker.EnqueueTaskJobTx)
+		systemSvc, err = system.New(
+			systemStore,
+			accessSvc,
+			clk,
+			system.WithJobCanceler(bgWorker),
+			system.WithEventSink(sseBroker),
+		)
 		if err != nil {
 			return fmt.Errorf("init system service: %w", err)
+		}
+		bgWorker.BindSystemService(systemSvc)
+
+		harnessSvc, err = harness.New(harnesspg.New(pool), accessSvc, accessSvc, clk)
+		if err != nil {
+			return fmt.Errorf("init harness service: %w", err)
 		}
 
 		// Compose cross-domain timeline and audit hooks at the process boundary so
@@ -133,6 +159,12 @@ func run(parent context.Context) error {
 		if err != nil {
 			return fmt.Errorf("init projects service: %w", err)
 		}
+	} else {
+		var err error
+		bgWorker, err = worker.New(worker.Config{Logger: logger})
+		if err != nil {
+			return fmt.Errorf("init idle worker: %w", err)
+		}
 	}
 
 	handler := httpapi.NewServer(httpapi.Deps{
@@ -143,8 +175,9 @@ func run(parent context.Context) error {
 		Access:            accessSvc,
 		Projects:          projectsSvc,
 		System:            systemSvc,
+		Harness:           harnessSvc,
 		MCP:               mcp.NewGateway(),
-		SSE:               httpapi.NewSSEBroker(),
+		SSE:               sseBroker,
 		CookieSecure:      envBool("SOLOMAST_COOKIE_SECURE"),
 		RequireAdminEntry: envBool("SOLOMAST_REQUIRE_ADMIN_ENTRY"),
 		TrustProxyHeaders: envBool("SOLOMAST_TRUST_PROXY_HEADERS"),
@@ -156,7 +189,6 @@ func run(parent context.Context) error {
 		ReadHeaderTimeout: httpReadHeaderLimit,
 	}
 
-	bgWorker := worker.New()
 	workerDone := make(chan error, 1)
 	go func() {
 		workerDone <- bgWorker.Start(ctx)

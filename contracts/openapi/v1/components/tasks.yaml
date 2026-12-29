@@ -1,0 +1,121 @@
+schemas:
+  BackgroundTaskStatus:
+    type: string
+    enum:
+      - queued
+      - running
+      - canceling
+      - canceled
+      - succeeded
+      - failed
+
+  BackgroundTask:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - operationId
+      - kind
+      - queue
+      - title
+      - status
+      - currentStep
+      - progress
+      - resourceType
+      - resourceId
+      - projectId
+      - ideaId
+      - actorId
+      - result
+      - errorCode
+      - errorMessage
+      - attempts
+      - startedAt
+      - finishedAt
+      - cancelRequestedAt
+      - createdAt
+      - updatedAt
+    properties:
+      id:
+        type: string
+        example: tsk_01j9abc0000000000000000000
+      workspaceId:
+        type: string
+      operationId:
+        type: string
+        example: opr_01j9abc0000000000000000000
+      kind:
+        type: string
+      queue:
+        type: string
+      title:
+        type: string
+      status:
+        $ref: "#/schemas/BackgroundTaskStatus"
+      currentStep:
+        type: string
+      progress:
+        type: integer
+        minimum: 0
+        maximum: 100
+        nullable: true
+      resourceType:
+        type: string
+      resourceId:
+        type: string
+      projectId:
+        type: string
+        nullable: true
+      ideaId:
+        type: string
+        nullable: true
+      actorId:
+        type: string
+      result:
+        type: object
+        additionalProperties: true
+      errorCode:
+        type: string
+      errorMessage:
+        type: string
+      attempts:
+        type: integer
+      startedAt:
+        type: string
+        format: date-time
+        nullable: true
+      finishedAt:
+        type: string
+        format: date-time
+        nullable: true
+      cancelRequestedAt:
+        type: string
+        format: date-time
+        nullable: true
+      createdAt:
+        type: string
+        format: date-time
+      updatedAt:
+        type: string
+        format: date-time
+
+  BackgroundTaskListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+      - total
+      - limit
+      - offset
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/BackgroundTask"
+      total:
+        type: integer
+      limit:
+        type: integer
+      offset:
+        type: integer

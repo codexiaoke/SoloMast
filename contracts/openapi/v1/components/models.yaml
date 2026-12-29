@@ -1,0 +1,260 @@
+schemas:
+  AIModelProvider:
+    type: string
+    enum:
+      - openai_compatible
+      - anthropic
+      - gemini
+      - ollama
+
+  AIModelAccessMode:
+    type: string
+    enum:
+      - personal
+      - team
+      - local
+
+  AIModel:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - name
+      - provider
+      - modelName
+      - baseUrl
+      - accessMode
+      - ownerUserId
+      - secretId
+      - deviceLabel
+      - enabled
+      - inputCostPer1mUsd
+      - outputCostPer1mUsd
+      - costKnown
+      - monthlyBudgetUsd
+      - maxTokensPerRequest
+      - createdBy
+      - createdAt
+      - updatedAt
+    properties:
+      id:
+        type: string
+        example: mdl_01j9abc0000000000000000000
+      workspaceId:
+        type: string
+      name:
+        type: string
+      provider:
+        $ref: "#/schemas/AIModelProvider"
+      modelName:
+        type: string
+      baseUrl:
+        type: string
+      accessMode:
+        $ref: "#/schemas/AIModelAccessMode"
+      ownerUserId:
+        type: string
+        nullable: true
+      secretId:
+        type: string
+        nullable: true
+        description: Reference to an encrypted secret in the vault; plaintext API keys are never returned.
+      deviceLabel:
+        type: string
+      enabled:
+        type: boolean
+      inputCostPer1mUsd:
+        type: number
+        format: double
+      outputCostPer1mUsd:
+        type: number
+        format: double
+      costKnown:
+        type: boolean
+      monthlyBudgetUsd:
+        type: number
+        format: double
+        nullable: true
+      maxTokensPerRequest:
+        type: integer
+      createdBy:
+        type: string
+      createdAt:
+        type: string
+        format: date-time
+      updatedAt:
+        type: string
+        format: date-time
+
+  AIModelListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/AIModel"
+
+  CreateAIModelRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - name
+      - provider
+      - modelName
+      - accessMode
+    properties:
+      name:
+        type: string
+        minLength: 1
+        maxLength: 100
+      provider:
+        $ref: "#/schemas/AIModelProvider"
+      modelName:
+        type: string
+        minLength: 1
+        maxLength: 120
+      baseUrl:
+        type: string
+        maxLength: 512
+      accessMode:
+        $ref: "#/schemas/AIModelAccessMode"
+      secretId:
+        type: string
+        nullable: true
+      deviceLabel:
+        type: string
+        maxLength: 100
+      enabled:
+        type: boolean
+      inputCostPer1mUsd:
+        type: number
+        format: double
+        minimum: 0
+      outputCostPer1mUsd:
+        type: number
+        format: double
+        minimum: 0
+      costKnown:
+        type: boolean
+      monthlyBudgetUsd:
+        type: number
+        format: double
+        minimum: 0
+        nullable: true
+      maxTokensPerRequest:
+        type: integer
+        minimum: 64
+        maximum: 200000
+
+  UpdateAIModelRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      name:
+        type: string
+        minLength: 1
+        maxLength: 100
+      modelName:
+        type: string
+        minLength: 1
+        maxLength: 120
+      baseUrl:
+        type: string
+        maxLength: 512
+      secretId:
+        type: string
+        nullable: true
+      deviceLabel:
+        type: string
+        maxLength: 100
+      enabled:
+        type: boolean
+      inputCostPer1mUsd:
+        type: number
+        format: double
+        minimum: 0
+      outputCostPer1mUsd:
+        type: number
+        format: double
+        minimum: 0
+      costKnown:
+        type: boolean
+      monthlyBudgetUsd:
+        type: number
+        format: double
+        minimum: 0
+        nullable: true
+      maxTokensPerRequest:
+        type: integer
+        minimum: 64
+        maximum: 200000
+
+  AIModelUsageBreakdown:
+    type: object
+    additionalProperties: false
+    required:
+      - modelId
+      - provider
+      - modelName
+      - requestCount
+      - inputTokens
+      - outputTokens
+      - totalTokens
+      - estimatedCostUsd
+      - unknownCostRequests
+    properties:
+      modelId:
+        type: string
+      provider:
+        type: string
+      modelName:
+        type: string
+      requestCount:
+        type: integer
+      inputTokens:
+        type: integer
+      outputTokens:
+        type: integer
+      totalTokens:
+        type: integer
+      estimatedCostUsd:
+        type: number
+        format: double
+        nullable: true
+      unknownCostRequests:
+        type: integer
+
+  AIUsageSummaryResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - totalRequests
+      - inputTokens
+      - outputTokens
+      - totalTokens
+      - estimatedCostUsd
+      - unknownCostRequests
+      - byModel
+    properties:
+      totalRequests:
+        type: integer
+      inputTokens:
+        type: integer
+      outputTokens:
+        type: integer
+      totalTokens:
+        type: integer
+      estimatedCostUsd:
+        type: number
+        format: double
+        nullable: true
+      unknownCostRequests:
+        type: integer
+      byModel:
+        type: array
+        items:
+          $ref: "#/schemas/AIModelUsageBreakdown"

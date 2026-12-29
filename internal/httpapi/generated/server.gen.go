@@ -22,6 +22,81 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for AIModelAccessMode.
+const (
+	AIModelAccessModeLocal    AIModelAccessMode = "local"
+	AIModelAccessModePersonal AIModelAccessMode = "personal"
+	AIModelAccessModeTeam     AIModelAccessMode = "team"
+)
+
+// Valid indicates whether the value is a known member of the AIModelAccessMode enum.
+func (e AIModelAccessMode) Valid() bool {
+	switch e {
+	case AIModelAccessModeLocal:
+		return true
+	case AIModelAccessModePersonal:
+		return true
+	case AIModelAccessModeTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIModelProvider.
+const (
+	Anthropic        AIModelProvider = "anthropic"
+	Gemini           AIModelProvider = "gemini"
+	Ollama           AIModelProvider = "ollama"
+	OpenaiCompatible AIModelProvider = "openai_compatible"
+)
+
+// Valid indicates whether the value is a known member of the AIModelProvider enum.
+func (e AIModelProvider) Valid() bool {
+	switch e {
+	case Anthropic:
+		return true
+	case Gemini:
+		return true
+	case Ollama:
+		return true
+	case OpenaiCompatible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackgroundTaskStatus.
+const (
+	Canceled  BackgroundTaskStatus = "canceled"
+	Canceling BackgroundTaskStatus = "canceling"
+	Failed    BackgroundTaskStatus = "failed"
+	Queued    BackgroundTaskStatus = "queued"
+	Running   BackgroundTaskStatus = "running"
+	Succeeded BackgroundTaskStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the BackgroundTaskStatus enum.
+func (e BackgroundTaskStatus) Valid() bool {
+	switch e {
+	case Canceled:
+		return true
+	case Canceling:
+		return true
+	case Failed:
+		return true
+	case Queued:
+		return true
+	case Running:
+		return true
+	case Succeeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthResponseDatabase.
 const (
 	HealthResponseDatabaseOk           HealthResponseDatabase = "ok"
@@ -178,6 +253,48 @@ func (e ProjectVisibility) Valid() bool {
 	}
 }
 
+// Defines values for SecretKind.
+const (
+	Generic   SecretKind = "generic"
+	LlmApiKey SecretKind = "llm_api_key"
+)
+
+// Valid indicates whether the value is a known member of the SecretKind enum.
+func (e SecretKind) Valid() bool {
+	switch e {
+	case Generic:
+		return true
+	case LlmApiKey:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecretScope.
+const (
+	SecretScopeEnvironment SecretScope = "environment"
+	SecretScopePersonal    SecretScope = "personal"
+	SecretScopeProject     SecretScope = "project"
+	SecretScopeWorkspace   SecretScope = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the SecretScope enum.
+func (e SecretScope) Valid() bool {
+	switch e {
+	case SecretScopeEnvironment:
+		return true
+	case SecretScopePersonal:
+		return true
+	case SecretScopeProject:
+		return true
+	case SecretScopeWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UserRole.
 const (
 	UserRoleMember     UserRole = "member"
@@ -238,6 +355,68 @@ func (e WorkspaceRole) Valid() bool {
 	}
 }
 
+// AIModel defines model for AIModel.
+type AIModel struct {
+	AccessMode  AIModelAccessMode `json:"accessMode"`
+	BaseUrl     string            `json:"baseUrl"`
+	CostKnown   bool              `json:"costKnown"`
+	CreatedAt   time.Time         `json:"createdAt"`
+	CreatedBy   string            `json:"createdBy"`
+	DeviceLabel string            `json:"deviceLabel"`
+	Enabled     bool              `json:"enabled"`
+
+	// Id Example: mdl_01j9abc0000000000000000000
+	Id                  string          `json:"id"`
+	InputCostPer1mUsd   float64         `json:"inputCostPer1mUsd"`
+	MaxTokensPerRequest int             `json:"maxTokensPerRequest"`
+	ModelName           string          `json:"modelName"`
+	MonthlyBudgetUsd    *float64        `json:"monthlyBudgetUsd"`
+	Name                string          `json:"name"`
+	OutputCostPer1mUsd  float64         `json:"outputCostPer1mUsd"`
+	OwnerUserId         *string         `json:"ownerUserId"`
+	Provider            AIModelProvider `json:"provider"`
+
+	// SecretId Reference to an encrypted secret in the vault; plaintext API keys are never returned.
+	SecretId    *string   `json:"secretId"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+	WorkspaceId string    `json:"workspaceId"`
+}
+
+// AIModelAccessMode defines model for AIModelAccessMode.
+type AIModelAccessMode string
+
+// AIModelListResponse defines model for AIModelListResponse.
+type AIModelListResponse struct {
+	Items []AIModel `json:"items"`
+}
+
+// AIModelProvider defines model for AIModelProvider.
+type AIModelProvider string
+
+// AIModelUsageBreakdown defines model for AIModelUsageBreakdown.
+type AIModelUsageBreakdown struct {
+	EstimatedCostUsd    *float64 `json:"estimatedCostUsd"`
+	InputTokens         int      `json:"inputTokens"`
+	ModelId             string   `json:"modelId"`
+	ModelName           string   `json:"modelName"`
+	OutputTokens        int      `json:"outputTokens"`
+	Provider            string   `json:"provider"`
+	RequestCount        int      `json:"requestCount"`
+	TotalTokens         int      `json:"totalTokens"`
+	UnknownCostRequests int      `json:"unknownCostRequests"`
+}
+
+// AIUsageSummaryResponse defines model for AIUsageSummaryResponse.
+type AIUsageSummaryResponse struct {
+	ByModel             []AIModelUsageBreakdown `json:"byModel"`
+	EstimatedCostUsd    *float64                `json:"estimatedCostUsd"`
+	InputTokens         int                     `json:"inputTokens"`
+	OutputTokens        int                     `json:"outputTokens"`
+	TotalRequests       int                     `json:"totalRequests"`
+	TotalTokens         int                     `json:"totalTokens"`
+	UnknownCostRequests int                     `json:"unknownCostRequests"`
+}
+
 // AuthMeResponse defines model for AuthMeResponse.
 type AuthMeResponse struct {
 	// AdminEntryPath Populated for super_admin users to inspect the active secure entry segment.
@@ -287,6 +466,48 @@ type AuthUser struct {
 	Username    string    `json:"username"`
 }
 
+// BackgroundTask defines model for BackgroundTask.
+type BackgroundTask struct {
+	ActorId           string     `json:"actorId"`
+	Attempts          int        `json:"attempts"`
+	CancelRequestedAt *time.Time `json:"cancelRequestedAt"`
+	CreatedAt         time.Time  `json:"createdAt"`
+	CurrentStep       string     `json:"currentStep"`
+	ErrorCode         string     `json:"errorCode"`
+	ErrorMessage      string     `json:"errorMessage"`
+	FinishedAt        *time.Time `json:"finishedAt"`
+
+	// Id Example: tsk_01j9abc0000000000000000000
+	Id     string  `json:"id"`
+	IdeaId *string `json:"ideaId"`
+	Kind   string  `json:"kind"`
+
+	// OperationId Example: opr_01j9abc0000000000000000000
+	OperationId  string               `json:"operationId"`
+	Progress     *int                 `json:"progress"`
+	ProjectId    *string              `json:"projectId"`
+	Queue        string               `json:"queue"`
+	ResourceId   string               `json:"resourceId"`
+	ResourceType string               `json:"resourceType"`
+	Result       map[string]any       `json:"result"`
+	StartedAt    *time.Time           `json:"startedAt"`
+	Status       BackgroundTaskStatus `json:"status"`
+	Title        string               `json:"title"`
+	UpdatedAt    time.Time            `json:"updatedAt"`
+	WorkspaceId  string               `json:"workspaceId"`
+}
+
+// BackgroundTaskListResponse defines model for BackgroundTaskListResponse.
+type BackgroundTaskListResponse struct {
+	Items  []BackgroundTask `json:"items"`
+	Limit  int              `json:"limit"`
+	Offset int              `json:"offset"`
+	Total  int              `json:"total"`
+}
+
+// BackgroundTaskStatus defines model for BackgroundTaskStatus.
+type BackgroundTaskStatus string
+
 // BootstrapRequest defines model for BootstrapRequest.
 type BootstrapRequest struct {
 	// AdminEntryPath Optional custom secure admin entry segment; generated randomly when omitted.
@@ -327,6 +548,23 @@ type ConvertIdeaResponse struct {
 	ProjectId string  `json:"projectId"`
 }
 
+// CreateAIModelRequest defines model for CreateAIModelRequest.
+type CreateAIModelRequest struct {
+	AccessMode          AIModelAccessMode `json:"accessMode"`
+	BaseUrl             *string           `json:"baseUrl,omitempty"`
+	CostKnown           *bool             `json:"costKnown,omitempty"`
+	DeviceLabel         *string           `json:"deviceLabel,omitempty"`
+	Enabled             *bool             `json:"enabled,omitempty"`
+	InputCostPer1mUsd   *float64          `json:"inputCostPer1mUsd,omitempty"`
+	MaxTokensPerRequest *int              `json:"maxTokensPerRequest,omitempty"`
+	ModelName           string            `json:"modelName"`
+	MonthlyBudgetUsd    *float64          `json:"monthlyBudgetUsd"`
+	Name                string            `json:"name"`
+	OutputCostPer1mUsd  *float64          `json:"outputCostPer1mUsd,omitempty"`
+	Provider            AIModelProvider   `json:"provider"`
+	SecretId            *string           `json:"secretId"`
+}
+
 // CreateIdeaRequest defines model for CreateIdeaRequest.
 type CreateIdeaRequest struct {
 	Category *string   `json:"category,omitempty"`
@@ -346,6 +584,17 @@ type CreateProjectRequest struct {
 	Stage      *ProjectStage      `json:"stage,omitempty"`
 	Summary    *string            `json:"summary,omitempty"`
 	Visibility *ProjectVisibility `json:"visibility,omitempty"`
+}
+
+// CreateSecretRequest defines model for CreateSecretRequest.
+type CreateSecretRequest struct {
+	Description *string     `json:"description,omitempty"`
+	Kind        SecretKind  `json:"kind"`
+	Name        string      `json:"name"`
+	Scope       SecretScope `json:"scope"`
+
+	// Value Plaintext secret value accepted once and sealed with AES-256-GCM at rest.
+	Value string `json:"value"`
 }
 
 // ErrorResponse defines model for ErrorResponse.
@@ -473,6 +722,36 @@ type ProjectStage string
 // ProjectVisibility defines model for ProjectVisibility.
 type ProjectVisibility string
 
+// SecretKind defines model for SecretKind.
+type SecretKind string
+
+// SecretListResponse defines model for SecretListResponse.
+type SecretListResponse struct {
+	Items []SecretSummary `json:"items"`
+}
+
+// SecretScope defines model for SecretScope.
+type SecretScope string
+
+// SecretSummary Non-sensitive metadata for an encrypted secret; plaintext is never returned.
+type SecretSummary struct {
+	CreatedAt   time.Time `json:"createdAt"`
+	CreatedBy   string    `json:"createdBy"`
+	Description string    `json:"description"`
+
+	// Hint Masked preview such as sk-...8a2f; never exposes full credential material.
+	Hint string `json:"hint"`
+
+	// Id Example: sec_01j9abc0000000000000000000
+	Id          string      `json:"id"`
+	Kind        SecretKind  `json:"kind"`
+	Name        string      `json:"name"`
+	OwnerUserId *string     `json:"ownerUserId"`
+	Scope       SecretScope `json:"scope"`
+	UpdatedAt   time.Time   `json:"updatedAt"`
+	WorkspaceId string      `json:"workspaceId"`
+}
+
 // TimelineEvent defines model for TimelineEvent.
 type TimelineEvent struct {
 	ActorId   *string `json:"actorId"`
@@ -523,6 +802,21 @@ type TotpSetupResponse struct {
 	Issuer      string `json:"issuer"`
 	OtpauthUri  string `json:"otpauthUri"`
 	Secret      string `json:"secret"`
+}
+
+// UpdateAIModelRequest defines model for UpdateAIModelRequest.
+type UpdateAIModelRequest struct {
+	BaseUrl             *string  `json:"baseUrl,omitempty"`
+	CostKnown           *bool    `json:"costKnown,omitempty"`
+	DeviceLabel         *string  `json:"deviceLabel,omitempty"`
+	Enabled             *bool    `json:"enabled,omitempty"`
+	InputCostPer1mUsd   *float64 `json:"inputCostPer1mUsd,omitempty"`
+	MaxTokensPerRequest *int     `json:"maxTokensPerRequest,omitempty"`
+	ModelName           *string  `json:"modelName,omitempty"`
+	MonthlyBudgetUsd    *float64 `json:"monthlyBudgetUsd"`
+	Name                *string  `json:"name,omitempty"`
+	OutputCostPer1mUsd  *float64 `json:"outputCostPer1mUsd,omitempty"`
+	SecretId            *string  `json:"secretId"`
 }
 
 // UpdateIdeaRequest defines model for UpdateIdeaRequest.
@@ -582,11 +876,20 @@ type IdeaId = string
 // Limit defines model for Limit.
 type Limit = int
 
+// ModelId defines model for ModelId.
+type ModelId = string
+
 // Offset defines model for Offset.
 type Offset = int
 
 // ProjectId defines model for ProjectId.
 type ProjectId = string
+
+// SecretId defines model for SecretId.
+type SecretId = string
+
+// TaskId defines model for TaskId.
+type TaskId = string
 
 // WorkspaceId defines model for WorkspaceId.
 type WorkspaceId = string
@@ -633,12 +936,40 @@ type ListIdeasParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// GetAIUsageSummaryParams defines parameters for GetAIUsageSummary.
+type GetAIUsageSummaryParams struct {
+	ModelId   *string    `form:"modelId,omitempty" json:"modelId,omitempty"`
+	ProjectId *string    `form:"projectId,omitempty" json:"projectId,omitempty"`
+	IdeaId    *string    `form:"ideaId,omitempty" json:"ideaId,omitempty"`
+	From      *time.Time `form:"from,omitempty" json:"from,omitempty"`
+	To        *time.Time `form:"to,omitempty" json:"to,omitempty"`
+}
+
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
 	Stage *ProjectStage `form:"stage,omitempty" json:"stage,omitempty"`
 
 	// Q Case-insensitive keyword substring matching project name, slug, or summary
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Limit Maximum number of records to return (1-100)
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Number of records to skip for offset pagination
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListSecretsParams defines parameters for ListSecrets.
+type ListSecretsParams struct {
+	Kind *SecretKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// ListBackgroundTasksParams defines parameters for ListBackgroundTasks.
+type ListBackgroundTasksParams struct {
+	Status    *BackgroundTaskStatus `form:"status,omitempty" json:"status,omitempty"`
+	Kind      *string               `form:"kind,omitempty" json:"kind,omitempty"`
+	ProjectId *string               `form:"projectId,omitempty" json:"projectId,omitempty"`
+	IdeaId    *string               `form:"ideaId,omitempty" json:"ideaId,omitempty"`
 
 	// Limit Maximum number of records to return (1-100)
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -695,11 +1026,20 @@ type UpdateIdeaJSONRequestBody = UpdateIdeaRequest
 // ConvertIdeaToProjectJSONRequestBody defines body for ConvertIdeaToProject for application/json ContentType.
 type ConvertIdeaToProjectJSONRequestBody = ConvertIdeaRequest
 
+// CreateAIModelJSONRequestBody defines body for CreateAIModel for application/json ContentType.
+type CreateAIModelJSONRequestBody = CreateAIModelRequest
+
+// UpdateAIModelJSONRequestBody defines body for UpdateAIModel for application/json ContentType.
+type UpdateAIModelJSONRequestBody = UpdateAIModelRequest
+
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = CreateProjectRequest
 
 // UpdateProjectJSONRequestBody defines body for UpdateProject for application/json ContentType.
 type UpdateProjectJSONRequestBody = UpdateProjectRequest
+
+// CreateSecretJSONRequestBody defines body for CreateSecret for application/json ContentType.
+type CreateSecretJSONRequestBody = CreateSecretRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -757,6 +1097,24 @@ type ServerInterface interface {
 	// ConvertIdeaToProject Idempotently convert an idea into a managed project
 	// (POST /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project)
 	ConvertIdeaToProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId)
+	// ListAIModels List AI model profiles visible to the caller in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/models)
+	ListAIModels(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// CreateAIModel Register a personal, team, or local AI model profile with optional budget limit
+	// (POST /api/v1/workspaces/{workspaceId}/models)
+	CreateAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// GetAIUsageSummary Aggregate AI token usage and estimated costs in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/models/usage)
+	GetAIUsageSummary(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params GetAIUsageSummaryParams)
+	// DeleteAIModel Remove an AI model profile from the workspace
+	// (DELETE /api/v1/workspaces/{workspaceId}/models/{modelId})
+	DeleteAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId)
+	// GetAIModel Get details of a specific AI model profile
+	// (GET /api/v1/workspaces/{workspaceId}/models/{modelId})
+	GetAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId)
+	// UpdateAIModel Update an AI model profile's endpoint, secret reference, enabled flag, or budget
+	// (PATCH /api/v1/workspaces/{workspaceId}/models/{modelId})
+	UpdateAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId)
 	// ListProjects List and filter projects in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/projects)
 	ListProjects(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListProjectsParams)
@@ -769,6 +1127,24 @@ type ServerInterface interface {
 	// UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
 	// (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
 	UpdateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
+	// ListSecrets List encrypted secret metadata visible to the caller in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/secrets)
+	ListSecrets(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListSecretsParams)
+	// CreateSecret Store a new secret encrypted at rest and return its metadata without plaintext
+	// (POST /api/v1/workspaces/{workspaceId}/secrets)
+	CreateSecret(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// DeleteSecret Delete an encrypted secret when no configured model references it
+	// (DELETE /api/v1/workspaces/{workspaceId}/secrets/{secretId})
+	DeleteSecret(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, secretId SecretId)
+	// ListBackgroundTasks List paginated background tasks within a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/tasks)
+	ListBackgroundTasks(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListBackgroundTasksParams)
+	// GetBackgroundTask Get details of a specific background task in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/tasks/{taskId})
+	GetBackgroundTask(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, taskId TaskId)
+	// CancelBackgroundTask Request cancellation of a queued or running background task
+	// (POST /api/v1/workspaces/{workspaceId}/tasks/{taskId}/cancel)
+	CancelBackgroundTask(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, taskId TaskId)
 	// ListTimelineEvents Query paginated operation timeline events within a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/timeline)
 	ListTimelineEvents(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListTimelineEventsParams)
@@ -885,6 +1261,42 @@ func (_ Unimplemented) ConvertIdeaToProject(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAIModels List AI model profiles visible to the caller in a workspace
+// (GET /api/v1/workspaces/{workspaceId}/models)
+func (_ Unimplemented) ListAIModels(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAIModel Register a personal, team, or local AI model profile with optional budget limit
+// (POST /api/v1/workspaces/{workspaceId}/models)
+func (_ Unimplemented) CreateAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAIUsageSummary Aggregate AI token usage and estimated costs in a workspace
+// (GET /api/v1/workspaces/{workspaceId}/models/usage)
+func (_ Unimplemented) GetAIUsageSummary(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params GetAIUsageSummaryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteAIModel Remove an AI model profile from the workspace
+// (DELETE /api/v1/workspaces/{workspaceId}/models/{modelId})
+func (_ Unimplemented) DeleteAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAIModel Get details of a specific AI model profile
+// (GET /api/v1/workspaces/{workspaceId}/models/{modelId})
+func (_ Unimplemented) GetAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAIModel Update an AI model profile's endpoint, secret reference, enabled flag, or budget
+// (PATCH /api/v1/workspaces/{workspaceId}/models/{modelId})
+func (_ Unimplemented) UpdateAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListProjects List and filter projects in a workspace
 // (GET /api/v1/workspaces/{workspaceId}/projects)
 func (_ Unimplemented) ListProjects(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListProjectsParams) {
@@ -906,6 +1318,42 @@ func (_ Unimplemented) GetProject(w http.ResponseWriter, r *http.Request, worksp
 // UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
 // (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
 func (_ Unimplemented) UpdateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListSecrets List encrypted secret metadata visible to the caller in a workspace
+// (GET /api/v1/workspaces/{workspaceId}/secrets)
+func (_ Unimplemented) ListSecrets(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListSecretsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateSecret Store a new secret encrypted at rest and return its metadata without plaintext
+// (POST /api/v1/workspaces/{workspaceId}/secrets)
+func (_ Unimplemented) CreateSecret(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteSecret Delete an encrypted secret when no configured model references it
+// (DELETE /api/v1/workspaces/{workspaceId}/secrets/{secretId})
+func (_ Unimplemented) DeleteSecret(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, secretId SecretId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListBackgroundTasks List paginated background tasks within a workspace
+// (GET /api/v1/workspaces/{workspaceId}/tasks)
+func (_ Unimplemented) ListBackgroundTasks(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListBackgroundTasksParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetBackgroundTask Get details of a specific background task in a workspace
+// (GET /api/v1/workspaces/{workspaceId}/tasks/{taskId})
+func (_ Unimplemented) GetBackgroundTask(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, taskId TaskId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelBackgroundTask Request cancellation of a queued or running background task
+// (POST /api/v1/workspaces/{workspaceId}/tasks/{taskId}/cancel)
+func (_ Unimplemented) CancelBackgroundTask(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, taskId TaskId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1382,6 +1830,257 @@ func (siw *ServerInterfaceWrapper) ConvertIdeaToProject(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ListAIModels operation middleware
+func (siw *ServerInterfaceWrapper) ListAIModels(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAIModels(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAIModel operation middleware
+func (siw *ServerInterfaceWrapper) CreateAIModel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAIModel(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAIUsageSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetAIUsageSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAIUsageSummaryParams
+
+	// ------------- Optional query parameter "modelId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "modelId", r.URL.Query(), &params.ModelId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "modelId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "modelId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "projectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectId", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ideaId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ideaId", r.URL.Query(), &params.IdeaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ideaId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ideaId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAIUsageSummary(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAIModel operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAIModel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "modelId" -------------
+	var modelId ModelId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "modelId", chi.URLParam(r, "modelId"), &modelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "modelId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAIModel(w, r, workspaceId, modelId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAIModel operation middleware
+func (siw *ServerInterfaceWrapper) GetAIModel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "modelId" -------------
+	var modelId ModelId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "modelId", chi.URLParam(r, "modelId"), &modelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "modelId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAIModel(w, r, workspaceId, modelId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAIModel operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAIModel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "modelId" -------------
+	var modelId ModelId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "modelId", chi.URLParam(r, "modelId"), &modelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "modelId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAIModel(w, r, workspaceId, modelId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProjects operation middleware
 func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.Request) {
 
@@ -1550,6 +2249,286 @@ func (siw *ServerInterfaceWrapper) UpdateProject(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateProject(w, r, workspaceId, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSecrets operation middleware
+func (siw *ServerInterfaceWrapper) ListSecrets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSecretsParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSecrets(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSecret operation middleware
+func (siw *ServerInterfaceWrapper) CreateSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSecret(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSecret operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "secretId" -------------
+	var secretId SecretId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "secretId", chi.URLParam(r, "secretId"), &secretId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "secretId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSecret(w, r, workspaceId, secretId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBackgroundTasks operation middleware
+func (siw *ServerInterfaceWrapper) ListBackgroundTasks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBackgroundTasksParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "projectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectId", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ideaId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ideaId", r.URL.Query(), &params.IdeaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ideaId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ideaId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBackgroundTasks(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBackgroundTask operation middleware
+func (siw *ServerInterfaceWrapper) GetBackgroundTask(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "taskId" -------------
+	var taskId TaskId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "taskId", chi.URLParam(r, "taskId"), &taskId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taskId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBackgroundTask(w, r, workspaceId, taskId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelBackgroundTask operation middleware
+func (siw *ServerInterfaceWrapper) CancelBackgroundTask(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "taskId" -------------
+	var taskId TaskId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "taskId", chi.URLParam(r, "taskId"), &taskId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taskId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelBackgroundTask(w, r, workspaceId, taskId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1861,6 +2840,42 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/timeline", wrapper.ListTimelineEvents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/secrets", wrapper.ListSecrets)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/secrets", wrapper.CreateSecret)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/workspaces/{workspaceId}/secrets/{secretId}", wrapper.DeleteSecret)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/tasks", wrapper.ListBackgroundTasks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/tasks/{taskId}", wrapper.GetBackgroundTask)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/tasks/{taskId}/cancel", wrapper.CancelBackgroundTask)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/models", wrapper.ListAIModels)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/models", wrapper.CreateAIModel)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/models/usage", wrapper.GetAIUsageSummary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/workspaces/{workspaceId}/models/{modelId}", wrapper.DeleteAIModel)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/models/{modelId}", wrapper.GetAIModel)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/workspaces/{workspaceId}/models/{modelId}", wrapper.UpdateAIModel)
 	})
 
 	return r
@@ -2918,6 +3933,446 @@ func (response ConvertIdeaToProject409JSONResponse) VisitConvertIdeaToProjectRes
 	return err
 }
 
+type ListAIModelsRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+}
+
+type ListAIModelsResponseObject interface {
+	VisitListAIModelsResponse(w http.ResponseWriter) error
+}
+
+type ListAIModels200JSONResponse AIModelListResponse
+
+func (response ListAIModels200JSONResponse) VisitListAIModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAIModels400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListAIModels400JSONResponse) VisitListAIModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAIModels401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListAIModels401JSONResponse) VisitListAIModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAIModels403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListAIModels403JSONResponse) VisitListAIModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAIModelRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Body        *CreateAIModelJSONRequestBody
+}
+
+type CreateAIModelResponseObject interface {
+	VisitCreateAIModelResponse(w http.ResponseWriter) error
+}
+
+type CreateAIModel201JSONResponse AIModel
+
+func (response CreateAIModel201JSONResponse) VisitCreateAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAIModel400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateAIModel400JSONResponse) VisitCreateAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAIModel401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateAIModel401JSONResponse) VisitCreateAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAIModel403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateAIModel403JSONResponse) VisitCreateAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAIModel404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateAIModel404JSONResponse) VisitCreateAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIUsageSummaryRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Params      GetAIUsageSummaryParams
+}
+
+type GetAIUsageSummaryResponseObject interface {
+	VisitGetAIUsageSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetAIUsageSummary200JSONResponse AIUsageSummaryResponse
+
+func (response GetAIUsageSummary200JSONResponse) VisitGetAIUsageSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIUsageSummary400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetAIUsageSummary400JSONResponse) VisitGetAIUsageSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIUsageSummary401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAIUsageSummary401JSONResponse) VisitGetAIUsageSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIUsageSummary403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetAIUsageSummary403JSONResponse) VisitGetAIUsageSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAIModelRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ModelId     ModelId     `json:"modelId"`
+}
+
+type DeleteAIModelResponseObject interface {
+	VisitDeleteAIModelResponse(w http.ResponseWriter) error
+}
+
+type DeleteAIModel204Response struct {
+}
+
+func (response DeleteAIModel204Response) VisitDeleteAIModelResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAIModel400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DeleteAIModel400JSONResponse) VisitDeleteAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAIModel401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteAIModel401JSONResponse) VisitDeleteAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAIModel403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteAIModel403JSONResponse) VisitDeleteAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAIModel404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteAIModel404JSONResponse) VisitDeleteAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIModelRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ModelId     ModelId     `json:"modelId"`
+}
+
+type GetAIModelResponseObject interface {
+	VisitGetAIModelResponse(w http.ResponseWriter) error
+}
+
+type GetAIModel200JSONResponse AIModel
+
+func (response GetAIModel200JSONResponse) VisitGetAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIModel400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetAIModel400JSONResponse) VisitGetAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIModel401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAIModel401JSONResponse) VisitGetAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIModel403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetAIModel403JSONResponse) VisitGetAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIModel404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetAIModel404JSONResponse) VisitGetAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAIModelRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ModelId     ModelId     `json:"modelId"`
+	Body        *UpdateAIModelJSONRequestBody
+}
+
+type UpdateAIModelResponseObject interface {
+	VisitUpdateAIModelResponse(w http.ResponseWriter) error
+}
+
+type UpdateAIModel200JSONResponse AIModel
+
+func (response UpdateAIModel200JSONResponse) VisitUpdateAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAIModel400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateAIModel400JSONResponse) VisitUpdateAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAIModel401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateAIModel401JSONResponse) VisitUpdateAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAIModel403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateAIModel403JSONResponse) VisitUpdateAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAIModel404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateAIModel404JSONResponse) VisitUpdateAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProjectsRequestObject struct {
 	WorkspaceId WorkspaceId `json:"workspaceId"`
 	Params      ListProjectsParams
@@ -3235,6 +4690,474 @@ func (response UpdateProject409JSONResponse) VisitUpdateProjectResponse(w http.R
 	return err
 }
 
+type ListSecretsRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Params      ListSecretsParams
+}
+
+type ListSecretsResponseObject interface {
+	VisitListSecretsResponse(w http.ResponseWriter) error
+}
+
+type ListSecrets200JSONResponse SecretListResponse
+
+func (response ListSecrets200JSONResponse) VisitListSecretsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSecrets400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListSecrets400JSONResponse) VisitListSecretsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSecrets401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListSecrets401JSONResponse) VisitListSecretsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSecrets403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListSecrets403JSONResponse) VisitListSecretsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSecretRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Body        *CreateSecretJSONRequestBody
+}
+
+type CreateSecretResponseObject interface {
+	VisitCreateSecretResponse(w http.ResponseWriter) error
+}
+
+type CreateSecret201JSONResponse SecretSummary
+
+func (response CreateSecret201JSONResponse) VisitCreateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSecret400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateSecret400JSONResponse) VisitCreateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSecret401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateSecret401JSONResponse) VisitCreateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSecret403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateSecret403JSONResponse) VisitCreateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSecret409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateSecret409JSONResponse) VisitCreateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSecretRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	SecretId    SecretId    `json:"secretId"`
+}
+
+type DeleteSecretResponseObject interface {
+	VisitDeleteSecretResponse(w http.ResponseWriter) error
+}
+
+type DeleteSecret204Response struct {
+}
+
+func (response DeleteSecret204Response) VisitDeleteSecretResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteSecret400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DeleteSecret400JSONResponse) VisitDeleteSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSecret401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteSecret401JSONResponse) VisitDeleteSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSecret403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteSecret403JSONResponse) VisitDeleteSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSecret404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteSecret404JSONResponse) VisitDeleteSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSecret409JSONResponse struct{ ConflictJSONResponse }
+
+func (response DeleteSecret409JSONResponse) VisitDeleteSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackgroundTasksRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Params      ListBackgroundTasksParams
+}
+
+type ListBackgroundTasksResponseObject interface {
+	VisitListBackgroundTasksResponse(w http.ResponseWriter) error
+}
+
+type ListBackgroundTasks200JSONResponse BackgroundTaskListResponse
+
+func (response ListBackgroundTasks200JSONResponse) VisitListBackgroundTasksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackgroundTasks400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListBackgroundTasks400JSONResponse) VisitListBackgroundTasksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackgroundTasks401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListBackgroundTasks401JSONResponse) VisitListBackgroundTasksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackgroundTasks403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListBackgroundTasks403JSONResponse) VisitListBackgroundTasksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBackgroundTaskRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	TaskId      TaskId      `json:"taskId"`
+}
+
+type GetBackgroundTaskResponseObject interface {
+	VisitGetBackgroundTaskResponse(w http.ResponseWriter) error
+}
+
+type GetBackgroundTask200JSONResponse BackgroundTask
+
+func (response GetBackgroundTask200JSONResponse) VisitGetBackgroundTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBackgroundTask400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetBackgroundTask400JSONResponse) VisitGetBackgroundTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBackgroundTask401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetBackgroundTask401JSONResponse) VisitGetBackgroundTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBackgroundTask403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetBackgroundTask403JSONResponse) VisitGetBackgroundTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBackgroundTask404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetBackgroundTask404JSONResponse) VisitGetBackgroundTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelBackgroundTaskRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	TaskId      TaskId      `json:"taskId"`
+}
+
+type CancelBackgroundTaskResponseObject interface {
+	VisitCancelBackgroundTaskResponse(w http.ResponseWriter) error
+}
+
+type CancelBackgroundTask200JSONResponse BackgroundTask
+
+func (response CancelBackgroundTask200JSONResponse) VisitCancelBackgroundTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelBackgroundTask400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CancelBackgroundTask400JSONResponse) VisitCancelBackgroundTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelBackgroundTask401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CancelBackgroundTask401JSONResponse) VisitCancelBackgroundTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelBackgroundTask403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CancelBackgroundTask403JSONResponse) VisitCancelBackgroundTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelBackgroundTask404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CancelBackgroundTask404JSONResponse) VisitCancelBackgroundTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelBackgroundTask409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CancelBackgroundTask409JSONResponse) VisitCancelBackgroundTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTimelineEventsRequestObject struct {
 	WorkspaceId WorkspaceId `json:"workspaceId"`
 	Params      ListTimelineEventsParams
@@ -3356,6 +5279,24 @@ type StrictServerInterface interface {
 	// ConvertIdeaToProject Idempotently convert an idea into a managed project
 	// (POST /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project)
 	ConvertIdeaToProject(ctx context.Context, request ConvertIdeaToProjectRequestObject) (ConvertIdeaToProjectResponseObject, error)
+	// ListAIModels List AI model profiles visible to the caller in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/models)
+	ListAIModels(ctx context.Context, request ListAIModelsRequestObject) (ListAIModelsResponseObject, error)
+	// CreateAIModel Register a personal, team, or local AI model profile with optional budget limit
+	// (POST /api/v1/workspaces/{workspaceId}/models)
+	CreateAIModel(ctx context.Context, request CreateAIModelRequestObject) (CreateAIModelResponseObject, error)
+	// GetAIUsageSummary Aggregate AI token usage and estimated costs in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/models/usage)
+	GetAIUsageSummary(ctx context.Context, request GetAIUsageSummaryRequestObject) (GetAIUsageSummaryResponseObject, error)
+	// DeleteAIModel Remove an AI model profile from the workspace
+	// (DELETE /api/v1/workspaces/{workspaceId}/models/{modelId})
+	DeleteAIModel(ctx context.Context, request DeleteAIModelRequestObject) (DeleteAIModelResponseObject, error)
+	// GetAIModel Get details of a specific AI model profile
+	// (GET /api/v1/workspaces/{workspaceId}/models/{modelId})
+	GetAIModel(ctx context.Context, request GetAIModelRequestObject) (GetAIModelResponseObject, error)
+	// UpdateAIModel Update an AI model profile's endpoint, secret reference, enabled flag, or budget
+	// (PATCH /api/v1/workspaces/{workspaceId}/models/{modelId})
+	UpdateAIModel(ctx context.Context, request UpdateAIModelRequestObject) (UpdateAIModelResponseObject, error)
 	// ListProjects List and filter projects in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/projects)
 	ListProjects(ctx context.Context, request ListProjectsRequestObject) (ListProjectsResponseObject, error)
@@ -3368,6 +5309,24 @@ type StrictServerInterface interface {
 	// UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
 	// (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
 	UpdateProject(ctx context.Context, request UpdateProjectRequestObject) (UpdateProjectResponseObject, error)
+	// ListSecrets List encrypted secret metadata visible to the caller in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/secrets)
+	ListSecrets(ctx context.Context, request ListSecretsRequestObject) (ListSecretsResponseObject, error)
+	// CreateSecret Store a new secret encrypted at rest and return its metadata without plaintext
+	// (POST /api/v1/workspaces/{workspaceId}/secrets)
+	CreateSecret(ctx context.Context, request CreateSecretRequestObject) (CreateSecretResponseObject, error)
+	// DeleteSecret Delete an encrypted secret when no configured model references it
+	// (DELETE /api/v1/workspaces/{workspaceId}/secrets/{secretId})
+	DeleteSecret(ctx context.Context, request DeleteSecretRequestObject) (DeleteSecretResponseObject, error)
+	// ListBackgroundTasks List paginated background tasks within a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/tasks)
+	ListBackgroundTasks(ctx context.Context, request ListBackgroundTasksRequestObject) (ListBackgroundTasksResponseObject, error)
+	// GetBackgroundTask Get details of a specific background task in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/tasks/{taskId})
+	GetBackgroundTask(ctx context.Context, request GetBackgroundTaskRequestObject) (GetBackgroundTaskResponseObject, error)
+	// CancelBackgroundTask Request cancellation of a queued or running background task
+	// (POST /api/v1/workspaces/{workspaceId}/tasks/{taskId}/cancel)
+	CancelBackgroundTask(ctx context.Context, request CancelBackgroundTaskRequestObject) (CancelBackgroundTaskResponseObject, error)
 	// ListTimelineEvents Query paginated operation timeline events within a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/timeline)
 	ListTimelineEvents(ctx context.Context, request ListTimelineEventsRequestObject) (ListTimelineEventsResponseObject, error)
@@ -3922,6 +5881,180 @@ func (sh *strictHandler) ConvertIdeaToProject(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// ListAIModels operation middleware
+func (sh *strictHandler) ListAIModels(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request ListAIModelsRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAIModels(ctx, request.(ListAIModelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAIModels")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAIModelsResponseObject); ok {
+		if err := validResponse.VisitListAIModelsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAIModel operation middleware
+func (sh *strictHandler) CreateAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request CreateAIModelRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	var body CreateAIModelJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAIModel(ctx, request.(CreateAIModelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAIModel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAIModelResponseObject); ok {
+		if err := validResponse.VisitCreateAIModelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAIUsageSummary operation middleware
+func (sh *strictHandler) GetAIUsageSummary(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params GetAIUsageSummaryParams) {
+	var request GetAIUsageSummaryRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAIUsageSummary(ctx, request.(GetAIUsageSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAIUsageSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAIUsageSummaryResponseObject); ok {
+		if err := validResponse.VisitGetAIUsageSummaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAIModel operation middleware
+func (sh *strictHandler) DeleteAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId) {
+	var request DeleteAIModelRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ModelId = modelId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAIModel(ctx, request.(DeleteAIModelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAIModel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAIModelResponseObject); ok {
+		if err := validResponse.VisitDeleteAIModelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAIModel operation middleware
+func (sh *strictHandler) GetAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId) {
+	var request GetAIModelRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ModelId = modelId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAIModel(ctx, request.(GetAIModelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAIModel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAIModelResponseObject); ok {
+		if err := validResponse.VisitGetAIModelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAIModel operation middleware
+func (sh *strictHandler) UpdateAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId) {
+	var request UpdateAIModelRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ModelId = modelId
+
+	var body UpdateAIModelJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAIModel(ctx, request.(UpdateAIModelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAIModel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAIModelResponseObject); ok {
+		if err := validResponse.VisitUpdateAIModelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListProjects operation middleware
 func (sh *strictHandler) ListProjects(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListProjectsParams) {
 	var request ListProjectsRequestObject
@@ -4043,6 +6176,174 @@ func (sh *strictHandler) UpdateProject(w http.ResponseWriter, r *http.Request, w
 	}
 }
 
+// ListSecrets operation middleware
+func (sh *strictHandler) ListSecrets(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListSecretsParams) {
+	var request ListSecretsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSecrets(ctx, request.(ListSecretsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSecrets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSecretsResponseObject); ok {
+		if err := validResponse.VisitListSecretsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSecret operation middleware
+func (sh *strictHandler) CreateSecret(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request CreateSecretRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	var body CreateSecretJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSecret(ctx, request.(CreateSecretRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSecret")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSecretResponseObject); ok {
+		if err := validResponse.VisitCreateSecretResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteSecret operation middleware
+func (sh *strictHandler) DeleteSecret(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, secretId SecretId) {
+	var request DeleteSecretRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.SecretId = secretId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteSecret(ctx, request.(DeleteSecretRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSecret")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteSecretResponseObject); ok {
+		if err := validResponse.VisitDeleteSecretResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBackgroundTasks operation middleware
+func (sh *strictHandler) ListBackgroundTasks(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListBackgroundTasksParams) {
+	var request ListBackgroundTasksRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListBackgroundTasks(ctx, request.(ListBackgroundTasksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBackgroundTasks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBackgroundTasksResponseObject); ok {
+		if err := validResponse.VisitListBackgroundTasksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBackgroundTask operation middleware
+func (sh *strictHandler) GetBackgroundTask(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, taskId TaskId) {
+	var request GetBackgroundTaskRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.TaskId = taskId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBackgroundTask(ctx, request.(GetBackgroundTaskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBackgroundTask")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBackgroundTaskResponseObject); ok {
+		if err := validResponse.VisitGetBackgroundTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelBackgroundTask operation middleware
+func (sh *strictHandler) CancelBackgroundTask(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, taskId TaskId) {
+	var request CancelBackgroundTaskRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.TaskId = taskId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelBackgroundTask(ctx, request.(CancelBackgroundTaskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelBackgroundTask")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelBackgroundTaskResponseObject); ok {
+		if err := validResponse.VisitCancelBackgroundTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListTimelineEvents operation middleware
 func (sh *strictHandler) ListTimelineEvents(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListTimelineEventsParams) {
 	var request ListTimelineEventsRequestObject
@@ -4075,82 +6376,112 @@ func (sh *strictHandler) ListTimelineEvents(w http.ResponseWriter, r *http.Reque
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"NBodHP5zf7w/3j84+nH84zhaXC/+LwAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

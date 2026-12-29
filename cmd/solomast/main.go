@@ -62,11 +62,15 @@ func runMigrate(ctx context.Context, args []string) error {
 		if err := migrations.Up(ctx, stdDB); err != nil {
 			return err
 		}
+		riverVer, err := migrations.UpRiver(ctx, pool)
+		if err != nil {
+			return err
+		}
 		ver, err := migrations.CurrentVersion(ctx, stdDB)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("migrations applied; current version: %d\n", ver)
+		fmt.Printf("migrations applied; current version: %d (river latest applied: %d)\n", ver, riverVer)
 		return nil
 	}
 
