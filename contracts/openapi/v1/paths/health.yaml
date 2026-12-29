@@ -1,0 +1,16 @@
+health:
+  get:
+    operationId: getHealth
+    summary: Check panel and database health
+    tags:
+      - system
+    security: []
+    responses:
+      "200":
+        description: Panel health snapshot
+        content:
+          application/json:
+            schema:
+              $ref: "../components/common.yaml#/schemas/HealthResponse"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"

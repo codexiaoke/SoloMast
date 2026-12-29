@@ -1,0 +1,69 @@
+schemas:
+  TimelineEvent:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - operationId
+      - eventType
+      - actorId
+      - projectId
+      - resourceType
+      - resourceId
+      - summary
+      - metadata
+      - occurredAt
+      - receivedAt
+    properties:
+      id:
+        type: string
+        example: evt_01j9abc0000000000000000000
+      workspaceId:
+        type: string
+      operationId:
+        type: string
+        nullable: true
+      eventType:
+        type: string
+      actorId:
+        type: string
+        nullable: true
+      projectId:
+        type: string
+        nullable: true
+      resourceType:
+        type: string
+      resourceId:
+        type: string
+      summary:
+        type: string
+      metadata:
+        type: object
+        additionalProperties: true
+      occurredAt:
+        type: string
+        format: date-time
+      receivedAt:
+        type: string
+        format: date-time
+
+  TimelineEventListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+      - total
+      - limit
+      - offset
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/TimelineEvent"
+      total:
+        type: integer
+      limit:
+        type: integer
+      offset:
+        type: integer

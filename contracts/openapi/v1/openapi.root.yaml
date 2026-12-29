@@ -1,0 +1,61 @@
+openapi: 3.0.3
+info:
+  title: SoloMast API
+  version: 0.1.0
+  description: Contract-first HTTP API for SoloMast panel, Web, Electron desktop, CLI, and MCP clients.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local development panel
+security:
+  - sessionCookie: []
+paths:
+  /api/v1/health:
+    $ref: "./paths/health.yaml#/health"
+
+  /api/v1/auth/bootstrap-status:
+    $ref: "./paths/auth.yaml#/bootstrapStatus"
+  /api/v1/auth/bootstrap:
+    $ref: "./paths/auth.yaml#/bootstrap"
+  /api/v1/auth/login:
+    $ref: "./paths/auth.yaml#/login"
+  /api/v1/auth/login/totp:
+    $ref: "./paths/auth.yaml#/loginTotp"
+  /api/v1/auth/logout:
+    $ref: "./paths/auth.yaml#/logout"
+  /api/v1/auth/me:
+    $ref: "./paths/auth.yaml#/me"
+  /api/v1/auth/totp/setup:
+    $ref: "./paths/auth.yaml#/totpSetup"
+  /api/v1/auth/totp/confirm:
+    $ref: "./paths/auth.yaml#/totpConfirm"
+  /api/v1/auth/totp:
+    $ref: "./paths/auth.yaml#/totp"
+  /api/v1/auth/sessions:
+    $ref: "./paths/auth.yaml#/sessions"
+  /api/v1/auth/sessions/{sessionId}:
+    $ref: "./paths/auth.yaml#/sessionById"
+  /api/v1/workspaces:
+    $ref: "./paths/auth.yaml#/workspaces"
+
+  /api/v1/workspaces/{workspaceId}/ideas:
+    $ref: "./paths/ideas.yaml#/ideas"
+  /api/v1/workspaces/{workspaceId}/ideas/{ideaId}:
+    $ref: "./paths/ideas.yaml#/ideaById"
+  /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project:
+    $ref: "./paths/ideas.yaml#/ideaConvertToProject"
+
+  /api/v1/workspaces/{workspaceId}/projects:
+    $ref: "./paths/projects.yaml#/projects"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}:
+    $ref: "./paths/projects.yaml#/projectById"
+
+  /api/v1/workspaces/{workspaceId}/timeline:
+    $ref: "./paths/timeline.yaml#/timeline"
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: solomast_session
+      description: HttpOnly session cookie issued after password (and optional TOTP) authentication.

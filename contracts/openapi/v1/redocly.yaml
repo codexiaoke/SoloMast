@@ -1,0 +1,12 @@
+apis:
+  v1:
+    root: ./openapi.root.yaml
+extends:
+  - minimal
+rules:
+  operation-operationId: error
+  operation-operationId-unique: error
+  no-unresolved-refs: error
+  no-identical-paths: error
+  no-path-trailing-slash: error
+  path-params-defined: error

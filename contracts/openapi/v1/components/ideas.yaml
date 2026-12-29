@@ -1,0 +1,176 @@
+schemas:
+  IdeaStatus:
+    type: string
+    enum:
+      - active
+      - shelved
+      - archived
+      - converted
+
+  MutableIdeaStatus:
+    type: string
+    description: Manually assignable idea status; converted is set exclusively by project conversion.
+    enum:
+      - active
+      - shelved
+      - archived
+
+  Idea:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - title
+      - summary
+      - category
+      - tags
+      - status
+      - starred
+      - pinned
+      - projectId
+      - createdBy
+      - createdAt
+      - updatedAt
+    properties:
+      id:
+        type: string
+        example: idea_01j9abc0000000000000000000
+      workspaceId:
+        type: string
+      title:
+        type: string
+      summary:
+        type: string
+      category:
+        type: string
+      tags:
+        type: array
+        items:
+          type: string
+      status:
+        $ref: "#/schemas/IdeaStatus"
+      starred:
+        type: boolean
+      pinned:
+        type: boolean
+      projectId:
+        type: string
+        nullable: true
+      createdBy:
+        type: string
+      createdAt:
+        type: string
+        format: date-time
+      updatedAt:
+        type: string
+        format: date-time
+
+  IdeaListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+      - total
+      - limit
+      - offset
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/Idea"
+      total:
+        type: integer
+      limit:
+        type: integer
+      offset:
+        type: integer
+
+  CreateIdeaRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - title
+    properties:
+      title:
+        type: string
+        minLength: 1
+        maxLength: 200
+      summary:
+        type: string
+        maxLength: 10000
+      category:
+        type: string
+        maxLength: 64
+      tags:
+        type: array
+        maxItems: 20
+        items:
+          type: string
+          maxLength: 40
+      starred:
+        type: boolean
+      pinned:
+        type: boolean
+
+  UpdateIdeaRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      title:
+        type: string
+        minLength: 1
+        maxLength: 200
+      summary:
+        type: string
+        maxLength: 10000
+      category:
+        type: string
+        maxLength: 64
+      tags:
+        type: array
+        maxItems: 20
+        items:
+          type: string
+          maxLength: 40
+      status:
+        $ref: "#/schemas/MutableIdeaStatus"
+      starred:
+        type: boolean
+      pinned:
+        type: boolean
+
+  ConvertIdeaRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      name:
+        type: string
+        minLength: 1
+        maxLength: 120
+      slug:
+        type: string
+        minLength: 1
+        maxLength: 80
+      summary:
+        type: string
+        maxLength: 10000
+      stage:
+        $ref: "./projects.yaml#/schemas/ProjectStage"
+      visibility:
+        $ref: "./projects.yaml#/schemas/ProjectVisibility"
+
+  ConvertIdeaResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - projectId
+      - created
+      - project
+    properties:
+      projectId:
+        type: string
+      created:
+        type: boolean
+      project:
+        $ref: "./projects.yaml#/schemas/Project"

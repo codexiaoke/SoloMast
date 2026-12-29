@@ -1,0 +1,142 @@
+schemas:
+  ProjectStage:
+    type: string
+    enum:
+      - discovery
+      - planning
+      - building
+      - testing
+      - launched
+      - paused
+      - archived
+
+  ProjectVisibility:
+    type: string
+    enum:
+      - private
+      - team
+      - members
+
+  Project:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - name
+      - slug
+      - summary
+      - stage
+      - visibility
+      - repoUrl
+      - metadata
+      - sourceIdeaId
+      - createdBy
+      - createdAt
+      - updatedAt
+    properties:
+      id:
+        type: string
+        example: prj_01j9abc0000000000000000000
+      workspaceId:
+        type: string
+      name:
+        type: string
+      slug:
+        type: string
+      summary:
+        type: string
+      stage:
+        $ref: "#/schemas/ProjectStage"
+      visibility:
+        $ref: "#/schemas/ProjectVisibility"
+      repoUrl:
+        type: string
+      metadata:
+        type: object
+        additionalProperties: true
+      sourceIdeaId:
+        type: string
+        nullable: true
+      createdBy:
+        type: string
+      createdAt:
+        type: string
+        format: date-time
+      updatedAt:
+        type: string
+        format: date-time
+
+  ProjectListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+      - total
+      - limit
+      - offset
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/Project"
+      total:
+        type: integer
+      limit:
+        type: integer
+      offset:
+        type: integer
+
+  CreateProjectRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - name
+    properties:
+      name:
+        type: string
+        minLength: 1
+        maxLength: 120
+      slug:
+        type: string
+        minLength: 1
+        maxLength: 80
+      summary:
+        type: string
+        maxLength: 10000
+      stage:
+        $ref: "#/schemas/ProjectStage"
+      visibility:
+        $ref: "#/schemas/ProjectVisibility"
+      repoUrl:
+        type: string
+        maxLength: 512
+      metadata:
+        type: object
+        additionalProperties: true
+
+  UpdateProjectRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      name:
+        type: string
+        minLength: 1
+        maxLength: 120
+      slug:
+        type: string
+        minLength: 1
+        maxLength: 80
+      summary:
+        type: string
+        maxLength: 10000
+      stage:
+        $ref: "#/schemas/ProjectStage"
+      visibility:
+        $ref: "#/schemas/ProjectVisibility"
+      repoUrl:
+        type: string
+        maxLength: 512
+      metadata:
+        type: object
+        additionalProperties: true

@@ -1,0 +1,347 @@
+schemas:
+  UserRole:
+    type: string
+    enum:
+      - super_admin
+      - member
+      - temporary
+
+  WorkspaceKind:
+    type: string
+    enum:
+      - personal
+      - team
+
+  WorkspaceRole:
+    type: string
+    enum:
+      - owner
+      - admin
+      - member
+
+  AuthUser:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - username
+      - displayName
+      - role
+      - isActive
+      - totpEnabled
+      - createdAt
+      - updatedAt
+    properties:
+      id:
+        type: string
+        example: usr_01j9abc0000000000000000000
+      username:
+        type: string
+      displayName:
+        type: string
+      role:
+        $ref: "#/schemas/UserRole"
+      isActive:
+        type: boolean
+      totpEnabled:
+        type: boolean
+      createdAt:
+        type: string
+        format: date-time
+      updatedAt:
+        type: string
+        format: date-time
+
+  AuthSession:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - userAgent
+      - ipAddr
+      - current
+      - lastSeenAt
+      - expiresAt
+      - createdAt
+    properties:
+      id:
+        type: string
+        example: ses_01j9abc0000000000000000000
+      userAgent:
+        type: string
+      ipAddr:
+        type: string
+      current:
+        type: boolean
+      lastSeenAt:
+        type: string
+        format: date-time
+      expiresAt:
+        type: string
+        format: date-time
+      createdAt:
+        type: string
+        format: date-time
+
+  Workspace:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - slug
+      - name
+      - kind
+      - role
+      - createdAt
+      - updatedAt
+    properties:
+      id:
+        type: string
+        example: wks_01j9abc0000000000000000000
+      slug:
+        type: string
+      name:
+        type: string
+      kind:
+        $ref: "#/schemas/WorkspaceKind"
+      role:
+        $ref: "#/schemas/WorkspaceRole"
+      createdAt:
+        type: string
+        format: date-time
+      updatedAt:
+        type: string
+        format: date-time
+
+  BootstrapStatusResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - bootstrapped
+      - adminEntryConfigured
+    properties:
+      bootstrapped:
+        type: boolean
+      adminEntryConfigured:
+        type: boolean
+
+  BootstrapRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - username
+      - password
+    properties:
+      username:
+        type: string
+        minLength: 3
+        maxLength: 64
+      password:
+        type: string
+        minLength: 12
+        maxLength: 128
+      displayName:
+        type: string
+        maxLength: 100
+      workspaceName:
+        type: string
+        maxLength: 100
+      adminEntryPath:
+        type: string
+        maxLength: 64
+        description: Optional custom secure admin entry segment; generated randomly when omitted.
+
+  BootstrapResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - user
+      - defaultWorkspace
+      - adminEntryPath
+      - session
+    properties:
+      user:
+        $ref: "#/schemas/AuthUser"
+      defaultWorkspace:
+        $ref: "#/schemas/Workspace"
+      adminEntryPath:
+        type: string
+      session:
+        $ref: "#/schemas/AuthSession"
+
+  LoginRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - username
+      - password
+    properties:
+      username:
+        type: string
+        minLength: 1
+        maxLength: 64
+      password:
+        type: string
+        minLength: 1
+        maxLength: 128
+
+  LoginResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - status
+    properties:
+      status:
+        type: string
+        enum:
+          - authenticated
+          - totp_required
+      totpChallengeToken:
+        type: string
+        description: Short-lived opaque token presented when status is totp_required.
+      challengeExpiresAt:
+        type: string
+        format: date-time
+      user:
+        $ref: "#/schemas/AuthUser"
+      defaultWorkspaceId:
+        type: string
+      session:
+        $ref: "#/schemas/AuthSession"
+
+  LoginTotpRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - challengeToken
+      - code
+    properties:
+      challengeToken:
+        type: string
+        minLength: 1
+        maxLength: 256
+      code:
+        type: string
+        minLength: 6
+        maxLength: 32
+        description: 6-digit TOTP code or a single-use recovery code.
+
+  AuthSessionResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - user
+      - defaultWorkspaceId
+      - session
+    properties:
+      user:
+        $ref: "#/schemas/AuthUser"
+      defaultWorkspaceId:
+        type: string
+      session:
+        $ref: "#/schemas/AuthSession"
+
+  AuthMeResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - user
+      - totpEnabled
+      - defaultWorkspace
+      - currentSessionId
+    properties:
+      user:
+        $ref: "#/schemas/AuthUser"
+      totpEnabled:
+        type: boolean
+      defaultWorkspace:
+        $ref: "#/schemas/Workspace"
+      currentSessionId:
+        type: string
+      adminEntryPath:
+        type: string
+        description: Populated for super_admin users to inspect the active secure entry segment.
+
+  TotpSetupResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - secret
+      - otpauthUri
+      - issuer
+      - accountName
+    properties:
+      secret:
+        type: string
+      otpauthUri:
+        type: string
+      issuer:
+        type: string
+      accountName:
+        type: string
+
+  TotpConfirmRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - code
+    properties:
+      code:
+        type: string
+        minLength: 6
+        maxLength: 6
+
+  TotpConfirmResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - enabled
+      - confirmedAt
+      - recoveryCodes
+    properties:
+      enabled:
+        type: boolean
+      confirmedAt:
+        type: string
+        format: date-time
+      recoveryCodes:
+        type: array
+        items:
+          type: string
+
+  TotpDisableRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - password
+    properties:
+      password:
+        type: string
+        minLength: 1
+        maxLength: 128
+      code:
+        type: string
+        minLength: 6
+        maxLength: 32
+
+  AuthSessionListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/AuthSession"
+
+  WorkspaceListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/Workspace"

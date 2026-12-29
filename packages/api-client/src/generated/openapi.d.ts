@@ -357,23 +357,20 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        BootstrapStatusResponse: {
+            bootstrapped: boolean;
+            adminEntryConfigured: boolean;
+        };
+        BootstrapRequest: {
+            username: string;
+            password: string;
+            displayName?: string;
+            workspaceName?: string;
+            /** @description Optional custom secure admin entry segment; generated randomly when omitted. */
+            adminEntryPath?: string;
+        };
         /** @enum {string} */
         UserRole: "super_admin" | "member" | "temporary";
-        /** @enum {string} */
-        WorkspaceKind: "personal" | "team";
-        /** @enum {string} */
-        WorkspaceRole: "owner" | "admin" | "member";
-        /** @enum {string} */
-        IdeaStatus: "active" | "shelved" | "archived" | "converted";
-        /**
-         * @description Manually assignable idea status; converted is set exclusively by project conversion.
-         * @enum {string}
-         */
-        MutableIdeaStatus: "active" | "shelved" | "archived";
-        /** @enum {string} */
-        ProjectStage: "discovery" | "planning" | "building" | "testing" | "launched" | "paused" | "archived";
-        /** @enum {string} */
-        ProjectVisibility: "private" | "team" | "members";
         AuthUser: {
             /** @example usr_01j9abc0000000000000000000 */
             id: string;
@@ -382,6 +379,22 @@ export interface components {
             role: components["schemas"]["UserRole"];
             isActive: boolean;
             totpEnabled: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @enum {string} */
+        WorkspaceKind: "personal" | "team";
+        /** @enum {string} */
+        WorkspaceRole: "owner" | "admin" | "member";
+        Workspace: {
+            /** @example wks_01j9abc0000000000000000000 */
+            id: string;
+            slug: string;
+            name: string;
+            kind: components["schemas"]["WorkspaceKind"];
+            role: components["schemas"]["WorkspaceRole"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -399,30 +412,6 @@ export interface components {
             expiresAt: string;
             /** Format: date-time */
             createdAt: string;
-        };
-        Workspace: {
-            /** @example wks_01j9abc0000000000000000000 */
-            id: string;
-            slug: string;
-            name: string;
-            kind: components["schemas"]["WorkspaceKind"];
-            role: components["schemas"]["WorkspaceRole"];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        BootstrapStatusResponse: {
-            bootstrapped: boolean;
-            adminEntryConfigured: boolean;
-        };
-        BootstrapRequest: {
-            username: string;
-            password: string;
-            displayName?: string;
-            workspaceName?: string;
-            /** @description Optional custom secure admin entry segment; generated randomly when omitted. */
-            adminEntryPath?: string;
         };
         BootstrapResponse: {
             user: components["schemas"]["AuthUser"];
@@ -488,6 +477,8 @@ export interface components {
         WorkspaceListResponse: {
             items: components["schemas"]["Workspace"][];
         };
+        /** @enum {string} */
+        IdeaStatus: "active" | "shelved" | "archived" | "converted";
         Idea: {
             /** @example idea_01j9abc0000000000000000000 */
             id: string;
@@ -520,6 +511,11 @@ export interface components {
             starred?: boolean;
             pinned?: boolean;
         };
+        /**
+         * @description Manually assignable idea status; converted is set exclusively by project conversion.
+         * @enum {string}
+         */
+        MutableIdeaStatus: "active" | "shelved" | "archived";
         UpdateIdeaRequest: {
             title?: string;
             summary?: string;
@@ -529,17 +525,16 @@ export interface components {
             starred?: boolean;
             pinned?: boolean;
         };
+        /** @enum {string} */
+        ProjectStage: "discovery" | "planning" | "building" | "testing" | "launched" | "paused" | "archived";
+        /** @enum {string} */
+        ProjectVisibility: "private" | "team" | "members";
         ConvertIdeaRequest: {
             name?: string;
             slug?: string;
             summary?: string;
             stage?: components["schemas"]["ProjectStage"];
             visibility?: components["schemas"]["ProjectVisibility"];
-        };
-        ConvertIdeaResponse: {
-            projectId: string;
-            created: boolean;
-            project: components["schemas"]["Project"];
         };
         Project: {
             /** @example prj_01j9abc0000000000000000000 */
@@ -560,6 +555,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        ConvertIdeaResponse: {
+            projectId: string;
+            created: boolean;
+            project: components["schemas"]["Project"];
         };
         ProjectListResponse: {
             items: components["schemas"]["Project"][];
@@ -616,8 +616,35 @@ export interface components {
         };
     };
     responses: {
+        /** @description Panel dependency degraded or temporarily unavailable */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Unexpected server error */
+        InternalError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
         /** @description Invalid request input */
         BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description State or uniqueness conflict */
+        Conflict: {
             headers: {
                 [name: string]: unknown;
             };
@@ -643,24 +670,6 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description Target resource does not exist or is not visible in the workspace */
-        NotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["ErrorResponse"];
-            };
-        };
-        /** @description State or uniqueness conflict */
-        Conflict: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["ErrorResponse"];
-            };
-        };
         /** @description Request rate limit or brute-force throttle exceeded */
         TooManyRequests: {
             headers: {
@@ -670,17 +679,8 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description Unexpected server error */
-        InternalError: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["ErrorResponse"];
-            };
-        };
-        /** @description Panel dependency degraded or temporarily unavailable */
-        ServiceUnavailable: {
+        /** @description Target resource does not exist or is not visible in the workspace */
+        NotFound: {
             headers: {
                 [name: string]: unknown;
             };
@@ -692,14 +692,14 @@ export interface components {
     parameters: {
         /** @description Workspace TypeID (wks_...) */
         WorkspaceId: string;
-        /** @description Idea TypeID (idea_...) */
-        IdeaId: string;
-        /** @description Project TypeID (prj_...) */
-        ProjectId: string;
         /** @description Maximum number of records to return (1-100) */
         Limit: number;
         /** @description Number of records to skip for offset pagination */
         Offset: number;
+        /** @description Idea TypeID (idea_...) */
+        IdeaId: string;
+        /** @description Project TypeID (prj_...) */
+        ProjectId: string;
     };
     requestBodies: never;
     headers: never;

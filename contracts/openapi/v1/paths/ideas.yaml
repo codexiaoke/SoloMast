@@ -1,0 +1,175 @@
+ideas:
+  get:
+    operationId: listIdeas
+    summary: List and filter ideas in a workspace
+    tags:
+      - ideas
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: "../components/ideas.yaml#/schemas/IdeaStatus"
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: tag
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: starred
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: pinned
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: q
+        in: query
+        required: false
+        description: Case-insensitive keyword substring matching idea title or summary
+        schema:
+          type: string
+      - $ref: "../components/common.yaml#/parameters/Limit"
+      - $ref: "../components/common.yaml#/parameters/Offset"
+    responses:
+      "200":
+        description: Paginated idea list
+        content:
+          application/json:
+            schema:
+              $ref: "../components/ideas.yaml#/schemas/IdeaListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+  post:
+    operationId: createIdea
+    summary: Quickly capture a new idea without triggering automatic research
+    tags:
+      - ideas
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/ideas.yaml#/schemas/CreateIdeaRequest"
+    responses:
+      "201":
+        description: Created idea
+        content:
+          application/json:
+            schema:
+              $ref: "../components/ideas.yaml#/schemas/Idea"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+ideaById:
+  get:
+    operationId: getIdea
+    summary: Get a single idea by ID within a workspace
+    tags:
+      - ideas
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/IdeaId"
+    responses:
+      "200":
+        description: Idea detail
+        content:
+          application/json:
+            schema:
+              $ref: "../components/ideas.yaml#/schemas/Idea"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+  patch:
+    operationId: updateIdea
+    summary: Edit an idea's content, classification, pin/star flags, or shelve/archive status
+    tags:
+      - ideas
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/IdeaId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/ideas.yaml#/schemas/UpdateIdeaRequest"
+    responses:
+      "200":
+        description: Updated idea
+        content:
+          application/json:
+            schema:
+              $ref: "../components/ideas.yaml#/schemas/Idea"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+
+ideaConvertToProject:
+  post:
+    operationId: convertIdeaToProject
+    summary: Idempotently convert an idea into a managed project
+    tags:
+      - ideas
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/IdeaId"
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: "../components/ideas.yaml#/schemas/ConvertIdeaRequest"
+    responses:
+      "200":
+        description: Idea was already converted; returns the existing linked project
+        content:
+          application/json:
+            schema:
+              $ref: "../components/ideas.yaml#/schemas/ConvertIdeaResponse"
+      "201":
+        description: Idea converted into a newly created project
+        content:
+          application/json:
+            schema:
+              $ref: "../components/ideas.yaml#/schemas/ConvertIdeaResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"

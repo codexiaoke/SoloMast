@@ -1,0 +1,143 @@
+parameters:
+  WorkspaceId:
+    name: workspaceId
+    in: path
+    required: true
+    description: Workspace TypeID (wks_...)
+    schema:
+      type: string
+  IdeaId:
+    name: ideaId
+    in: path
+    required: true
+    description: Idea TypeID (idea_...)
+    schema:
+      type: string
+  ProjectId:
+    name: projectId
+    in: path
+    required: true
+    description: Project TypeID (prj_...)
+    schema:
+      type: string
+  Limit:
+    name: limit
+    in: query
+    required: false
+    description: Maximum number of records to return (1-100)
+    schema:
+      type: integer
+      minimum: 1
+      maximum: 100
+      default: 20
+  Offset:
+    name: offset
+    in: query
+    required: false
+    description: Number of records to skip for offset pagination
+    schema:
+      type: integer
+      minimum: 0
+      default: 0
+
+responses:
+  BadRequest:
+    description: Invalid request input
+    content:
+      application/json:
+        schema:
+          $ref: "#/schemas/ErrorResponse"
+  Unauthorized:
+    description: Missing, expired, or revoked authentication credentials
+    content:
+      application/json:
+        schema:
+          $ref: "#/schemas/ErrorResponse"
+  Forbidden:
+    description: Authenticated caller lacks permission for the target resource
+    content:
+      application/json:
+        schema:
+          $ref: "#/schemas/ErrorResponse"
+  NotFound:
+    description: Target resource does not exist or is not visible in the workspace
+    content:
+      application/json:
+        schema:
+          $ref: "#/schemas/ErrorResponse"
+  Conflict:
+    description: State or uniqueness conflict
+    content:
+      application/json:
+        schema:
+          $ref: "#/schemas/ErrorResponse"
+  TooManyRequests:
+    description: Request rate limit or brute-force throttle exceeded
+    content:
+      application/json:
+        schema:
+          $ref: "#/schemas/ErrorResponse"
+  InternalError:
+    description: Unexpected server error
+    content:
+      application/json:
+        schema:
+          $ref: "#/schemas/ErrorResponse"
+  ServiceUnavailable:
+    description: Panel dependency degraded or temporarily unavailable
+    content:
+      application/json:
+        schema:
+          $ref: "#/schemas/ErrorResponse"
+
+schemas:
+  HealthResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - status
+      - version
+      - database
+      - timestamp
+    properties:
+      status:
+        type: string
+        enum:
+          - ok
+          - degraded
+      version:
+        type: string
+        example: 0.1.0-dev
+      database:
+        type: string
+        enum:
+          - ok
+          - unavailable
+          - unconfigured
+      timestamp:
+        type: string
+        format: date-time
+
+  ErrorResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - code
+      - message
+      - requestId
+      - retryable
+    properties:
+      code:
+        type: string
+        example: INTERNAL_ERROR
+      message:
+        type: string
+        example: An unexpected error occurred.
+      requestId:
+        type: string
+        example: req_01h42ve5p67asdfghjklqwerty
+      retryable:
+        type: boolean
+      details:
+        type: object
+        additionalProperties: true

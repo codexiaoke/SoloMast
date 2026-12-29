@@ -1,0 +1,55 @@
+timeline:
+  get:
+    operationId: listTimelineEvents
+    summary: Query paginated operation timeline events within a workspace
+    tags:
+      - timeline
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: query
+        required: false
+        description: Filter by project TypeID (prj_...)
+        schema:
+          type: string
+      - name: operationId
+        in: query
+        required: false
+        description: Filter by operation TypeID (opr_...)
+        schema:
+          type: string
+      - name: eventType
+        in: query
+        required: false
+        description: Filter by exact domain event type (e.g. idea.converted)
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        description: Inclusive lower bound for occurredAt (RFC 3339 UTC timestamp)
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        description: Inclusive upper bound for occurredAt (RFC 3339 UTC timestamp)
+        schema:
+          type: string
+          format: date-time
+      - $ref: "../components/common.yaml#/parameters/Limit"
+      - $ref: "../components/common.yaml#/parameters/Offset"
+    responses:
+      "200":
+        description: Paginated timeline events ordered newest first
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timeline.yaml#/schemas/TimelineEventListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"

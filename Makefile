@@ -1,6 +1,6 @@
 SHELL := /bin/zsh
 export PATH := $(shell go env GOPATH)/bin:$(PATH)
-.PHONY: dev-db dev-db-down gen gen-api gen-sql migrate migrate-test test-unit test lint lint-go lint-web typecheck check build build-go build-web
+.PHONY: dev-db dev-db-down gen gen-api gen-sql migrate migrate-test test-unit test lint lint-api lint-go lint-web typecheck check build build-go build-web
 
 DEV_DB_URL  ?= postgres://solomast:solomast@127.0.0.1:5439/solomast_dev?sslmode=disable
 TEST_DB_URL ?= postgres://solomast:solomast@127.0.0.1:5440/solomast_test?sslmode=disable
@@ -14,6 +14,7 @@ dev-db-down:
 gen: gen-api gen-sql
 
 gen-api:
+	pnpm api:bundle
 	mkdir -p internal/httpapi/generated
 	go tool oapi-codegen -config contracts/openapi/v1/oapi-codegen.yaml contracts/openapi/v1/openapi.yaml
 	pnpm gen:api
@@ -35,6 +36,9 @@ test:
 	SOLOMAST_TEST_DATABASE_URL="$(TEST_DB_URL)" go test -race ./...
 	pnpm test
 
+lint-api:
+	pnpm api:lint
+
 lint-go:
 	go vet ./...
 	golangci-lint run ./...
@@ -43,7 +47,7 @@ lint-web:
 	pnpm lint
 	pnpm typecheck
 
-lint: lint-go lint-web
+lint: lint-api lint-go lint-web
 
 check: gen lint test
 

@@ -1,0 +1,246 @@
+bootstrapStatus:
+  get:
+    operationId: getBootstrapStatus
+    summary: Check whether initial administrator setup has completed
+    tags:
+      - auth
+    security: []
+    responses:
+      "200":
+        description: Bootstrap status
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/BootstrapStatusResponse"
+      "500":
+        $ref: "../components/common.yaml#/responses/InternalError"
+
+bootstrap:
+  post:
+    operationId: bootstrapAdmin
+    summary: Initialize the first super administrator, secure entry path, and default personal workspace
+    tags:
+      - auth
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/auth.yaml#/schemas/BootstrapRequest"
+    responses:
+      "201":
+        description: Panel bootstrapped and administrator signed in
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/BootstrapResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+
+login:
+  post:
+    operationId: loginWithPassword
+    summary: Sign in with username and password or initiate a TOTP challenge
+    tags:
+      - auth
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/auth.yaml#/schemas/LoginRequest"
+    responses:
+      "200":
+        description: Login succeeded or requires second-factor TOTP verification
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/LoginResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "429":
+        $ref: "../components/common.yaml#/responses/TooManyRequests"
+
+loginTotp:
+  post:
+    operationId: verifyLoginTotp
+    summary: Complete login by verifying a 6-digit TOTP or recovery code
+    tags:
+      - auth
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/auth.yaml#/schemas/LoginTotpRequest"
+    responses:
+      "200":
+        description: Second-factor verified and session cookie issued
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/AuthSessionResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "429":
+        $ref: "../components/common.yaml#/responses/TooManyRequests"
+
+logout:
+  post:
+    operationId: logout
+    summary: Revoke the current session and clear the session cookie
+    tags:
+      - auth
+    responses:
+      "204":
+        description: Session revoked
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+
+me:
+  get:
+    operationId: getAuthMe
+    summary: Get the authenticated user profile, TOTP state, and default personal workspace
+    tags:
+      - auth
+    responses:
+      "200":
+        description: Current authenticated identity
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/AuthMeResponse"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+
+totpSetup:
+  post:
+    operationId: setupTotp
+    summary: Generate a pending TOTP secret and otpauth URI for authenticator enrollment
+    tags:
+      - auth
+    responses:
+      "200":
+        description: Pending TOTP enrollment parameters
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/TotpSetupResponse"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+
+totpConfirm:
+  post:
+    operationId: confirmTotp
+    summary: Confirm pending TOTP enrollment with a 6-digit code and issue recovery codes
+    tags:
+      - auth
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/auth.yaml#/schemas/TotpConfirmRequest"
+    responses:
+      "200":
+        description: TOTP enabled and one-time recovery codes issued
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/TotpConfirmResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+
+totp:
+  delete:
+    operationId: disableTotp
+    summary: Disable TOTP authentication for the current user after re-verification
+    tags:
+      - auth
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/auth.yaml#/schemas/TotpDisableRequest"
+    responses:
+      "204":
+        description: TOTP disabled
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+sessions:
+  get:
+    operationId: listAuthSessions
+    summary: List active login sessions for the current user
+    tags:
+      - auth
+    responses:
+      "200":
+        description: Active sessions
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/AuthSessionListResponse"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+
+sessionById:
+  delete:
+    operationId: revokeAuthSession
+    summary: Revoke a specific login session belonging to the current user
+    tags:
+      - auth
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        description: Session TypeID (ses_...)
+        schema:
+          type: string
+    responses:
+      "204":
+        description: Session revoked
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+workspaces:
+  get:
+    operationId: listWorkspaces
+    summary: List workspaces accessible to the current user
+    tags:
+      - workspaces
+    responses:
+      "200":
+        description: Accessible workspaces
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/WorkspaceListResponse"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"

@@ -10,6 +10,7 @@
       "**",
       "!**/generated",
       "!**/dbgen",
+      "!contracts/openapi/v1/openapi.yaml",
       "!**/dist",
       "!**/out",
       "!**/release",

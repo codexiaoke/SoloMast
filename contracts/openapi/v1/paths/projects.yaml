@@ -1,0 +1,118 @@
+projects:
+  get:
+    operationId: listProjects
+    summary: List and filter projects in a workspace
+    tags:
+      - projects
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: stage
+        in: query
+        required: false
+        schema:
+          $ref: "../components/projects.yaml#/schemas/ProjectStage"
+      - name: q
+        in: query
+        required: false
+        description: Case-insensitive keyword substring matching project name, slug, or summary
+        schema:
+          type: string
+      - $ref: "../components/common.yaml#/parameters/Limit"
+      - $ref: "../components/common.yaml#/parameters/Offset"
+    responses:
+      "200":
+        description: Paginated project list
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/schemas/ProjectListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+  post:
+    operationId: createProject
+    summary: Manually register a project directly without going through the idea pool
+    tags:
+      - projects
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/schemas/CreateProjectRequest"
+    responses:
+      "201":
+        description: Created project
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/schemas/Project"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+
+projectById:
+  get:
+    operationId: getProject
+    summary: Get a single project by ID within a workspace
+    tags:
+      - projects
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    responses:
+      "200":
+        description: Project detail
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/schemas/Project"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+  patch:
+    operationId: updateProject
+    summary: Update project name, summary, lifecycle stage, repository URL, or metadata
+    tags:
+      - projects
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/schemas/UpdateProjectRequest"
+    responses:
+      "200":
+        description: Updated project
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/schemas/Project"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"

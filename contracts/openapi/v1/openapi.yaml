@@ -17,15 +17,14 @@ paths:
         - system
       security: []
       responses:
-        "200":
+        '200':
           description: Panel health snapshot
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/HealthResponse"
-        "503":
-          $ref: "#/components/responses/ServiceUnavailable"
-
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/auth/bootstrap-status:
     get:
       operationId: getBootstrapStatus
@@ -34,15 +33,14 @@ paths:
         - auth
       security: []
       responses:
-        "200":
+        '200':
           description: Bootstrap status
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BootstrapStatusResponse"
-        "500":
-          $ref: "#/components/responses/InternalError"
-
+                $ref: '#/components/schemas/BootstrapStatusResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/auth/bootstrap:
     post:
       operationId: bootstrapAdmin
@@ -55,19 +53,18 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/BootstrapRequest"
+              $ref: '#/components/schemas/BootstrapRequest'
       responses:
-        "201":
+        '201':
           description: Panel bootstrapped and administrator signed in
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BootstrapResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
+                $ref: '#/components/schemas/BootstrapResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/auth/login:
     post:
       operationId: loginWithPassword
@@ -80,23 +77,22 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LoginRequest"
+              $ref: '#/components/schemas/LoginRequest'
       responses:
-        "200":
+        '200':
           description: Login succeeded or requires second-factor TOTP verification
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/LoginResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/auth/login/totp:
     post:
       operationId: verifyLoginTotp
@@ -109,21 +105,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LoginTotpRequest"
+              $ref: '#/components/schemas/LoginTotpRequest'
       responses:
-        "200":
+        '200':
           description: Second-factor verified and session cookie issued
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthSessionResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/auth/logout:
     post:
       operationId: logout
@@ -131,11 +126,10 @@ paths:
       tags:
         - auth
       responses:
-        "204":
+        '204':
           description: Session revoked
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/v1/auth/me:
     get:
       operationId: getAuthMe
@@ -143,15 +137,14 @@ paths:
       tags:
         - auth
       responses:
-        "200":
+        '200':
           description: Current authenticated identity
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthMeResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
+                $ref: '#/components/schemas/AuthMeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/v1/auth/totp/setup:
     post:
       operationId: setupTotp
@@ -159,17 +152,16 @@ paths:
       tags:
         - auth
       responses:
-        "200":
+        '200':
           description: Pending TOTP enrollment parameters
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TotpSetupResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
+                $ref: '#/components/schemas/TotpSetupResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/auth/totp/confirm:
     post:
       operationId: confirmTotp
@@ -181,21 +173,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TotpConfirmRequest"
+              $ref: '#/components/schemas/TotpConfirmRequest'
       responses:
-        "200":
+        '200':
           description: TOTP enabled and one-time recovery codes issued
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TotpConfirmResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
+                $ref: '#/components/schemas/TotpConfirmResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/auth/totp:
     delete:
       operationId: disableTotp
@@ -207,17 +198,16 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TotpDisableRequest"
+              $ref: '#/components/schemas/TotpDisableRequest'
       responses:
-        "204":
+        '204':
           description: TOTP disabled
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/auth/sessions:
     get:
       operationId: listAuthSessions
@@ -225,15 +215,14 @@ paths:
       tags:
         - auth
       responses:
-        "200":
+        '200':
           description: Active sessions
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthSessionListResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
+                $ref: '#/components/schemas/AuthSessionListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/v1/auth/sessions/{sessionId}:
     delete:
       operationId: revokeAuthSession
@@ -248,15 +237,14 @@ paths:
           schema:
             type: string
       responses:
-        "204":
+        '204':
           description: Session revoked
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/workspaces:
     get:
       operationId: listWorkspaces
@@ -264,15 +252,14 @@ paths:
       tags:
         - workspaces
       responses:
-        "200":
+        '200':
           description: Accessible workspaces
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkspaceListResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
+                $ref: '#/components/schemas/WorkspaceListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/v1/workspaces/{workspaceId}/ideas:
     get:
       operationId: listIdeas
@@ -280,12 +267,12 @@ paths:
       tags:
         - ideas
       parameters:
-        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: '#/components/parameters/WorkspaceId'
         - name: status
           in: query
           required: false
           schema:
-            $ref: "#/components/schemas/IdeaStatus"
+            $ref: '#/components/schemas/IdeaStatus'
         - name: category
           in: query
           required: false
@@ -312,48 +299,47 @@ paths:
           description: Case-insensitive keyword substring matching idea title or summary
           schema:
             type: string
-        - $ref: "#/components/parameters/Limit"
-        - $ref: "#/components/parameters/Offset"
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
       responses:
-        "200":
+        '200':
           description: Paginated idea list
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/IdeaListResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+                $ref: '#/components/schemas/IdeaListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       operationId: createIdea
       summary: Quickly capture a new idea without triggering automatic research
       tags:
         - ideas
       parameters:
-        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: '#/components/parameters/WorkspaceId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateIdeaRequest"
+              $ref: '#/components/schemas/CreateIdeaRequest'
       responses:
-        "201":
+        '201':
           description: Created idea
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Idea"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
+                $ref: '#/components/schemas/Idea'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/workspaces/{workspaceId}/ideas/{ideaId}:
     get:
       operationId: getIdea
@@ -361,55 +347,54 @@ paths:
       tags:
         - ideas
       parameters:
-        - $ref: "#/components/parameters/WorkspaceId"
-        - $ref: "#/components/parameters/IdeaId"
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/IdeaId'
       responses:
-        "200":
+        '200':
           description: Idea detail
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Idea"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                $ref: '#/components/schemas/Idea'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     patch:
       operationId: updateIdea
       summary: Edit an idea's content, classification, pin/star flags, or shelve/archive status
       tags:
         - ideas
       parameters:
-        - $ref: "#/components/parameters/WorkspaceId"
-        - $ref: "#/components/parameters/IdeaId"
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/IdeaId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateIdeaRequest"
+              $ref: '#/components/schemas/UpdateIdeaRequest'
       responses:
-        "200":
+        '200':
           description: Updated idea
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Idea"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
+                $ref: '#/components/schemas/Idea'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project:
     post:
       operationId: convertIdeaToProject
@@ -417,38 +402,37 @@ paths:
       tags:
         - ideas
       parameters:
-        - $ref: "#/components/parameters/WorkspaceId"
-        - $ref: "#/components/parameters/IdeaId"
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/IdeaId'
       requestBody:
         required: false
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ConvertIdeaRequest"
+              $ref: '#/components/schemas/ConvertIdeaRequest'
       responses:
-        "200":
+        '200':
           description: Idea was already converted; returns the existing linked project
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ConvertIdeaResponse"
-        "201":
+                $ref: '#/components/schemas/ConvertIdeaResponse'
+        '201':
           description: Idea converted into a newly created project
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ConvertIdeaResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
+                $ref: '#/components/schemas/ConvertIdeaResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/workspaces/{workspaceId}/projects:
     get:
       operationId: listProjects
@@ -456,62 +440,61 @@ paths:
       tags:
         - projects
       parameters:
-        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: '#/components/parameters/WorkspaceId'
         - name: stage
           in: query
           required: false
           schema:
-            $ref: "#/components/schemas/ProjectStage"
+            $ref: '#/components/schemas/ProjectStage'
         - name: q
           in: query
           required: false
           description: Case-insensitive keyword substring matching project name, slug, or summary
           schema:
             type: string
-        - $ref: "#/components/parameters/Limit"
-        - $ref: "#/components/parameters/Offset"
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
       responses:
-        "200":
+        '200':
           description: Paginated project list
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProjectListResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+                $ref: '#/components/schemas/ProjectListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       operationId: createProject
       summary: Manually register a project directly without going through the idea pool
       tags:
         - projects
       parameters:
-        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: '#/components/parameters/WorkspaceId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateProjectRequest"
+              $ref: '#/components/schemas/CreateProjectRequest'
       responses:
-        "201":
+        '201':
           description: Created project
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Project"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/workspaces/{workspaceId}/projects/{projectId}:
     get:
       operationId: getProject
@@ -519,55 +502,54 @@ paths:
       tags:
         - projects
       parameters:
-        - $ref: "#/components/parameters/WorkspaceId"
-        - $ref: "#/components/parameters/ProjectId"
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
       responses:
-        "200":
+        '200':
           description: Project detail
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Project"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     patch:
       operationId: updateProject
       summary: Update project name, summary, lifecycle stage, repository URL, or metadata
       tags:
         - projects
       parameters:
-        - $ref: "#/components/parameters/WorkspaceId"
-        - $ref: "#/components/parameters/ProjectId"
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateProjectRequest"
+              $ref: '#/components/schemas/UpdateProjectRequest'
       responses:
-        "200":
+        '200':
           description: Updated project
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Project"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/workspaces/{workspaceId}/timeline:
     get:
       operationId: listTimelineEvents
@@ -575,7 +557,7 @@ paths:
       tags:
         - timeline
       parameters:
-        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: '#/components/parameters/WorkspaceId'
         - name: projectId
           in: query
           required: false
@@ -608,22 +590,21 @@ paths:
           schema:
             type: string
             format: date-time
-        - $ref: "#/components/parameters/Limit"
-        - $ref: "#/components/parameters/Offset"
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
       responses:
-        "200":
+        '200':
           description: Paginated timeline events ordered newest first
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TimelineEventListResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
+                $ref: '#/components/schemas/TimelineEventListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     sessionCookie:
@@ -631,99 +612,6 @@ components:
       in: cookie
       name: solomast_session
       description: HttpOnly session cookie issued after password (and optional TOTP) authentication.
-
-  parameters:
-    WorkspaceId:
-      name: workspaceId
-      in: path
-      required: true
-      description: Workspace TypeID (wks_...)
-      schema:
-        type: string
-    IdeaId:
-      name: ideaId
-      in: path
-      required: true
-      description: Idea TypeID (idea_...)
-      schema:
-        type: string
-    ProjectId:
-      name: projectId
-      in: path
-      required: true
-      description: Project TypeID (prj_...)
-      schema:
-        type: string
-    Limit:
-      name: limit
-      in: query
-      required: false
-      description: Maximum number of records to return (1-100)
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 100
-        default: 20
-    Offset:
-      name: offset
-      in: query
-      required: false
-      description: Number of records to skip for offset pagination
-      schema:
-        type: integer
-        minimum: 0
-        default: 0
-
-  responses:
-    BadRequest:
-      description: Invalid request input
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-    Unauthorized:
-      description: Missing, expired, or revoked authentication credentials
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-    Forbidden:
-      description: Authenticated caller lacks permission for the target resource
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-    NotFound:
-      description: Target resource does not exist or is not visible in the workspace
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-    Conflict:
-      description: State or uniqueness conflict
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-    TooManyRequests:
-      description: Request rate limit or brute-force throttle exceeded
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-    InternalError:
-      description: Unexpected server error
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-    ServiceUnavailable:
-      description: Panel dependency degraded or temporarily unavailable
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-
   schemas:
     HealthResponse:
       type: object
@@ -751,7 +639,6 @@ components:
         timestamp:
           type: string
           format: date-time
-
     ErrorResponse:
       type: object
       additionalProperties: false
@@ -775,61 +662,48 @@ components:
         details:
           type: object
           additionalProperties: true
-
+    BootstrapStatusResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - bootstrapped
+        - adminEntryConfigured
+      properties:
+        bootstrapped:
+          type: boolean
+        adminEntryConfigured:
+          type: boolean
+    BootstrapRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 64
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+        displayName:
+          type: string
+          maxLength: 100
+        workspaceName:
+          type: string
+          maxLength: 100
+        adminEntryPath:
+          type: string
+          maxLength: 64
+          description: Optional custom secure admin entry segment; generated randomly when omitted.
     UserRole:
       type: string
       enum:
         - super_admin
         - member
         - temporary
-
-    WorkspaceKind:
-      type: string
-      enum:
-        - personal
-        - team
-
-    WorkspaceRole:
-      type: string
-      enum:
-        - owner
-        - admin
-        - member
-
-    IdeaStatus:
-      type: string
-      enum:
-        - active
-        - shelved
-        - archived
-        - converted
-
-    MutableIdeaStatus:
-      type: string
-      description: Manually assignable idea status; converted is set exclusively by project conversion.
-      enum:
-        - active
-        - shelved
-        - archived
-
-    ProjectStage:
-      type: string
-      enum:
-        - discovery
-        - planning
-        - building
-        - testing
-        - launched
-        - paused
-        - archived
-
-    ProjectVisibility:
-      type: string
-      enum:
-        - private
-        - team
-        - members
-
     AuthUser:
       type: object
       additionalProperties: false
@@ -851,7 +725,7 @@ components:
         displayName:
           type: string
         role:
-          $ref: "#/components/schemas/UserRole"
+          $ref: '#/components/schemas/UserRole'
         isActive:
           type: boolean
         totpEnabled:
@@ -862,7 +736,46 @@ components:
         updatedAt:
           type: string
           format: date-time
-
+    WorkspaceKind:
+      type: string
+      enum:
+        - personal
+        - team
+    WorkspaceRole:
+      type: string
+      enum:
+        - owner
+        - admin
+        - member
+    Workspace:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - slug
+        - name
+        - kind
+        - role
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          example: wks_01j9abc0000000000000000000
+        slug:
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/WorkspaceKind'
+        role:
+          $ref: '#/components/schemas/WorkspaceRole'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     AuthSession:
       type: object
       additionalProperties: false
@@ -893,75 +806,6 @@ components:
         createdAt:
           type: string
           format: date-time
-
-    Workspace:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - slug
-        - name
-        - kind
-        - role
-        - createdAt
-        - updatedAt
-      properties:
-        id:
-          type: string
-          example: wks_01j9abc0000000000000000000
-        slug:
-          type: string
-        name:
-          type: string
-        kind:
-          $ref: "#/components/schemas/WorkspaceKind"
-        role:
-          $ref: "#/components/schemas/WorkspaceRole"
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-
-    BootstrapStatusResponse:
-      type: object
-      additionalProperties: false
-      required:
-        - bootstrapped
-        - adminEntryConfigured
-      properties:
-        bootstrapped:
-          type: boolean
-        adminEntryConfigured:
-          type: boolean
-
-    BootstrapRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - username
-        - password
-      properties:
-        username:
-          type: string
-          minLength: 3
-          maxLength: 64
-        password:
-          type: string
-          minLength: 12
-          maxLength: 128
-        displayName:
-          type: string
-          maxLength: 100
-        workspaceName:
-          type: string
-          maxLength: 100
-        adminEntryPath:
-          type: string
-          maxLength: 64
-          description: Optional custom secure admin entry segment; generated randomly when omitted.
-
     BootstrapResponse:
       type: object
       additionalProperties: false
@@ -972,14 +816,13 @@ components:
         - session
       properties:
         user:
-          $ref: "#/components/schemas/AuthUser"
+          $ref: '#/components/schemas/AuthUser'
         defaultWorkspace:
-          $ref: "#/components/schemas/Workspace"
+          $ref: '#/components/schemas/Workspace'
         adminEntryPath:
           type: string
         session:
-          $ref: "#/components/schemas/AuthSession"
-
+          $ref: '#/components/schemas/AuthSession'
     LoginRequest:
       type: object
       additionalProperties: false
@@ -995,7 +838,6 @@ components:
           type: string
           minLength: 1
           maxLength: 128
-
     LoginResponse:
       type: object
       additionalProperties: false
@@ -1014,12 +856,11 @@ components:
           type: string
           format: date-time
         user:
-          $ref: "#/components/schemas/AuthUser"
+          $ref: '#/components/schemas/AuthUser'
         defaultWorkspaceId:
           type: string
         session:
-          $ref: "#/components/schemas/AuthSession"
-
+          $ref: '#/components/schemas/AuthSession'
     LoginTotpRequest:
       type: object
       additionalProperties: false
@@ -1036,7 +877,6 @@ components:
           minLength: 6
           maxLength: 32
           description: 6-digit TOTP code or a single-use recovery code.
-
     AuthSessionResponse:
       type: object
       additionalProperties: false
@@ -1046,12 +886,11 @@ components:
         - session
       properties:
         user:
-          $ref: "#/components/schemas/AuthUser"
+          $ref: '#/components/schemas/AuthUser'
         defaultWorkspaceId:
           type: string
         session:
-          $ref: "#/components/schemas/AuthSession"
-
+          $ref: '#/components/schemas/AuthSession'
     AuthMeResponse:
       type: object
       additionalProperties: false
@@ -1062,17 +901,16 @@ components:
         - currentSessionId
       properties:
         user:
-          $ref: "#/components/schemas/AuthUser"
+          $ref: '#/components/schemas/AuthUser'
         totpEnabled:
           type: boolean
         defaultWorkspace:
-          $ref: "#/components/schemas/Workspace"
+          $ref: '#/components/schemas/Workspace'
         currentSessionId:
           type: string
         adminEntryPath:
           type: string
           description: Populated for super_admin users to inspect the active secure entry segment.
-
     TotpSetupResponse:
       type: object
       additionalProperties: false
@@ -1090,7 +928,6 @@ components:
           type: string
         accountName:
           type: string
-
     TotpConfirmRequest:
       type: object
       additionalProperties: false
@@ -1101,7 +938,6 @@ components:
           type: string
           minLength: 6
           maxLength: 6
-
     TotpConfirmResponse:
       type: object
       additionalProperties: false
@@ -1119,7 +955,6 @@ components:
           type: array
           items:
             type: string
-
     TotpDisableRequest:
       type: object
       additionalProperties: false
@@ -1134,7 +969,6 @@ components:
           type: string
           minLength: 6
           maxLength: 32
-
     AuthSessionListResponse:
       type: object
       additionalProperties: false
@@ -1144,8 +978,7 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AuthSession"
-
+            $ref: '#/components/schemas/AuthSession'
     WorkspaceListResponse:
       type: object
       additionalProperties: false
@@ -1155,8 +988,14 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Workspace"
-
+            $ref: '#/components/schemas/Workspace'
+    IdeaStatus:
+      type: string
+      enum:
+        - active
+        - shelved
+        - archived
+        - converted
     Idea:
       type: object
       additionalProperties: false
@@ -1191,7 +1030,7 @@ components:
           items:
             type: string
         status:
-          $ref: "#/components/schemas/IdeaStatus"
+          $ref: '#/components/schemas/IdeaStatus'
         starred:
           type: boolean
         pinned:
@@ -1207,7 +1046,6 @@ components:
         updatedAt:
           type: string
           format: date-time
-
     IdeaListResponse:
       type: object
       additionalProperties: false
@@ -1220,14 +1058,13 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Idea"
+            $ref: '#/components/schemas/Idea'
         total:
           type: integer
         limit:
           type: integer
         offset:
           type: integer
-
     CreateIdeaRequest:
       type: object
       additionalProperties: false
@@ -1254,7 +1091,13 @@ components:
           type: boolean
         pinned:
           type: boolean
-
+    MutableIdeaStatus:
+      type: string
+      description: Manually assignable idea status; converted is set exclusively by project conversion.
+      enum:
+        - active
+        - shelved
+        - archived
     UpdateIdeaRequest:
       type: object
       additionalProperties: false
@@ -1276,12 +1119,27 @@ components:
             type: string
             maxLength: 40
         status:
-          $ref: "#/components/schemas/MutableIdeaStatus"
+          $ref: '#/components/schemas/MutableIdeaStatus'
         starred:
           type: boolean
         pinned:
           type: boolean
-
+    ProjectStage:
+      type: string
+      enum:
+        - discovery
+        - planning
+        - building
+        - testing
+        - launched
+        - paused
+        - archived
+    ProjectVisibility:
+      type: string
+      enum:
+        - private
+        - team
+        - members
     ConvertIdeaRequest:
       type: object
       additionalProperties: false
@@ -1298,25 +1156,9 @@ components:
           type: string
           maxLength: 10000
         stage:
-          $ref: "#/components/schemas/ProjectStage"
+          $ref: '#/components/schemas/ProjectStage'
         visibility:
-          $ref: "#/components/schemas/ProjectVisibility"
-
-    ConvertIdeaResponse:
-      type: object
-      additionalProperties: false
-      required:
-        - projectId
-        - created
-        - project
-      properties:
-        projectId:
-          type: string
-        created:
-          type: boolean
-        project:
-          $ref: "#/components/schemas/Project"
-
+          $ref: '#/components/schemas/ProjectVisibility'
     Project:
       type: object
       additionalProperties: false
@@ -1347,9 +1189,9 @@ components:
         summary:
           type: string
         stage:
-          $ref: "#/components/schemas/ProjectStage"
+          $ref: '#/components/schemas/ProjectStage'
         visibility:
-          $ref: "#/components/schemas/ProjectVisibility"
+          $ref: '#/components/schemas/ProjectVisibility'
         repoUrl:
           type: string
         metadata:
@@ -1366,7 +1208,20 @@ components:
         updatedAt:
           type: string
           format: date-time
-
+    ConvertIdeaResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - projectId
+        - created
+        - project
+      properties:
+        projectId:
+          type: string
+        created:
+          type: boolean
+        project:
+          $ref: '#/components/schemas/Project'
     ProjectListResponse:
       type: object
       additionalProperties: false
@@ -1379,14 +1234,13 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Project"
+            $ref: '#/components/schemas/Project'
         total:
           type: integer
         limit:
           type: integer
         offset:
           type: integer
-
     CreateProjectRequest:
       type: object
       additionalProperties: false
@@ -1405,16 +1259,15 @@ components:
           type: string
           maxLength: 10000
         stage:
-          $ref: "#/components/schemas/ProjectStage"
+          $ref: '#/components/schemas/ProjectStage'
         visibility:
-          $ref: "#/components/schemas/ProjectVisibility"
+          $ref: '#/components/schemas/ProjectVisibility'
         repoUrl:
           type: string
           maxLength: 512
         metadata:
           type: object
           additionalProperties: true
-
     UpdateProjectRequest:
       type: object
       additionalProperties: false
@@ -1431,16 +1284,15 @@ components:
           type: string
           maxLength: 10000
         stage:
-          $ref: "#/components/schemas/ProjectStage"
+          $ref: '#/components/schemas/ProjectStage'
         visibility:
-          $ref: "#/components/schemas/ProjectVisibility"
+          $ref: '#/components/schemas/ProjectVisibility'
         repoUrl:
           type: string
           maxLength: 512
         metadata:
           type: object
           additionalProperties: true
-
     TimelineEvent:
       type: object
       additionalProperties: false
@@ -1489,7 +1341,6 @@ components:
         receivedAt:
           type: string
           format: date-time
-
     TimelineEventListResponse:
       type: object
       additionalProperties: false
@@ -1502,10 +1353,100 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/TimelineEvent"
+            $ref: '#/components/schemas/TimelineEvent'
         total:
           type: integer
         limit:
           type: integer
         offset:
           type: integer
+  responses:
+    ServiceUnavailable:
+      description: Panel dependency degraded or temporarily unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    BadRequest:
+      description: Invalid request input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: State or uniqueness conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing, expired, or revoked authentication credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Authenticated caller lacks permission for the target resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: Request rate limit or brute-force throttle exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Target resource does not exist or is not visible in the workspace
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  parameters:
+    WorkspaceId:
+      name: workspaceId
+      in: path
+      required: true
+      description: Workspace TypeID (wks_...)
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum number of records to return (1-100)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: Number of records to skip for offset pagination
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    IdeaId:
+      name: ideaId
+      in: path
+      required: true
+      description: Idea TypeID (idea_...)
+      schema:
+        type: string
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      description: Project TypeID (prj_...)
+      schema:
+        type: string
