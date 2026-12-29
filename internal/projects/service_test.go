@@ -1,0 +1,483 @@
+package projects_test
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"solomast/internal/platform/apperr"
+	"solomast/internal/platform/clock"
+	"solomast/internal/platform/id"
+	"solomast/internal/projects"
+)
+
+type fakeAccess struct {
+	mu      sync.Mutex
+	allowed map[string]bool
+}
+
+func newFakeAccess() *fakeAccess {
+	return &fakeAccess{allowed: make(map[string]bool)}
+}
+
+func (f *fakeAccess) Allow(wsID id.WorkspaceID, userID id.UserID) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.allowed[wsID.String()+":"+userID.String()] = true
+}
+
+func (f *fakeAccess) Revoke(wsID id.WorkspaceID, userID id.UserID) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.allowed, wsID.String()+":"+userID.String())
+}
+
+func (f *fakeAccess) CanReadWorkspace(_ context.Context, actorID id.UserID, workspaceID id.WorkspaceID) error {
+	return f.check(actorID, workspaceID)
+}
+
+func (f *fakeAccess) CanWriteWorkspace(_ context.Context, actorID id.UserID, workspaceID id.WorkspaceID) error {
+	return f.check(actorID, workspaceID)
+}
+
+func (f *fakeAccess) check(actorID id.UserID, workspaceID id.WorkspaceID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.allowed[workspaceID.String()+":"+actorID.String()] {
+		return nil
+	}
+	return apperr.Forbidden("WORKSPACE_ACCESS_DENIED", "workspace access denied")
+}
+
+type memoryStore struct {
+	mu            sync.Mutex
+	ideas         map[id.IdeaID]projects.Idea
+	projects      map[id.ProjectID]projects.Project
+	timelines     []projects.TimelineRecord
+	audits        []projects.AuditRecord
+	failTimeline  string
+	onAfterLockFn func()
+}
+
+func newMemoryStore() *memoryStore {
+	return &memoryStore{
+		ideas:    make(map[id.IdeaID]projects.Idea),
+		projects: make(map[id.ProjectID]projects.Project),
+	}
+}
+
+func (m *memoryStore) InTx(_ context.Context, fn func(projects.Tx) error) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	tx := &memoryTx{
+		ideas:         make(map[id.IdeaID]projects.Idea, len(m.ideas)),
+		projects:      make(map[id.ProjectID]projects.Project, len(m.projects)),
+		timelines:     append([]projects.TimelineRecord(nil), m.timelines...),
+		audits:        append([]projects.AuditRecord(nil), m.audits...),
+		failTimeline:  m.failTimeline,
+		onAfterLockFn: m.onAfterLockFn,
+	}
+	maps.Copy(tx.ideas, m.ideas)
+	maps.Copy(tx.projects, m.projects)
+
+	if err := fn(tx); err != nil {
+		return err
+	}
+	m.ideas = tx.ideas
+	m.projects = tx.projects
+	m.timelines = tx.timelines
+	m.audits = tx.audits
+	return nil
+}
+
+func (m *memoryStore) view(fn func(*memoryTx) error) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	tx := &memoryTx{
+		ideas:        m.ideas,
+		projects:     m.projects,
+		timelines:    m.timelines,
+		audits:       m.audits,
+		failTimeline: m.failTimeline,
+	}
+	err := fn(tx)
+	m.timelines = tx.timelines
+	m.audits = tx.audits
+	return err
+}
+
+func (m *memoryStore) CreateIdea(ctx context.Context, idea projects.Idea) (projects.Idea, error) {
+	var out projects.Idea
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.CreateIdea(ctx, idea); return e })
+	return out, err
+}
+
+func (m *memoryStore) GetIdea(ctx context.Context, wsID id.WorkspaceID, ideaID id.IdeaID) (projects.Idea, error) {
+	var out projects.Idea
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.GetIdea(ctx, wsID, ideaID); return e })
+	return out, err
+}
+
+func (m *memoryStore) LockIdeaForConversion(ctx context.Context, wsID id.WorkspaceID, ideaID id.IdeaID) (projects.Idea, error) {
+	return m.GetIdea(ctx, wsID, ideaID)
+}
+
+func (m *memoryStore) UpdateIdea(ctx context.Context, idea projects.Idea) (projects.Idea, error) {
+	var out projects.Idea
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.UpdateIdea(ctx, idea); return e })
+	return out, err
+}
+
+func (m *memoryStore) LinkIdeaToProject(ctx context.Context, wsID id.WorkspaceID, ideaID id.IdeaID, prjID id.ProjectID) (projects.Idea, error) {
+	var out projects.Idea
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.LinkIdeaToProject(ctx, wsID, ideaID, prjID); return e })
+	return out, err
+}
+
+func (m *memoryStore) ListIdeas(ctx context.Context, filter projects.ListIdeasFilter) ([]projects.Idea, int64, error) {
+	var items []projects.Idea
+	var total int64
+	err := m.view(func(tx *memoryTx) error { var e error; items, total, e = tx.ListIdeas(ctx, filter); return e })
+	return items, total, err
+}
+
+func (m *memoryStore) CreateProject(ctx context.Context, prj projects.Project) (projects.Project, error) {
+	var out projects.Project
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.CreateProject(ctx, prj); return e })
+	return out, err
+}
+
+func (m *memoryStore) GetProject(ctx context.Context, wsID id.WorkspaceID, prjID id.ProjectID) (projects.Project, error) {
+	var out projects.Project
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.GetProject(ctx, wsID, prjID); return e })
+	return out, err
+}
+
+func (m *memoryStore) UpdateProject(ctx context.Context, prj projects.Project) (projects.Project, error) {
+	var out projects.Project
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.UpdateProject(ctx, prj); return e })
+	return out, err
+}
+
+func (m *memoryStore) ListProjects(ctx context.Context, filter projects.ListProjectsFilter) ([]projects.Project, int64, error) {
+	var items []projects.Project
+	var total int64
+	err := m.view(func(tx *memoryTx) error { var e error; items, total, e = tx.ListProjects(ctx, filter); return e })
+	return items, total, err
+}
+
+func (m *memoryStore) RecordTimeline(ctx context.Context, rec projects.TimelineRecord) error {
+	return m.view(func(tx *memoryTx) error { return tx.RecordTimeline(ctx, rec) })
+}
+
+func (m *memoryStore) RecordAudit(ctx context.Context, rec projects.AuditRecord) error {
+	return m.view(func(tx *memoryTx) error { return tx.RecordAudit(ctx, rec) })
+}
+
+type memoryTx struct {
+	ideas         map[id.IdeaID]projects.Idea
+	projects      map[id.ProjectID]projects.Project
+	timelines     []projects.TimelineRecord
+	audits        []projects.AuditRecord
+	failTimeline  string
+	onAfterLockFn func()
+}
+
+func (t *memoryTx) CreateIdea(_ context.Context, idea projects.Idea) (projects.Idea, error) {
+	t.ideas[idea.ID] = idea
+	return idea, nil
+}
+
+func (t *memoryTx) GetIdea(_ context.Context, wsID id.WorkspaceID, ideaID id.IdeaID) (projects.Idea, error) {
+	idea, ok := t.ideas[ideaID]
+	if !ok || idea.WorkspaceID != wsID {
+		return projects.Idea{}, projects.ErrNotFound
+	}
+	return idea, nil
+}
+
+func (t *memoryTx) LockIdeaForConversion(ctx context.Context, wsID id.WorkspaceID, ideaID id.IdeaID) (projects.Idea, error) {
+	idea, err := t.GetIdea(ctx, wsID, ideaID)
+	if err != nil {
+		return projects.Idea{}, err
+	}
+	if t.onAfterLockFn != nil {
+		t.onAfterLockFn()
+	}
+	return idea, nil
+}
+
+func (t *memoryTx) UpdateIdea(_ context.Context, idea projects.Idea) (projects.Idea, error) {
+	existing, ok := t.ideas[idea.ID]
+	if !ok || existing.WorkspaceID != idea.WorkspaceID {
+		return projects.Idea{}, projects.ErrNotFound
+	}
+	t.ideas[idea.ID] = idea
+	return idea, nil
+}
+
+func (t *memoryTx) LinkIdeaToProject(_ context.Context, wsID id.WorkspaceID, ideaID id.IdeaID, prjID id.ProjectID) (projects.Idea, error) {
+	idea, ok := t.ideas[ideaID]
+	if !ok || idea.WorkspaceID != wsID {
+		return projects.Idea{}, projects.ErrNotFound
+	}
+	idea.ProjectID = prjID
+	idea.Status = projects.IdeaStatusConverted
+	t.ideas[idea.ID] = idea
+	return idea, nil
+}
+
+func (t *memoryTx) ListIdeas(_ context.Context, filter projects.ListIdeasFilter) ([]projects.Idea, int64, error) {
+	var out []projects.Idea
+	for _, idea := range t.ideas {
+		if idea.WorkspaceID != filter.WorkspaceID {
+			continue
+		}
+		if filter.Status != nil && idea.Status != *filter.Status {
+			continue
+		}
+		if filter.Query != nil && !strings.Contains(strings.ToLower(idea.Title), strings.ToLower(*filter.Query)) {
+			continue
+		}
+		out = append(out, idea)
+	}
+	return out, int64(len(out)), nil
+}
+
+func (t *memoryTx) CreateProject(_ context.Context, prj projects.Project) (projects.Project, error) {
+	for _, existing := range t.projects {
+		if existing.WorkspaceID == prj.WorkspaceID && existing.Slug == prj.Slug {
+			return projects.Project{}, projects.ErrSlugConflict
+		}
+	}
+	t.projects[prj.ID] = prj
+	return prj, nil
+}
+
+func (t *memoryTx) GetProject(_ context.Context, wsID id.WorkspaceID, prjID id.ProjectID) (projects.Project, error) {
+	prj, ok := t.projects[prjID]
+	if !ok || prj.WorkspaceID != wsID {
+		return projects.Project{}, projects.ErrNotFound
+	}
+	return prj, nil
+}
+
+func (t *memoryTx) UpdateProject(_ context.Context, prj projects.Project) (projects.Project, error) {
+	existing, ok := t.projects[prj.ID]
+	if !ok || existing.WorkspaceID != prj.WorkspaceID {
+		return projects.Project{}, projects.ErrNotFound
+	}
+	for _, other := range t.projects {
+		if other.ID != prj.ID && other.WorkspaceID == prj.WorkspaceID && other.Slug == prj.Slug {
+			return projects.Project{}, projects.ErrSlugConflict
+		}
+	}
+	t.projects[prj.ID] = prj
+	return prj, nil
+}
+
+func (t *memoryTx) ListProjects(_ context.Context, filter projects.ListProjectsFilter) ([]projects.Project, int64, error) {
+	var out []projects.Project
+	for _, prj := range t.projects {
+		if prj.WorkspaceID != filter.WorkspaceID {
+			continue
+		}
+		if filter.Stage != nil && prj.Stage != *filter.Stage {
+			continue
+		}
+		out = append(out, prj)
+	}
+	return out, int64(len(out)), nil
+}
+
+func (t *memoryTx) RecordTimeline(_ context.Context, rec projects.TimelineRecord) error {
+	if t.failTimeline != "" && rec.EventType == t.failTimeline {
+		return errors.New("simulated timeline write failure")
+	}
+	t.timelines = append(t.timelines, rec)
+	return nil
+}
+
+func (t *memoryTx) RecordAudit(_ context.Context, rec projects.AuditRecord) error {
+	t.audits = append(t.audits, rec)
+	return nil
+}
+
+func TestConvertIdeaIdempotencyAccessRecheckAndRollback(t *testing.T) {
+	t.Parallel()
+
+	wsA := id.NewWorkspace()
+	wsB := id.NewWorkspace()
+	userA := id.NewUser()
+	userB := id.NewUser()
+
+	acc := newFakeAccess()
+	acc.Allow(wsA, userA)
+	acc.Allow(wsB, userB)
+
+	store := newMemoryStore()
+	svc, err := projects.New(store, acc, clock.Fixed{Current: time.Date(2026, 12, 29, 21, 0, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatalf("projects.New: %v", err)
+	}
+
+	ctx := t.Context()
+	idea, err := svc.CreateIdea(ctx, projects.CreateIdeaInput{
+		ActorID:     userA,
+		WorkspaceID: wsA,
+		Title:       "SoloMast Cloud Runner",
+		Summary:     "Build a self-hosted workbench",
+		Tags:        []string{"go", "Go", "infra"},
+	})
+	if err != nil {
+		t.Fatalf("CreateIdea: %v", err)
+	}
+	if len(idea.Tags) != 2 {
+		t.Fatalf("expected case-insensitive tag deduplication, got %v", idea.Tags)
+	}
+
+	// Cross-workspace user cannot read or convert workspace A's idea.
+	if _, err := svc.GetIdea(ctx, userB, wsA, idea.ID); err == nil {
+		t.Fatalf("expected cross-workspace GetIdea to fail")
+	}
+	if _, err := svc.ConvertIdea(ctx, projects.ConvertIdeaInput{ActorID: userB, WorkspaceID: wsA, IdeaID: idea.ID}); err == nil {
+		t.Fatalf("expected cross-workspace ConvertIdea to fail")
+	}
+
+	// Simulated timeline failure rolls back conversion completely.
+	store.failTimeline = "idea.converted"
+	if _, err := svc.ConvertIdea(ctx, projects.ConvertIdeaInput{ActorID: userA, WorkspaceID: wsA, IdeaID: idea.ID}); err == nil {
+		t.Fatalf("expected ConvertIdea to fail when timeline write fails")
+	}
+	if len(store.projects) != 0 {
+		t.Fatalf("expected 0 projects after rollback, got %d", len(store.projects))
+	}
+	store.failTimeline = ""
+
+	// First conversion succeeds with Created=true.
+	conv1, err := svc.ConvertIdea(ctx, projects.ConvertIdeaInput{
+		ActorID:     userA,
+		WorkspaceID: wsA,
+		IdeaID:      idea.ID,
+	})
+	if err != nil {
+		t.Fatalf("ConvertIdea #1: %v", err)
+	}
+	if !conv1.Created || conv1.ProjectID.IsZero() || conv1.Project.SourceIdeaID != idea.ID {
+		t.Fatalf("unexpected ConvertIdea #1 result: %+v", conv1)
+	}
+
+	// Second conversion is idempotent and returns Created=false with the same ProjectID.
+	conv2, err := svc.ConvertIdea(ctx, projects.ConvertIdeaInput{
+		ActorID:     userA,
+		WorkspaceID: wsA,
+		IdeaID:      idea.ID,
+	})
+	if err != nil {
+		t.Fatalf("ConvertIdea #2: %v", err)
+	}
+	if conv2.Created || conv2.ProjectID != conv1.ProjectID {
+		t.Fatalf("unexpected ConvertIdea #2 result: %+v, want project %s created=false", conv2, conv1.ProjectID)
+	}
+
+	// Revoking userA AFTER acquiring the lock must reject the retry without revealing ProjectID.
+	store.onAfterLockFn = func() {
+		acc.Revoke(wsA, userA)
+	}
+	convRevoked, err := svc.ConvertIdea(ctx, projects.ConvertIdeaInput{
+		ActorID:     userA,
+		WorkspaceID: wsA,
+		IdeaID:      idea.ID,
+	})
+	if ae, ok := apperr.As(err); !ok || ae.Kind != apperr.KindForbidden {
+		t.Fatalf("revoked member ConvertIdea err = %v, want 403 Forbidden", err)
+	}
+	if !convRevoked.ProjectID.IsZero() {
+		t.Fatalf("revoked member retry leaked ProjectID %q", convRevoked.ProjectID)
+	}
+}
+
+func TestManualProjectCreateSlugHandlingAndStageTransition(t *testing.T) {
+	t.Parallel()
+
+	ws := id.NewWorkspace()
+	user := id.NewUser()
+	acc := newFakeAccess()
+	acc.Allow(ws, user)
+	store := newMemoryStore()
+
+	svc, err := projects.New(store, acc, clock.Fixed{Current: time.Date(2026, 12, 29, 21, 30, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatalf("projects.New: %v", err)
+	}
+	ctx := t.Context()
+
+	// Non-ASCII project name receives a valid generated fallback slug.
+	p1, err := svc.CreateProject(ctx, projects.CreateProjectInput{
+		ActorID:     user,
+		WorkspaceID: ws,
+		Name:        "自托管工作台",
+	})
+	if err != nil {
+		t.Fatalf("CreateProject non-ASCII: %v", err)
+	}
+	if !strings.HasPrefix(p1.Slug, "project-") {
+		t.Fatalf("expected fallback project- slug, got %q", p1.Slug)
+	}
+
+	// Explicit duplicate slug returns 409 PROJECT_SLUG_CONFLICT.
+	if _, err := svc.CreateProject(ctx, projects.CreateProjectInput{
+		ActorID:     user,
+		WorkspaceID: ws,
+		Name:        "Alpha",
+		Slug:        "alpha",
+	}); err != nil {
+		t.Fatalf("CreateProject alpha: %v", err)
+	}
+	_, err = svc.CreateProject(ctx, projects.CreateProjectInput{
+		ActorID:     user,
+		WorkspaceID: ws,
+		Name:        "Alpha 2",
+		Slug:        "alpha",
+	})
+	if ae, ok := apperr.As(err); !ok || ae.Code != "PROJECT_SLUG_CONFLICT" {
+		t.Fatalf("duplicate slug err = %v, want 409 PROJECT_SLUG_CONFLICT", err)
+	}
+
+	// Auto-generated slug collision disambiguates automatically instead of failing.
+	pAuto, err := svc.CreateProject(ctx, projects.CreateProjectInput{
+		ActorID:     user,
+		WorkspaceID: ws,
+		Name:        "Alpha",
+	})
+	if err != nil {
+		t.Fatalf("CreateProject auto-disambiguated slug: %v", err)
+	}
+	if pAuto.Slug == "alpha" || !strings.HasPrefix(pAuto.Slug, "alpha-") {
+		t.Fatalf("expected disambiguated alpha-* slug, got %q", pAuto.Slug)
+	}
+
+	// Stage transition records a project.stage_changed timeline event.
+	nextStage := projects.StageBuilding
+	updated, err := svc.UpdateProject(ctx, projects.UpdateProjectInput{
+		ActorID:     user,
+		WorkspaceID: ws,
+		ProjectID:   p1.ID,
+		Stage:       &nextStage,
+	})
+	if err != nil {
+		t.Fatalf("UpdateProject stage: %v", err)
+	}
+	if updated.Stage != projects.StageBuilding {
+		t.Fatalf("got stage %q, want building", updated.Stage)
+	}
+	lastEvent := store.timelines[len(store.timelines)-1]
+	if lastEvent.EventType != "project.stage_changed" {
+		t.Fatalf("last timeline event = %q, want project.stage_changed", lastEvent.EventType)
+	}
+}

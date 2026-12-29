@@ -123,6 +123,18 @@ func (s *Service) CheckWorkspaceAccess(ctx context.Context, actorID id.UserID, w
 	return member, nil
 }
 
+// CanReadWorkspace checks whether actorID holds read permission in workspaceID.
+func (s *Service) CanReadWorkspace(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID) error {
+	_, err := s.CheckWorkspaceAccess(ctx, actorID, workspaceID)
+	return err
+}
+
+// CanWriteWorkspace checks whether actorID holds write permission in workspaceID.
+func (s *Service) CanWriteWorkspace(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID) error {
+	_, err := s.CheckWorkspaceAccess(ctx, actorID, workspaceID)
+	return err
+}
+
 // RecordAudit writes a redacted audit entry using the default store connection.
 func (s *Service) RecordAudit(ctx context.Context, entry AuditEntry) error {
 	return s.recordAuditTx(ctx, s.store, entry)

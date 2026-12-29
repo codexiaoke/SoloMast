@@ -7,6 +7,8 @@ import (
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
+	"solomast/internal/projects"
+	"solomast/internal/system"
 )
 
 // DatabasePinger verifies connectivity to the dedicated panel PostgreSQL database.
@@ -17,10 +19,12 @@ type DatabasePinger interface {
 // apiHandler implements generated.StrictServerInterface by delegating each
 // OpenAPI operation to domain services.
 type apiHandler struct {
-	version string
-	db      DatabasePinger
-	clock   clock.Clock
-	access  *access.Service
+	version  string
+	db       DatabasePinger
+	clock    clock.Clock
+	access   *access.Service
+	projects *projects.Service
+	system   *system.Service
 }
 
 // GetHealth returns the panel health snapshot and dedicated database status.

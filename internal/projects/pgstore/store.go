@@ -1,0 +1,428 @@
+// Package pgstore implements the projects domain Store and Tx interfaces against
+// PostgreSQL 17 using sqlc-generated workspace-scoped queries and short pgx transactions.
+package pgstore
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"solomast/internal/platform/id"
+	"solomast/internal/platform/pgdb"
+	"solomast/internal/projects"
+	"solomast/internal/projects/pgstore/dbgen"
+)
+
+const pgUniqueViolationCode = "23505"
+
+// TxHooks allows the composition root (cmd/panel) to attach same-transaction
+// timeline and audit writers owned by other domains without cross-pgstore imports.
+type TxHooks struct {
+	OnTimeline func(ctx context.Context, tx pgx.Tx, rec projects.TimelineRecord) error
+	OnAudit    func(ctx context.Context, tx pgx.Tx, rec projects.AuditRecord) error
+}
+
+// Store implements projects.Store backed by a shared PostgreSQL 17 connection pool.
+type Store struct {
+	pool  *pgxpool.Pool
+	hooks TxHooks
+	txStore
+}
+
+// New constructs a PostgreSQL-backed projects Store.
+func New(pool *pgxpool.Pool, hooks TxHooks) *Store {
+	return &Store{
+		pool:    pool,
+		hooks:   hooks,
+		txStore: txStore{q: dbgen.New(pool), hooks: hooks},
+	}
+}
+
+// InTx executes fn inside a short PostgreSQL transaction bound to sqlc queries
+// and the configured cross-domain timeline/audit hooks.
+func (s *Store) InTx(ctx context.Context, fn func(projects.Tx) error) error {
+	return pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		return fn(&txStore{
+			q:     s.q.WithTx(tx),
+			tx:    tx,
+			hooks: s.hooks,
+		})
+	})
+}
+
+type txStore struct {
+	q     *dbgen.Queries
+	tx    pgx.Tx
+	hooks TxHooks
+}
+
+func (s *txStore) CreateIdea(ctx context.Context, idea projects.Idea) (projects.Idea, error) {
+	row, err := s.q.CreateIdea(ctx, dbgen.CreateIdeaParams{
+		WorkspaceID: idea.WorkspaceID.String(),
+		ID:          idea.ID.String(),
+		Title:       idea.Title,
+		Summary:     idea.Summary,
+		Category:    idea.Category,
+		Tags:        nonNilStrings(idea.Tags),
+		Starred:     idea.Starred,
+		Pinned:      idea.Pinned,
+		CreatedBy:   idea.CreatedBy.String(),
+	})
+	if err != nil {
+		return projects.Idea{}, err
+	}
+	return toIdea(row), nil
+}
+
+func (s *txStore) GetIdea(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID) (projects.Idea, error) {
+	row, err := s.q.GetIdea(ctx, dbgen.GetIdeaParams{
+		WorkspaceID: workspaceID.String(),
+		ID:          ideaID.String(),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return projects.Idea{}, projects.ErrNotFound
+		}
+		return projects.Idea{}, err
+	}
+	return toIdea(row), nil
+}
+
+func (s *txStore) LockIdeaForConversion(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID) (projects.Idea, error) {
+	row, err := s.q.LockIdeaForConversion(ctx, dbgen.LockIdeaForConversionParams{
+		WorkspaceID: workspaceID.String(),
+		ID:          ideaID.String(),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return projects.Idea{}, projects.ErrNotFound
+		}
+		return projects.Idea{}, err
+	}
+	return toIdea(row), nil
+}
+
+func (s *txStore) UpdateIdea(ctx context.Context, idea projects.Idea) (projects.Idea, error) {
+	row, err := s.q.UpdateIdea(ctx, dbgen.UpdateIdeaParams{
+		WorkspaceID: idea.WorkspaceID.String(),
+		ID:          idea.ID.String(),
+		Title:       idea.Title,
+		Summary:     idea.Summary,
+		Category:    idea.Category,
+		Tags:        nonNilStrings(idea.Tags),
+		Status:      string(idea.Status),
+		Starred:     idea.Starred,
+		Pinned:      idea.Pinned,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return projects.Idea{}, projects.ErrNotFound
+		}
+		return projects.Idea{}, err
+	}
+	return toIdea(row), nil
+}
+
+func (s *txStore) LinkIdeaToProject(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID, projectID id.ProjectID) (projects.Idea, error) {
+	pid := projectID.String()
+	row, err := s.q.LinkIdeaToProject(ctx, dbgen.LinkIdeaToProjectParams{
+		WorkspaceID: workspaceID.String(),
+		ID:          ideaID.String(),
+		ProjectID:   &pid,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return projects.Idea{}, projects.ErrNotFound
+		}
+		return projects.Idea{}, err
+	}
+	return toIdea(row), nil
+}
+
+func (s *txStore) ListIdeas(ctx context.Context, filter projects.ListIdeasFilter) ([]projects.Idea, int64, error) {
+	wsID := filter.WorkspaceID.String()
+	var statusPtr *string
+	if filter.Status != nil {
+		st := string(*filter.Status)
+		statusPtr = &st
+	}
+
+	total, err := s.q.CountIdeas(ctx, dbgen.CountIdeasParams{
+		WorkspaceID: wsID,
+		Status:      statusPtr,
+		Category:    filter.Category,
+		Tag:         filter.Tag,
+		Starred:     filter.Starred,
+		Pinned:      filter.Pinned,
+		Query:       filter.Query,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	if total == 0 {
+		return nil, 0, nil
+	}
+
+	rows, err := s.q.ListIdeas(ctx, dbgen.ListIdeasParams{
+		WorkspaceID: wsID,
+		Status:      statusPtr,
+		Category:    filter.Category,
+		Tag:         filter.Tag,
+		Starred:     filter.Starred,
+		Pinned:      filter.Pinned,
+		Query:       filter.Query,
+		LimitRows:   int32(filter.Limit),  //nolint:gosec // limit is bounded to <= 100 in service layer
+		OffsetRows:  int32(filter.Offset), //nolint:gosec // offset is bounded to <= 1_000_000 in service layer
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]projects.Idea, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toIdea(row))
+	}
+	return out, total, nil
+}
+
+func (s *txStore) CreateProject(ctx context.Context, project projects.Project) (projects.Project, error) {
+	metaJSON := []byte("{}")
+	if len(project.Metadata) > 0 {
+		encoded, err := json.Marshal(project.Metadata)
+		if err != nil {
+			return projects.Project{}, fmt.Errorf("marshal project metadata: %w", err)
+		}
+		metaJSON = encoded
+	}
+
+	// Use a savepoint when inside a transaction so an auto-slug retry can recover
+	// cleanly after a unique violation without aborting the outer PostgreSQL transaction.
+	var sp pgx.Tx
+	if s.tx != nil {
+		var err error
+		sp, err = s.tx.Begin(ctx)
+		if err != nil {
+			return projects.Project{}, fmt.Errorf("begin project insert savepoint: %w", err)
+		}
+	}
+
+	q := s.q
+	if sp != nil {
+		q = s.q.WithTx(sp)
+	}
+
+	row, err := q.CreateProject(ctx, dbgen.CreateProjectParams{
+		WorkspaceID:  project.WorkspaceID.String(),
+		ID:           project.ID.String(),
+		Name:         project.Name,
+		Slug:         project.Slug,
+		Summary:      project.Summary,
+		Stage:        string(project.Stage),
+		Visibility:   string(project.Visibility),
+		RepoUrl:      project.RepoURL,
+		Metadata:     metaJSON,
+		SourceIdeaID: optIdeaID(project.SourceIdeaID),
+		CreatedBy:    project.CreatedBy.String(),
+	})
+	if err != nil {
+		if sp != nil {
+			_ = sp.Rollback(ctx)
+		}
+		return projects.Project{}, mapProjectWriteErr(err)
+	}
+	if sp != nil {
+		if err := sp.Commit(ctx); err != nil {
+			return projects.Project{}, fmt.Errorf("commit project insert savepoint: %w", err)
+		}
+	}
+	return toProject(row)
+}
+
+func (s *txStore) GetProject(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID) (projects.Project, error) {
+	row, err := s.q.GetProject(ctx, dbgen.GetProjectParams{
+		WorkspaceID: workspaceID.String(),
+		ID:          projectID.String(),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return projects.Project{}, projects.ErrNotFound
+		}
+		return projects.Project{}, err
+	}
+	return toProject(row)
+}
+
+func (s *txStore) UpdateProject(ctx context.Context, project projects.Project) (projects.Project, error) {
+	metaJSON := []byte("{}")
+	if len(project.Metadata) > 0 {
+		encoded, err := json.Marshal(project.Metadata)
+		if err != nil {
+			return projects.Project{}, fmt.Errorf("marshal project metadata: %w", err)
+		}
+		metaJSON = encoded
+	}
+	row, err := s.q.UpdateProject(ctx, dbgen.UpdateProjectParams{
+		WorkspaceID: project.WorkspaceID.String(),
+		ID:          project.ID.String(),
+		Name:        project.Name,
+		Slug:        project.Slug,
+		Summary:     project.Summary,
+		Stage:       string(project.Stage),
+		Visibility:  string(project.Visibility),
+		RepoUrl:     project.RepoURL,
+		Metadata:    metaJSON,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return projects.Project{}, projects.ErrNotFound
+		}
+		return projects.Project{}, mapProjectWriteErr(err)
+	}
+	return toProject(row)
+}
+
+func (s *txStore) ListProjects(ctx context.Context, filter projects.ListProjectsFilter) ([]projects.Project, int64, error) {
+	wsID := filter.WorkspaceID.String()
+	var stagePtr *string
+	if filter.Stage != nil {
+		st := string(*filter.Stage)
+		stagePtr = &st
+	}
+
+	total, err := s.q.CountProjects(ctx, dbgen.CountProjectsParams{
+		WorkspaceID: wsID,
+		Stage:       stagePtr,
+		Query:       filter.Query,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	if total == 0 {
+		return nil, 0, nil
+	}
+
+	rows, err := s.q.ListProjects(ctx, dbgen.ListProjectsParams{
+		WorkspaceID: wsID,
+		Stage:       stagePtr,
+		Query:       filter.Query,
+		LimitRows:   int32(filter.Limit),  //nolint:gosec // limit is bounded to <= 100 in service layer
+		OffsetRows:  int32(filter.Offset), //nolint:gosec // offset is bounded to <= 1_000_000 in service layer
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]projects.Project, 0, len(rows))
+	for _, row := range rows {
+		prj, convErr := toProject(row)
+		if convErr != nil {
+			return nil, 0, convErr
+		}
+		out = append(out, prj)
+	}
+	return out, total, nil
+}
+
+func (s *txStore) RecordTimeline(ctx context.Context, rec projects.TimelineRecord) error {
+	if s.hooks.OnTimeline == nil {
+		return nil
+	}
+	if s.tx == nil {
+		return errors.New("timeline hook requires active transaction")
+	}
+	return s.hooks.OnTimeline(ctx, s.tx, rec)
+}
+
+func (s *txStore) RecordAudit(ctx context.Context, rec projects.AuditRecord) error {
+	if s.hooks.OnAudit == nil {
+		return nil
+	}
+	if s.tx == nil {
+		return errors.New("audit hook requires active transaction")
+	}
+	return s.hooks.OnAudit(ctx, s.tx, rec)
+}
+
+func toIdea(row dbgen.Idea) projects.Idea {
+	var prjID id.ProjectID
+	if row.ProjectID != nil {
+		prjID = id.ProjectID(*row.ProjectID)
+	}
+	tags := row.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	return projects.Idea{
+		ID:          id.IdeaID(row.ID),
+		WorkspaceID: id.WorkspaceID(row.WorkspaceID),
+		Title:       row.Title,
+		Summary:     row.Summary,
+		Category:    row.Category,
+		Tags:        tags,
+		Status:      projects.IdeaStatus(row.Status),
+		Starred:     row.Starred,
+		Pinned:      row.Pinned,
+		ProjectID:   prjID,
+		CreatedBy:   id.UserID(row.CreatedBy),
+		CreatedAt:   row.CreatedAt,
+		UpdatedAt:   row.UpdatedAt,
+	}
+}
+
+func toProject(row dbgen.Project) (projects.Project, error) {
+	meta := map[string]any{}
+	if len(row.Metadata) > 0 {
+		if err := json.Unmarshal(row.Metadata, &meta); err != nil {
+			return projects.Project{}, fmt.Errorf("unmarshal project metadata: %w", err)
+		}
+	}
+	var srcIdea id.IdeaID
+	if row.SourceIdeaID != nil {
+		srcIdea = id.IdeaID(*row.SourceIdeaID)
+	}
+	return projects.Project{
+		ID:           id.ProjectID(row.ID),
+		WorkspaceID:  id.WorkspaceID(row.WorkspaceID),
+		Name:         row.Name,
+		Slug:         row.Slug,
+		Summary:      row.Summary,
+		Stage:        projects.ProjectStage(row.Stage),
+		Visibility:   projects.ProjectVisibility(row.Visibility),
+		RepoURL:      row.RepoUrl,
+		Metadata:     meta,
+		SourceIdeaID: srcIdea,
+		CreatedBy:    id.UserID(row.CreatedBy),
+		CreatedAt:    row.CreatedAt,
+		UpdatedAt:    row.UpdatedAt,
+	}, nil
+}
+
+func optIdeaID(v id.IdeaID) *string {
+	if v.IsZero() {
+		return nil
+	}
+	s := v.String()
+	return &s
+}
+
+func nonNilStrings(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+	return in
+}
+
+func mapProjectWriteErr(err error) error {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == pgUniqueViolationCode {
+		switch pgErr.ConstraintName {
+		case "projects_workspace_id_slug_key":
+			return projects.ErrSlugConflict
+		case "idx_projects_workspace_source_idea":
+			return projects.ErrIdeaAlreadyConverted
+		}
+	}
+	return err
+}

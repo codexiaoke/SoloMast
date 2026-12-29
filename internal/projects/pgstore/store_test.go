@@ -1,0 +1,365 @@
+package pgstore_test
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"solomast/internal/access"
+	accesspg "solomast/internal/access/pgstore"
+	"solomast/internal/platform/apperr"
+	"solomast/internal/platform/clock"
+	"solomast/internal/platform/crypto"
+	"solomast/internal/platform/id"
+	"solomast/internal/platform/pgdb"
+	"solomast/internal/projects"
+	projectspg "solomast/internal/projects/pgstore"
+	"solomast/internal/system"
+	systempg "solomast/internal/system/pgstore"
+)
+
+func setupProjectsPGStack(t *testing.T, failEventType string) (*projects.Service, *system.Service, *access.Service, id.UserID, id.WorkspaceID, func(string)) {
+	t.Helper()
+	pool := pgdb.OpenTestPool(t)
+	clk := clock.Real()
+	cipher, err := crypto.DeriveEnvelopeCipher("projects-pg-test-master-key-2026")
+	if err != nil {
+		t.Fatalf("DeriveEnvelopeCipher: %v", err)
+	}
+	accessStore := accesspg.New(pool)
+	accessSvc, err := access.New(accessStore, access.Config{Cipher: cipher, Clock: clk})
+	if err != nil {
+		t.Fatalf("access.New: %v", err)
+	}
+	systemStore := systempg.New(pool)
+	systemSvc, err := system.New(systemStore, accessSvc, clk)
+	if err != nil {
+		t.Fatalf("system.New: %v", err)
+	}
+
+	var (
+		failMu      sync.Mutex
+		failOnEvent = failEventType
+	)
+	setFailEvent := func(evType string) {
+		failMu.Lock()
+		defer failMu.Unlock()
+		failOnEvent = evType
+	}
+
+	projectsStore := projectspg.New(pool, projectspg.TxHooks{
+		OnTimeline: func(ctx context.Context, tx pgx.Tx, rec projects.TimelineRecord) error {
+			failMu.Lock()
+			blocked := failOnEvent
+			failMu.Unlock()
+			if blocked != "" && rec.EventType == blocked {
+				return errors.New("injected timeline failure")
+			}
+			return systemStore.InsertTimelineEventTx(ctx, tx, system.TimelineEvent{
+				ID:           rec.ID,
+				WorkspaceID:  rec.WorkspaceID,
+				OperationID:  rec.OperationID,
+				EventType:    rec.EventType,
+				ActorID:      rec.ActorID,
+				ProjectID:    rec.ProjectID,
+				ResourceType: rec.ResourceType,
+				ResourceID:   rec.ResourceID,
+				Summary:      rec.Summary,
+				Metadata:     rec.Metadata,
+				OccurredAt:   rec.OccurredAt,
+				ReceivedAt:   clk.Now().UTC(),
+			})
+		},
+		OnAudit: func(ctx context.Context, tx pgx.Tx, rec projects.AuditRecord) error {
+			return accessStore.InsertAuditLogTx(ctx, tx, access.AuditEntry{
+				ID:          rec.ID,
+				WorkspaceID: rec.WorkspaceID,
+				OperationID: rec.OperationID,
+				ActorID:     rec.ActorID,
+				Action:      rec.Action,
+				TargetType:  rec.TargetType,
+				TargetID:    rec.TargetID,
+				Result:      access.AuditResult(rec.Result),
+				IPAddr:      rec.IPAddr,
+				Details:     rec.Details,
+			})
+		},
+	})
+	projectsSvc, err := projects.New(projectsStore, accessSvc, clk)
+	if err != nil {
+		t.Fatalf("projects.New: %v", err)
+	}
+
+	boot, err := accessSvc.Bootstrap(t.Context(), access.BootstrapInput{
+		Username: "pgowner",
+		Password: "projects-pg-password-2026!",
+	})
+	if err != nil {
+		t.Fatalf("Bootstrap: %v", err)
+	}
+
+	return projectsSvc, systemSvc, accessSvc, boot.User.ID, boot.DefaultWorkspace.ID, setFailEvent
+}
+
+func TestPGConcurrentConvertIdeaCreatesSingleProject(t *testing.T) {
+	t.Parallel()
+
+	prjSvc, sysSvc, _, userID, wsID, _ := setupProjectsPGStack(t, "")
+	ctx := t.Context()
+
+	idea, err := prjSvc.CreateIdea(ctx, projects.CreateIdeaInput{
+		ActorID:     userID,
+		WorkspaceID: wsID,
+		Title:       "Concurrent Launch Idea",
+		Summary:     "Click twice from desktop and phone simultaneously",
+	})
+	if err != nil {
+		t.Fatalf("CreateIdea: %v", err)
+	}
+
+	const workers = 4
+	var (
+		wg           sync.WaitGroup
+		createdCount atomic.Int32
+		reusedCount  atomic.Int32
+		projectIDs   = make([]id.ProjectID, workers)
+		start        = make(chan struct{})
+	)
+
+	for i := range workers {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			<-start
+			res, convErr := prjSvc.ConvertIdea(ctx, projects.ConvertIdeaInput{
+				ActorID:     userID,
+				WorkspaceID: wsID,
+				IdeaID:      idea.ID,
+			})
+			if convErr != nil {
+				t.Errorf("worker %d ConvertIdea error: %v", idx, convErr)
+				return
+			}
+			projectIDs[idx] = res.ProjectID
+			if res.Created {
+				createdCount.Add(1)
+			} else {
+				reusedCount.Add(1)
+			}
+		}(i)
+	}
+
+	close(start)
+	wg.Wait()
+
+	if createdCount.Load() != 1 || reusedCount.Load() != workers-1 {
+		t.Fatalf("concurrent conversion counts: created=%d reused=%d, want 1/%d",
+			createdCount.Load(), reusedCount.Load(), workers-1)
+	}
+	wantPrjID := projectIDs[0]
+	for i, got := range projectIDs {
+		if got.IsZero() || got != wantPrjID {
+			t.Fatalf("worker %d projectID = %q, want %q", i, got, wantPrjID)
+		}
+	}
+
+	// Only one project and one idea.converted timeline event must exist.
+	prjPage, err := prjSvc.ListProjects(ctx, userID, projects.ListProjectsFilter{WorkspaceID: wsID})
+	if err != nil {
+		t.Fatalf("ListProjects: %v", err)
+	}
+	if prjPage.Total != 1 {
+		t.Fatalf("expected exactly 1 project, got %d", prjPage.Total)
+	}
+
+	tlPage, err := sysSvc.ListTimeline(ctx, userID, system.ListTimelineFilter{
+		WorkspaceID: wsID,
+		EventType:   "idea.converted",
+	})
+	if err != nil {
+		t.Fatalf("ListTimeline: %v", err)
+	}
+	if tlPage.Total != 1 || tlPage.Items[0].ProjectID != wantPrjID {
+		t.Fatalf("expected 1 idea.converted timeline event for %s, got total=%d items=%+v", wantPrjID, tlPage.Total, tlPage.Items)
+	}
+}
+
+func TestPGConvertIdeaRollsBackAtomicallyOnTimelineFailure(t *testing.T) {
+	t.Parallel()
+
+	prjSvc, sysSvc, _, userID, wsID, setFailEvent := setupProjectsPGStack(t, "")
+	ctx := t.Context()
+
+	idea, err := prjSvc.CreateIdea(ctx, projects.CreateIdeaInput{
+		ActorID:     userID,
+		WorkspaceID: wsID,
+		Title:       "Atomic Rollback Test",
+	})
+	if err != nil {
+		t.Fatalf("CreateIdea: %v", err)
+	}
+
+	setFailEvent("idea.converted")
+	if _, err := prjSvc.ConvertIdea(ctx, projects.ConvertIdeaInput{
+		ActorID:     userID,
+		WorkspaceID: wsID,
+		IdeaID:      idea.ID,
+	}); err == nil {
+		t.Fatalf("expected ConvertIdea to fail when timeline write fails")
+	}
+
+	// Entire conversion transaction must have rolled back.
+	reloaded, err := prjSvc.GetIdea(ctx, userID, wsID, idea.ID)
+	if err != nil {
+		t.Fatalf("GetIdea after rollback: %v", err)
+	}
+	if reloaded.Status != projects.IdeaStatusActive || !reloaded.ProjectID.IsZero() {
+		t.Fatalf("idea should remain unconverted after rollback, got status=%q projectID=%q", reloaded.Status, reloaded.ProjectID)
+	}
+
+	prjPage, err := prjSvc.ListProjects(ctx, userID, projects.ListProjectsFilter{WorkspaceID: wsID})
+	if err != nil {
+		t.Fatalf("ListProjects after rollback: %v", err)
+	}
+	if prjPage.Total != 0 {
+		t.Fatalf("expected 0 projects after rollback, got %d", prjPage.Total)
+	}
+
+	// Clearing the injected fault allows conversion to succeed cleanly on retry.
+	setFailEvent("")
+	conv, err := prjSvc.ConvertIdea(ctx, projects.ConvertIdeaInput{
+		ActorID:     userID,
+		WorkspaceID: wsID,
+		IdeaID:      idea.ID,
+	})
+	if err != nil || !conv.Created {
+		t.Fatalf("retry ConvertIdea = (%+v, %v), want created=true", conv, err)
+	}
+
+	tlPage, err := sysSvc.ListTimeline(ctx, userID, system.ListTimelineFilter{
+		WorkspaceID: wsID,
+		ProjectID:   conv.ProjectID,
+	})
+	if err != nil || tlPage.Total != 1 {
+		t.Fatalf("timeline after retry = (%d, %v), want 1 event", tlPage.Total, err)
+	}
+}
+
+func TestPGFiltersAndCrossWorkspaceIsolation(t *testing.T) {
+	t.Parallel()
+
+	pool := pgdb.OpenTestPool(t)
+	ctx := t.Context()
+	clk := clock.Fixed{Current: time.Date(2026, 12, 29, 22, 0, 0, 0, time.UTC)}
+	cipher, err := crypto.DeriveEnvelopeCipher("projects-iso-test-master-key-2026")
+	if err != nil {
+		t.Fatalf("DeriveEnvelopeCipher: %v", err)
+	}
+
+	accessStore := accesspg.New(pool)
+	accessSvc, err := access.New(accessStore, access.Config{Cipher: cipher, Clock: clk})
+	if err != nil {
+		t.Fatalf("access.New: %v", err)
+	}
+	prjSvc, err := projects.New(projectspg.New(pool, projectspg.TxHooks{}), accessSvc, clk)
+	if err != nil {
+		t.Fatalf("projects.New: %v", err)
+	}
+
+	boot, err := accessSvc.Bootstrap(ctx, access.BootstrapInput{
+		Username: "isoowner",
+		Password: "iso-owner-password-2026!",
+	})
+	if err != nil {
+		t.Fatalf("Bootstrap: %v", err)
+	}
+	wsA := boot.DefaultWorkspace.ID
+	userA := boot.User.ID
+
+	// Provision a separate workspace B owned by user B.
+	userB, err := accessStore.CreateUser(ctx, access.User{
+		ID:           id.NewUser(),
+		Username:     "isob",
+		DisplayName:  "User B",
+		PasswordHash: "unused",
+		Role:         access.RoleMember,
+		IsActive:     true,
+	})
+	if err != nil {
+		t.Fatalf("CreateUser B: %v", err)
+	}
+	wsB, err := accessStore.CreateWorkspace(ctx, access.Workspace{
+		ID:   id.NewWorkspace(),
+		Slug: "team-b",
+		Name: "Team B",
+		Kind: access.WorkspaceKindTeam,
+	})
+	if err != nil {
+		t.Fatalf("CreateWorkspace B: %v", err)
+	}
+	if _, err := accessStore.InsertWorkspaceMember(ctx, access.WorkspaceMember{
+		WorkspaceID: wsB.ID,
+		UserID:      userB.ID,
+		Role:        access.WorkspaceRoleOwner,
+	}); err != nil {
+		t.Fatalf("InsertWorkspaceMember B: %v", err)
+	}
+
+	ideaA, err := prjSvc.CreateIdea(ctx, projects.CreateIdeaInput{
+		ActorID:     userA,
+		WorkspaceID: wsA,
+		Title:       "100% Native Go Runner",
+		Summary:     "Zero python dependencies",
+		Category:    "infra",
+		Tags:        []string{"go", "runner"},
+		Starred:     true,
+		Pinned:      true,
+	})
+	if err != nil {
+		t.Fatalf("CreateIdea A: %v", err)
+	}
+	ideaB, err := prjSvc.CreateIdea(ctx, projects.CreateIdeaInput{
+		ActorID:     userB.ID,
+		WorkspaceID: wsB.ID,
+		Title:       "Secret Team B Idea",
+	})
+	if err != nil {
+		t.Fatalf("CreateIdea B: %v", err)
+	}
+
+	// Literal "%" in search query must match "100% Native Go Runner" without acting as wildcard for everything.
+	pctQuery := "100%"
+	cat := "infra"
+	tag := "go"
+	starred := true
+	pinned := true
+	page, err := prjSvc.ListIdeas(ctx, userA, projects.ListIdeasFilter{
+		WorkspaceID: wsA,
+		Category:    &cat,
+		Tag:         &tag,
+		Starred:     &starred,
+		Pinned:      &pinned,
+		Query:       &pctQuery,
+	})
+	if err != nil {
+		t.Fatalf("ListIdeas filtered: %v", err)
+	}
+	if page.Total != 1 || page.Items[0].ID != ideaA.ID {
+		t.Fatalf("unexpected filtered ideas: total=%d items=%+v", page.Total, page.Items)
+	}
+
+	// User A cannot access workspace B or look up ideaB under workspace A.
+	_, err = prjSvc.GetIdea(ctx, userA, wsB.ID, ideaB.ID)
+	if ae, ok := apperr.As(err); !ok || ae.Kind != apperr.KindForbidden {
+		t.Fatalf("userA reading wsB err = %v, want 403", err)
+	}
+	_, err = prjSvc.GetIdea(ctx, userA, wsA, ideaB.ID)
+	if ae, ok := apperr.As(err); !ok || ae.Kind != apperr.KindNotFound {
+		t.Fatalf("userA looking up wsB idea inside wsA err = %v, want 404", err)
+	}
+}

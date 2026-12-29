@@ -12,6 +12,8 @@ import (
 	"solomast/internal/mcp"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
+	"solomast/internal/projects"
+	"solomast/internal/system"
 )
 
 // Deps bundles explicit HTTP transport dependencies constructed in cmd/panel.
@@ -21,6 +23,8 @@ type Deps struct {
 	DB                DatabasePinger
 	Clock             clock.Clock
 	Access            *access.Service
+	Projects          *projects.Service
+	System            *system.Service
 	MCP               *mcp.Gateway
 	SSE               *SSEBroker
 	CookieSecure      bool
@@ -57,10 +61,12 @@ func NewServer(deps Deps) http.Handler {
 
 	// OpenAPI v1 contract-driven routes.
 	strictImpl := &apiHandler{
-		version: version,
-		db:      deps.DB,
-		clock:   clk,
-		access:  deps.Access,
+		version:  version,
+		db:       deps.DB,
+		clock:    clk,
+		access:   deps.Access,
+		projects: deps.Projects,
+		system:   deps.System,
 	}
 	strictHandler := generated.NewStrictHandlerWithOptions(
 		strictImpl,

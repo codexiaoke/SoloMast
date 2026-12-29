@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"solomast/internal/access"
@@ -23,6 +24,10 @@ import (
 	"solomast/internal/platform/crypto"
 	"solomast/internal/platform/pgdb"
 	"solomast/internal/platform/redact"
+	"solomast/internal/projects"
+	projectspg "solomast/internal/projects/pgstore"
+	"solomast/internal/system"
+	systempg "solomast/internal/system/pgstore"
 	"solomast/internal/worker"
 )
 
@@ -61,22 +66,72 @@ func run(parent context.Context) error {
 	}
 
 	var (
-		pinger    httpapi.DatabasePinger
-		accessSvc *access.Service
+		pinger      httpapi.DatabasePinger
+		accessSvc   *access.Service
+		projectsSvc *projects.Service
+		systemSvc   *system.Service
 	)
 	if pool != nil {
 		pinger = pool
+		clk := clock.Real()
 		cipher, err := loadEnvelopeCipher(logger)
 		if err != nil {
 			return fmt.Errorf("init envelope cipher: %w", err)
 		}
-		accessSvc, err = access.New(accesspg.New(pool), access.Config{
+
+		accessStore := accesspg.New(pool)
+		accessSvc, err = access.New(accessStore, access.Config{
 			Cipher:         cipher,
-			Clock:          clock.Real(),
+			Clock:          clk,
 			AdminEntryPath: strings.TrimSpace(os.Getenv("SOLOMAST_ADMIN_ENTRY_PATH")),
 		})
 		if err != nil {
 			return fmt.Errorf("init access service: %w", err)
+		}
+
+		systemStore := systempg.New(pool)
+		systemSvc, err = system.New(systemStore, accessSvc, clk)
+		if err != nil {
+			return fmt.Errorf("init system service: %w", err)
+		}
+
+		// Compose cross-domain timeline and audit hooks at the process boundary so
+		// projects/pgstore stays decoupled from access/pgstore and system/pgstore.
+		projectsStore := projectspg.New(pool, projectspg.TxHooks{
+			OnTimeline: func(txCtx context.Context, tx pgx.Tx, rec projects.TimelineRecord) error {
+				return systemStore.InsertTimelineEventTx(txCtx, tx, system.TimelineEvent{
+					ID:           rec.ID,
+					WorkspaceID:  rec.WorkspaceID,
+					OperationID:  rec.OperationID,
+					EventType:    rec.EventType,
+					ActorID:      rec.ActorID,
+					ProjectID:    rec.ProjectID,
+					ResourceType: rec.ResourceType,
+					ResourceID:   rec.ResourceID,
+					Summary:      rec.Summary,
+					Metadata:     rec.Metadata,
+					OccurredAt:   rec.OccurredAt,
+					ReceivedAt:   clk.Now().UTC(),
+				})
+			},
+			OnAudit: func(txCtx context.Context, tx pgx.Tx, rec projects.AuditRecord) error {
+				return accessStore.InsertAuditLogTx(txCtx, tx, access.AuditEntry{
+					ID:          rec.ID,
+					WorkspaceID: rec.WorkspaceID,
+					OperationID: rec.OperationID,
+					ActorID:     rec.ActorID,
+					Action:      rec.Action,
+					TargetType:  rec.TargetType,
+					TargetID:    rec.TargetID,
+					Result:      access.AuditResult(rec.Result),
+					IPAddr:      rec.IPAddr,
+					Details:     rec.Details,
+				})
+			},
+		})
+		projectsSvc, err = projects.New(projectsStore, accessSvc, clk)
+		if err != nil {
+			return fmt.Errorf("init projects service: %w", err)
 		}
 	}
 
@@ -86,6 +141,8 @@ func run(parent context.Context) error {
 		DB:                pinger,
 		Clock:             clock.Real(),
 		Access:            accessSvc,
+		Projects:          projectsSvc,
+		System:            systemSvc,
 		MCP:               mcp.NewGateway(),
 		SSE:               httpapi.NewSSEBroker(),
 		CookieSecure:      envBool("SOLOMAST_COOKIE_SECURE"),
