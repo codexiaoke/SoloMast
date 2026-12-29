@@ -1,0 +1,79 @@
+openapi: 3.0.3
+info:
+  title: SoloMast API
+  version: 0.1.0
+  description: Contract-first HTTP API for SoloMast panel, Web, Electron desktop, CLI, and MCP clients.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local development panel
+paths:
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      summary: Check panel and database health
+      tags:
+        - system
+      responses:
+        "200":
+          description: Panel health snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Panel dependency degraded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - version
+        - database
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - degraded
+        version:
+          type: string
+          example: 0.1.0-dev
+        database:
+          type: string
+          enum:
+            - ok
+            - unavailable
+            - unconfigured
+        timestamp:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - requestId
+        - retryable
+      properties:
+        code:
+          type: string
+          example: INTERNAL_ERROR
+        message:
+          type: string
+          example: An unexpected error occurred.
+        requestId:
+          type: string
+          example: req_01h42ve5p67asdfghjklqwerty
+        retryable:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true

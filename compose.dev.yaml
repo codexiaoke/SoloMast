@@ -1,0 +1,37 @@
+services:
+  pg-dev:
+    image: postgres:17-alpine
+    container_name: solomast-pg-dev
+    environment:
+      POSTGRES_USER: solomast
+      POSTGRES_PASSWORD: solomast
+      POSTGRES_DB: solomast_dev
+    ports:
+      - "127.0.0.1:5439:5432"
+    volumes:
+      - solomast_pg_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U solomast -d solomast_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  pg-test:
+    image: postgres:17-alpine
+    container_name: solomast-pg-test
+    environment:
+      POSTGRES_USER: solomast
+      POSTGRES_PASSWORD: solomast
+      POSTGRES_DB: solomast_test
+    ports:
+      - "127.0.0.1:5440:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U solomast -d solomast_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  solomast_pg_dev_data:

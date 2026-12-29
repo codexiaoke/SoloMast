@@ -1,0 +1,37 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Go
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.out
+
+# Node / pnpm / Frontend / Electron
+node_modules/
+.pnpm-store/
+apps/web/dist/
+apps/desktop/out/
+apps/desktop/dist/
+apps/desktop/release/
+packages/*/dist/
+*.tsbuildinfo
+
+# Logs & Local Temp Data
+*.log
+tmp/
+.data/

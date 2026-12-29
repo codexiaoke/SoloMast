@@ -1,0 +1,110 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - copyloopvar
+    - depguard
+    - exhaustive
+    - gosec
+    - modernize
+    - nilerr
+    - noctx
+    - revive
+
+  settings:
+    errcheck:
+      check-type-assertions: true
+      check-blank: false
+
+    gosec:
+      excludes:
+        - G104 # Covered strictly by errcheck.
+
+    depguard:
+      rules:
+        domain-isolation:
+          files:
+            - "$all"
+            - "!**/cmd/**"
+            - "!**/internal/platform/**"
+            - "!**/internal/migrations/**"
+            - "!**/internal/httpapi/**"
+            - "!**/internal/mcp/**"
+            - "!**/internal/worker/**"
+            - "!**/internal/providers/**"
+            - "!**/internal/hostagent/**"
+            - "!**/internal/helper/**"
+            - "!**/pgstore/**"
+          deny:
+            - pkg: "github.com/go-chi/chi"
+              desc: "Domain root packages must not import chi HTTP router."
+            - pkg: "github.com/jackc/pgx"
+              desc: "Domain root packages must not import pgx; put DB code in pgstore."
+            - pkg: "github.com/riverqueue/river"
+              desc: "Domain root packages must not import River directly; use platform/events."
+            - pkg: "solomast/internal/httpapi"
+              desc: "Domain root packages must not import httpapi or generated DTOs."
+        device-no-panel-db:
+          files:
+            - "**/cmd/device/**"
+            - "**/cmd/helper/**"
+            - "**/internal/hostagent/**"
+            - "**/internal/helper/**"
+          deny:
+            - pkg: "github.com/jackc/pgx"
+              desc: "Device and helper binaries must not depend on panel PostgreSQL."
+            - pkg: "github.com/riverqueue/river"
+              desc: "Device and helper binaries must not depend on panel River queue."
+            - pkg: "solomast/internal/platform/pgdb"
+              desc: "Device and helper binaries must not import panel pgdb."
+            - pkg: "solomast/internal/migrations"
+              desc: "Device and helper binaries must not import panel migrations."
+        platform-no-upper:
+          files:
+            - "**/internal/platform/**"
+          deny:
+            - pkg: "solomast/internal/httpapi"
+              desc: "Platform primitives must not import httpapi."
+            - pkg: "solomast/internal/mcp"
+              desc: "Platform primitives must not import mcp."
+            - pkg: "solomast/internal/worker"
+              desc: "Platform primitives must not import worker."
+
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: exported
+        - name: increment-decrement
+        - name: var-naming
+        - name: var-declaration
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
+        - name: time-naming
+        - name: unexported-return
+        - name: indent-error-flow
+        - name: errorf
+        - name: empty-block
+        - name: superfluous-else
+
+  exclusions:
+    generated: strict
+    paths:
+      - "internal/httpapi/generated"
+      - "dbgen"
+    rules:
+      - path: "_test\\.go$"
+        linters:
+          - gosec
+          - revive

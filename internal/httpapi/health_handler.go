@@ -1,0 +1,43 @@
+package httpapi
+
+import (
+	"context"
+
+	"solomast/internal/httpapi/generated"
+	"solomast/internal/platform/apperr"
+	"solomast/internal/platform/clock"
+)
+
+// DatabasePinger verifies connectivity to the dedicated panel PostgreSQL database.
+type DatabasePinger interface {
+	Ping(ctx context.Context) error
+}
+
+// apiHandler implements generated.StrictServerInterface by delegating each
+// OpenAPI operation to domain services.
+type apiHandler struct {
+	version string
+	db      DatabasePinger
+	clock   clock.Clock
+}
+
+// GetHealth returns the panel health snapshot and dedicated database status.
+func (h *apiHandler) GetHealth(
+	ctx context.Context,
+	_ generated.GetHealthRequestObject,
+) (generated.GetHealthResponseObject, error) {
+	dbStatus := generated.HealthResponseDatabaseUnconfigured
+	if h.db != nil {
+		if err := h.db.Ping(ctx); err != nil {
+			return nil, apperr.Unavailable("DATABASE_UNAVAILABLE", "Panel database is temporarily unavailable.", err)
+		}
+		dbStatus = generated.HealthResponseDatabaseOk
+	}
+
+	return generated.GetHealth200JSONResponse{
+		Status:    generated.HealthResponseStatusOk,
+		Version:   h.version,
+		Database:  dbStatus,
+		Timestamp: h.clock.Now().UTC(),
+	}, nil
+}

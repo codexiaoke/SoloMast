@@ -1,0 +1,31 @@
+{
+  "name": "solomast-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.3",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @solomast/web dev",
+    "dev:desktop": "pnpm --filter @solomast/desktop dev",
+    "gen:api": "pnpm --filter @solomast/api-client gen",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build:web": "pnpm --filter @solomast/web build",
+    "build:desktop": "pnpm --filter @solomast/desktop build",
+    "build": "pnpm --filter @solomast/desktop-bridge build && pnpm --filter @solomast/api-client build && pnpm build:web && pnpm build:desktop"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.0",
+    "typescript": "^5.8.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild"
+    ]
+  }
+}

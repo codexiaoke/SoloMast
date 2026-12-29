@@ -1,0 +1,225 @@
+// Package id provides typed, lexicographically sortable prefixed identifiers
+// (TypeID format: lowercase prefix + "_" + 26-char Crockford base32 UUIDv7).
+package id
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+)
+
+const (
+	// alphabet is the TypeID-compatible lowercase Crockford base32 alphabet.
+	// Characters are strictly ordered by ASCII value so encoded UUIDv7 strings
+	// preserve chronological sort order in PostgreSQL TEXT B-Tree indexes.
+	alphabet = "0123456789abcdefghjkmnpqrstvwxyz"
+	suffixLen = 26
+)
+
+var decodeTable = buildDecodeTable()
+
+func buildDecodeTable() [256]int8 {
+	var t [256]int8
+	for i := range t {
+		t[i] = -1
+	}
+	for i := range len(alphabet) {
+		t[alphabet[i]] = int8(i)
+	}
+	return t
+}
+
+// WorkspaceID uniquely identifies a SoloMast workspace.
+type WorkspaceID string
+
+// UserID uniquely identifies a SoloMast user account.
+type UserID string
+
+// IdeaID uniquely identifies an idea in the idea pool.
+type IdeaID string
+
+// ProjectID uniquely identifies a managed project.
+type ProjectID string
+
+// DeviceID uniquely identifies a paired host or edge device.
+type DeviceID string
+
+// OperationID uniquely identifies a tracked operation across approval, queue, and device receipt.
+type OperationID string
+
+// RequestID uniquely identifies a single inbound network request.
+type RequestID string
+
+// NewWorkspace generates a new prefixed workspace identifier.
+func NewWorkspace() WorkspaceID { return WorkspaceID(mustGenerate("wks")) }
+
+// NewUser generates a new prefixed user identifier.
+func NewUser() UserID { return UserID(mustGenerate("usr")) }
+
+// NewIdea generates a new prefixed idea identifier.
+func NewIdea() IdeaID { return IdeaID(mustGenerate("idea")) }
+
+// NewProject generates a new prefixed project identifier.
+func NewProject() ProjectID { return ProjectID(mustGenerate("prj")) }
+
+// NewDevice generates a new prefixed device identifier.
+func NewDevice() DeviceID { return DeviceID(mustGenerate("dev")) }
+
+// NewOperation generates a new prefixed operation identifier.
+func NewOperation() OperationID { return OperationID(mustGenerate("opr")) }
+
+// NewRequest generates a new prefixed request identifier.
+func NewRequest() RequestID { return RequestID(mustGenerate("req")) }
+
+// ParseWorkspace validates that raw is a well-formed workspace TypeID.
+func ParseWorkspace(raw string) (WorkspaceID, error) {
+	if err := validate(raw, "wks"); err != nil {
+		return "", err
+	}
+	return WorkspaceID(raw), nil
+}
+
+// ParseUser validates that raw is a well-formed user TypeID.
+func ParseUser(raw string) (UserID, error) {
+	if err := validate(raw, "usr"); err != nil {
+		return "", err
+	}
+	return UserID(raw), nil
+}
+
+// ParseIdea validates that raw is a well-formed idea TypeID.
+func ParseIdea(raw string) (IdeaID, error) {
+	if err := validate(raw, "idea"); err != nil {
+		return "", err
+	}
+	return IdeaID(raw), nil
+}
+
+// ParseProject validates that raw is a well-formed project TypeID.
+func ParseProject(raw string) (ProjectID, error) {
+	if err := validate(raw, "prj"); err != nil {
+		return "", err
+	}
+	return ProjectID(raw), nil
+}
+
+// ParseDevice validates that raw is a well-formed device TypeID.
+func ParseDevice(raw string) (DeviceID, error) {
+	if err := validate(raw, "dev"); err != nil {
+		return "", err
+	}
+	return DeviceID(raw), nil
+}
+
+// ParseOperation validates that raw is a well-formed operation TypeID.
+func ParseOperation(raw string) (OperationID, error) {
+	if err := validate(raw, "opr"); err != nil {
+		return "", err
+	}
+	return OperationID(raw), nil
+}
+
+// String returns the canonical string representation.
+func (v WorkspaceID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v WorkspaceID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v UserID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v UserID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v IdeaID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v IdeaID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v ProjectID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v ProjectID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v DeviceID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v DeviceID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v OperationID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v OperationID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v RequestID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v RequestID) IsZero() bool { return v == "" }
+
+func mustGenerate(prefix string) string {
+	u, err := uuid.NewV7()
+	if err != nil {
+		// uuid.NewV7 only fails if the OS CSPRNG is broken, which is unrecoverable.
+		panic(fmt.Sprintf("generate uuidv7: %v", err))
+	}
+	return prefix + "_" + encodeUUID(u)
+}
+
+func validate(raw, expectedPrefix string) error {
+	prefix, suffix, ok := strings.Cut(raw, "_")
+	if !ok || prefix != expectedPrefix {
+		return fmt.Errorf("invalid %s id prefix", expectedPrefix)
+	}
+	if len(suffix) != suffixLen {
+		return fmt.Errorf("invalid %s id length", expectedPrefix)
+	}
+	// First base32 character encodes only the top 3 bits of the 128-bit UUID (values 0..7).
+	if decodeTable[suffix[0]] < 0 || decodeTable[suffix[0]] > 7 {
+		return fmt.Errorf("invalid %s id encoding", expectedPrefix)
+	}
+	for i := 1; i < len(suffix); i++ {
+		if decodeTable[suffix[i]] < 0 {
+			return fmt.Errorf("invalid %s id character", expectedPrefix)
+		}
+	}
+	return nil
+}
+
+// encodeUUID encodes 16 bytes into 26 base32 characters (130 bits, with 2 leading zero bits)
+// per the TypeID specification.
+func encodeUUID(b [16]byte) string {
+	var out [suffixLen]byte
+	out[0] = alphabet[(b[0]&224)>>5]
+	out[1] = alphabet[b[0]&31]
+	out[2] = alphabet[(b[1]&248)>>3]
+	out[3] = alphabet[((b[1]&7)<<2)|((b[2]&192)>>6)]
+	out[4] = alphabet[(b[2]&62)>>1]
+	out[5] = alphabet[((b[2]&1)<<4)|((b[3]&240)>>4)]
+	out[6] = alphabet[((b[3]&15)<<1)|((b[4]&128)>>7)]
+	out[7] = alphabet[(b[4]&124)>>2]
+	out[8] = alphabet[((b[4]&3)<<3)|((b[5]&224)>>5)]
+	out[9] = alphabet[b[5]&31]
+	out[10] = alphabet[(b[6]&248)>>3]
+	out[11] = alphabet[((b[6]&7)<<2)|((b[7]&192)>>6)]
+	out[12] = alphabet[(b[7]&62)>>1]
+	out[13] = alphabet[((b[7]&1)<<4)|((b[8]&240)>>4)]
+	out[14] = alphabet[((b[8]&15)<<1)|((b[9]&128)>>7)]
+	out[15] = alphabet[(b[9]&124)>>2]
+	out[16] = alphabet[((b[9]&3)<<3)|((b[10]&224)>>5)]
+	out[17] = alphabet[b[10]&31]
+	out[18] = alphabet[(b[11]&248)>>3]
+	out[19] = alphabet[((b[11]&7)<<2)|((b[12]&192)>>6)]
+	out[20] = alphabet[(b[12]&62)>>1]
+	out[21] = alphabet[((b[12]&1)<<4)|((b[13]&240)>>4)]
+	out[22] = alphabet[((b[13]&15)<<1)|((b[14]&128)>>7)]
+	out[23] = alphabet[(b[14]&124)>>2]
+	out[24] = alphabet[((b[14]&3)<<3)|((b[15]&224)>>5)]
+	out[25] = alphabet[b[15]&31]
+	return string(out[:])
+}

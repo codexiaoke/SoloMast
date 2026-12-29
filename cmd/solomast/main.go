@@ -1,0 +1,86 @@
+// Command solomast provides the SoloMast CLI, local stdio MCP server, and
+// host-local maintenance and offline recovery commands.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+
+	"solomast/internal/migrations"
+	"solomast/internal/platform/pgdb"
+)
+
+const version = "0.1.0-dev"
+
+func main() {
+	if err := run(context.Background(), os.Args[1:]); err != nil {
+		fmt.Fprintf(os.Stderr, "solomast: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string) error {
+	if len(args) == 0 {
+		printUsage()
+		return nil
+	}
+
+	switch args[0] {
+	case "version":
+		fmt.Printf("solomast %s\n", version)
+		return nil
+	case "migrate":
+		return runMigrate(ctx, args[1:])
+	default:
+		printUsage()
+		return fmt.Errorf("unknown command %q", args[0])
+	}
+}
+
+func runMigrate(ctx context.Context, args []string) error {
+	if len(args) == 0 || (args[0] != "up" && args[0] != "status") {
+		return errors.New("usage: solomast migrate [up|status]")
+	}
+	dsn := strings.TrimSpace(os.Getenv("SOLOMAST_DATABASE_URL"))
+	if dsn == "" {
+		return errors.New("SOLOMAST_DATABASE_URL is required")
+	}
+
+	pool, err := pgdb.Open(ctx, dsn)
+	if err != nil {
+		return fmt.Errorf("open database: %w", err)
+	}
+	defer pool.Close()
+
+	stdDB := pgdb.OpenStdDB(pool)
+	defer func() { _ = stdDB.Close() }()
+
+	if args[0] == "up" {
+		if err := migrations.Up(ctx, stdDB); err != nil {
+			return err
+		}
+		ver, err := migrations.CurrentVersion(ctx, stdDB)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("migrations applied; current version: %d\n", ver)
+		return nil
+	}
+
+	ver, err := migrations.CurrentVersion(ctx, stdDB)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("current migration version: %d\n", ver)
+	return nil
+}
+
+func printUsage() {
+	fmt.Println("Usage: solomast <command>")
+	fmt.Println("  version          Print SoloMast version")
+	fmt.Println("  migrate up       Apply pending panel PostgreSQL migrations")
+	fmt.Println("  migrate status   Print current panel PostgreSQL migration version")
+}

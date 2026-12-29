@@ -1,0 +1,4 @@
+version: "2"
+
+# sqlc query packages are registered here as domain pgstore/queries.sql files are introduced in M1+.
+sql: []

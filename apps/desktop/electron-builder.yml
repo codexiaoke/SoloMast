@@ -1,0 +1,18 @@
+appId: dev.solomast.desktop
+productName: SoloMast
+directories:
+  output: release
+files:
+  - out/**/*
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - dmg
+win:
+  target:
+    - nsis
+linux:
+  category: Development
+  target:
+    - AppImage
+    - deb
