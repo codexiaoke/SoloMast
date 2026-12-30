@@ -38,6 +38,19 @@ func (s *Store) Grants(ctx context.Context, r delivery.Repository, user string) 
 	return out, nil
 }
 
+func (s *Store) changePolicy(ctx context.Context, r delivery.Repository, actor, action string, details map[string]any, apply func(*dbgen.Queries) (int64, error)) error {
+	return s.mutate(ctx, r, actor, id.NewOperation().String(), action, details, func(q *dbgen.Queries) (int64, error) {
+		if err := lockAuthorized(ctx, q, r, actor, false, delivery.ActionAdmin); err != nil {
+			return 0, err
+		}
+		// The version and the mutation must become visible together to merge admission.
+		if err := q.AdvancePolicyVersion(ctx, dbgen.AdvancePolicyVersionParams{WorkspaceID: r.WorkspaceID, ID: r.ID}); err != nil {
+			return 0, err
+		}
+		return apply(q)
+	})
+}
+
 // CreateGrant checks the recipient's active membership in the insert itself.
 func (s *Store) CreateGrant(ctx context.Context, r delivery.Repository, actor string, g delivery.RepositoryGrant) error {
 	actions, err := json.Marshal(g.ExtraActions)
@@ -45,7 +58,10 @@ func (s *Store) CreateGrant(ctx context.Context, r delivery.Repository, actor st
 		return err
 	}
 	details := map[string]any{"grantId": g.ID, "userId": g.UserID, "sourceKind": g.SourceKind, "sourceId": g.SourceID, "role": g.Role, "extraActions": g.ExtraActions, "expiresAt": g.ExpiresAt}
-	return s.mutate(ctx, r, actor, id.NewOperation().String(), "git.grant.create", details, func(q *dbgen.Queries) (int64, error) {
+	return s.changePolicy(ctx, r, actor, "git.grant.create", details, func(q *dbgen.Queries) (int64, error) {
+		if err := delivery.CheckGrantDelegation(ctx, &Store{q: q}, r, actor, g); err != nil {
+			return 0, err
+		}
 		n, err := q.CreateGrant(ctx, dbgen.CreateGrantParams{
 			ID: g.ID, WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, UserID: g.UserID,
 			SourceKind: string(g.SourceKind), SourceID: g.SourceID, Role: string(g.Role), ExtraActions: actions,
@@ -60,7 +76,7 @@ func (s *Store) CreateGrant(ctx context.Context, r delivery.Repository, actor st
 
 // RevokeGrant keeps historical grants available to the audit trail.
 func (s *Store) RevokeGrant(ctx context.Context, r delivery.Repository, actor, grantID string) error {
-	return s.mutate(ctx, r, actor, id.NewOperation().String(), "git.grant.revoke", map[string]any{"grantId": grantID}, func(q *dbgen.Queries) (int64, error) {
+	return s.changePolicy(ctx, r, actor, "git.grant.revoke", map[string]any{"grantId": grantID}, func(q *dbgen.Queries) (int64, error) {
 		n, err := q.RevokeGrant(ctx, dbgen.RevokeGrantParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: grantID})
 		if err == nil && n == 0 {
 			return 0, apperr.NotFound("GIT_GRANT_NOT_FOUND", "Grant not found.")
@@ -103,7 +119,7 @@ func (s *Store) ProtectionRules(ctx context.Context, r delivery.Repository) ([]d
 func (s *Store) saveRule(ctx context.Context, r delivery.Repository, actor, action string, apply func(*dbgen.Queries) (dbgen.DeliveryProtectionRule, error)) (delivery.ProtectionRule, error) {
 	var rule delivery.ProtectionRule
 	details := map[string]any{}
-	err := s.mutate(ctx, r, actor, id.NewOperation().String(), action, details, func(q *dbgen.Queries) (int64, error) {
+	err := s.changePolicy(ctx, r, actor, action, details, func(q *dbgen.Queries) (int64, error) {
 		row, err := apply(q)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, missingRule()
@@ -193,7 +209,7 @@ func missingRule() error {
 
 // DeleteProtectionRule cannot remove rules from a different repository.
 func (s *Store) DeleteProtectionRule(ctx context.Context, r delivery.Repository, actor, ruleID string) error {
-	return s.mutate(ctx, r, actor, id.NewOperation().String(), "git.protection_rule.delete", map[string]any{"ruleId": ruleID}, func(q *dbgen.Queries) (int64, error) {
+	return s.changePolicy(ctx, r, actor, "git.protection_rule.delete", map[string]any{"ruleId": ruleID}, func(q *dbgen.Queries) (int64, error) {
 		n, err := q.DeleteProtectionRule(ctx, dbgen.DeleteProtectionRuleParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: ruleID})
 		if err == nil && n == 0 {
 			return 0, missingRule()

@@ -39,8 +39,13 @@ func pull(row dbgen.DeliveryPullRequest, v delivery.PullRevision) (delivery.Pull
 	p := delivery.PullRequest{ID: row.ID, Number: row.Number, Title: row.Title, Description: row.Description, AuthorID: row.AuthorID, State: row.State,
 		SourceWorkspaceID: row.SourceWorkspaceID, SourceRepositoryID: row.SourceRepositoryID, ConfirmPublicContribution: row.ConfirmPublicContribution,
 		SourceBranch: row.SourceBranch, TargetBranch: row.TargetBranch, SourceMissing: row.SourceMissing, CurrentRevision: v,
-		MergeStrategy: delivery.MergeStrategy(row.MergeStrategy), MergeCommitOID: row.MergeCommitOid, MergedBy: row.MergedBy, MergedAt: row.MergedAt,
+		MergeOperationID: row.MergeOperationID, MergeActorID: row.MergeActorID, MergeStrategy: delivery.MergeStrategy(row.MergeStrategy), MergeCommitOID: row.MergeCommitOid, MergedBy: row.MergedBy, MergedAt: row.MergedAt,
 		ClosedAt: row.ClosedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+	if row.MergeCandidate != nil {
+		if err := json.Unmarshal(row.MergeCandidate, &p.MergeCandidate); err != nil {
+			return p, err
+		}
+	}
 	if err := json.Unmarshal(row.ReviewerIds, &p.ReviewerIDs); err != nil {
 		return p, err
 	}
@@ -186,12 +191,33 @@ func (s *Store) BeginPRMerge(ctx context.Context, r delivery.Repository, p deliv
 	details := pullAudit(p)
 	details["strategy"] = strategy
 	return s.mutate(ctx, r, actor, op, "git.pr.merge.requested", details, func(q *dbgen.Queries) (int64, error) {
-		n, err := q.BeginPRMerge(ctx, dbgen.BeginPRMergeParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: p.ID, UpdatedAt: p.UpdatedAt, MergeOperationID: op})
+		// Lock the repository before the PR so policy changes and review changes both serialize.
+		if err := lockAuthorized(ctx, q, r, actor, false, delivery.ActionMerge); err != nil {
+			return 0, err
+		}
+		n, err := q.BeginPRMerge(ctx, dbgen.BeginPRMergeParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: p.ID, UpdatedAt: p.UpdatedAt, MergeOperationID: op, MergeActorID: actor, MergeStrategy: string(strategy)})
 		if err == nil && n == 0 {
 			return 0, pullChanged()
 		}
 		return n, err
 	})
+}
+
+// RecordPRMergeCandidate fences delayed control requests before Git changes the target.
+func (s *Store) RecordPRMergeCandidate(ctx context.Context, r delivery.Repository, actor string, req delivery.MergeRequest, result delivery.MergeResult) error {
+	raw, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	n, err := s.q.RecordPRMergeCandidate(ctx, dbgen.RecordPRMergeCandidateParams{
+		WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: req.PullRequestID, MergeOperationID: req.OperationID,
+		MergeCandidate: raw, MergeActorID: actor, MergeStrategy: string(result.Strategy), HeadOid: result.HeadOID,
+		BaseOid: result.BaseOID, TargetBranch: result.TargetBranch, SourceBranch: req.SourceBranch,
+	})
+	if err == nil && n != 1 {
+		return pullChanged()
+	}
+	return err
 }
 
 // FinishPRMerge releases only this operation's reservation and commits its audit in the same transaction.
@@ -203,7 +229,12 @@ func (s *Store) FinishPRMerge(ctx context.Context, r delivery.Repository, p deli
 		entry := access.AuditEntry{ID: id.NewAudit(), WorkspaceID: id.WorkspaceID(r.WorkspaceID), ActorID: id.UserID(actor), OperationID: id.OperationID(op),
 			Action: "git.pr.merge", TargetType: "repository", TargetID: r.ID, Result: "failed", Details: details}
 		if result == nil {
-			n, err := q.CancelPRMerge(ctx, dbgen.CancelPRMergeParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: p.ID, MergeOperationID: op})
+			// A definitive host rejection uses the pre-reservation PR. Recovery can
+			// release a candidate only if it was visible before checking the live ref.
+			n, err := q.CancelPRMerge(ctx, dbgen.CancelPRMergeParams{
+				WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: p.ID, MergeOperationID: op,
+				AllowCandidate: p.MergeOperationID == "" || p.MergeCandidate != nil,
+			})
 			if err != nil {
 				return err
 			}
@@ -220,8 +251,13 @@ func (s *Store) FinishPRMerge(ctx context.Context, r delivery.Repository, p deli
 		if err != nil {
 			return err
 		}
+		// A syntactically valid but incomplete control response cannot replace the durable candidate.
+		candidate, err := json.Marshal(result)
+		if err != nil {
+			return err
+		}
 		row, err := q.CompletePRMerge(ctx, dbgen.CompletePRMergeParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: p.ID, MergeOperationID: op,
-			MergeStrategy: string(result.Strategy), MergeCommitOid: result.ResultOID, RebasedCommits: raw, MergedBy: &actor})
+			MergeStrategy: string(result.Strategy), MergeCommitOid: result.ResultOID, RebasedCommits: raw, MergedBy: &actor, Candidate: candidate})
 		if err != nil {
 			return pullError(err)
 		}

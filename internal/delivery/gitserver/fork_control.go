@@ -224,12 +224,11 @@ func (s *Server) crossWrite(ctx context.Context, op, pr string, target, source d
 	if in.Merge == nil || in.Merge.SourceBranch != in.SourceBranch || in.Merge.TargetBranch != in.TargetBranch {
 		return nil, gitexec.ErrInvalidQuery
 	}
-	perms, err := delivery.RepositoryPermissions(ctx, s.store, target, in.ActorID)
-	if err != nil {
+	if in.Merge.PullRequestID != pr {
+		return nil, gitexec.ErrInvalidQuery
+	}
+	if err := s.authorizeWrite(ctx, target, in.ActorID, "merge", *in.Merge); err != nil {
 		return nil, err
 	}
-	if !perms[delivery.ActionRead] || !perms[delivery.ActionMerge] {
-		return nil, delivery.Missing()
-	}
-	return s.disk.MergeCrossRepoPR(ctx, target, source, pr, *in.Merge)
+	return s.disk.MergeCrossRepoPR(ctx, target, source, pr, *in.Merge, s.recordCandidate(ctx, target, in.ActorID, *in.Merge))
 }

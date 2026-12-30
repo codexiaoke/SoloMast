@@ -3,7 +3,9 @@ package delivery
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"regexp"
@@ -56,6 +58,8 @@ type PullRequest struct {
 	ReviewerIDs                                                         []string
 	MergeStrategy                                                       MergeStrategy
 	MergeCommitOID                                                      string
+	MergeOperationID, MergeActorID                                      string
+	MergeCandidate                                                      *MergeResult
 	RebasedCommits                                                      []RebasedCommit
 	MergedBy                                                            *string
 	MergedAt, ClosedAt                                                  *time.Time
@@ -392,7 +396,7 @@ func (s *Service) UpdatePullRequest(ctx context.Context, a Scope, repo string, n
 }
 
 func (s *Service) refresh(ctx context.Context, r Repository, actor string, p PullRequest) (PullRequest, error) {
-	if !p.active() {
+	if r.ArchivedAt != nil || p.MergeOperationID != "" || !p.active() {
 		return p, nil
 	}
 	changed, err := s.observe(ctx, r, &p)
@@ -407,6 +411,15 @@ func (s *Service) RefreshPullRequest(ctx context.Context, a Scope, repo string, 
 	r, p, _, err := s.proposalAccess(ctx, a, repo, number)
 	if err != nil {
 		return PullRequest{}, err
+	}
+	if err = r.writable(); err != nil {
+		return PullRequest{}, err
+	}
+	if p.MergeOperationID != "" {
+		p, err = s.reconcilePRMerge(ctx, r, p)
+		if err != nil || p.State == "merged" {
+			return p, err
+		}
 	}
 	return s.refresh(ctx, r, a.User.String(), p)
 }
@@ -552,7 +565,9 @@ func (s *Service) SubmitPRReview(ctx context.Context, a Scope, repo string, numb
 	if err != nil {
 		return PRReviewEntry{}, err
 	}
-	if !slices.Contains([]string{"commented", "approved", "changes_requested"}, state) || !validPullText(body, 20000) || state == "commented" && strings.TrimSpace(body) == "" {
+	if !slices.Contains([]string{"commented", "approved", "changes_requested"}, state) || !validPullText(body, 20000) ||
+		state == "commented" && strings.TrimSpace(body) == "" ||
+		(state != "commented" || expected != "") && (!pullOID.MatchString(expected) || strings.Trim(expected, "0") == "") {
 		return PRReviewEntry{}, invalidPull()
 	}
 	p, err = s.reviewHead(ctx, r, a, p, expected)
@@ -692,6 +707,21 @@ func (s *Service) mergeability(ctx context.Context, r Repository, p PullRequest,
 		in.Checks = append(in.Checks, PRCheck{Name: c.Name, HeadOID: c.HeadOID, Status: c.Status})
 	}
 	out.PolicyDecision = EvaluatePullRequestMerge(rules, in)
+	if p.MergeOperationID != "" {
+		out.PolicyDecision.deny("MERGE_RECONCILIATION_REQUIRED", "", "Refresh the pending merge before retrying.")
+	}
+	if strategy == MergeRebase {
+		switch check.RebaseBlocker {
+		case "REBASE_LIMIT_EXCEEDED":
+			out.PolicyDecision.deny(check.RebaseBlocker, "", "Rebase supports at most 200 commits.")
+		case "REBASE_MERGE_COMMIT":
+			out.PolicyDecision.deny(check.RebaseBlocker, "", "Rebase cannot replay merge commits.")
+		case "EMPTY_COMMIT":
+			if v.BaseOID != v.HeadOID {
+				out.PolicyDecision.deny(check.RebaseBlocker, "", "There are no commits to rebase.")
+			}
+		}
+	}
 	if p.SourceMissing {
 		out.PolicyDecision.deny("SOURCE_MISSING", "", "Restore the source branch before merging.")
 	}
@@ -724,6 +754,48 @@ func blockedMerge(check PullMergeability) error {
 	return problem
 }
 
+func mergeRejected(err error) bool {
+	if _, ok := errors.AsType[*MergeConflictError](err); ok {
+		return true
+	}
+	if failure, ok := errors.AsType[controlError](err); ok {
+		status, _ := failure.ControlStatus()
+		switch status {
+		case http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict:
+			return true
+		}
+	}
+	return false
+}
+
+func pendingReceipt(err error) error {
+	return apperr.Unavailable("GIT_MERGE_RECEIPT_PENDING", "Merge result unknown. Refresh the pull request to verify the target branch.", err)
+}
+
+func (s *Service) reconcilePRMerge(ctx context.Context, r Repository, p PullRequest) (PullRequest, error) {
+	// Only an exclusive observation can distinguish a late writer from a failed one.
+	refs, err := s.host.MergeReceiptRefs(ctx, r)
+	if err != nil {
+		return PullRequest{}, pendingReceipt(err)
+	}
+	tip := liveTip(refs, p.TargetBranch)
+	v, c := p.CurrentRevision, p.MergeCandidate
+	if p.MergeActorID != "" && tip != "" {
+		if tip == v.BaseOID {
+			if _, err = s.store.FinishPRMerge(ctx, r, p, p.MergeActorID, p.MergeOperationID, nil); err != nil {
+				return PullRequest{}, err
+			}
+			return s.store.PullRequest(ctx, r, p.Number)
+		}
+		// Git hashes the tree, all parents, identities and full message. Matching the
+		// pre-publish candidate also recovers the original rebase mapping.
+		if c != nil && tip == c.ResultOID && c.BaseOID == v.BaseOID && c.HeadOID == v.HeadOID && c.Strategy == p.MergeStrategy && c.TargetBranch == p.TargetBranch {
+			return s.store.FinishPRMerge(ctx, r, p, p.MergeActorID, p.MergeOperationID, c)
+		}
+	}
+	return PullRequest{}, apperr.Conflict("MERGE_RECONCILIATION_REQUIRED", "The target does not match the recorded merge. Verify the operation before retrying.")
+}
+
 // MergePullRequest claims a reviewed snapshot before the host atomically verifies both refs.
 func (s *Service) MergePullRequest(ctx context.Context, a Scope, repo string, number int32, in MergePullInput) (PullMergeResult, error) {
 	var out PullMergeResult
@@ -738,6 +810,15 @@ func (s *Service) MergePullRequest(ctx context.Context, a Scope, repo string, nu
 		return out, invalidPull()
 	}
 	actor := a.User.String()
+	if p.MergeOperationID != "" {
+		p, err = s.reconcilePRMerge(ctx, r, p)
+		if err != nil {
+			return out, err
+		}
+		if p.State == "merged" {
+			return PullMergeResult{PullRequest: p}, nil
+		}
+	}
 	p, err = s.refresh(ctx, r, actor, p)
 	if err != nil {
 		return out, err
@@ -752,14 +833,7 @@ func (s *Service) MergePullRequest(ctx context.Context, a Scope, repo string, nu
 	if !check.Mergeable {
 		return out, blockedMerge(check)
 	}
-	// Git preflight can outlive a grant, so reauthorize immediately before reserving the write.
-	r, err = s.authorizeRepo(ctx, a, repo, ActionMerge)
-	if err != nil {
-		return out, err
-	}
-	if err = r.writable(); err != nil {
-		return out, err
-	}
+	// Keep the preflight version. BeginPRMerge rechecks privileges under the repository lock.
 	op := id.NewOperation().String()
 	if err = s.store.BeginPRMerge(ctx, r, p, actor, op, in.Strategy); err != nil {
 		return out, err
@@ -770,26 +844,32 @@ func (s *Service) MergePullRequest(ctx context.Context, a Scope, repo string, nu
 	person := a.commitIdentity()
 	// Once reserved, a client disconnect must not interrupt receipt processing.
 	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
-	req := MergeRequest{Strategy: in.Strategy, SourceBranch: p.SourceBranch, TargetBranch: p.TargetBranch,
+	req := MergeRequest{PullRequestID: p.ID, OperationID: op, PolicyVersion: r.PolicyVersion, Strategy: in.Strategy, SourceBranch: p.SourceBranch, TargetBranch: p.TargetBranch,
 		ExpectedHeadOID: in.ExpectedHeadOID, ExpectedBaseOID: in.ExpectedBaseOID, Message: in.Message, Author: person, Committer: person}
 	var result MergeResult
 	var gitErr error
 	if p.crossRepo(r) {
 		result, gitErr = s.host.MergeCrossRepoPR(write, r, p, actor, req)
 	} else {
-		result, gitErr = s.host.MergePullRequest(write, r, req)
+		result, gitErr = s.host.MergePullRequest(write, r, a.User, req)
 	}
 	cancel()
 	finish, done := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer done()
 	if gitErr != nil {
+		if !mergeRejected(gitErr) {
+			return out, pendingReceipt(gitErr)
+		}
 		if _, err = s.store.FinishPRMerge(finish, r, p, actor, op, nil); err != nil {
 			return out, err
 		}
 		return out, hostError(gitErr)
 	}
 	out.PullRequest, err = s.store.FinishPRMerge(finish, r, p, actor, op, &result)
-	if err == nil && in.DeleteSourceBranch {
+	if err != nil {
+		return out, pendingReceipt(err)
+	}
+	if in.DeleteSourceBranch {
 		// Cleanup needs a fresh write grant, deletion policy and a separate expected-tip check.
 		if p.crossRepo(r) {
 			a.Workspace, repo = id.WorkspaceID(p.SourceWorkspaceID), p.SourceRepositoryID
@@ -871,7 +951,7 @@ func (s *Service) RevertPullRequest(ctx context.Context, a Scope, repo string, n
 	err = s.write(ctx, a, repo, "git.pr.revert", refWrite{name: branch}, func(current Repository, details map[string]any) error {
 		details["pullRequestId"], details["revertedOid"] = p.ID, oid
 		var gitErr error
-		out.Result, gitErr = s.host.RevertCommit(ctx, current, RevertRequest{TargetBranch: p.TargetBranch, ExpectedHeadOID: in.ExpectedHeadOID,
+		out.Result, gitErr = s.host.RevertCommit(ctx, current, a.User, RevertRequest{TargetBranch: p.TargetBranch, ExpectedHeadOID: in.ExpectedHeadOID,
 			CreateBranch: in.RevertBranch, CommitRef: oid, MainlineParent: parent, Message: in.Message, Author: person, Committer: person})
 		details["newCommitOid"] = out.Result.NewCommitOID
 		return gitErr

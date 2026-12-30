@@ -7680,6 +7680,8 @@ components:
               type: array
               items:
                 type: string
+                minLength: 1
+                maxLength: 255
               uniqueItems: true
             bypassUserIds:
               type: array
@@ -7737,6 +7739,8 @@ components:
           type: array
           items:
             type: string
+            minLength: 1
+            maxLength: 255
           uniqueItems: true
         bypassUserIds:
           type: array
@@ -7778,6 +7782,8 @@ components:
           type: array
           items:
             type: string
+            minLength: 1
+            maxLength: 255
           uniqueItems: true
         bypassUserIds:
           type: array
@@ -9007,6 +9013,23 @@ components:
       type: object
       required:
         - state
+      anyOf:
+        - type: object
+          required:
+            - expectedHeadOid
+          properties:
+            expectedHeadOid:
+              type: string
+        - type: object
+          required:
+            - state
+          properties:
+            state:
+              type: string
+              enum:
+                - commented
+              x-enum-varnames:
+                - GitReviewCommentOnly
       properties:
         state:
           $ref: '#/components/schemas/GitReviewState'
@@ -9015,7 +9038,8 @@ components:
           maxLength: 20000
         expectedHeadOid:
           type: string
-          description: Reject a review on a newer head.
+          pattern: ^[0-9a-f]{40}([0-9a-f]{24})?$
+          description: Full reviewed commit ID. Required for approved and changes_requested. A stale head returns REF_CHANGED.
     GitPRCheckList:
       type: object
       required:

@@ -84,6 +84,7 @@ type gitFixture struct {
 	start                            func() func()
 	interrupt                        func()
 	panel                            func() http.Handler
+	panelWithHost                    func(delivery.Hosting) http.Handler
 	git                              func(*string, bool, ...string) string
 	pausePush                        func(string, func(), bool)
 }
@@ -206,7 +207,7 @@ func newGitFixture(t *testing.T) gitFixture {
 		return nil
 	}
 	cipher, _ := crypto.DeriveEnvelopeCipher("git-e2e-secret-for-test-only-1234")
-	panel := func() http.Handler {
+	panelWithHost := func(host delivery.Hosting) http.Handler {
 		accessStore := accesspg.New(pool)
 		auth, e := access.New(accessStore, access.Config{Cipher: cipher, Clock: clock.Real()})
 		if e != nil {
@@ -215,7 +216,7 @@ func newGitFixture(t *testing.T) gitFixture {
 		store := deliverypg.New(pool, accessStore.InsertAuditLogTx)
 		return httpapi.NewServer(httpapi.Deps{
 			Access:  auth,
-			Git:     delivery.New(store, auth, client),
+			Git:     delivery.New(store, auth, host),
 			GitHost: client,
 			Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
 		})
@@ -300,7 +301,7 @@ func newGitFixture(t *testing.T) gitFixture {
 	}
 	return gitFixture{
 		pool: pool, dir: dir, webAddr: webAddr, sshAddr: sshAddr, clientKey: clientKey, client: client, read: read,
-		start: start, interrupt: func() { interrupt() }, panel: panel, git: git, pausePush: pausePush,
+		start: start, interrupt: func() { interrupt() }, panel: func() http.Handler { return panelWithHost(client) }, panelWithHost: panelWithHost, git: git, pausePush: pausePush,
 	}
 }
 

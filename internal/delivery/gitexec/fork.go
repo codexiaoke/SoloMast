@@ -311,22 +311,6 @@ func (s *Storage) reviewRepo(ctx context.Context, target delivery.Repository, pr
 	return b, nil
 }
 
-func (b browseRepo) checkReview(ctx context.Context, base, head string) (delivery.MergeCheckResult, error) {
-	out := delivery.MergeCheckResult{BaseOID: base, HeadOID: head}
-	var err error
-	out.MergeBaseOID, err = b.mergeBase(ctx, base, head)
-	if err != nil {
-		return out, err
-	}
-	out.TreeOID, err = b.mergeTree(ctx, "", base, head)
-	if conflict, ok := errors.AsType[*ConflictError](err); ok {
-		out.ConflictFiles = conflict.Files
-		return out, nil
-	}
-	out.Mergeable = err == nil
-	return out, err
-}
-
 func revisionPrefix(base, head string) string {
 	return "refs/review/revisions/" + base + "/" + head + "/"
 }
@@ -446,7 +430,7 @@ func (s *Storage) CheckCrossRepoMerge(ctx context.Context, target delivery.Repos
 }
 
 // MergeCrossRepoPR runs under both host leases. Only the target receives the reviewed objects and ref change.
-func (s *Storage) MergeCrossRepoPR(ctx context.Context, target, source delivery.Repository, prID string, req delivery.MergeRequest) (delivery.MergeResult, error) {
+func (s *Storage) MergeCrossRepoPR(ctx context.Context, target, source delivery.Repository, prID string, req delivery.MergeRequest, record func(delivery.MergeResult) error) (delivery.MergeResult, error) {
 	var result delivery.MergeResult
 	if !req.Committer.Valid() {
 		return result, ErrInvalidQuery
@@ -482,21 +466,12 @@ func (s *Storage) MergeCrossRepoPR(ctx context.Context, target, source delivery.
 	if err = dst.fetchLocal(ctx, review, head); err != nil {
 		return result, err
 	}
-	var candidate string
-	var mapping []delivery.RebasedCommit
-	if req.Strategy == delivery.MergeRebase {
-		candidate, mapping, err = dst.rebase(ctx, base, head, req.Committer)
-	} else {
-		candidate, err = dst.mergeCommit(ctx, base, head, req)
-	}
+	result, err = dst.mergeCandidate(ctx, base, head, req)
 	if err != nil {
-		return result, err
+		return delivery.MergeResult{}, err
 	}
 	if _, err = src.branchTip(ctx, req.SourceBranch, head); err != nil {
-		return result, err
+		return delivery.MergeResult{}, err
 	}
-	if err = dst.changeRef(ctx, delivery.Change{Ref: heads + req.TargetBranch, Old: base, New: candidate}, refGuard{}); err != nil {
-		return result, err
-	}
-	return delivery.MergeResult{Strategy: req.Strategy, TargetBranch: req.TargetBranch, BaseOID: base, HeadOID: head, ResultOID: candidate, RebasedCommits: mapping}, nil
+	return dst.publishMerge(ctx, result, refGuard{}, record)
 }

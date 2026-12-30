@@ -53,21 +53,21 @@ func forkRequest(fork delivery.Repository, branch, actor string) ForkRequest {
 
 // PreviewSyncFork observes both live tips without publishing any refs.
 func (c *Client) PreviewSyncFork(ctx context.Context, fork delivery.Repository, branch, actor string) (delivery.ForkSyncResult, error) {
-	return writeResult[delivery.ForkSyncResult](ctx, c, fork, "forks/sync-preview", forkRequest(fork, branch, actor))
+	return writeResult[delivery.ForkSyncResult](ctx, c, fork, "", "forks/sync-preview", forkRequest(fork, branch, actor))
 }
 
 // SyncForkBranch binds execution to the previewed fork tip.
 func (c *Client) SyncForkBranch(ctx context.Context, fork delivery.Repository, branch, expected, actor string) (delivery.ForkSyncResult, error) {
 	req := forkRequest(fork, branch, actor)
 	req.ExpectedForkOID = expected
-	return writeResult[delivery.ForkSyncResult](ctx, c, fork, "forks/sync", req)
+	return writeResult[delivery.ForkSyncResult](ctx, c, fork, "", "forks/sync", req)
 }
 
 func crossPath(pr, op string) string { return "cross-prs/" + url.PathEscape(pr) + "/" + op }
 
 // SyncCrossRepoPRSnapshot refreshes a contribution under the author's current permissions.
 func (c *Client) SyncCrossRepoPRSnapshot(ctx context.Context, target delivery.Repository, p delivery.PullRequest) (delivery.MergeCheckResult, error) {
-	v, err := writeResult[MergeCheckResponse](ctx, c, target, crossPath(p.ID, "snapshot"), crossPR(p))
+	v, err := writeResult[MergeCheckResponse](ctx, c, target, "", crossPath(p.ID, "snapshot"), crossPR(p))
 	v.ConflictFiles = conflictPaths(v.ConflictFiles, v.RawConflictFiles)
 	return v.MergeCheckResult, err
 }
@@ -82,7 +82,7 @@ func (c *Client) CompareCrossRepoPRSnapshot(ctx context.Context, target delivery
 
 // CheckCrossRepoMerge preserves raw Git paths returned by preflight.
 func (c *Client) CheckCrossRepoMerge(ctx context.Context, target delivery.Repository, pr, base, head string) (delivery.MergeCheckResult, error) {
-	v, err := writeResult[MergeCheckResponse](ctx, c, target, crossPath(pr, "merge-check"), MergeCheckRequest{BaseRef: base, HeadRef: head})
+	v, err := writeResult[MergeCheckResponse](ctx, c, target, "", crossPath(pr, "merge-check"), MergeCheckRequest{BaseRef: base, HeadRef: head})
 	v.ConflictFiles = conflictPaths(v.ConflictFiles, v.RawConflictFiles)
 	return v.MergeCheckResult, err
 }
@@ -91,5 +91,5 @@ func (c *Client) CheckCrossRepoMerge(ctx context.Context, target delivery.Reposi
 func (c *Client) MergeCrossRepoPR(ctx context.Context, target delivery.Repository, p delivery.PullRequest, actor string, req delivery.MergeRequest) (delivery.MergeResult, error) {
 	in := crossPR(p)
 	in.ActorID, in.Merge = actor, &req
-	return writeResult[delivery.MergeResult](ctx, c, target, crossPath(p.ID, "merge"), in)
+	return writeResult[delivery.MergeResult](ctx, c, target, "", crossPath(p.ID, "merge"), in)
 }

@@ -224,10 +224,22 @@ schemas:
   SubmitGitPRReviewRequest:
     type: object
     required: [state]
+    anyOf:
+      - type: object
+        required: [expectedHeadOid]
+        properties:
+          expectedHeadOid: { type: string }
+      - type: object
+        required: [state]
+        properties:
+          state: { type: string, enum: [commented], x-enum-varnames: [GitReviewCommentOnly] }
     properties:
       state: { $ref: "#/schemas/GitReviewState" }
       body: *text
-      expectedHeadOid: { type: string, description: Reject a review on a newer head. }
+      expectedHeadOid:
+        type: string
+        pattern: '^[0-9a-f]{40}([0-9a-f]{24})?$'
+        description: Full reviewed commit ID. Required for approved and changes_requested. A stale head returns REF_CHANGED.
   PublicGitPRReview:
     type: object
     required: [headOid, state, body, outdated, createdAt]

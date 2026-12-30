@@ -81,19 +81,20 @@ func (g RepositoryGrant) activeFor(now time.Time, repo Repository, userID string
 // EffectivePermissions contains only allowed actions. Missing actions are denied.
 type EffectivePermissions map[RepositoryAction]bool
 
+var roleActions = map[RepositoryRole][]RepositoryAction{
+	"":              {},
+	RoleViewer:      {ActionRead},
+	RoleContributor: {ActionRead, ActionContribute},
+	RoleDeveloper:   {ActionRead, ActionContribute, ActionWrite, ActionReview},
+	RoleMaintainer:  {ActionRead, ActionContribute, ActionWrite, ActionReview, ActionMerge, ActionRelease},
+	RoleAdmin:       {ActionRead, ActionContribute, ActionWrite, ActionReview, ActionMerge, ActionRelease, ActionAdmin, ActionPublish},
+}
+
 // ComputeEffectivePermissions unions independent grants before applying repository restrictions.
 func ComputeEffectivePermissions(now time.Time, repo Repository, userID string, grants []RepositoryGrant) EffectivePermissions {
 	perms := EffectivePermissions{}
 	if userID == "" || repo.ID == "" || repo.WorkspaceID == "" || repo.DeletedAt != nil {
 		return perms
-	}
-	roleActions := map[RepositoryRole][]RepositoryAction{
-		"":              {},
-		RoleViewer:      {ActionRead},
-		RoleContributor: {ActionRead, ActionContribute},
-		RoleDeveloper:   {ActionRead, ActionContribute, ActionWrite, ActionReview},
-		RoleMaintainer:  {ActionRead, ActionContribute, ActionWrite, ActionReview, ActionMerge, ActionRelease},
-		RoleAdmin:       {ActionRead, ActionContribute, ActionWrite, ActionReview, ActionMerge, ActionRelease, ActionAdmin, ActionPublish},
 	}
 
 	if repo.OwnerID == userID {

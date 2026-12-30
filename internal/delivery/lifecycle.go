@@ -54,6 +54,7 @@ type RepositoryPatch struct {
 // Metadata groups fields that can be changed atomically without Git I/O.
 type Metadata struct {
 	Name, Description, Visibility string
+	EditDetails, EditVisibility   bool
 }
 
 // RepositoryStats reflects the live bare repository, including packed objects.
@@ -133,7 +134,8 @@ func (s *Service) Edit(ctx context.Context, a Scope, repo string, patch Reposito
 	if !metadata || patch.Name != nil && !ValidName(*patch.Name) || patch.Description != nil && !validDescription(*patch.Description) {
 		return Repository{}, apperr.InvalidArgument("INVALID_REPOSITORY", "Specify valid repository metadata.")
 	}
-	next := Metadata{r.Name, r.Description, r.Visibility}
+	next := Metadata{Name: r.Name, Description: r.Description, Visibility: r.Visibility,
+		EditDetails: patch.Name != nil || patch.Description != nil, EditVisibility: patch.Visibility != nil}
 	if patch.Name != nil {
 		next.Name = *patch.Name
 	}

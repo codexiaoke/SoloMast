@@ -27,6 +27,7 @@ import (
 type writeStore struct {
 	browseStore
 	archived, recoveryFailed, holdNext atomic.Bool
+	granted, protected, inactive       atomic.Bool
 	started, release                   chan struct{}
 }
 
@@ -37,6 +38,25 @@ func (s *writeStore) ByID(ctx context.Context, ws, repo string) (delivery.Reposi
 		r.ArchivedAt = &now
 	}
 	return r, err
+}
+
+func (s *writeStore) IsGitPrincipal(context.Context, string, string) (bool, error) {
+	return !s.inactive.Load(), nil
+}
+func (s *writeStore) Grants(_ context.Context, r delivery.Repository, actor string) ([]delivery.RepositoryGrant, error) {
+	if s.granted.Load() {
+		return []delivery.RepositoryGrant{{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, UserID: actor, Role: delivery.RoleDeveloper, SourceKind: delivery.GrantDirect}}, nil
+	}
+	return nil, nil
+}
+func (s *writeStore) ProtectionRules(context.Context, delivery.Repository) ([]delivery.ProtectionRule, error) {
+	if s.protected.Load() {
+		return []delivery.ProtectionRule{{Pattern: "topic", RequirePullRequest: true, DenyDelete: true}}, nil
+	}
+	return nil, nil
+}
+func (s *writeStore) RecordPRMergeCandidate(context.Context, delivery.Repository, string, delivery.MergeRequest, delivery.MergeResult) error {
+	return nil
 }
 
 func (s *writeStore) PendingPush(ctx context.Context, _ delivery.Repository) (delivery.Push, error) {
@@ -73,7 +93,7 @@ func newWriteFixture(t *testing.T) writeFixture {
 		t.Fatal(err)
 	}
 	r := delivery.Repository{ID: id.NewRepository(), WorkspaceID: id.NewWorkspace().String(),
-		Name: "test", State: "provisioning", DefaultBranch: "main"}
+		OwnerID: id.NewUser().String(), Name: "test", State: "provisioning", DefaultBranch: "main"}
 	if err = disk.Prepare(ctx, r); err != nil {
 		t.Fatal(err)
 	}
@@ -82,9 +102,7 @@ func newWriteFixture(t *testing.T) writeFixture {
 		started: make(chan struct{}), release: make(chan struct{})}
 	s := New(store, disk)
 	t.Cleanup(s.cancelReads)
-	mux := http.NewServeMux()
-	s.RegisterWriteControl(mux)
-	s.RegisterBrowseControl(mux)
+	mux := s.ControlHandler()
 
 	// Darwin socket paths are shorter than some Go test directories.
 	dir, err := os.MkdirTemp("/tmp", "sm-write-")
@@ -115,7 +133,7 @@ func editRequest(branch, tip string, ops ...delivery.FileOperation) delivery.Web
 
 func (f writeFixture) edit(t *testing.T, branch, tip string, ops ...delivery.FileOperation) delivery.WebCommitResult {
 	t.Helper()
-	result, err := f.ApplyWebCommit(t.Context(), f.repo, editRequest(branch, tip, ops...))
+	result, err := f.ApplyWebCommit(t.Context(), f.repo, id.UserID(f.repo.OwnerID), editRequest(branch, tip, ops...))
 	if err != nil || result.Branch != branch || result.BaseOID != tip || result.CommitOID == "" || result.TreeOID == "" {
 		t.Fatalf("edit %s: %+v %v", branch, result, err)
 	}
@@ -136,23 +154,23 @@ func TestWriteControlOverUnixSocket(t *testing.T) {
 	ctx, r := t.Context(), f.repo
 	first := f.edit(t, "main", "", delivery.FileOperation{Kind: delivery.FileCreate, Path: "docs/one", Content: []byte("base")})
 	for _, branch := range []string{"topic", "pick"} {
-		if err := f.CreateBranch(ctx, r, branch, "main"); err != nil {
+		if err := f.CreateBranch(ctx, r, id.UserID(f.repo.OwnerID), branch, "main"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	expectWriteFailure(t, f.CreateBranch(ctx, r, "topic", "main"), 409, "REF_EXISTS")
-	expectWriteFailure(t, f.CreateBranch(ctx, r, "bad", "unknown"), 404, "REF_NOT_FOUND")
-	expectWriteFailure(t, f.DeleteBranch(ctx, r, "main", first.CommitOID), 409, "PROTECTED_DEFAULT_BRANCH")
+	expectWriteFailure(t, f.CreateBranch(ctx, r, id.UserID(f.repo.OwnerID), "topic", "main"), 409, "REF_EXISTS")
+	expectWriteFailure(t, f.CreateBranch(ctx, r, id.UserID(f.repo.OwnerID), "bad", "unknown"), 404, "REF_NOT_FOUND")
+	expectWriteFailure(t, f.DeleteBranch(ctx, r, id.UserID(f.repo.OwnerID), "main", first.CommitOID), 409, "PROTECTED_DEFAULT_BRANCH")
 	tag := delivery.TagMutation{Name: "v1", TargetRef: "main", Annotated: true, Message: "Release", Tagger: writeIdentity}
-	if err := f.CreateTag(ctx, r, tag); err != nil {
+	if err := f.CreateTag(ctx, r, id.UserID(f.repo.OwnerID), tag); err != nil {
 		t.Fatal(err)
 	}
 	tags, err := f.Tags(ctx, r)
 	if err != nil || len(tags) != 1 || !tags[0].Annotated || tags[0].TargetOID != first.CommitOID {
 		t.Fatalf("unexpected tag %+v %v", tags, err)
 	}
-	expectWriteFailure(t, f.DeleteTag(ctx, r, tag.Name, first.CommitOID), 409, "REF_CHANGED")
-	if err = f.DeleteTag(ctx, r, tag.Name, tags[0].OID); err != nil {
+	expectWriteFailure(t, f.DeleteTag(ctx, r, id.UserID(f.repo.OwnerID), tag.Name, first.CommitOID), 409, "REF_CHANGED")
+	if err = f.DeleteTag(ctx, r, id.UserID(f.repo.OwnerID), tag.Name, tags[0].OID); err != nil {
 		t.Fatal(err)
 	}
 	if tags, err = f.Tags(ctx, r); err != nil || len(tags) != 0 {
@@ -165,23 +183,23 @@ func TestWriteControlOverUnixSocket(t *testing.T) {
 	if err != nil || !preview.Mergeable || preview.HeadOID != head.CommitOID || preview.BaseOID != first.CommitOID || preview.TreeOID != head.TreeOID {
 		t.Fatal(preview, err)
 	}
-	pick, err := f.CherryPick(ctx, r, delivery.CherryPickRequest{TargetBranch: "pick", ExpectedHeadOID: first.CommitOID,
+	pick, err := f.CherryPick(ctx, r, id.UserID(f.repo.OwnerID), delivery.CherryPickRequest{TargetBranch: "pick", ExpectedHeadOID: first.CommitOID,
 		CommitRef: head.CommitOID, Committer: writeIdentity, MessageOverride: "Pick"})
 	if err != nil || pick.NewCommitOID == "" || pick.SourceCommitOID != head.CommitOID || pick.TreeOID != head.TreeOID {
 		t.Fatal(pick, err)
 	}
-	expectWriteFailure(t, f.DeleteBranch(ctx, r, "pick", first.CommitOID), 409, "REF_CHANGED")
-	if err = f.DeleteBranch(ctx, r, "pick", pick.NewCommitOID); err != nil {
+	expectWriteFailure(t, f.DeleteBranch(ctx, r, id.UserID(f.repo.OwnerID), "pick", first.CommitOID), 409, "REF_CHANGED")
+	if err = f.DeleteBranch(ctx, r, id.UserID(f.repo.OwnerID), "pick", pick.NewCommitOID); err != nil {
 		t.Fatal(err)
 	}
-	req := delivery.MergeRequest{TargetBranch: "main", SourceBranch: "topic", ExpectedBaseOID: first.CommitOID,
+	req := delivery.MergeRequest{OperationID: id.NewOperation().String(), PullRequestID: id.NewPullRequest(), TargetBranch: "main", SourceBranch: "topic", ExpectedBaseOID: first.CommitOID,
 		ExpectedHeadOID: head.CommitOID, Strategy: delivery.MergeCommit, Message: "Merge", Author: writeIdentity, Committer: writeIdentity}
 	// A competing push after preview must invalidate the old approval even if the old object is still visible.
 	advanced := f.edit(t, "topic", head.CommitOID, delivery.FileOperation{Kind: delivery.FileUpdate, Path: "new", Content: []byte("latest")})
-	_, err = f.MergePullRequest(ctx, r, req)
+	_, err = f.MergePullRequest(ctx, r, id.UserID(f.repo.OwnerID), req)
 	expectWriteFailure(t, err, 409, "REF_CHANGED")
 	req.ExpectedHeadOID = advanced.CommitOID
-	merged, err := f.MergePullRequest(ctx, r, req)
+	merged, err := f.MergePullRequest(ctx, r, id.UserID(f.repo.OwnerID), req)
 	if err != nil || merged.ResultOID == "" || merged.HeadOID != advanced.CommitOID || merged.BaseOID != first.CommitOID {
 		t.Fatal(merged, err)
 	}
@@ -189,7 +207,7 @@ func TestWriteControlOverUnixSocket(t *testing.T) {
 	if err != nil || blob.CommitOID != merged.ResultOID || blob.Content != "latest" {
 		t.Fatal(blob, err)
 	}
-	reverted, err := f.RevertCommit(ctx, r, delivery.RevertRequest{TargetBranch: "main", ExpectedHeadOID: merged.ResultOID,
+	reverted, err := f.RevertCommit(ctx, r, id.UserID(f.repo.OwnerID), delivery.RevertRequest{TargetBranch: "main", ExpectedHeadOID: merged.ResultOID,
 		CommitRef: merged.ResultOID, MainlineParent: 1, Message: "Undo", Author: writeIdentity, Committer: writeIdentity})
 	if err != nil || reverted.RevertedOID != merged.ResultOID || reverted.TreeOID != first.TreeOID {
 		t.Fatal(reverted, err)
@@ -213,7 +231,7 @@ func TestWriteControlOverUnixSocket(t *testing.T) {
 		{delivery.FileOperation{Kind: delivery.FileDelete, Path: "docs"}, 400, "INVALID_GIT_REQUEST"},
 		{delivery.FileOperation{Kind: delivery.FileCreate, Path: "../unsafe"}, 400, "INVALID_GIT_REQUEST"},
 	} {
-		_, err = f.ApplyWebCommit(ctx, r, editRequest("main", reverted.NewCommitOID, tc.op))
+		_, err = f.ApplyWebCommit(ctx, r, id.UserID(f.repo.OwnerID), editRequest("main", reverted.NewCommitOID, tc.op))
 		expectWriteFailure(t, err, tc.status, tc.code)
 	}
 }
@@ -237,7 +255,7 @@ func TestWriteConflictFilesOverUnixSocket(t *testing.T) {
 		return result.CommitOID
 	}
 	root := seed("main", "", "initial", delivery.FileCreate)
-	if err := f.CreateBranch(ctx, r, "topic", "main"); err != nil {
+	if err := f.CreateBranch(ctx, r, id.UserID(f.repo.OwnerID), "topic", "main"); err != nil {
 		t.Fatal(err)
 	}
 	base := seed("main", root, "target", delivery.FileUpdate)
@@ -255,14 +273,14 @@ func TestWriteConflictFilesOverUnixSocket(t *testing.T) {
 		}
 	}
 	for _, strategy := range []delivery.MergeStrategy{delivery.MergeCommit, delivery.MergeSquash, delivery.MergeRebase} {
-		_, err = f.MergePullRequest(ctx, r, delivery.MergeRequest{TargetBranch: "main", ExpectedBaseOID: base,
+		_, err = f.MergePullRequest(ctx, r, id.UserID(f.repo.OwnerID), delivery.MergeRequest{OperationID: id.NewOperation().String(), PullRequestID: id.NewPullRequest(), TargetBranch: "main", ExpectedBaseOID: base,
 			SourceBranch: "topic", ExpectedHeadOID: head, Strategy: strategy, Message: "Merge", Author: writeIdentity, Committer: writeIdentity})
 		check(err)
 	}
-	_, err = f.CherryPick(ctx, r, delivery.CherryPickRequest{TargetBranch: "main", ExpectedHeadOID: base,
+	_, err = f.CherryPick(ctx, r, id.UserID(f.repo.OwnerID), delivery.CherryPickRequest{TargetBranch: "main", ExpectedHeadOID: base,
 		CommitRef: head, Committer: writeIdentity})
 	check(err)
-	_, err = f.RevertCommit(ctx, r, delivery.RevertRequest{TargetBranch: "main", ExpectedHeadOID: base,
+	_, err = f.RevertCommit(ctx, r, id.UserID(f.repo.OwnerID), delivery.RevertRequest{TargetBranch: "main", ExpectedHeadOID: base,
 		CommitRef: head, Message: "Undo", Author: writeIdentity, Committer: writeIdentity})
 	check(err)
 	after, err := f.CheckMerge(ctx, r, "main", "topic")
@@ -276,7 +294,7 @@ func TestWriteAdmissionOverUnixSocket(t *testing.T) {
 	f := newWriteFixture(t)
 	ctx, r := t.Context(), f.repo
 	base := f.edit(t, "main", "", delivery.FileOperation{Kind: delivery.FileCreate, Path: "file"})
-	create := func() error { return f.CreateBranch(ctx, r, "topic", "main") }
+	create := func() error { return f.CreateBranch(ctx, r, id.UserID(f.repo.OwnerID), "topic", "main") }
 	preview := func() {
 		t.Helper()
 		result, err := f.CheckMerge(ctx, r, "main", base.CommitOID)
@@ -295,7 +313,7 @@ func TestWriteAdmissionOverUnixSocket(t *testing.T) {
 	} {
 		other := r
 		other.ID = tc.repo
-		expectWriteFailure(t, f.CreateBranch(ctx, other, "topic", "main"), tc.status, tc.code)
+		expectWriteFailure(t, f.CreateBranch(ctx, other, id.UserID(f.repo.OwnerID), "topic", "main"), tc.status, tc.code)
 		_, err := f.CheckMerge(ctx, other, "main", "topic")
 		expectWriteFailure(t, err, tc.status, tc.code)
 	}
@@ -421,5 +439,70 @@ func TestWriteControlErrorMapping(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || got.Code != tc.code || rec.Code != tc.status || strings.Contains(got.Message, "private") {
 			t.Fatalf("%v: %d %s", tc.err, rec.Code, rec.Body)
 		}
+	}
+}
+
+func TestWriteControlRechecksUnderLease(t *testing.T) {
+	t.Parallel()
+	for _, change := range []string{"revoked", "protected"} {
+		t.Run(change, func(t *testing.T) {
+			f := newWriteFixture(t)
+			ctx, r, actor := t.Context(), f.repo, id.NewUser()
+			root := f.edit(t, "main", "", delivery.FileOperation{Kind: delivery.FileCreate, Path: "file", Content: []byte("before")})
+			f.store.granted.Store(true)
+			if err := f.CreateBranch(ctx, r, actor, "topic", "main"); err != nil {
+				t.Fatal(err)
+			}
+			input := editRequest("topic", root.CommitOID, delivery.FileOperation{Kind: delivery.FileUpdate, Path: "file", Content: []byte("after")})
+			f.store.holdNext.Store(true)
+			release := sync.OnceFunc(func() { close(f.store.release) })
+			defer release()
+			finished := make(chan error, 1)
+			go func() {
+				_, err := f.ApplyWebCommit(ctx, r, actor, input)
+				finished <- err
+			}()
+			select {
+			case <-f.store.started:
+			case err := <-finished:
+				t.Fatalf("skipped recovery: %v", err)
+			case <-time.After(5 * time.Second):
+				t.Fatal("not admitted")
+			}
+			_, err := f.MergeReceiptRefs(ctx, r)
+			expectWriteFailure(t, err, 503, "UNAVAILABLE")
+			if change == "revoked" {
+				f.store.granted.Store(false)
+			} else {
+				f.store.protected.Store(true)
+			}
+			release()
+			if change == "revoked" {
+				expectWriteFailure(t, <-finished, 403, "FORBIDDEN")
+				expectWriteFailure(t, f.CreateTag(ctx, r, actor, delivery.TagMutation{Name: "denied"}), 403, "FORBIDDEN")
+				expectWriteFailure(t, f.DeleteTag(ctx, r, actor, "denied", root.CommitOID), 403, "FORBIDDEN")
+			} else {
+				expectWriteFailure(t, <-finished, 409, "PULL_REQUEST_REQUIRED")
+				expectWriteFailure(t, f.CreateBranch(ctx, r, actor, "topic", "main"), 409, "PULL_REQUEST_REQUIRED")
+				expectWriteFailure(t, f.DeleteBranch(ctx, r, actor, "topic", root.CommitOID), 409, "DELETE_DENIED")
+				_, err = f.CherryPick(ctx, r, actor, delivery.CherryPickRequest{TargetBranch: "topic"})
+				expectWriteFailure(t, err, 409, "PULL_REQUEST_REQUIRED")
+				for _, req := range []delivery.RevertRequest{{TargetBranch: "topic"}, {TargetBranch: "main", CreateBranch: "topic"}} {
+					_, err = f.RevertCommit(ctx, r, actor, req)
+					expectWriteFailure(t, err, 409, "PULL_REQUEST_REQUIRED")
+				}
+				_, err = f.MergePullRequest(ctx, r, actor, delivery.MergeRequest{})
+				expectWriteFailure(t, err, 403, "FORBIDDEN")
+			}
+			got, err := f.Blob(ctx, r, "topic", "file", 0)
+			if err != nil || got.CommitOID != root.CommitOID {
+				t.Fatalf("ref changed: %+v %v", got, err)
+			}
+			for _, bad := range []id.UserID{"", id.UserID(r.WorkspaceID)} {
+				expectWriteFailure(t, f.CreateBranch(ctx, r, bad, "invalid", "main"), 400, "INVALID_GIT_REQUEST")
+			}
+			f.store.inactive.Store(true)
+			expectWriteFailure(t, f.CreateBranch(ctx, r, id.UserID(r.OwnerID), "invalid", "main"), 403, "FORBIDDEN")
+		})
 	}
 }

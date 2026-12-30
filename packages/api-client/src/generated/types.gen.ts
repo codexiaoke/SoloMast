@@ -1795,11 +1795,15 @@ export type GitPrReviewList = {
     items: Array<GitPrReview>;
 };
 
-export type SubmitGitPrReviewRequest = {
+export type SubmitGitPrReviewRequest = ({
+    expectedHeadOid: string;
+} | {
+    state: 'commented';
+}) & {
     state: GitReviewState;
     body?: string;
     /**
-     * Reject a review on a newer head.
+     * Full reviewed commit ID. Required for approved and changes_requested. A stale head returns REF_CHANGED.
      */
     expectedHeadOid?: string;
 };

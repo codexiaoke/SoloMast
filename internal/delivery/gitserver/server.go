@@ -24,9 +24,11 @@ import (
 	"solomast/internal/platform/id"
 )
 
-// Store restricts the hosting process to lookups, default-branch changes, authorization and push receipts.
+// Store restricts hosting to lookups, default-branch changes, authorization and write receipts.
 type Store interface {
 	delivery.GrantReader
+	IsGitPrincipal(context.Context, string, string) (bool, error)
+	RecordPRMergeCandidate(context.Context, delivery.Repository, string, delivery.MergeRequest, delivery.MergeResult) error
 	ProtectionRules(context.Context, delivery.Repository) ([]delivery.ProtectionRule, error)
 	ByName(context.Context, string, string) (delivery.Repository, error)
 	ByID(context.Context, string, string) (delivery.Repository, error)
@@ -240,18 +242,22 @@ func (s *Server) ControlHandler() http.Handler {
 				controlError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Cannot verify repository access.")
 				return
 			}
-			if !perms[delivery.ActionAdmin] || !perms[delivery.ActionRead] || !input.UpdatedAt.Equal(r.UpdatedAt) {
+			if !perms[delivery.ActionAdmin] || !perms[delivery.ActionRead] || !input.UpdatedAt.Equal(r.UpdatedAt) || input.PolicyVersion != r.PolicyVersion {
 				controlError(w, http.StatusConflict, "REPOSITORY_CHANGED", "Repository changed.")
 				return
 			}
 			err = s.changeDefaultBranch(ctx, r, actor, input.DefaultBranch)
-		case "refs":
+		case "refs", "merge-refs":
 			result, err = s.disk.Refs(ctx, r)
 		case "stats":
 			result, err = s.disk.StorageStats(ctx, r)
 		}
 		if errors.Is(err, gitexec.ErrBranchMissing) {
 			controlError(w, http.StatusConflict, "GIT_BRANCH_NOT_FOUND", "Branch does not exist.")
+			return
+		}
+		if app, ok := apperr.As(err); ok && app.Kind == apperr.KindForbidden {
+			controlError(w, http.StatusForbidden, "FORBIDDEN", "Repository action denied.")
 			return
 		}
 		if app, ok := apperr.As(err); ok && app.Kind == apperr.KindConflict {
@@ -269,6 +275,8 @@ func (s *Server) ControlHandler() http.Handler {
 	mux.HandleFunc("POST /v1/repos/{workspace}/{repo}/default-branch", operation)
 	mux.HandleFunc("GET /v1/repos/{workspace}/{repo}/stats", operation)
 	mux.HandleFunc("GET /v1/repos/{workspace}/{repo}/refs", operation)
+	// Ordinary reads may race a writer. A recovery snapshot must exclude one.
+	mux.HandleFunc("POST /v1/repos/{workspace}/{repo}/merge-refs", operation)
 	s.RegisterBrowseControl(mux)
 	s.RegisterImportControl(mux)
 	s.RegisterWriteControl(mux)

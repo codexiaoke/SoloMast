@@ -17,33 +17,39 @@ import (
 	"solomast/internal/platform/id"
 )
 
-var _ delivery.WriteHosting = (*gitexec.Storage)(nil)
-
 // RegisterWriteControl exposes native writes and merge previews only on the private control mux.
 func (s *Server) RegisterWriteControl(mux *http.ServeMux) {
-	registerWrite(s, mux, "branches", func(ctx context.Context, r delivery.Repository, m delivery.BranchMutation) (bool, error) {
+	registerWrite(s, mux, "branches", func(ctx context.Context, r delivery.Repository, _ string, m delivery.BranchMutation) (bool, error) {
 		return true, s.disk.CreateBranch(ctx, r, m.Name, m.StartRef)
 	})
-	registerWrite(s, mux, "branches/delete", func(ctx context.Context, r delivery.Repository, m delivery.BranchMutation) (bool, error) {
+	registerWrite(s, mux, "branches/delete", func(ctx context.Context, r delivery.Repository, _ string, m delivery.BranchMutation) (bool, error) {
 		return true, s.disk.DeleteBranch(ctx, r, m.Name, m.ExpectedOID)
 	})
-	registerWrite(s, mux, "tags", func(ctx context.Context, r delivery.Repository, m delivery.TagMutation) (bool, error) {
+	registerWrite(s, mux, "tags", func(ctx context.Context, r delivery.Repository, _ string, m delivery.TagMutation) (bool, error) {
 		return true, s.disk.CreateTag(ctx, r, m)
 	})
-	registerWrite(s, mux, "tags/delete", func(ctx context.Context, r delivery.Repository, m delivery.TagMutation) (bool, error) {
+	registerWrite(s, mux, "tags/delete", func(ctx context.Context, r delivery.Repository, _ string, m delivery.TagMutation) (bool, error) {
 		return true, s.disk.DeleteTag(ctx, r, m.Name, m.ExpectedOID)
 	})
-	registerWrite(s, mux, "web-commit", s.disk.ApplyWebCommit)
-	registerWrite(s, mux, "cherry-pick", s.disk.CherryPick)
-	registerWrite(s, mux, "merge-check", func(ctx context.Context, r delivery.Repository, m gitlocal.MergeCheckRequest) (gitlocal.MergeCheckResponse, error) {
+	registerWrite(s, mux, "web-commit", func(ctx context.Context, r delivery.Repository, _ string, m delivery.WebCommitRequest) (delivery.WebCommitResult, error) {
+		return s.disk.ApplyWebCommit(ctx, r, m)
+	})
+	registerWrite(s, mux, "cherry-pick", func(ctx context.Context, r delivery.Repository, _ string, m delivery.CherryPickRequest) (delivery.CherryPickResult, error) {
+		return s.disk.CherryPick(ctx, r, m)
+	})
+	registerWrite(s, mux, "merge-check", func(ctx context.Context, r delivery.Repository, _ string, m gitlocal.MergeCheckRequest) (gitlocal.MergeCheckResponse, error) {
 		preview, err := s.disk.CheckMerge(ctx, r, m.BaseRef, m.HeadRef)
 		return gitlocal.MergeCheckResponse{MergeCheckResult: preview, RawConflictFiles: rawConflictFiles(preview.ConflictFiles)}, err
 	})
-	registerWrite(s, mux, "merge", s.disk.MergePullRequest)
-	registerWrite(s, mux, "revert", s.disk.RevertCommit)
+	registerWrite(s, mux, "merge", func(ctx context.Context, r delivery.Repository, actor string, m delivery.MergeRequest) (delivery.MergeResult, error) {
+		return s.disk.MergePullRequest(ctx, r, m, s.recordCandidate(ctx, r, actor, m))
+	})
+	registerWrite(s, mux, "revert", func(ctx context.Context, r delivery.Repository, _ string, m delivery.RevertRequest) (delivery.RevertResult, error) {
+		return s.disk.RevertCommit(ctx, r, m)
+	})
 }
 
-func registerWrite[In, Out any](s *Server, mux *http.ServeMux, op string, run func(context.Context, delivery.Repository, In) (Out, error)) {
+func registerWrite[In, Out any](s *Server, mux *http.ServeMux, op string, run func(context.Context, delivery.Repository, string, In) (Out, error)) {
 	write := op != "merge-check"
 	var limit int64 = 1 << 20
 	if op == "web-commit" {
@@ -101,13 +107,23 @@ func registerWrite[In, Out any](s *Server, mux *http.ServeMux, op string, run fu
 		if input == nil {
 			return
 		}
+		actor := req.Header.Get(gitlocal.ActorHeader)
 		if write {
 			if err = s.reconcile(ctx, r); err != nil {
 				controlError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Push recovery unavailable.")
 				return
 			}
+			// A policy or membership change may have committed during upload or push recovery.
+			if len(req.Header.Values(gitlocal.ActorHeader)) != 1 {
+				browseError(w, gitexec.ErrInvalidQuery)
+				return
+			}
+			if err = s.authorizeWrite(ctx, r, actor, op, *input); err != nil {
+				writeControlError(w, err)
+				return
+			}
 		}
-		result, err := run(ctx, r, *input)
+		result, err := run(ctx, r, actor, *input)
 		if err != nil {
 			writeControlError(w, err)
 			return
@@ -115,6 +131,72 @@ func registerWrite[In, Out any](s *Server, mux *http.ServeMux, op string, run fu
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(result)
 	})
+}
+
+func (s *Server) authorizeWrite(ctx context.Context, r delivery.Repository, actor, op string, input any) error {
+	if _, err := id.ParseUser(actor); err != nil {
+		return gitexec.ErrInvalidQuery
+	}
+	active, err := s.store.IsGitPrincipal(ctx, r.WorkspaceID, actor)
+	if err != nil {
+		return err
+	}
+	perms, err := delivery.RepositoryPermissions(ctx, s.store, r, actor)
+	if err != nil {
+		return err
+	}
+	action := delivery.ActionWrite
+	if op == "merge" {
+		action = delivery.ActionMerge
+	}
+	if !active || !perms[delivery.ActionRead] || !perms[action] {
+		return apperr.Forbidden("FORBIDDEN", "Repository action denied.")
+	}
+	var branch string
+	switch m := input.(type) {
+	case delivery.TagMutation:
+		return nil
+	case delivery.MergeRequest:
+		if _, err := id.ParseOperation(m.OperationID); err != nil || !id.ValidPullRequest(m.PullRequestID) {
+			return gitexec.ErrInvalidQuery
+		}
+		if m.PolicyVersion != r.PolicyVersion {
+			return apperr.Conflict("POLICY_CHANGED", "Repository policy changed.")
+		}
+		return nil
+	case delivery.BranchMutation:
+		branch = m.Name
+	case delivery.WebCommitRequest:
+		branch = m.Branch
+	case delivery.CherryPickRequest:
+		branch = m.TargetBranch
+	case delivery.RevertRequest:
+		branch = m.TargetBranch
+		if m.CreateBranch != "" {
+			branch = m.CreateBranch
+		}
+	default:
+		return gitexec.ErrInvalidQuery
+	}
+	if !delivery.ValidBranch(branch) {
+		return gitexec.ErrInvalidQuery
+	}
+	rules, err := s.store.ProtectionRules(ctx, r)
+	if err != nil {
+		return err
+	}
+	decision := delivery.EvaluateDirectRefChange(rules, delivery.DirectRefChangeInput{Branch: "refs/heads/" + branch, DefaultBranch: r.DefaultBranch, UserID: actor, Delete: op == "branches/delete"})
+	if !decision.Allowed {
+		v := decision.Violations[0]
+		return apperr.Conflict(v.Code, v.Message)
+	}
+	return nil
+}
+
+func (s *Server) recordCandidate(ctx context.Context, r delivery.Repository, actor string, req delivery.MergeRequest) func(delivery.MergeResult) error {
+	return func(result delivery.MergeResult) error {
+		return s.store.RecordPRMergeCandidate(ctx, r, actor, req, result)
+	}
 }
 
 func decodeWrite[In any](w http.ResponseWriter, req *http.Request, limit int64) *In {
@@ -147,6 +229,16 @@ func rawConflictFiles(files []string) []byte {
 }
 
 func writeControlError(w http.ResponseWriter, err error) {
+	if app, ok := apperr.As(err); ok {
+		if app.Kind == apperr.KindForbidden {
+			controlError(w, http.StatusForbidden, app.Code, app.Message)
+			return
+		}
+		if app.Kind == apperr.KindConflict {
+			controlError(w, http.StatusConflict, app.Code, app.Message)
+			return
+		}
+	}
 	if conflict, ok := errors.AsType[*gitexec.ConflictError](err); ok {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)

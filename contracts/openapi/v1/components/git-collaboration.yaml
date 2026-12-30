@@ -48,7 +48,7 @@ schemas:
       disallowSelfApproval: { type: boolean, description: Defaults to true. }
       requireConversationResolution: { type: boolean }
       requireLinearHistory: { type: boolean }
-      requiredChecks: { type: array, items: { type: string }, uniqueItems: true }
+      requiredChecks: { type: array, items: { type: string, minLength: 1, maxLength: 255 }, uniqueItems: true }
       bypassUserIds: { type: array, items: { type: string }, uniqueItems: true }
   CreateGitProtectionRuleRequest:
     type: object

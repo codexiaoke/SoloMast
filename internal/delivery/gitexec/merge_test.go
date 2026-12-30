@@ -13,6 +13,8 @@ import (
 	"solomast/internal/delivery/gitexec"
 )
 
+func acceptCandidate(delivery.MergeResult) error { return nil }
+
 func mergeRequest(strategy delivery.MergeStrategy, base, head string) delivery.MergeRequest {
 	return delivery.MergeRequest{Strategy: strategy, SourceBranch: "topic", ExpectedHeadOID: head,
 		TargetBranch: "main", ExpectedBaseOID: base, Message: "Integrate feature\n", Author: writer, Committer: editor}
@@ -48,7 +50,7 @@ func TestCheckMergeAndConflicts(t *testing.T) {
 		t.Fatalf("conflict preview: %+v, %v", preview, err)
 	}
 	for _, strategy := range []delivery.MergeStrategy{delivery.MergeCommit, delivery.MergeSquash, delivery.MergeRebase} {
-		_, err := f.MergePullRequest(ctx, r, mergeRequest(strategy, base, head))
+		_, err := f.MergePullRequest(ctx, r, mergeRequest(strategy, base, head), acceptCandidate)
 		expectConflict(t, err, paths...)
 		f.expectTip(t, "main", base)
 		f.expectTip(t, "topic", head)
@@ -66,13 +68,13 @@ func TestMergeRejectsNewSourceOrBase(t *testing.T) {
 	pushed := f.edit(t, "topic", reviewed.HeadOID, createFile("unreviewed", "new"))
 	for _, strategy := range []delivery.MergeStrategy{delivery.MergeCommit, delivery.MergeSquash, delivery.MergeRebase} {
 		req := mergeRequest(strategy, reviewed.BaseOID, reviewed.HeadOID)
-		_, err := f.MergePullRequest(ctx, r, req)
+		_, err := f.MergePullRequest(ctx, r, req, acceptCandidate)
 		expectError(t, err, gitexec.ErrRefChanged)
 		f.expectTip(t, "main", reviewed.BaseOID)
 		f.expectTip(t, "topic", pushed)
 	}
 	advanced := f.edit(t, "main", reviewed.BaseOID, createFile("latest", "keep"))
-	_, err = f.MergePullRequest(ctx, r, mergeRequest(delivery.MergeCommit, reviewed.BaseOID, pushed))
+	_, err = f.MergePullRequest(ctx, r, mergeRequest(delivery.MergeCommit, reviewed.BaseOID, pushed), acceptCandidate)
 	expectError(t, err, gitexec.ErrRefChanged)
 	f.expectTip(t, "main", advanced)
 	f.expectTip(t, "topic", pushed)
@@ -89,7 +91,7 @@ func TestMergeStrategies(t *testing.T) {
 			expectError(t, err, nil)
 			req := mergeRequest(strategy, f.main, f.tip)
 			req.Committer.Name = "Reviewer"
-			result, err := f.MergePullRequest(ctx, r, req)
+			result, err := f.MergePullRequest(ctx, r, req, acceptCandidate)
 			if err != nil || result.Strategy != strategy || result.TargetBranch != "main" ||
 				result.BaseOID != f.main || result.HeadOID != f.tip || result.ResultOID == "" {
 				t.Fatalf("merge: %+v, %v", result, err)
@@ -141,16 +143,20 @@ func TestMergeRejectsDisjointAndNonLinearHistory(t *testing.T) {
 	expectError(t, err, gitexec.ErrNoMergeBase)
 	req := mergeRequest(delivery.MergeCommit, f.main, orphan)
 	req.SourceBranch = "orphan"
-	_, err = f.MergePullRequest(ctx, r, req)
+	_, err = f.MergePullRequest(ctx, r, req, acceptCandidate)
 	expectError(t, err, gitexec.ErrNoMergeBase)
 
 	f.branch(t, "side", f.root)
 	side := f.edit(t, "side", f.root, createFile("side", "another feature"))
 	req = mergeRequest(delivery.MergeCommit, f.tip, side)
 	req.SourceBranch, req.TargetBranch = "side", "topic"
-	merged, err := f.MergePullRequest(ctx, r, req)
+	merged, err := f.MergePullRequest(ctx, r, req, acceptCandidate)
 	expectError(t, err, nil)
-	_, err = f.MergePullRequest(ctx, r, mergeRequest(delivery.MergeRebase, f.main, merged.ResultOID))
+	preview, err := f.CheckMerge(ctx, r, f.main, merged.ResultOID)
+	if err != nil || preview.RebaseBlocker != "REBASE_MERGE_COMMIT" {
+		t.Fatal(preview, err)
+	}
+	_, err = f.MergePullRequest(ctx, r, mergeRequest(delivery.MergeRebase, f.main, merged.ResultOID), acceptCandidate)
 	expectError(t, err, gitexec.ErrInvalidQuery)
 	f.expectTip(t, "main", f.main)
 }
@@ -159,7 +165,7 @@ func TestSquashRejectsUnchangedTree(t *testing.T) {
 	t.Parallel()
 	f := diverge(t)
 	newTip := f.edit(t, "main", f.main, createFile("topic", "step two"))
-	_, err := f.MergePullRequest(t.Context(), f.repo, mergeRequest(delivery.MergeSquash, newTip, f.tip))
+	_, err := f.MergePullRequest(t.Context(), f.repo, mergeRequest(delivery.MergeSquash, newTip, f.tip), acceptCandidate)
 	expectError(t, err, gitexec.ErrEmptyCommit)
 	f.expectTip(t, "main", newTip)
 }
@@ -188,7 +194,11 @@ func TestRebaseLimit(t *testing.T) {
 		t.Fatalf("wrong chain length: %s", got)
 	}
 	head := f.git(t, "rev-parse", "topic")
-	_, err := f.MergePullRequest(t.Context(), f.repo, mergeRequest(delivery.MergeRebase, root, head))
+	preview, err := f.CheckMerge(t.Context(), f.repo, root, head)
+	if err != nil || preview.RebaseBlocker != "REBASE_LIMIT_EXCEEDED" {
+		t.Fatal(preview, err)
+	}
+	_, err = f.MergePullRequest(t.Context(), f.repo, mergeRequest(delivery.MergeRebase, root, head), acceptCandidate)
 	expectError(t, err, gitexec.ErrInvalidQuery)
 	f.expectTip(t, "main", root)
 }
@@ -236,7 +246,7 @@ func TestRevertMergeMainline(t *testing.T) {
 	t.Parallel()
 	f := diverge(t)
 	ctx, r := t.Context(), f.repo
-	merged, err := f.MergePullRequest(ctx, r, mergeRequest(delivery.MergeCommit, f.main, f.tip))
+	merged, err := f.MergePullRequest(ctx, r, mergeRequest(delivery.MergeCommit, f.main, f.tip), acceptCandidate)
 	expectError(t, err, nil)
 	req := revertRequest(merged.ResultOID, merged.ResultOID)
 	for _, invalid := range []int{-1, 0, 3} {
@@ -289,7 +299,7 @@ func TestOpposingMergesPublishOnlyOneTarget(t *testing.T) {
 	for i, req := range []delivery.MergeRequest{forward, reverse} {
 		wg.Go(func() {
 			<-start
-			results[i], errs[i] = f.MergePullRequest(ctx, r, req)
+			results[i], errs[i] = f.MergePullRequest(ctx, r, req, acceptCandidate)
 		})
 	}
 	close(start)
@@ -304,4 +314,19 @@ func TestOpposingMergesPublishOnlyOneTarget(t *testing.T) {
 	default:
 		t.Fatalf("opposing merges: %v", errs)
 	}
+}
+
+func TestMergeCandidateMustBeDurableBeforePublication(t *testing.T) {
+	t.Parallel()
+	f := diverge(t)
+	unavailable := errors.New("candidate unavailable")
+	_, err := f.MergePullRequest(t.Context(), f.repo, mergeRequest(delivery.MergeCommit, f.main, f.tip), func(result delivery.MergeResult) error {
+		if result.ResultOID == "" || result.HeadOID != f.tip || result.BaseOID != f.main {
+			t.Fatal(result)
+		}
+		f.expectTip(t, "main", f.main)
+		return unavailable
+	})
+	expectError(t, err, unavailable)
+	f.expectTip(t, "main", f.main)
 }

@@ -28,6 +28,9 @@ GRANT SELECT ON access.git_principals, delivery.repositories,
     delivery.repository_grants, delivery.protection_rules TO solomast_git;
 GRANT SELECT (workspace_id, repository_id, operation_id, status, verification)
     ON delivery.repository_imports TO solomast_git;
+GRANT SELECT (workspace_id, repository_id, id, merge_operation_id, merge_actor_id, merge_strategy,
+    head_oid, base_oid, target_branch, source_branch, merge_candidate) ON delivery.pull_requests TO solomast_git;
+GRANT UPDATE (merge_candidate) ON delivery.pull_requests TO solomast_git;
 GRANT EXECUTE ON FUNCTION delivery.can_read_repository(TEXT, TEXT, TEXT) TO solomast_git;
 GRANT UPDATE (default_branch, updated_at) ON delivery.repositories TO solomast_git;
 GRANT INSERT ON delivery.git_pushes, access.audit_logs TO solomast_git;
@@ -35,6 +38,8 @@ GRANT UPDATE (applied, finished_at) ON delivery.git_pushes TO solomast_git;
 ```
 
 以上授权已包含凭证的 `user_id` 和推送的 `actor_id`。托管进程通过 `access.git_principals` 复核凭证所属账户及其空间成员身份，无需直接读取用户表。补记推送回执时沿用推送登记的操作者。
+
+升级前执行迁移 `000106` 并补齐上述列权限，面板和托管进程需一起升级。迁移按仓库和指纹保留最新有效 SSH 登记，其余重复记录标记为已撤销。同一仓库的 SSH 指纹只能有一条未撤销登记，重复登记返回 409 `SSH_KEY_ALREADY_REGISTERED`。过期后仍须先撤销才能重新登记。不同仓库可以使用同一把公钥。
 
 首次设置时选择一个尚不存在的新目录。面板和托管进程当前在同一普通系统账户下分进程运行，本机通道同时校验私有目录和对端 UID。Git 数据和 SSH 主机私钥放在持久存储，控制套接字的父目录权限用 `0700`。以下仅为本地示例，先通过进程管理器或安全的环境文件提供数据库连接。
 
@@ -96,10 +101,10 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 ### 4.3 成员与分支保护
 
-- 管理员通过 `POST R/grants` 给活跃空间成员授权，例如 `{"userId":"<成员编号>","role":"developer","sourceKind":"direct"}`。`project` 来源需提供项目编号 `sourceId`，由管理员明确登记，不自动同步项目成员。可用 `expiresAt` 限时。`GET R/grants` 列出未撤销的授权，`DELETE R/grants/{grantId}` 仅撤销该来源。各条有效授权的权限取并集，所有者拥有全部权限。
+- 管理员通过 `POST R/grants` 给活跃空间成员授权，例如 `{"userId":"<成员编号>","role":"developer","sourceKind":"direct"}`。`project` 来源需提供项目编号 `sourceId`，由管理员明确登记，不自动同步项目成员。可用 `expiresAt` 限时。`GET R/grants` 列出未撤销的授权，`DELETE R/grants/{grantId}` 仅撤销该来源。各条有效授权的权限取并集，所有者拥有全部权限。委托管理员不能给自己授权，只能授出自己当前持有的动作。如果每条有效管理授权都有期限，转授权也必须设置到期时间，且不能超过其中最晚的到期时间。
 - `viewer` 可读，`contributor` 增加提议，`developer` 增加写入和评审，`maintainer` 增加合并和发布版本，`admin` 增加管理仓库和改变公开状态。可通过 `extraActions` 单独补充动作。调整名称、说明、默认分支与生命周期需要 `admin`，修改公开状态需要 `publish`。仓库列表在分页前按读权限过滤。空间成员看不到的私库返回 404，有读权但缺相应动作时返回 403。
 - 成员用读权限签发本人的只读凭证，写凭证需要写权限。普通成员仅能列出、撤销自己的凭证，管理员可处理全仓凭证。每次拉取、推送以及推送接收和提交前均复核成员身份、实时仓库权限和凭证范围。
-- 读者可用 `GET R/protection-rules` 查看规则。管理员以 `POST R/protection-rules` 创建，例如 `{"pattern":"main","requirePullRequest":true}`，通过 `PATCH` 或 `DELETE R/protection-rules/{ruleId}` 修改或删除。模式按分支短名匹配，`*` 不跨目录，`**` 可跨目录。所有匹配规则叠加，只有每条规则的 `bypassUserIds` 都包含当前成员时才允许绕过 PR 限制。默认分支不可删除，非快进推送始终禁止。审批、检查、未解决讨论和线性历史要求在合并时一起核对。
+- 读者可用 `GET R/protection-rules` 查看规则。管理员以 `POST R/protection-rules` 创建，例如 `{"pattern":"main","requirePullRequest":true}`，通过 `PATCH` 或 `DELETE R/protection-rules/{ruleId}` 修改或删除。模式按分支短名匹配，`*` 不跨目录，`**` 可跨目录。所有匹配规则叠加，只有每条规则的 `bypassUserIds` 都包含当前成员时才允许绕过 PR 限制。每项必需检查名最多 255 个字符。网页写入在托管进程取得写锁后再次核对操作者和目标分支的限制。默认分支不可删除，非快进推送始终禁止。审批、检查、未解决讨论和线性历史要求在合并时一起核对。
 
 ### 4.4 在线写入
 
@@ -111,20 +116,20 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 ### 4.5 同仓 PR
 
-升级面板前执行迁移 `000104`。新表由面板读写，托管进程继续使用本机控制通道，无需读取评审表。以下用 `Q` 表示 `R/pull-requests`，`D` 表示 `Q/{number}`。字段和响应见 [PR 契约](../contracts/openapi/v1/paths/git-pulls.yaml)。
+归档仓库读取已记录的 PR 版本，差异和预检不会刷新版本或产生刷新审计。以下用 `Q` 表示 `R/pull-requests`，`D` 表示 `Q/{number}`。字段和响应见 [PR 契约](../contracts/openapi/v1/paths/git-pulls.yaml)。
 
 1. 有提议权限的成员使用 `POST Q` 提交 `{"sourceBranch":"topic","targetBranch":"main","title":"修改说明"}`，加 `"draft":true` 可先保存为草稿。两条分支须有共同祖先。编号在仓库内从 1 连续分配，同一方向的分支对只能有一条开放或草稿 PR。
 2. `GET Q` 按编号倒序，支持 `state`、`sourceBranch`、`targetBranch`、`limit` 和 `offset`。默认每页 30 条，最多 100 条。`GET D` 返回当前版本、评审汇总、未解决讨论数和当前源提交的检查。作者或有合并、管理权限的成员使用 `PATCH D` 修改标题、说明和活跃成员 `reviewerIds`，用 `state` 将草稿转开放、关闭或重新开放。重开时重新确认源分支和分支对唯一性。
 3. `POST D/refresh` 核实两端真实提交。任一端改变就生成新版本。源分支删除后标记 `sourceMissing` 并保留历史。`GET D/diff` 默认先刷新活动 PR，再比较共同祖先与源端，传 `revisionNumber` 可指定旧版本，传 `path` 可选单文件补丁。提交仍须从当前分支或标签可达，删除 Squash 或 Rebase 的源分支后，原提交若已不可达，旧差异会返回 404。
 4. `GET/POST D/threads` 查询或创建讨论。全局讨论仅传 `body`，行级讨论另传变更文件的 `path`、`side`（`left` 或 `right`）以及从 1 开始的 `line`。回复使用 `POST D/threads/{threadId}/comments`，解决或重开使用 `POST D/threads/{threadId}/resolve` 和 `{"resolved":true}` 或 `false`。旧源提交的讨论显示 `outdated: true`，仍要手动解决。
-5. `GET/POST D/reviews` 查询或提交评审，状态为 `commented`、`approved` 或 `changes_requested`。创建讨论和提交评审时建议传 `expectedHeadOid`，避免在浏览期间误评新提交。评审人或管理员可用 `POST D/reviews/{reviewId}/dismiss` 撤回。每人每个源提交取最后一次批准或要求修改，普通评论不替换决定。作者自批不计数，保护规则 `dismissStaleApprovals` 控制旧源提交的批准能否计数。
+5. `GET/POST D/reviews` 查询或提交评审，状态为 `commented`、`approved` 或 `changes_requested`。批准或要求修改必须传入实际评审的完整 `expectedHeadOid`。缺失或格式错误返回 400，源端已改变返回 409 `REF_CHANGED`。普通评论和创建讨论可选传。评审人或管理员可用 `POST D/reviews/{reviewId}/dismiss` 撤回。每人每个源提交取最后一次批准或要求修改，普通评论不替换决定。作者自批不计数，保护规则 `dismissStaleApprovals` 控制旧源提交的批准能否计数。
 6. `GET D/checks` 显示当前源提交的检查。有写入、合并或管理权限的成员使用 `PUT D/checks` 提交 `headOid`、`name`、`status`（`pending`、`passed` 或 `failed`），可附 `summary` 和 HTTPS 链接 `detailsUrl`。同名检查只覆盖同一源提交的结果。
 
 ### 4.6 合并与撤销
 
-- `GET D/mergeability?strategy=merge` 列出冲突文件及所有未满足的 `policyDecision.violations`。使用 `POST D/merge` 传 `expectedHeadOid`、`expectedBaseOid` 和 `strategy`。可选 `merge`（双亲合并提交）、`squash`（单提交）或 `rebase`（逐个重放并记录新旧提交映射）。预检使用 `merge-tree`，重放期间仍可能遇到冲突。Rebase 最多重放 200 个提交，源端独有历史不能包含合并节点。
-- 合并前会重查权限、规则、讨论、评审和检查。保护条件不满足返回 409 `PR_MERGE_BLOCKED`。同仓合并时，托管进程在同一引用事务里核对源端并更新目标端。任一端变化会拒绝旧请求，遇到 409 `REF_CHANGED` 时刷新后重新确认。只有显式传 `deleteSourceBranch: true` 才会另行核对写权限、删除保护和源提交。清理失败返回 `sourceBranchDeleted: false`，已合并结果保留。
-- 面板先短事务登记 `git.pr.merge.requested` 和操作编号，阻止并发关闭、换版或修改评审依据。Git 返回后，短事务记录 `git.pr.merge` 和实际结果。若面板进程意外终止或数据库持续不可用，未完成登记可能保留。需按操作编号核对审计和真实引用，当前没有自动修复 PR 回执的后台任务。
+- `GET D/mergeability?strategy=merge` 列出冲突文件及所有未满足的 `policyDecision.violations`。使用 `POST D/merge` 传 `expectedHeadOid`、`expectedBaseOid` 和 `strategy`。可选 `merge`（双亲合并提交）、`squash`（单提交）或 `rebase`（逐个重放并记录新旧提交映射）。预检使用 `merge-tree`，重放期间仍可能遇到冲突。Rebase 预检会拒绝超过 200 个提交或包含合并节点的源端独有历史。
+- 管理操作在写事务中锁定仓库并复核当前权限。授权和保护规则变化都会推进策略版本。合并登记时若预检版本已失效，返回 409 `POLICY_CHANGED` 或 403，需重新预检。保护条件不满足返回 409 `PR_MERGE_BLOCKED`。同仓合并时，托管进程在同一引用事务里核对源端并更新目标端。任一端变化会拒绝旧请求，遇到 409 `REF_CHANGED` 时刷新后重新确认。只有显式传 `deleteSourceBranch: true` 才会另行核对写权限、删除保护和源提交。清理失败返回 `sourceBranchDeleted: false`，已合并结果保留。
+- 面板先短事务登记 `git.pr.merge.requested` 和操作编号，阻止并发关闭、换版或修改评审依据。托管端在更新引用前按操作编号记录候选提交及 Rebase 映射。回执丢失返回 503 `GIT_MERGE_RECEIPT_PENDING` 并保留登记。调用 `POST D/refresh` 或重试合并即可在写锁下核对目标分支。仍为原目标时释放登记，精确匹配候选提交时按原操作者补记合并，其他情况保留登记并返回 409 `MERGE_RECONCILIATION_REQUIRED`，需人工核查。补记不会自动删除源分支。升级前已挂起的合并没有候选提交记录，需按操作编号人工核对审计和引用。
 - `POST D/revert` 需要写权限。受保护目标分支建议传 `{"createPullRequest":true}`，可指定新分支 `revertBranch`。返回反向提交和新 PR，新 PR 仍须通过同一套门禁。直接撤销传 `{"createPullRequest":false}`，受目标分支直接写入规则约束。两种方式都可用 `expectedHeadOid` 指定当前目标提交。Merge 以第一父提交为主线，Squash 和单提交 Rebase 撤销实际落地的提交。多提交 Rebase 返回 409 `REVERT_MULTI_COMMIT_UNSUPPORTED`，需按逆序逐个撤销。
 
 ### 4.7 Fork、同步与跨仓 PR

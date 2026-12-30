@@ -185,9 +185,21 @@ func TestRepositoryPathsAndRevocation(t *testing.T) {
 	exec("INSERT INTO access.users (id, username, password_hash, role) VALUES ($1, 'owner', '-', 'member')", owner)
 	exec("INSERT INTO access.workspace_members (workspace_id, user_id, role) VALUES ($1, $2, 'owner')", ws, owner)
 	exec("INSERT INTO delivery.repositories (id, workspace_id, owner_id, name, default_branch, state) VALUES ($1, $2, $3, 'old', 'main', 'ready')", repo, ws, owner)
+	// Duplicate registrations existed before the partial unique index, including newer expired keys.
+	live := id.NewGitCredential()
+	exec(`INSERT INTO delivery.repository_credentials
+        (id,workspace_id,repository_id,user_id,kind,fingerprint,expires_at,created_at) VALUES
+        ($4,$1,$2,$3,'ssh','legacy',now()+interval '1 day',now()-interval '3 days'),
+        ($5,$1,$2,$3,'ssh','legacy',now()+interval '1 day',now()-interval '2 days'),
+        ($6,$1,$2,$3,'ssh','legacy',now()-interval '1 hour',now()-interval '1 day')`, ws, repo, owner, id.NewGitCredential(), live, id.NewGitCredential())
 	if err := migrations.Up(ctx, db); err != nil {
 		t.Fatal(err)
 	}
+	var kept string
+	if err := pool.QueryRow(ctx, `SELECT string_agg(id,',') FROM delivery.repository_credentials WHERE workspace_id=$1 AND repository_id=$2 AND revoked_at IS NULL`, ws, repo).Scan(&kept); err != nil || kept != live {
+		t.Fatalf("migration kept %q: %v", kept, err)
+	}
+	exec("UPDATE delivery.repository_credentials SET revoked_at=now() WHERE workspace_id=$1 AND repository_id=$2 AND id=$3", ws, repo, live)
 	var actions []string
 	var failAudit bool
 	store := pgstore.New(pool, func(_ context.Context, _ pgx.Tx, entry access.AuditEntry) error {
@@ -228,6 +240,7 @@ func TestRepositoryPathsAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	expired := cred
+	expired.Fingerprint = "expired"
 	expired.ID, expired.ExpiresAt = id.NewGitCredential(), time.Now().Add(-time.Hour)
 	if err := store.Issue(ctx, r, owner, expired); err != nil {
 		t.Fatal(err)
@@ -351,6 +364,7 @@ func TestPullRequestTransactions(t *testing.T) {
 	}{
 		{"INSERT INTO access.workspaces (id, slug, name, kind) VALUES ($1,'pr','PR','team')", []any{ws}},
 		{"INSERT INTO access.users (id, username, password_hash, role) VALUES ($1,'owner','-','member')", []any{owner}},
+		{"INSERT INTO access.workspace_members (workspace_id,user_id,role) VALUES ($1,$2,'owner')", []any{ws, owner}},
 		{"INSERT INTO delivery.repositories (id,workspace_id,owner_id,name,default_branch,state) VALUES ($1,$2,$3,'pr','main','ready')", []any{repo, ws, owner}},
 	} {
 		if _, err := pool.Exec(ctx, stmt.sql, stmt.args...); err != nil {
@@ -449,7 +463,26 @@ func TestPullRequestTransactions(t *testing.T) {
 	if err = store.BeginPRMerge(ctx, r, p, owner, op, delivery.MergeCommit); err != nil {
 		t.Fatal(err)
 	}
-	result := &delivery.MergeResult{Strategy: delivery.MergeCommit, ResultOID: strings.Repeat("c", 40)}
+	pending, err := store.PullRequest(ctx, r, p.Number)
+	if err != nil || pending.MergeOperationID != op || pending.MergeCandidate != nil {
+		t.Fatal(pending, err)
+	}
+	result := &delivery.MergeResult{Strategy: delivery.MergeCommit, ResultOID: strings.Repeat("c", 40), HeadOID: p.CurrentRevision.HeadOID, BaseOID: p.CurrentRevision.BaseOID, TargetBranch: p.TargetBranch}
+	req := delivery.MergeRequest{OperationID: op, PullRequestID: p.ID, SourceBranch: p.SourceBranch}
+	if err = store.RecordPRMergeCandidate(ctx, r, owner, req, *result); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.FinishPRMerge(ctx, r, pending, owner, op, nil); err == nil {
+		t.Fatal("stale recovery released a newly admitted writer")
+	}
+	mismatch := *result
+	mismatch.ResultOID = strings.Repeat("d", 40)
+	if err = store.RecordPRMergeCandidate(ctx, r, owner, req, mismatch); err == nil {
+		t.Fatal("duplicate writer overwrote the candidate")
+	}
+	if _, err = store.FinishPRMerge(ctx, r, p, owner, op, &mismatch); err == nil {
+		t.Fatal("unexpected receipt accepted")
+	}
 	fail = true
 	if _, err = store.FinishPRMerge(ctx, r, p, owner, op, result); !errors.Is(err, unavailable) {
 		t.Fatalf("lost audit failure: %v", err)

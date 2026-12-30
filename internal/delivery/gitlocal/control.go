@@ -126,11 +126,12 @@ type BranchRequest struct {
 	DefaultBranch string    `json:"defaultBranch"`
 	OwnerID       string    `json:"ownerId"`
 	UpdatedAt     time.Time `json:"updatedAt"`
+	PolicyVersion int64     `json:"policyVersion"`
 }
 
 // SetDefaultBranch keeps Git and its audited metadata under one host writer lease.
 func (c *Client) SetDefaultBranch(ctx context.Context, r delivery.Repository, branch string) error {
-	return c.write(ctx, r, "default-branch", BranchRequest{DefaultBranch: branch, OwnerID: r.OwnerID, UpdatedAt: r.UpdatedAt})
+	return c.write(ctx, r, "default-branch", BranchRequest{DefaultBranch: branch, OwnerID: r.OwnerID, UpdatedAt: r.UpdatedAt, PolicyVersion: r.PolicyVersion})
 }
 
 func (c *Client) write(ctx context.Context, r delivery.Repository, operation string, input any) error {
@@ -155,6 +156,13 @@ func (c *Client) Stats(ctx context.Context, r delivery.Repository) (delivery.Rep
 func (c *Client) Refs(ctx context.Context, r delivery.Repository) ([]delivery.Ref, error) {
 	var refs []delivery.Ref
 	err := c.call(ctx, http.MethodGet, "/v1/repos/"+r.WorkspaceID+"/"+r.ID+"/refs", &refs)
+	return refs, err
+}
+
+// MergeReceiptRefs observes the target only while the host excludes in-flight writers.
+func (c *Client) MergeReceiptRefs(ctx context.Context, r delivery.Repository) ([]delivery.Ref, error) {
+	var refs []delivery.Ref
+	err := c.call(ctx, http.MethodPost, browsePath(r, "merge-refs", nil), &refs)
 	return refs, err
 }
 

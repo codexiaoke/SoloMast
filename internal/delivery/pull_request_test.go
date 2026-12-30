@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -77,7 +78,7 @@ func (*pullHost) CheckMerge(_ context.Context, _ Repository, base, head string) 
 	return MergeCheckResult{BaseOID: base, HeadOID: head, Mergeable: true}, nil
 }
 
-func (h *pullHost) MergePullRequest(_ context.Context, _ Repository, in MergeRequest) (MergeResult, error) {
+func (h *pullHost) MergePullRequest(_ context.Context, _ Repository, _ id.UserID, in MergeRequest) (MergeResult, error) {
 	h.merged = in
 	h.cancel()
 	return MergeResult{Strategy: in.Strategy, ResultOID: "result"}, h.err
@@ -156,5 +157,24 @@ func TestPRMergeReceiptAfterDisconnect(t *testing.T) {
 				t.Fatalf("lost reviewed inputs or receipt: %+v %+v", store, host.merged)
 			}
 		})
+	}
+}
+
+type controlFailure int
+
+func (controlFailure) Error() string                  { return "control failure" }
+func (f controlFailure) ControlStatus() (int, string) { return int(f), "TEST" }
+
+func TestMergeRejectionClassification(t *testing.T) {
+	t.Parallel()
+	for _, err := range []error{&MergeConflictError{}, controlFailure(400), controlFailure(403), controlFailure(404), controlFailure(409)} {
+		if !mergeRejected(err) {
+			t.Errorf("rejection kept reservation: %v", err)
+		}
+	}
+	for _, err := range []error{io.EOF, context.Canceled, context.DeadlineExceeded, controlFailure(500), controlFailure(503)} {
+		if mergeRejected(err) {
+			t.Errorf("uncertain result released reservation: %v", err)
+		}
 	}
 }

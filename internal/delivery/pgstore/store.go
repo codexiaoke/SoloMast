@@ -7,6 +7,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"solomast/internal/access"
@@ -35,6 +36,44 @@ func repository(row dbgen.DeliveryRepository, err error) (delivery.Repository, e
 		return delivery.Repository{}, delivery.Missing()
 	}
 	return delivery.Repository(row), err
+}
+
+// IsGitPrincipal checks active workspace membership even for repository owners.
+func (s *Store) IsGitPrincipal(ctx context.Context, workspace, actor string) (bool, error) {
+	return s.q.IsGitPrincipal(ctx, dbgen.IsGitPrincipalParams{WorkspaceID: workspace, UserID: actor})
+}
+
+// Lock the repository before reading grants. At READ COMMITTED a separate statement
+// after the wait sees revocations committed by the previous lock holder.
+func lockAuthorized(ctx context.Context, q *dbgen.Queries, expected delivery.Repository, actor string, restore bool, actions ...delivery.RepositoryAction) error {
+	r, err := repository(q.LockRepository(ctx, dbgen.LockRepositoryParams{WorkspaceID: expected.WorkspaceID, ID: expected.ID}))
+	if err != nil {
+		return err
+	}
+	if !r.UpdatedAt.Equal(expected.UpdatedAt) || r.OwnerID != expected.OwnerID || r.State != "ready" || (r.DeletedAt != nil) != restore {
+		return apperr.Conflict("REPOSITORY_CHANGED", "Repository changed. Reload and retry.")
+	}
+	if restore {
+		r.DeletedAt = nil
+	}
+	tx := &Store{q: q}
+	active, err := tx.IsGitPrincipal(ctx, r.WorkspaceID, actor)
+	if err != nil {
+		return err
+	}
+	perms, err := delivery.RepositoryPermissions(ctx, tx, r, actor)
+	if err != nil {
+		return err
+	}
+	for _, action := range actions {
+		if !active || !perms[delivery.ActionRead] || !perms[action] {
+			return apperr.Forbidden("FORBIDDEN", "You do not have permission for this repository action.")
+		}
+	}
+	if r.PolicyVersion != expected.PolicyVersion {
+		return apperr.Conflict("POLICY_CHANGED", "Repository policy changed. Reload and retry.")
+	}
+	return nil
 }
 
 // ByID resolves a registration within its workspace.
@@ -102,6 +141,13 @@ func (s *Store) mutate(ctx context.Context, r delivery.Repository, actor, op, ac
 			Result:      "success",
 			Details:     info,
 		}
+		n, err := fn(s.q.WithTx(tx))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return delivery.Missing()
+		}
+		if err != nil || n == 0 {
+			return err
+		}
 		if action == "git.archive" || action == "git.unarchive" {
 			request := entry
 			request.ID = id.NewAudit()
@@ -111,13 +157,6 @@ func (s *Store) mutate(ctx context.Context, r delivery.Repository, actor, op, ac
 			}
 		}
 		entry.ID = id.NewAudit()
-		n, err := fn(s.q.WithTx(tx))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return delivery.Missing()
-		}
-		if err != nil || n == 0 {
-			return err
-		}
 		return s.audit(ctx, tx, entry)
 	})
 }
@@ -149,6 +188,9 @@ func (s *Store) Issue(ctx context.Context, r delivery.Repository, actor string, 
 			ExpiresAt:    c.ExpiresAt,
 			UpdatedAt:    r.UpdatedAt,
 		})
+		if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" && pg.ConstraintName == "repository_credentials_unique_ssh" {
+			return 0, apperr.Conflict("SSH_KEY_ALREADY_REGISTERED", "This SSH public key is already registered for this repository.")
+		}
 		return 1, err
 	})
 }

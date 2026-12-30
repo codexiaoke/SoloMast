@@ -71,18 +71,26 @@ func (s *Storage) CheckMerge(ctx context.Context, r delivery.Repository, baseRef
 	if err != nil {
 		return result, err
 	}
-	ancestor, err := b.mergeBase(ctx, base, head)
+	return b.checkReview(ctx, base, head)
+}
+
+func (b browseRepo) checkReview(ctx context.Context, base, head string) (delivery.MergeCheckResult, error) {
+	out := delivery.MergeCheckResult{BaseOID: base, HeadOID: head}
+	var err error
+	out.MergeBaseOID, err = b.mergeBase(ctx, base, head)
 	if err != nil {
-		return result, err
+		return out, err
 	}
-	result.BaseOID, result.HeadOID, result.MergeBaseOID = base, head, ancestor
-	result.TreeOID, err = b.mergeTree(ctx, "", base, head)
+	if _, out.RebaseBlocker, err = b.rebaseHistory(ctx, base, head); err != nil {
+		return out, err
+	}
+	out.TreeOID, err = b.mergeTree(ctx, "", base, head)
 	if conflict, ok := errors.AsType[*ConflictError](err); ok {
-		result.ConflictFiles = conflict.Files
-		return result, nil
+		out.ConflictFiles = conflict.Files
+		return out, nil
 	}
-	result.Mergeable = err == nil
-	return result, err
+	out.Mergeable = err == nil
+	return out, err
 }
 
 // Resolve the approved objects independently of moving branch names. Only the
@@ -100,28 +108,43 @@ func (b browseRepo) reviewedCommit(ctx context.Context, expected string) (string
 
 const maxRebaseCommits = 200
 
-func (b browseRepo) rebase(ctx context.Context, base, head string, committer delivery.CommitIdentity) (string, []delivery.RebasedCommit, error) {
+// Bound both execution and preflight to the same source-only history.
+func (b browseRepo) rebaseHistory(ctx context.Context, base, head string) ([]string, string, error) {
 	out, err := b.output(ctx, "rev-list", "--reverse", "--topo-order", "--parents",
 		"--max-count="+strconv.Itoa(maxRebaseCommits+1), base+".."+head, "--")
 	if err != nil {
-		return "", nil, err
+		return nil, "", err
 	}
 	var commits []string
 	for line := range strings.Lines(out) {
 		fields := strings.Fields(line)
 		if len(fields) == 0 || !fullOID(fields[0]) {
-			return "", nil, errMalformed
+			return nil, "", errMalformed
 		}
 		if len(fields) > 2 {
-			return "", nil, fmt.Errorf("cannot rebase merge commits: %w", ErrInvalidQuery)
+			return nil, "REBASE_MERGE_COMMIT", nil
 		}
 		commits = append(commits, fields[0])
 	}
 	if len(commits) > maxRebaseCommits {
-		return "", nil, fmt.Errorf("rebase exceeds %d commits: %w", maxRebaseCommits, ErrInvalidQuery)
+		return nil, "REBASE_LIMIT_EXCEEDED", nil
 	}
 	if len(commits) == 0 {
+		return nil, "EMPTY_COMMIT", nil
+	}
+	return commits, "", nil
+}
+
+func (b browseRepo) rebase(ctx context.Context, base, head string, committer delivery.CommitIdentity) (string, []delivery.RebasedCommit, error) {
+	commits, blocker, err := b.rebaseHistory(ctx, base, head)
+	if err != nil {
+		return "", nil, err
+	}
+	if blocker == "EMPTY_COMMIT" {
 		return "", nil, ErrEmptyCommit
+	}
+	if blocker != "" {
+		return "", nil, ErrInvalidQuery
 	}
 	tip := base
 	mapping := make([]delivery.RebasedCommit, 0, len(commits))
@@ -155,7 +178,7 @@ func (b browseRepo) mergeCommit(ctx context.Context, base, head string, req deli
 }
 
 // MergePullRequest publishes the candidate only while both reviewed tips are current.
-func (s *Storage) MergePullRequest(ctx context.Context, r delivery.Repository, req delivery.MergeRequest) (delivery.MergeResult, error) {
+func (s *Storage) MergePullRequest(ctx context.Context, r delivery.Repository, req delivery.MergeRequest, record func(delivery.MergeResult) error) (delivery.MergeResult, error) {
 	var result delivery.MergeResult
 	if !delivery.ValidBranch(req.SourceBranch) || !delivery.ValidBranch(req.TargetBranch) ||
 		req.SourceBranch == req.TargetBranch || !req.Committer.Valid() {
@@ -188,23 +211,35 @@ func (s *Storage) MergePullRequest(ctx context.Context, r delivery.Repository, r
 	if _, err = b.mergeBase(ctx, base, head); err != nil {
 		return result, err
 	}
-	var candidate string
-	var mapping []delivery.RebasedCommit
-	if req.Strategy == delivery.MergeRebase {
-		candidate, mapping, err = b.rebase(ctx, base, head, req.Committer)
-	} else {
-		candidate, err = b.mergeCommit(ctx, base, head, req)
-	}
+	result, err = b.mergeCandidate(ctx, base, head, req)
 	if err != nil {
-		return result, err
+		return delivery.MergeResult{}, err
 	}
 	guard := refGuard{name: heads + req.SourceBranch, expected: head}
-	change := delivery.Change{Ref: heads + req.TargetBranch, Old: base, New: candidate}
-	if err = b.changeRef(ctx, change, guard); err != nil {
-		return result, err
+	return b.publishMerge(ctx, result, guard, record)
+}
+
+func (b browseRepo) mergeCandidate(ctx context.Context, base, head string, req delivery.MergeRequest) (delivery.MergeResult, error) {
+	result := delivery.MergeResult{Strategy: req.Strategy, TargetBranch: req.TargetBranch, BaseOID: base, HeadOID: head}
+	var err error
+	if req.Strategy == delivery.MergeRebase {
+		result.ResultOID, result.RebasedCommits, err = b.rebase(ctx, base, head, req.Committer)
+	} else {
+		result.ResultOID, err = b.mergeCommit(ctx, base, head, req)
 	}
-	return delivery.MergeResult{Strategy: req.Strategy, TargetBranch: req.TargetBranch, BaseOID: base,
-		HeadOID: head, ResultOID: candidate, RebasedCommits: mapping}, nil
+	return result, err
+}
+
+func (b browseRepo) publishMerge(ctx context.Context, result delivery.MergeResult, guard refGuard, record func(delivery.MergeResult) error) (delivery.MergeResult, error) {
+	// A disconnect after update-ref must be recoverable by exact object ID, including rebases.
+	if err := record(result); err != nil {
+		return delivery.MergeResult{}, err
+	}
+	change := delivery.Change{Ref: heads + result.TargetBranch, Old: result.BaseOID, New: result.ResultOID}
+	if err := b.changeRef(ctx, change, guard); err != nil {
+		return delivery.MergeResult{}, err
+	}
+	return result, nil
 }
 
 // RevertCommit records an inverse patch directly or on a new review branch.

@@ -13,6 +13,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"solomast/internal/delivery"
+	"solomast/internal/platform/id"
 )
 
 func TestWriteResultEnvelope(t *testing.T) {
@@ -53,7 +54,7 @@ func TestWriteResultEnvelope(t *testing.T) {
 				}
 				return &http.Response{StatusCode: tc.status, Body: body}
 			})
-			result, err := c.MergePullRequest(t.Context(), r, in)
+			result, err := c.MergePullRequest(t.Context(), r, id.NewUser(), in)
 			if !body.closed {
 				t.Fatal("response body leaked")
 			}
@@ -97,7 +98,7 @@ func TestWriteConflictExceedsLegacyErrorLimit(t *testing.T) {
 		_ = req.Body.Close()
 		return &http.Response{StatusCode: http.StatusConflict, Body: body}
 	})
-	_, err = c.RevertCommit(t.Context(), delivery.Repository{}, delivery.RevertRequest{})
+	_, err = c.RevertCommit(t.Context(), delivery.Repository{}, id.NewUser(), delivery.RevertRequest{})
 	conflict, ok := errors.AsType[*delivery.MergeConflictError](err)
 	if !ok || !body.closed || !cmp.Equal(conflict.Files, paths) || strings.Contains(err.Error(), "dir/") {
 		t.Fatalf("conflict list lost or exposed: %v", err)
@@ -121,7 +122,7 @@ func TestWriteCanceledOrUnencodable(t *testing.T) {
 		t.Error("invalid request reached transport")
 		return &http.Response{StatusCode: 500, Body: io.NopCloser(strings.NewReader(""))}
 	})
-	_, err = c.ApplyWebCommit(t.Context(), delivery.Repository{}, delivery.WebCommitRequest{
+	_, err = c.ApplyWebCommit(t.Context(), delivery.Repository{}, id.NewUser(), delivery.WebCommitRequest{
 		Author: delivery.CommitIdentity{When: time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)},
 	})
 	if _, ok := errors.AsType[*json.MarshalerError](err); !ok {

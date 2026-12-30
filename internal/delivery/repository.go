@@ -28,6 +28,7 @@ type Repository struct {
 	GitignoreTemplate, LicenseTemplate                               string
 	ForkParentWorkspaceID, ForkParentRepositoryID                    *string
 	ForkPrivateUpstream                                              bool
+	PolicyVersion                                                    int64
 }
 
 // Credential stores only a token digest or a public key fingerprint.
@@ -157,6 +158,8 @@ func hostError(err error) error {
 			return Offline(err)
 		}
 		switch status {
+		case http.StatusForbidden:
+			return apperr.Forbidden("FORBIDDEN", "You do not have permission for this repository action.")
 		case http.StatusNotFound:
 			switch code {
 			case "EMPTY_REPOSITORY":
@@ -176,6 +179,12 @@ func hostError(err error) error {
 			}
 		case http.StatusConflict:
 			switch code {
+			case "PULL_REQUEST_REQUIRED":
+				return apperr.Conflict(code, "Submit changes through a pull request.")
+			case "DELETE_DENIED":
+				return apperr.Conflict(code, "Branch deletion is prohibited.")
+			case "POLICY_CHANGED":
+				return apperr.Conflict(code, "Repository policy changed. Reload and retry.")
 			case "FORK_DIVERGED":
 				return apperr.Conflict(code, "The branches have diverged. Merge the upstream changes manually.")
 			case "REF_CHANGED":

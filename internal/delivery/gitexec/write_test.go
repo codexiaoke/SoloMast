@@ -300,7 +300,7 @@ func TestCherryPickMergeAndRoot(t *testing.T) {
 	f.branch(t, "topic", root)
 	side := f.edit(t, "topic", root, createFile("feature", "new"))
 	tip := f.edit(t, "main", root, createFile("keep", "local"))
-	merged, err := f.MergePullRequest(ctx, r, mergeRequest(delivery.MergeCommit, tip, side))
+	merged, err := f.MergePullRequest(ctx, r, mergeRequest(delivery.MergeCommit, tip, side), acceptCandidate)
 	expectError(t, err, nil)
 	f.branch(t, "backport", root)
 	req := delivery.CherryPickRequest{TargetBranch: "backport", ExpectedHeadOID: root, CommitRef: merged.ResultOID,

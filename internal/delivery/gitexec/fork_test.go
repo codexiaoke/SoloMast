@@ -144,10 +144,10 @@ func TestCrossRepoSnapshotIsolation(t *testing.T) {
 			req := mergeRequest(strategy, base, head)
 			req.SourceBranch = "main"
 			advanced := fork.edit(t, "main", head, updateFile("topic", "two"))
-			_, err := f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req)
+			_, err := f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req, acceptCandidate)
 			expectError(t, err, gitexec.ErrRefChanged)
 			req.ExpectedHeadOID = advanced
-			_, err = f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req)
+			_, err = f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req, acceptCandidate)
 			expectError(t, err, gitexec.ErrRefChanged)
 			snapshot(advanced)
 			old, err := f.CompareCrossRepoPRSnapshot(ctx, f.repo, pr, delivery.CompareOptions{Base: base, Head: head})
@@ -156,7 +156,7 @@ func TestCrossRepoSnapshotIsolation(t *testing.T) {
 			}
 			_, err = f.CompareCrossRepoPRSnapshot(ctx, f.repo, pr, delivery.CompareOptions{Base: base, Head: secret})
 			expectError(t, err, gitexec.ErrRefChanged)
-			result, err := f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req)
+			result, err := f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req, acceptCandidate)
 			expectError(t, err, nil)
 			f.expectTip(t, "main", result.ResultOID)
 			fork.expectTip(t, "main", advanced)

@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -103,6 +104,40 @@ func validGrant(g RepositoryGrant) bool {
 	return true
 }
 
+// CheckGrantDelegation bounds a delegated administrator by current actions and the last admin expiry.
+func CheckGrantDelegation(ctx context.Context, store GrantReader, r Repository, actor string, input RepositoryGrant) error {
+	if actor == r.OwnerID {
+		return nil
+	}
+	denied := apperr.Forbidden("FORBIDDEN", "You cannot delegate these repository permissions.")
+	if actor == input.UserID {
+		return denied
+	}
+	grants, err := store.Grants(ctx, r, actor)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	perms := ComputeEffectivePermissions(now, r, actor, grants)
+	if !perms[ActionAdmin] || !perms[ActionRead] {
+		return denied
+	}
+	for _, actions := range [][]RepositoryAction{roleActions[input.Role], input.ExtraActions} {
+		for _, action := range actions {
+			if !perms[action] {
+				return denied
+			}
+		}
+	}
+	for _, g := range grants {
+		if g.activeFor(now, r, actor) && (g.Role == RoleAdmin || slices.Contains(g.ExtraActions, ActionAdmin)) &&
+			(g.ExpiresAt == nil || input.ExpiresAt != nil && !input.ExpiresAt.After(*g.ExpiresAt)) {
+			return nil
+		}
+	}
+	return denied
+}
+
 // CreateGrant records one revocable source. Only the authenticated scope supplies its identity.
 func (s *Service) CreateGrant(ctx context.Context, a Scope, repo string, input RepositoryGrant) (RepositoryGrant, error) {
 	r, err := s.authorizeRepo(ctx, a, repo, ActionAdmin)
@@ -117,6 +152,9 @@ func (s *Service) CreateGrant(ctx context.Context, a Scope, repo string, input R
 	}
 	if !validGrant(input) {
 		return RepositoryGrant{}, apperr.InvalidArgument("INVALID_GIT_GRANT", "Specify a valid member, source, role or actions and a future expiry.")
+	}
+	if err = CheckGrantDelegation(ctx, s.store, r, a.User.String(), input); err != nil {
+		return RepositoryGrant{}, err
 	}
 	input.ID, input.WorkspaceID, input.RepositoryID, input.RevokedAt = id.NewGitGrant(), r.WorkspaceID, r.ID, nil
 	if input.ExtraActions == nil {
@@ -177,6 +215,9 @@ func (p ProtectionRulePatch) valid() bool {
 		seen := make(map[string]bool)
 		for _, value := range *list {
 			if seen[value] || strings.TrimSpace(value) == "" || strings.IndexFunc(value, unicode.IsControl) >= 0 {
+				return false
+			}
+			if list == p.RequiredChecks && (!utf8.ValidString(value) || utf8.RuneCountInString(value) > 255) {
 				return false
 			}
 			if list == p.BypassUserIDs {
@@ -337,14 +378,14 @@ func (s *Service) write(ctx context.Context, a Scope, repo, action string, targe
 // CreateBranch protects new refs as well as updates to existing branches.
 func (s *Service) CreateBranch(ctx context.Context, a Scope, repo, name, startRef string) error {
 	return s.write(ctx, a, repo, "git.branch.create", refWrite{name: name}, func(r Repository, _ map[string]any) error {
-		return s.host.CreateBranch(ctx, r, name, startRef)
+		return s.host.CreateBranch(ctx, r, a.User, name, startRef)
 	})
 }
 
 // DeleteBranch binds deletion to the tip confirmed by the caller.
 func (s *Service) DeleteBranch(ctx context.Context, a Scope, repo, name, expectedOID string) error {
 	return s.write(ctx, a, repo, "git.branch.delete", refWrite{name: name, deleting: true, expectedOID: expectedOID}, func(r Repository, _ map[string]any) error {
-		return s.host.DeleteBranch(ctx, r, name, expectedOID)
+		return s.host.DeleteBranch(ctx, r, a.User, name, expectedOID)
 	})
 }
 
@@ -352,14 +393,14 @@ func (s *Service) DeleteBranch(ctx context.Context, a Scope, repo, name, expecte
 func (s *Service) CreateTag(ctx context.Context, a Scope, repo string, m TagMutation) error {
 	return s.write(ctx, a, repo, "git.tag.create", refWrite{tag: true, name: m.Name}, func(r Repository, _ map[string]any) error {
 		m.Tagger = a.commitIdentity()
-		return s.host.CreateTag(ctx, r, m)
+		return s.host.CreateTag(ctx, r, a.User, m)
 	})
 }
 
 // DeleteTag requires the tag object itself for annotated tags.
 func (s *Service) DeleteTag(ctx context.Context, a Scope, repo, name, expectedOID string) error {
 	return s.write(ctx, a, repo, "git.tag.delete", refWrite{tag: true, name: name, deleting: true, expectedOID: expectedOID}, func(r Repository, _ map[string]any) error {
-		return s.host.DeleteTag(ctx, r, name, expectedOID)
+		return s.host.DeleteTag(ctx, r, a.User, name, expectedOID)
 	})
 }
 
@@ -370,7 +411,7 @@ func (s *Service) ApplyWebCommit(ctx context.Context, a Scope, repo string, req 
 		req.Committer = a.commitIdentity()
 		req.Author = req.Committer
 		var err error
-		out, err = s.host.ApplyWebCommit(ctx, r, req)
+		out, err = s.host.ApplyWebCommit(ctx, r, a.User, req)
 		if err == nil {
 			details["commitOid"], details["fileCount"] = out.CommitOID, len(req.Operations)
 		}
@@ -385,7 +426,7 @@ func (s *Service) CherryPick(ctx context.Context, a Scope, repo string, req Cher
 	err := s.write(ctx, a, repo, "git.cherry_pick", refWrite{name: req.TargetBranch}, func(r Repository, details map[string]any) error {
 		req.Committer = a.commitIdentity()
 		var err error
-		out, err = s.host.CherryPick(ctx, r, req)
+		out, err = s.host.CherryPick(ctx, r, a.User, req)
 		if err == nil {
 			details["commitOid"], details["sourceCommitOid"] = out.NewCommitOID, out.SourceCommitOID
 		}

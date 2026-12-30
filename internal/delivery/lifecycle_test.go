@@ -92,7 +92,7 @@ func TestLifecycleRules(t *testing.T) {
 	if _, err := s.Edit(ctx, a, repo, delivery.RepositoryPatch{Name: new("next"), Description: new("")}); err != nil {
 		t.Fatal(err)
 	}
-	if diff := cmp.Diff(delivery.Metadata{Name: "next", Visibility: "private"}, stub.next); diff != "" {
+	if diff := cmp.Diff(delivery.Metadata{Name: "next", Visibility: "private", EditDetails: true}, stub.next); diff != "" {
 		t.Fatal(diff)
 	}
 	stub.hostErr = &gitlocal.Error{StatusCode: 409, Code: "GIT_BRANCH_NOT_FOUND"}

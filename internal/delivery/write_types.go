@@ -110,6 +110,7 @@ const (
 
 // MergeCheckResult ties a merge preview to both exact inputs.
 type MergeCheckResult struct {
+	RebaseBlocker string   `json:"rebaseBlocker,omitempty"`
 	BaseOID       string   `json:"baseOid"`
 	HeadOID       string   `json:"headOid"`
 	MergeBaseOID  string   `json:"mergeBaseOid"`
@@ -120,6 +121,9 @@ type MergeCheckResult struct {
 
 // MergeRequest binds approval to specific source and target versions.
 type MergeRequest struct {
+	PullRequestID   string         `json:"pullRequestId"`
+	OperationID     string         `json:"operationId"`
+	PolicyVersion   int64          `json:"policyVersion"`
 	Strategy        MergeStrategy  `json:"strategy"`
 	SourceBranch    string         `json:"sourceBranch"`
 	ExpectedHeadOID string         `json:"expectedHeadOid"`

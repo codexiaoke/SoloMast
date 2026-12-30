@@ -29,6 +29,15 @@ WHERE workspace_id = $1 AND name = $2 AND repository_id = $3 AND retired_at IS N
 -- name: RepositoryByID :one
 SELECT * FROM delivery.repositories WHERE workspace_id = $1 AND id = $2;
 
+-- name: LockRepository :one
+SELECT * FROM delivery.repositories WHERE workspace_id = $1 AND id = $2 FOR UPDATE;
+
+-- name: IsGitPrincipal :one
+SELECT EXISTS (SELECT 1 FROM access.git_principals WHERE workspace_id = $1 AND user_id = $2);
+
+-- name: AdvancePolicyVersion :exec
+UPDATE delivery.repositories SET policy_version = policy_version + 1 WHERE workspace_id = $1 AND id = $2;
+
 -- name: CanReadRepository :one
 SELECT delivery.can_read_repository(sqlc.arg(workspace_id)::text, sqlc.arg(repository_id)::text, sqlc.arg(actor_id)::text)::boolean AS allowed;
 
@@ -338,18 +347,28 @@ WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND current_revision_
   AND merge_operation_id = '' AND state IN ('draft','open');
 
 -- name: BeginPRMerge :execrows
-UPDATE delivery.pull_requests SET merge_operation_id = $5
+UPDATE delivery.pull_requests SET merge_operation_id = $5, merge_actor_id = $6, merge_strategy = $7
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4
   AND merge_operation_id = '' AND state = 'open' AND NOT source_missing;
 
+-- name: RecordPRMergeCandidate :execrows
+-- A delayed writer must still own the original reservation before moving the ref.
+UPDATE delivery.pull_requests SET merge_candidate = $5
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND merge_operation_id = $4
+  AND merge_candidate IS NULL AND merge_actor_id = $6 AND merge_strategy = $7
+  AND head_oid = $8 AND base_oid = $9 AND target_branch = $10 AND source_branch = $11;
+
 -- name: CancelPRMerge :execrows
-UPDATE delivery.pull_requests SET merge_operation_id = ''
-WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND merge_operation_id = $4;
+-- A new candidate after the recovery snapshot may already be entering update-ref.
+UPDATE delivery.pull_requests SET merge_operation_id = '', merge_actor_id = '', merge_strategy = '', merge_candidate = NULL
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND merge_operation_id = $4
+  AND (merge_candidate IS NULL OR sqlc.arg(allow_candidate)::boolean);
 
 -- name: CompletePRMerge :one
-UPDATE delivery.pull_requests SET state = 'merged', merge_operation_id = '', merge_strategy = $5,
+UPDATE delivery.pull_requests SET state = 'merged', merge_operation_id = '', merge_actor_id = '', merge_candidate = NULL, merge_strategy = $5,
     merge_commit_oid = $6, rebased_commits = $7, merged_by = $8, merged_at = now(), updated_at = now()
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND merge_operation_id = $4
+  AND merge_actor_id = $8 AND merge_strategy = $5 AND merge_candidate = sqlc.arg(candidate)::jsonb
 RETURNING *;
 
 -- name: CountUnresolvedPRThreads :one

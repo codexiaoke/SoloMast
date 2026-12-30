@@ -179,7 +179,17 @@ func TestGitPullRequests(t *testing.T) {
 		t.Fatal(p)
 	}
 	pullConflict(t, f.dev, f.pulls, map[string]string{"sourceBranch": p.SourceBranch, "targetBranch": "main", "title": "Duplicate"}, "PULL_REQUEST_EXISTS")
-	f.dev.call(t, "POST", url+"/reviews", map[string]string{"state": "approved"}, 201, nil)
+	for _, state := range []string{"approved", "changes_requested"} {
+		for _, body := range []map[string]string{{"state": state}, {"state": state, "expectedHeadOid": ""}, {"state": state, "expectedHeadOid": p.HeadOid[:12]}, {"state": state, "expectedHeadOid": strings.Repeat("0", 40)}} {
+			var problem generated.ErrorResponse
+			f.reviewer.call(t, "POST", url+"/reviews", body, 400, &problem)
+			if problem.Code != "INVALID_PULL_REQUEST" {
+				t.Fatal(problem)
+			}
+		}
+	}
+	f.reviewer.call(t, "POST", url+"/reviews", map[string]string{"state": "commented", "body": "Reviewing"}, 201, nil)
+	f.dev.call(t, "POST", url+"/reviews", map[string]string{"state": "approved", "expectedHeadOid": p.HeadOid}, 201, nil)
 	f.dev.call(t, "POST", url+"/merge", mergeBody(p, "merge"), 403, nil)
 	f.gates(t, p, "merge", "APPROVALS_REQUIRED", "CHECK_REQUIRED")
 	var thread generated.GitPRThread
@@ -196,6 +206,9 @@ func TestGitPullRequests(t *testing.T) {
 	f.approve(t, p)
 	f.gates(t, p, "merge", "UNRESOLVED_THREADS")
 	second := f.edit(t, p.SourceBranch, p.HeadOid, "second version\n")
+	for _, state := range []string{"approved", "changes_requested"} {
+		pullConflict(t, f.reviewer, url+"/reviews", map[string]string{"state": state, "expectedHeadOid": p.HeadOid}, "REF_CHANGED")
+	}
 	var latest generated.GitPullRequest
 	f.dev.call(t, "POST", url+"/refresh", nil, 200, &latest)
 	if latest.HeadOid != second || latest.CurrentRevisionId == p.CurrentRevisionId {
@@ -331,7 +344,7 @@ func TestGitPullLifecycle(t *testing.T) {
 		}
 	}
 	var review generated.GitPRReview
-	f.reviewer.call(t, "POST", url+"/reviews", map[string]string{"state": "changes_requested", "body": "needs work"}, 201, &review)
+	f.reviewer.call(t, "POST", url+"/reviews", map[string]string{"state": "changes_requested", "body": "needs work", "expectedHeadOid": p.HeadOid}, 201, &review)
 	f.gates(t, p, "squash", "CHANGES_REQUESTED")
 	dismiss := url + "/reviews/" + review.Id + "/dismiss"
 	f.dev.call(t, "POST", dismiss, nil, 404, nil)

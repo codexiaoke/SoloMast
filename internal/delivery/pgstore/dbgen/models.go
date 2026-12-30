@@ -127,6 +127,8 @@ type DeliveryPullRequest struct {
 	SourceWorkspaceID         string
 	SourceRepositoryID        string
 	ConfirmPublicContribution bool
+	MergeActorID              string
+	MergeCandidate            []byte
 }
 
 type DeliveryPullRevision struct {
@@ -160,6 +162,7 @@ type DeliveryRepository struct {
 	ForkParentWorkspaceID  *string
 	ForkParentRepositoryID *string
 	ForkPrivateUpstream    bool
+	PolicyVersion          int64
 }
 
 type DeliveryRepositoryCredential struct {

@@ -39,7 +39,7 @@ func (s *collaborationStub) AuditWrite(_ context.Context, _ delivery.Repository,
 	return s.auditErr
 }
 
-func (s *collaborationStub) CreateBranch(context.Context, delivery.Repository, string, string) error {
+func (s *collaborationStub) CreateBranch(context.Context, delivery.Repository, id.UserID, string, string) error {
 	s.writes++
 	return s.hostErr
 }
@@ -138,5 +138,30 @@ func TestWriteControlErrors(t *testing.T) {
 		if app, ok := apperr.As(err); !ok || strings.Contains(app.Message, "private diagnostic") {
 			t.Fatal("unsafe control message")
 		}
+	}
+}
+
+func TestDelegationUsesLatestActiveAdminExpiry(t *testing.T) {
+	t.Parallel()
+	actor := id.NewUser().String()
+	repo := delivery.Repository{ID: id.NewRepository(), WorkspaceID: id.NewWorkspace().String(), OwnerID: id.NewUser().String()}
+	first := time.Now().Add(time.Hour)
+	last := first.Add(time.Hour)
+	grant := delivery.RepositoryGrant{WorkspaceID: repo.WorkspaceID, RepositoryID: repo.ID, UserID: actor,
+		Role: delivery.RoleViewer, ExtraActions: []delivery.RepositoryAction{delivery.ActionAdmin}, SourceKind: delivery.GrantDirect, ExpiresAt: &first}
+	later, revoked, permanentRead := grant, grant, grant
+	later.ExpiresAt = &last
+	revoked.ExpiresAt, revoked.RevokedAt = nil, new(time.Now())
+	permanentRead.ExpiresAt, permanentRead.ExtraActions = nil, nil
+	store := &collaborationStub{grants: []delivery.RepositoryGrant{grant, revoked, permanentRead, later}}
+	input := delivery.RepositoryGrant{Role: delivery.RoleViewer, UserID: id.NewUser().String(), ExpiresAt: &last}
+	if err := delivery.CheckGrantDelegation(t.Context(), store, repo, actor, input); err != nil {
+		t.Fatal(err)
+	}
+	input.ExpiresAt = nil
+	checkBrowseError(t, delivery.CheckGrantDelegation(t.Context(), store, repo, actor, input), 403, "FORBIDDEN")
+	store.grants[3].ExpiresAt = nil
+	if err := delivery.CheckGrantDelegation(t.Context(), store, repo, actor, input); err != nil {
+		t.Fatal(err)
 	}
 }
