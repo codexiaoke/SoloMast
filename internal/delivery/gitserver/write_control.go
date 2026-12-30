@@ -1,0 +1,176 @@
+package gitserver
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"solomast/internal/delivery"
+	"solomast/internal/delivery/gitexec"
+	"solomast/internal/delivery/gitlocal"
+	"solomast/internal/platform/apperr"
+	"solomast/internal/platform/id"
+)
+
+var _ delivery.WriteHosting = (*gitexec.Storage)(nil)
+
+// RegisterWriteControl exposes native writes and merge previews only on the private control mux.
+func (s *Server) RegisterWriteControl(mux *http.ServeMux) {
+	registerWrite(s, mux, "branches", func(ctx context.Context, r delivery.Repository, m delivery.BranchMutation) (bool, error) {
+		return true, s.disk.CreateBranch(ctx, r, m.Name, m.StartRef)
+	})
+	registerWrite(s, mux, "branches/delete", func(ctx context.Context, r delivery.Repository, m delivery.BranchMutation) (bool, error) {
+		return true, s.disk.DeleteBranch(ctx, r, m.Name, m.ExpectedOID)
+	})
+	registerWrite(s, mux, "tags", func(ctx context.Context, r delivery.Repository, m delivery.TagMutation) (bool, error) {
+		return true, s.disk.CreateTag(ctx, r, m)
+	})
+	registerWrite(s, mux, "tags/delete", func(ctx context.Context, r delivery.Repository, m delivery.TagMutation) (bool, error) {
+		return true, s.disk.DeleteTag(ctx, r, m.Name, m.ExpectedOID)
+	})
+	registerWrite(s, mux, "web-commit", s.disk.ApplyWebCommit)
+	registerWrite(s, mux, "cherry-pick", s.disk.CherryPick)
+	registerWrite(s, mux, "merge-check", func(ctx context.Context, r delivery.Repository, m gitlocal.MergeCheckRequest) (gitlocal.MergeCheckResponse, error) {
+		preview, err := s.disk.CheckMerge(ctx, r, m.BaseRef, m.HeadRef)
+		return gitlocal.MergeCheckResponse{MergeCheckResult: preview, RawConflictFiles: rawConflictFiles(preview.ConflictFiles)}, err
+	})
+	registerWrite(s, mux, "merge", s.disk.MergePullRequest)
+	registerWrite(s, mux, "revert", s.disk.RevertCommit)
+}
+
+func registerWrite[In, Out any](s *Server, mux *http.ServeMux, op string, run func(context.Context, delivery.Repository, In) (Out, error)) {
+	write := op != "merge-check"
+	var limit int64 = 1 << 20
+	if op == "web-commit" {
+		limit = 16 << 20
+	}
+	mux.HandleFunc("POST /v1/repos/{workspace}/{repo}/"+op, func(w http.ResponseWriter, req *http.Request) {
+		ws, repo := req.PathValue("workspace"), req.PathValue("repo")
+		if _, err := id.ParseWorkspace(ws); err != nil || !id.ValidRepository(repo) || req.URL.RawQuery != "" {
+			browseError(w, gitexec.ErrInvalidQuery)
+			return
+		}
+		ctx, cancel := context.WithTimeout(req.Context(), 12*time.Second)
+		defer cancel()
+		if !write {
+			done, ok := s.watchRead(cancel, requestConn(req))
+			if !ok {
+				controlError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Git hosting is draining.")
+				return
+			}
+			defer done()
+		}
+		// Hold admission across the live state check and receipt recovery so another
+		// writer cannot invalidate either before Git verifies the expected tips.
+		if !s.enter(repo, write) {
+			controlError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Git hosting is busy or draining.")
+			return
+		}
+		defer s.leave(repo, write)
+		controller := http.NewResponseController(w)
+		_ = controller.SetReadDeadline(time.Now().Add(5 * time.Second))
+		_ = controller.SetWriteDeadline(time.Now().Add(14 * time.Second))
+		defer func() { _ = controller.SetWriteDeadline(time.Time{}) }()
+		r, err := s.store.ByID(ctx, ws, repo)
+		if err != nil {
+			if app, ok := apperr.As(err); ok && app.Kind == apperr.KindNotFound {
+				controlError(w, http.StatusNotFound, "REPOSITORY_NOT_FOUND", "Repository not found.")
+			} else {
+				controlError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Repository lookup unavailable.")
+			}
+			return
+		}
+		if r.DeletedAt != nil {
+			controlError(w, http.StatusNotFound, "REPOSITORY_NOT_FOUND", "Repository not found.")
+			return
+		}
+		if r.State != "ready" {
+			controlError(w, http.StatusConflict, "REPOSITORY_NOT_READY", "Repository is not ready.")
+			return
+		}
+		if write && r.ArchivedAt != nil {
+			controlError(w, http.StatusConflict, "REPOSITORY_ARCHIVED", "Repository is archived.")
+			return
+		}
+		input := decodeWrite[In](w, req, limit)
+		if input == nil {
+			return
+		}
+		if write {
+			if err = s.reconcile(ctx, r); err != nil {
+				controlError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Push recovery unavailable.")
+				return
+			}
+		}
+		result, err := run(ctx, r, *input)
+		if err != nil {
+			writeControlError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(result)
+	})
+}
+
+func decodeWrite[In any](w http.ResponseWriter, req *http.Request, limit int64) *In {
+	var input *In
+	decoder := json.NewDecoder(http.MaxBytesReader(w, req.Body, limit))
+	decoder.DisallowUnknownFields()
+	err := decoder.Decode(&input)
+	if err == nil && input != nil {
+		if err = decoder.Decode(new(struct{})); errors.Is(err, io.EOF) {
+			return input
+		}
+	}
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+		controlError(w, http.StatusRequestEntityTooLarge, "REQUEST_TOO_LARGE", "Git request exceeds the size limit.")
+	} else {
+		browseError(w, gitexec.ErrInvalidQuery)
+	}
+	return nil
+}
+
+// JSON replaces invalid UTF-8. Git reserves NUL as a separator, so the original
+// list can travel as one byte string without changing existing JSON clients.
+func rawConflictFiles(files []string) []byte {
+	for _, path := range files {
+		if !utf8.ValidString(path) {
+			return []byte(strings.Join(files, "\x00"))
+		}
+	}
+	return nil
+}
+
+func writeControlError(w http.ResponseWriter, err error) {
+	if conflict, ok := errors.AsType[*gitexec.ConflictError](err); ok {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(gitlocal.WriteFailure{
+			Error:            gitlocal.Error{Code: "MERGE_CONFLICT", Message: "Resolve conflicting files before retrying."},
+			ConflictFiles:    conflict.Files,
+			RawConflictFiles: rawConflictFiles(conflict.Files),
+		})
+		return
+	}
+	switch {
+	case errors.Is(err, gitexec.ErrRefChanged):
+		controlError(w, http.StatusConflict, "REF_CHANGED", "The reference changed. Reload and retry.")
+	case errors.Is(err, gitexec.ErrRefExists):
+		controlError(w, http.StatusConflict, "REF_EXISTS", "The reference already exists.")
+	case errors.Is(err, gitexec.ErrProtectedDefaultBranch):
+		controlError(w, http.StatusConflict, "PROTECTED_DEFAULT_BRANCH", "The default branch cannot be deleted.")
+	case errors.Is(err, gitexec.ErrEmptyCommit):
+		controlError(w, http.StatusConflict, "EMPTY_COMMIT", "The commit would make no changes.")
+	case errors.Is(err, gitexec.ErrPathExists):
+		controlError(w, http.StatusConflict, "PATH_EXISTS", "The path already exists.")
+	case errors.Is(err, gitexec.ErrNotAFile):
+		browseError(w, gitexec.ErrInvalidQuery)
+	default:
+		browseError(w, err)
+	}
+}
