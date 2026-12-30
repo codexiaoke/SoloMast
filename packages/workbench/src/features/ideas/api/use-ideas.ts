@@ -65,13 +65,13 @@ function formatShortTime(iso: string): string {
 function toIdeaViewItem(idea: Idea, runningSet: Set<string>): IdeaViewItem {
   const isRunning = runningSet.has(idea.id);
   let researchStatus: IdeaViewItem['researchStatus'] = 'active';
-  let researchLabel = '待评估 · 可按需调研';
+  let researchLabel = '待评估';
   if (isRunning) {
     researchStatus = 'running';
-    researchLabel = '云端调研运行中';
+    researchLabel = '调研中';
   } else if (idea.status === 'converted' || idea.projectId) {
     researchStatus = 'converted';
-    researchLabel = `已转项目 → ${idea.projectId ?? ''}`;
+    researchLabel = '已立项';
   } else if (idea.status === 'archived' || idea.status === 'shelved') {
     researchStatus = 'archived';
     researchLabel = idea.status === 'shelved' ? '已搁置' : '已归档';

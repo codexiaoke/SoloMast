@@ -11,10 +11,31 @@ export interface TimelineFeedPayload {
 }
 
 function classifyPerspective(eventType: string): TimelineEventRecord['type'] {
-  if (eventType.startsWith('approval.') || eventType.includes('approval')) return 'approval';
-  if (eventType.startsWith('auth.') || eventType.startsWith('secret.')) return 'security';
-  if (eventType.startsWith('device.')) return 'device';
-  return 'deploy';
+  if (eventType.startsWith('idea') || eventType.startsWith('research.')) return 'approval';
+  if (eventType.startsWith('project.')) return 'deploy';
+  if (
+    eventType.startsWith('auth.') ||
+    eventType.startsWith('secret.') ||
+    eventType.startsWith('model.') ||
+    eventType.startsWith('harness.')
+  ) {
+    return 'security';
+  }
+  return 'device';
+}
+
+function labelEventCategory(eventType: string): string {
+  if (eventType.startsWith('idea_category.')) return '想法分类';
+  if (eventType.startsWith('idea.')) return '想法';
+  if (eventType.startsWith('research.')) return '云端调研';
+  if (eventType.startsWith('project.memory')) return '项目记忆';
+  if (eventType.startsWith('project.')) return '项目';
+  if (eventType.startsWith('model.')) return 'AI 模型';
+  if (eventType.startsWith('secret.')) return '密钥';
+  if (eventType.startsWith('harness.')) return '云端会话';
+  if (eventType.startsWith('task.')) return '后台任务';
+  if (eventType.startsWith('auth.')) return '账号安全';
+  return '系统记录';
 }
 
 function mapTimelineEvent(ev: TimelineEvent): TimelineEventRecord {
@@ -28,11 +49,15 @@ function mapTimelineEvent(ev: TimelineEvent): TimelineEventRecord {
     ? occurred.toLocaleTimeString('zh-CN', {
         hour: '2-digit',
         minute: '2-digit',
-        second: '2-digit',
       })
     : ev.occurredAt;
 
-  const metaJson = Object.keys(ev.metadata ?? {}).length > 0 ? JSON.stringify(ev.metadata) : '{}';
+  const isFailed = ev.eventType.includes('failed') || ev.eventType.includes('error');
+  const metaJson = Object.keys(ev.metadata ?? {}).length > 0 ? JSON.stringify(ev.metadata) : '';
+  const payloadParts = [`类型: ${ev.eventType}`];
+  if (ev.operationId) payloadParts.push(`操作编号: ${ev.operationId}`);
+  if (ev.resourceId) payloadParts.push(`对象: ${ev.resourceType}/${ev.resourceId}`);
+  if (metaJson) payloadParts.push(`元数据: ${metaJson}`);
 
   return {
     id: ev.id,
@@ -41,24 +66,15 @@ function mapTimelineEvent(ev: TimelineEvent): TimelineEventRecord {
     opId: ev.operationId ?? ev.id,
     title: ev.summary || ev.eventType,
     type: classifyPerspective(ev.eventType),
-    result: 'ok',
-    resultLabel: ev.eventType,
+    result: isFailed ? 'warn' : 'ok',
+    resultLabel: labelEventCategory(ev.eventType),
     projectId: ev.projectId ?? '',
-    projectName: ev.resourceType
-      ? `${ev.resourceType}${ev.resourceId ? ` · ${ev.resourceId}` : ''}`
-      : '工作区事件',
-    device: ev.resourceType || 'panel',
-    actor: ev.actorId || 'system',
-    member: ev.actorId || 'system',
-    redactedPayload: `event=${ev.eventType} resource=${ev.resourceType}:${ev.resourceId} metadata=${metaJson}`,
-    chain: [
-      {
-        step: ev.eventType,
-        status: 'ok',
-        time,
-        detail: ev.summary || '已原子写入审计时间线',
-      },
-    ],
+    projectName: labelEventCategory(ev.eventType),
+    device: '',
+    actor: '',
+    member: '',
+    redactedPayload: payloadParts.join(' · '),
+    chain: [],
   };
 }
 
@@ -78,9 +94,9 @@ function buildDailyActivity(events: readonly TimelineEvent[]): DailyActivityPoin
     const key = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const bucket = buckets.get(key);
     if (!bucket) continue;
-    if (ev.eventType.startsWith('idea.') || ev.eventType.startsWith('research.')) {
+    if (ev.eventType.startsWith('idea') || ev.eventType.startsWith('research.')) {
       bucket.agentReports += 1;
-    } else if (ev.eventType.startsWith('auth.') || ev.eventType.startsWith('approval.')) {
+    } else if (ev.eventType.startsWith('auth.') || ev.eventType.startsWith('secret.')) {
       bucket.approvals += 1;
     } else {
       bucket.deploys += 1;
@@ -101,7 +117,7 @@ export function useTimelineFeed(workspaceId: string) {
   });
 }
 
-/** Placeholder mutation kept for CausalFeedSection signature until M5 notification retries land. */
+/** Placeholder mutation kept until notification retries are wired. */
 export function useRetryNotificationStep(_workspaceId: string) {
   return useMutation({
     mutationFn: async (_vars: { eventId: string; stepName: string }) => undefined,

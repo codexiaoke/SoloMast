@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react';
 import { useWorkspace } from '../../../../core/workspace-context';
 import { PlusIcon, SearchIcon } from '../../../../shared/components/icons/glyphs';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
-import { Badge } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
 import { CardGridSkeleton } from '../../../../shared/components/ui/skeleton';
 import { EmptyState, SegmentedControl } from '../../../../shared/components/ui/surface-card';
@@ -32,18 +31,15 @@ export function ProjectListPage() {
 
   return (
     <PageShell
-      eyebrow="产品与交付生命周期"
       title="全部项目"
-      description="统一管理当前工作区的所有项目，支持从想法池一键立项或手动新建。"
       actions={
         <>
-          <Badge tone="neutral">{projects.length} 个项目</Badge>
           <Button
             variant="secondary"
             size="sm"
             onClick={() => void navigate({ to: '/ideas', search: {} })}
           >
-            打开想法池
+            想法池
           </Button>
           <Button
             variant="primary"
@@ -51,7 +47,7 @@ export function ProjectListPage() {
             onClick={() => void navigate({ to: '/projects/import' })}
           >
             <PlusIcon size={13} />
-            新建 / 接入项目
+            新建项目
           </Button>
         </>
       }

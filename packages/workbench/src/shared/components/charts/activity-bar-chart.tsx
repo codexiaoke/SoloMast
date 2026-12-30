@@ -5,11 +5,11 @@ import { cn } from '../../lib/cn';
 import { computeActivityTotals } from './chart-math';
 
 const WIDTH = 960;
-const HEIGHT = 184;
-const PAD_LEFT = 36;
-const PAD_RIGHT = 18;
-const PAD_TOP = 16;
-const PAD_BOTTOM = 28;
+const HEIGHT = 152;
+const PAD_LEFT = 32;
+const PAD_RIGHT = 14;
+const PAD_TOP = 12;
+const PAD_BOTTOM = 24;
 
 export interface ActivityBarChartProps {
   data: readonly DailyActivityPoint[];
@@ -20,7 +20,7 @@ export interface ActivityBarChartProps {
   className?: string;
 }
 
-/** Interactive 7-day stacked bar chart tracking deploys, Agent reports, and approval gates. */
+/** Compact interactive 7-day stacked bar chart for workspace activity. */
 export function ActivityBarChart({
   data,
   selectedDay = null,
@@ -29,12 +29,12 @@ export function ActivityBarChart({
 }: ActivityBarChartProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number>(Math.max(0, data.length - 1));
   const totals = computeActivityTotals(data);
-  const maxScale = Math.max(10, Math.ceil(totals.maxDayTotal / 5) * 5);
+  const maxScale = Math.max(5, Math.ceil(totals.maxDayTotal / 5) * 5);
   const plotW = WIDTH - PAD_LEFT - PAD_RIGHT;
   const plotH = HEIGHT - PAD_TOP - PAD_BOTTOM;
   const baselineY = HEIGHT - PAD_BOTTOM;
   const slotW = data.length > 0 ? plotW / data.length : plotW;
-  const barW = Math.min(48, Math.max(20, slotW * 0.42));
+  const barW = Math.min(40, Math.max(18, slotW * 0.36));
 
   const inspected =
     (selectedDay ? data.find((d) => d.day === selectedDay) : undefined) ??
@@ -44,37 +44,35 @@ export function ActivityBarChart({
   const yTicks = [0, Math.round(maxScale / 2), maxScale];
 
   return (
-    <div className={cn('flex flex-col gap-2.5', className)}>
+    <div className={cn('flex flex-col gap-2', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
         <div className="flex flex-wrap items-center gap-3 text-[var(--sm-text-muted)]">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-[2px] bg-[var(--sm-chart-emerald)]" />
-            发布与部署 <strong className="sm-mono text-[var(--sm-text)]">{totals.deploys}</strong>
+            项目与配置 <strong className="sm-mono text-[var(--sm-text)]">{totals.deploys}</strong>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-[2px] bg-[var(--sm-chart-indigo)]" />
-            Agent 回报{' '}
+            想法与调研{' '}
             <strong className="sm-mono text-[var(--sm-text)]">{totals.agentReports}</strong>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-[2px] bg-[var(--sm-chart-amber)]" />
-            审批拦截 <strong className="sm-mono text-[var(--sm-text)]">{totals.approvals}</strong>
+            安全与访问 <strong className="sm-mono text-[var(--sm-text)]">{totals.approvals}</strong>
           </span>
         </div>
 
         {inspected ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-2.5 py-1 text-[11px]">
-            <span className="sm-mono font-semibold text-[var(--sm-text)]">{inspected.day}</span>
-            <span className="sm-mono text-[var(--sm-chart-emerald)]">发布 {inspected.deploys}</span>
-            <span className="sm-mono text-[var(--sm-chart-indigo)]">
-              回报 {inspected.agentReports}
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--sm-text-muted)]">
+            <span className="sm-mono font-medium text-[var(--sm-text)]">{inspected.day}</span>
+            <span className="sm-mono">
+              共 {inspected.deploys + inspected.agentReports + inspected.approvals} 条
             </span>
-            <span className="sm-mono text-[var(--sm-chart-amber)]">审批 {inspected.approvals}</span>
             {selectedDay && onSelectDay ? (
               <button
                 type="button"
                 onClick={() => onSelectDay(null)}
-                className="inline-flex min-h-[24px] cursor-pointer items-center rounded bg-[var(--sm-bg-pill)] px-2 text-[10.5px] text-[var(--sm-text)] hover:bg-[var(--sm-bg-selected)]"
+                className="cursor-pointer rounded bg-[var(--sm-bg-pill)] px-2 py-0.5 text-[11px] text-[var(--sm-text)] hover:bg-[var(--sm-bg-selected)]"
               >
                 清除日期
               </button>
@@ -83,14 +81,14 @@ export function ActivityBarChart({
         ) : null}
       </div>
 
-      <div className="relative rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-well)] px-2 py-2">
+      <div className="relative rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-well)] px-2 py-1.5">
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           role="img"
-          aria-label="近 7 日研发操作分布堆叠柱状图"
-          className="h-[184px] w-full overflow-visible"
+          aria-label="近 7 日工作区活动分布柱状图"
+          className="h-[144px] w-full overflow-visible"
         >
-          <title>近 7 日研发操作分布堆叠柱状图</title>
+          <title>近 7 日工作区活动分布柱状图</title>
           {yTicks.map((tick) => {
             const y = PAD_TOP + (1 - tick / maxScale) * plotH;
             return (
@@ -166,7 +164,7 @@ export function ActivityBarChart({
                 />
                 <text
                   x={cx}
-                  y={HEIGHT - 8}
+                  y={HEIGHT - 6}
                   textAnchor="middle"
                   fill={isSelected || isHovered ? 'var(--sm-text)' : 'var(--sm-text-muted)'}
                   fontSize="10"
@@ -181,7 +179,7 @@ export function ActivityBarChart({
         </svg>
 
         <div
-          className="absolute inset-y-2 left-[3.8%] right-[1.9%] grid"
+          className="absolute inset-y-1.5 left-[3.5%] right-[1.5%] grid"
           style={{ gridTemplateColumns: `repeat(${Math.max(1, data.length)}, minmax(0, 1fr))` }}
         >
           {data.map((day, index) => {
@@ -191,7 +189,7 @@ export function ActivityBarChart({
                 key={`bar-hit-${day.day}`}
                 type="button"
                 aria-pressed={onSelectDay ? isSelected : undefined}
-                aria-label={`${day.day}：发布 ${day.deploys}，Agent 回报 ${day.agentReports}，审批 ${day.approvals}`}
+                aria-label={`${day.day}：项目与配置 ${day.deploys}，想法与调研 ${day.agentReports}，安全与访问 ${day.approvals}`}
                 onMouseEnter={() => setHoveredIndex(index)}
                 onFocus={() => setHoveredIndex(index)}
                 onClick={() => {

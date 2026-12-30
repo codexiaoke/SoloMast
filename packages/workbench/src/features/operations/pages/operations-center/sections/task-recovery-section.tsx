@@ -9,11 +9,7 @@ import {
 } from '../../../../../shared/components/icons/glyphs';
 import { Badge } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
-import {
-  EmptyState,
-  SectionHeader,
-  SurfaceCard,
-} from '../../../../../shared/components/ui/surface-card';
+import { EmptyState, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
 import { cn } from '../../../../../shared/lib/cn';
 
 export interface TaskRecoverySectionProps {
@@ -22,7 +18,7 @@ export interface TaskRecoverySectionProps {
   inMobileDrawer?: boolean;
 }
 
-/** Real background task progress inspector with checkpoint steps and live cancellation. */
+/** Focused background task inspector leading with task title, clear status, and execution steps. */
 export function TaskRecoverySection({
   task,
   onCancelTask,
@@ -35,7 +31,7 @@ export function TaskRecoverySection({
       <div className="p-6">
         <EmptyState
           title="选择一条后台任务"
-          description="点击左侧任务查看执行阶段、进度与错误详情。"
+          description="点击左侧任务查看执行进度、步骤记录或失败原因。"
         />
       </div>
     );
@@ -47,9 +43,15 @@ export function TaskRecoverySection({
     showCompletedSteps || activeOrPendingSteps.length === 0 ? task.steps : activeOrPendingSteps;
 
   return (
-    <div className="flex flex-col gap-4 p-5">
-      <div className="space-y-2 border-b border-[var(--sm-hairline)] pb-4">
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="mx-auto flex w-full max-w-[740px] flex-col gap-5 px-6 py-6">
+      <header className="space-y-2.5 border-b border-[var(--sm-hairline)] pb-4">
+        {!inMobileDrawer ? (
+          <h2 className="text-[18px] font-semibold leading-[1.35] text-[var(--sm-text)]">
+            {task.title}
+          </h2>
+        ) : null}
+
+        <div className="flex flex-wrap items-center gap-2.5 text-[12px] text-[var(--sm-text-muted)]">
           <Badge
             tone={
               task.status === 'paused_error'
@@ -61,50 +63,42 @@ export function TaskRecoverySection({
           >
             {task.statusLabel}
           </Badge>
-          <span className="sm-mono text-[11px] text-[var(--sm-text-muted)]">
-            {task.id} · {task.device}
-          </span>
+          <span>{task.device}</span>
+          <span className="opacity-40">·</span>
+          <span className="sm-mono">{task.updatedAt}</span>
         </div>
+      </header>
 
-        {!inMobileDrawer ? (
-          <h2 className="text-[16.5px] font-semibold text-[var(--sm-text)]">{task.title}</h2>
-        ) : null}
+      {task.status === 'paused_error' && task.recoverySummary ? (
+        <div className="rounded-[var(--sm-radius-md)] border border-[var(--sm-tint-amber-border)] bg-[var(--sm-tint-amber-bg)] px-3.5 py-3 text-[13px] leading-[1.6] text-[var(--sm-tint-amber-fg)]">
+          {task.recoverySummary}
+        </div>
+      ) : null}
 
-        <p className="text-[12px] text-[var(--sm-text-muted)]">{task.lockInfo}</p>
-      </div>
-
-      <SurfaceCard className="space-y-3">
-        <SectionHeader
-          title="执行步骤与进度"
-          badge={
+      <SurfaceCard className="space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2">
+            <h3 className="text-[13.5px] font-semibold text-[var(--sm-text)]">执行步骤</h3>
             <span className="sm-mono text-[11.5px] text-[var(--sm-text-muted)]">
-              已完成 {completedSteps.length}/{task.steps.length} 步
+              {completedSteps.length}/{task.steps.length}
             </span>
-          }
-          action={
-            completedSteps.length > 0 && activeOrPendingSteps.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => setShowCompletedSteps((prev) => !prev)}
-                className="min-h-[24px] cursor-pointer rounded px-2 text-[11.5px] text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]"
-              >
-                {showCompletedSteps ? '折叠已完成步骤' : `展开前 ${completedSteps.length} 步`}
-              </button>
-            ) : null
-          }
-        />
+          </div>
+          {completedSteps.length > 0 && activeOrPendingSteps.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setShowCompletedSteps((prev) => !prev)}
+              className="cursor-pointer text-[11.5px] text-[var(--sm-text-muted)] hover:text-[var(--sm-text)]"
+            >
+              {showCompletedSteps ? '折叠已完成步骤' : `展开前 ${completedSteps.length} 步`}
+            </button>
+          ) : null}
+        </div>
 
         <StepSegmentBar steps={task.steps} />
 
-        {task.status === 'paused_error' && task.recoverySummary ? (
-          <div className="rounded-[var(--sm-radius-md)] border border-[var(--sm-tint-amber-border)] bg-[var(--sm-tint-amber-bg)] px-3 py-2.5 text-[12px] leading-[1.55] text-[var(--sm-tint-amber-fg)]">
-            {task.recoverySummary}
-          </div>
-        ) : null}
-
         <ol className="divide-y divide-[var(--sm-hairline)]">
           {visibleSteps.map((step) => (
-            <li key={step.no} className="flex items-start justify-between gap-3 py-2">
+            <li key={step.no} className="flex items-start justify-between gap-3 py-2.5">
               <div className="flex min-w-0 items-start gap-2.5">
                 <span
                   className={cn(
@@ -122,8 +116,8 @@ export function TaskRecoverySection({
                   {step.no}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[12.5px] font-medium text-[var(--sm-text)]">{step.name}</p>
-                  <p className="text-[11.5px] text-[var(--sm-text-muted)]">{step.note}</p>
+                  <p className="text-[13px] font-medium text-[var(--sm-text)]">{step.name}</p>
+                  <p className="text-[12px] text-[var(--sm-text-muted)]">{step.note}</p>
                 </div>
               </div>
               <span className="mt-0.5 shrink-0">

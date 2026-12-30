@@ -74,7 +74,7 @@ export function mapApiProjectToRecord(
     goal: project.summary || '尚未填写项目目标说明。',
     agentName: '云端 Harness',
     agentDevice: project.slug,
-    hostSummary: project.repoUrl || `slug: ${project.slug}`,
+    hostSummary: project.repoUrl ? project.repoUrl.replace(/^https?:\/\//, '') : project.slug,
     updatedAt: formatDateTime(project.updatedAt),
     repo: project.repoUrl || '尚未绑定 Git 仓库',
     branch: 'main',

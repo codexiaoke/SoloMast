@@ -1,5 +1,4 @@
 import { SplitWorkbench } from '../../../../shared/components/layout/page-shell';
-import { Badge } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
 import { Drawer } from '../../../../shared/components/ui/dialog-shells';
 import { CreateIdeaDialog } from './dialogs/create-idea-dialog';
@@ -22,16 +21,15 @@ export function IdeaPoolPage({ initialIdeaId }: IdeaPoolPageProps) {
       <SplitWorkbench
         subbar={
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h1 className="text-[14.5px] font-semibold text-[var(--sm-text)]">想法池</h1>
-              <Badge tone="neutral">{state.allIdeas.length} 条记录</Badge>
-              <span className="hidden text-[12px] text-[var(--sm-text-muted)] sm:inline">
-                轻量记录灵感 · 按需云端调研 · 一键幂等立项
+            <div className="flex items-baseline gap-2">
+              <h1 className="text-[15px] font-semibold text-[var(--sm-text)]">想法池</h1>
+              <span className="sm-mono text-[12px] text-[var(--sm-text-muted)]">
+                {state.allIdeas.length}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <Button variant="secondary" size="sm" onClick={() => state.setCategoriesOpen(true)}>
-                管理分类{state.categories.length > 0 ? ` (${state.categories.length})` : ''}
+                管理分类
               </Button>
               <Button variant="primary" size="sm" onClick={() => state.setCreateOpen(true)}>
                 + 记录新想法

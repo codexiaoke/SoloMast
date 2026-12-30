@@ -1,5 +1,4 @@
 import { PageShell } from '../../../../shared/components/layout/page-shell';
-import { Badge } from '../../../../shared/components/ui/badge';
 import { CausalFeedSection } from './sections/causal-feed-section';
 import { TimelineAnalyticsSection } from './sections/timeline-analytics-section';
 import { useTimelinePage } from './use-timeline-page';
@@ -9,7 +8,7 @@ export interface OperationTimelinePageProps {
   initialFocusEventId?: string;
 }
 
-/** Operation timeline page coupling 7-day cadence analytics with redacted causal audit trails. */
+/** Clean, scannable operation timeline pairing a compact 7-day activity chart with date-grouped rows. */
 export function OperationTimelinePage({
   initialDay,
   initialFocusEventId,
@@ -26,16 +25,10 @@ export function OperationTimelinePage({
     clearFocusEvent,
     query,
     setQuery,
-    handleRetryNotification,
   } = useTimelinePage(initialDay, initialFocusEventId);
 
   return (
-    <PageShell
-      eyebrow="脱敏审计 · 因果链路"
-      title="操作时间线"
-      description="统一归档审批决策、容器发布、设备重连与凭证撤权记录，所有敏感令牌自动脱敏且支持单节点重投。"
-      actions={<Badge tone="ok">全部密钥字段已脱敏</Badge>}
-    >
+    <PageShell title="操作时间线">
       <TimelineAnalyticsSection
         dailyActivity={dailyActivity}
         selectedDay={selectedDay}
@@ -51,12 +44,11 @@ export function OperationTimelinePage({
         events={filteredEvents}
         focusEventId={focusEventId}
         onClearFocus={clearFocusEvent}
-        onRetryNotification={handleRetryNotification}
       />
 
       {events.length > 0 && selectedDay ? (
         <p className="text-center text-[11.5px] text-[var(--sm-text-muted)]">
-          当前仅显示 {selectedDay} 当日审计记录，点击上方图表「清除日期」可恢复完整视图。
+          当前仅显示 {selectedDay} 当日记录，点击图表上方「清除日期」可查看全部。
         </p>
       ) : null}
     </PageShell>
