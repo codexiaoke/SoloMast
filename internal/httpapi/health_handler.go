@@ -5,6 +5,8 @@ import (
 
 	"solomast/internal/access"
 	"solomast/internal/agents"
+	"solomast/internal/delivery"
+	"solomast/internal/delivery/gitlocal"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/platform/apperr"
@@ -21,6 +23,8 @@ type DatabasePinger interface {
 // apiHandler implements generated.StrictServerInterface by delegating each
 // OpenAPI operation to domain services.
 type apiHandler struct {
+	git      *delivery.Service
+	gitHost  *gitlocal.Client
 	version  string
 	db       DatabasePinger
 	clock    clock.Clock

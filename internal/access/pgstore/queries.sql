@@ -205,7 +205,7 @@ UPDATE access.auth_challenges
 SET consumed_at = $2
 WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > $2;
 
--- name: InsertAuditLog :one
+-- name: InsertAuditLog :exec
 INSERT INTO access.audit_logs (
     id,
     workspace_id,
@@ -217,8 +217,7 @@ INSERT INTO access.audit_logs (
     result,
     ip_addr,
     details
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, workspace_id, operation_id, actor_id, action, target_type, target_id, result, ip_addr, details, created_at;
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
 
 -- Secret vault queries (every query explicitly scopes by workspace_id = $1).
 

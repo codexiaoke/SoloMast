@@ -1,0 +1,89 @@
+schemas:
+  GitRepository:
+    type: object
+    required: [id, workspaceId, name, defaultBranch, visibility, state, createdAt, clonePath]
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      name: { type: string }
+      defaultBranch: { type: string }
+      visibility: { type: string }
+      state: { type: string }
+      createdAt: { type: string, format: date-time }
+      clonePath: { type: string }
+  GitRepositoryList:
+    type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/GitRepository" }
+  CreateGitRepositoryRequest:
+    type: object
+    required: [name]
+    properties:
+      name: { type: string, minLength: 1, maxLength: 63 }
+      defaultBranch: { type: string, default: main }
+  SetGitVisibilityRequest:
+    type: object
+    required: [visibility]
+    properties:
+      visibility: { type: string, enum: [private, public] }
+      confirmPublicHistory: { type: boolean }
+  GitRef:
+    type: object
+    required: [name, oid]
+    properties:
+      name: { type: string }
+      oid: { type: string }
+  GitRefList:
+    type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/GitRef" }
+  GitCredential:
+    type: object
+    required: [id, kind, writable, expiresAt]
+    properties:
+      id: { type: string }
+      kind: { type: string }
+      writable: { type: boolean }
+      expiresAt: { type: string, format: date-time }
+      sshFingerprint: { type: string }
+  GitCredentialList:
+    type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/GitCredential" }
+  CreateGitCredentialRequest:
+    type: object
+    required: [kind, expiresInHours]
+    properties:
+      kind: { type: string, enum: [token, ssh] }
+      publicKey: { type: string, maxLength: 16384 }
+      writable: { type: boolean, default: false }
+      expiresInHours: { type: integer, minimum: 1, maximum: 8760 }
+  IssuedGitCredential:
+    type: object
+    required: [credential]
+    properties:
+      credential: { $ref: "#/schemas/GitCredential" }
+      token: { type: string, description: Returned only when issuing an HTTPS credential. }
+  GitServiceStatus:
+    type: object
+    required: [state, activeTransfers, sshEnabled, httpEnabled]
+    properties:
+      state: { type: string }
+      activeTransfers: { type: integer }
+      sshEnabled: { type: boolean }
+      httpEnabled: { type: boolean }
+  GitServiceOperation:
+    type: object
+    required: [action]
+    properties:
+      action: { type: string, enum: [start, stop, restart] }
+      confirmInterruption: { type: boolean }

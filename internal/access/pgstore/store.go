@@ -399,7 +399,7 @@ func (s *txStore) InsertAuditLog(ctx context.Context, entry access.AuditEntry) e
 	if entry.ID.IsZero() {
 		entry.ID = id.NewAudit()
 	}
-	_, err := s.q.InsertAuditLog(ctx, dbgen.InsertAuditLogParams{
+	err := s.q.InsertAuditLog(ctx, dbgen.InsertAuditLogParams{
 		ID:          entry.ID.String(),
 		WorkspaceID: optWorkspaceID(entry.WorkspaceID),
 		OperationID: optOperationID(entry.OperationID),

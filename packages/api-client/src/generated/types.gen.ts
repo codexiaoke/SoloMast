@@ -898,6 +898,79 @@ export type UpsertAgentProjectGrantRequest = {
     expiresInHours?: number | null;
 };
 
+export type GitServiceStatus = {
+    state: string;
+    activeTransfers: number;
+    sshEnabled: boolean;
+    httpEnabled: boolean;
+};
+
+export type GitServiceOperation = {
+    action: 'start' | 'stop' | 'restart';
+    confirmInterruption?: boolean;
+};
+
+export type GitRepository = {
+    id: string;
+    workspaceId: string;
+    name: string;
+    defaultBranch: string;
+    visibility: string;
+    state: string;
+    createdAt: string;
+    clonePath: string;
+};
+
+export type GitRepositoryList = {
+    items: Array<GitRepository>;
+};
+
+export type CreateGitRepositoryRequest = {
+    name: string;
+    defaultBranch?: string;
+};
+
+export type SetGitVisibilityRequest = {
+    visibility: 'private' | 'public';
+    confirmPublicHistory?: boolean;
+};
+
+export type GitRef = {
+    name: string;
+    oid: string;
+};
+
+export type GitRefList = {
+    items: Array<GitRef>;
+};
+
+export type GitCredential = {
+    id: string;
+    kind: string;
+    writable: boolean;
+    expiresAt: string;
+    sshFingerprint?: string;
+};
+
+export type GitCredentialList = {
+    items: Array<GitCredential>;
+};
+
+export type CreateGitCredentialRequest = {
+    kind: 'token' | 'ssh';
+    publicKey?: string;
+    writable?: boolean;
+    expiresInHours: number;
+};
+
+export type IssuedGitCredential = {
+    credential: GitCredential;
+    /**
+     * Returned only when issuing an HTTPS credential.
+     */
+    token?: string;
+};
+
 /**
  * Workspace TypeID (wks_...)
  */
@@ -3882,3 +3955,509 @@ export type UpsertAgentProjectGrantResponses = {
 };
 
 export type UpsertAgentProjectGrantResponse = UpsertAgentProjectGrantResponses[keyof UpsertAgentProjectGrantResponses];
+
+export type GetGitServiceData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/apps/solomast-git';
+};
+
+export type GetGitServiceErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitServiceError = GetGitServiceErrors[keyof GetGitServiceErrors];
+
+export type GetGitServiceResponses = {
+    /**
+     * Inspect the local Git service
+     */
+    200: GitServiceStatus;
+};
+
+export type GetGitServiceResponse = GetGitServiceResponses[keyof GetGitServiceResponses];
+
+export type ControlGitServiceData = {
+    body: GitServiceOperation;
+    path?: never;
+    query?: never;
+    url: '/api/v1/apps/solomast-git/operations';
+};
+
+export type ControlGitServiceErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ControlGitServiceError = ControlGitServiceErrors[keyof ControlGitServiceErrors];
+
+export type ControlGitServiceResponses = {
+    /**
+     * Control the registered Git service as a host administrator
+     */
+    200: GitServiceStatus;
+};
+
+export type ControlGitServiceResponse = ControlGitServiceResponses[keyof ControlGitServiceResponses];
+
+export type ListGitRepositoriesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: {
+        /**
+         * Maximum number of records to return (1-100)
+         */
+        limit?: number;
+        /**
+         * Number of records to skip for offset pagination
+         */
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories';
+};
+
+export type ListGitRepositoriesErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitRepositoriesError = ListGitRepositoriesErrors[keyof ListGitRepositoriesErrors];
+
+export type ListGitRepositoriesResponses = {
+    /**
+     * List owned repositories
+     */
+    200: GitRepositoryList;
+};
+
+export type ListGitRepositoriesResponse = ListGitRepositoriesResponses[keyof ListGitRepositoriesResponses];
+
+export type CreateGitRepositoryData = {
+    body: CreateGitRepositoryRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories';
+};
+
+export type CreateGitRepositoryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitRepositoryError = CreateGitRepositoryErrors[keyof CreateGitRepositoryErrors];
+
+export type CreateGitRepositoryResponses = {
+    /**
+     * Provision a private repository or resume the same creation
+     */
+    201: GitRepository;
+};
+
+export type CreateGitRepositoryResponse = CreateGitRepositoryResponses[keyof CreateGitRepositoryResponses];
+
+export type GetGitRepositoryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}';
+};
+
+export type GetGitRepositoryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitRepositoryError = GetGitRepositoryErrors[keyof GetGitRepositoryErrors];
+
+export type GetGitRepositoryResponses = {
+    /**
+     * Read owned repository metadata
+     */
+    200: GitRepository;
+};
+
+export type GetGitRepositoryResponse = GetGitRepositoryResponses[keyof GetGitRepositoryResponses];
+
+export type SetGitVisibilityData = {
+    body: SetGitVisibilityRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}';
+};
+
+export type SetGitVisibilityErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type SetGitVisibilityError = SetGitVisibilityErrors[keyof SetGitVisibilityErrors];
+
+export type SetGitVisibilityResponses = {
+    /**
+     * Confirm public history or withdraw anonymous access
+     */
+    200: GitRepository;
+};
+
+export type SetGitVisibilityResponse = SetGitVisibilityResponses[keyof SetGitVisibilityResponses];
+
+export type ListGitRefsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/refs';
+};
+
+export type ListGitRefsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitRefsError = ListGitRefsErrors[keyof ListGitRefsErrors];
+
+export type ListGitRefsResponses = {
+    /**
+     * Read live branches and tags
+     */
+    200: GitRefList;
+};
+
+export type ListGitRefsResponse = ListGitRefsResponses[keyof ListGitRefsResponses];
+
+export type ListGitCredentialsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials';
+};
+
+export type ListGitCredentialsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitCredentialsError = ListGitCredentialsErrors[keyof ListGitCredentialsErrors];
+
+export type ListGitCredentialsResponses = {
+    /**
+     * List repository credentials without secrets
+     */
+    200: GitCredentialList;
+};
+
+export type ListGitCredentialsResponse = ListGitCredentialsResponses[keyof ListGitCredentialsResponses];
+
+export type CreateGitCredentialData = {
+    body: CreateGitCredentialRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials';
+};
+
+export type CreateGitCredentialErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitCredentialError = CreateGitCredentialErrors[keyof CreateGitCredentialErrors];
+
+export type CreateGitCredentialResponses = {
+    /**
+     * Issue a scoped token or enroll a public key
+     */
+    201: IssuedGitCredential;
+};
+
+export type CreateGitCredentialResponse = CreateGitCredentialResponses[keyof CreateGitCredentialResponses];
+
+export type RevokeGitCredentialData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        credentialId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials/{credentialId}';
+};
+
+export type RevokeGitCredentialErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type RevokeGitCredentialError = RevokeGitCredentialErrors[keyof RevokeGitCredentialErrors];
+
+export type RevokeGitCredentialResponses = {
+    /**
+     * Revoke a repository credential
+     */
+    204: void;
+};
+
+export type RevokeGitCredentialResponse = RevokeGitCredentialResponses[keyof RevokeGitCredentialResponses];

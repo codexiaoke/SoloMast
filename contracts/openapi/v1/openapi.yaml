@@ -1816,6 +1816,326 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/apps/solomast-git:
+    get:
+      operationId: getGitService
+      summary: Inspect the local Git service
+      tags:
+        - git
+      responses:
+        '200':
+          description: Inspect the local Git service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitServiceStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/apps/solomast-git/operations:
+    post:
+      operationId: controlGitService
+      summary: Control the registered Git service as a host administrator
+      tags:
+        - git
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitServiceOperation'
+      responses:
+        '200':
+          description: Control the registered Git service as a host administrator
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitServiceStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories:
+    get:
+      operationId: listGitRepositories
+      summary: List owned repositories
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: List owned repositories
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepositoryList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createGitRepository
+      summary: Provision a private repository or resume the same creation
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGitRepositoryRequest'
+      responses:
+        '201':
+          description: Provision a private repository or resume the same creation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}:
+    get:
+      operationId: getGitRepository
+      summary: Read owned repository metadata
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Read owned repository metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: setGitVisibility
+      summary: Confirm public history or withdraw anonymous access
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetGitVisibilityRequest'
+      responses:
+        '200':
+          description: Confirm public history or withdraw anonymous access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/refs:
+    get:
+      operationId: listGitRefs
+      summary: Read live branches and tags
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Read live branches and tags
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRefList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials:
+    get:
+      operationId: listGitCredentials
+      summary: List repository credentials without secrets
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List repository credentials without secrets
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitCredentialList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createGitCredential
+      summary: Issue a scoped token or enroll a public key
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGitCredentialRequest'
+      responses:
+        '201':
+          description: Issue a scoped token or enroll a public key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedGitCredential'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials/{credentialId}:
+    delete:
+      operationId: revokeGitCredential
+      summary: Revoke a repository credential
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: credentialId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Revoke a repository credential
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   securitySchemes:
     sessionCookie:
@@ -4255,6 +4575,175 @@ components:
           minimum: 1
           maximum: 8760
           nullable: true
+    GitServiceStatus:
+      type: object
+      required:
+        - state
+        - activeTransfers
+        - sshEnabled
+        - httpEnabled
+      properties:
+        state:
+          type: string
+        activeTransfers:
+          type: integer
+        sshEnabled:
+          type: boolean
+        httpEnabled:
+          type: boolean
+    GitServiceOperation:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - start
+            - stop
+            - restart
+        confirmInterruption:
+          type: boolean
+    GitRepository:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - name
+        - defaultBranch
+        - visibility
+        - state
+        - createdAt
+        - clonePath
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        name:
+          type: string
+        defaultBranch:
+          type: string
+        visibility:
+          type: string
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        clonePath:
+          type: string
+    GitRepositoryList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitRepository'
+    CreateGitRepositoryRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 63
+        defaultBranch:
+          type: string
+          default: main
+    SetGitVisibilityRequest:
+      type: object
+      required:
+        - visibility
+      properties:
+        visibility:
+          type: string
+          enum:
+            - private
+            - public
+        confirmPublicHistory:
+          type: boolean
+    GitRef:
+      type: object
+      required:
+        - name
+        - oid
+      properties:
+        name:
+          type: string
+        oid:
+          type: string
+    GitRefList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitRef'
+    GitCredential:
+      type: object
+      required:
+        - id
+        - kind
+        - writable
+        - expiresAt
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        writable:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+        sshFingerprint:
+          type: string
+    GitCredentialList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitCredential'
+    CreateGitCredentialRequest:
+      type: object
+      required:
+        - kind
+        - expiresInHours
+      properties:
+        kind:
+          type: string
+          enum:
+            - token
+            - ssh
+        publicKey:
+          type: string
+          maxLength: 16384
+        writable:
+          type: boolean
+          default: false
+        expiresInHours:
+          type: integer
+          minimum: 1
+          maximum: 8760
+    IssuedGitCredential:
+      type: object
+      required:
+        - credential
+      properties:
+        credential:
+          $ref: '#/components/schemas/GitCredential'
+        token:
+          type: string
+          description: Returned only when issuing an HTTPS credential.
   responses:
     ServiceUnavailable:
       description: Panel dependency degraded or temporarily unavailable

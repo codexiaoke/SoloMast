@@ -1,0 +1,303 @@
+service:
+  get:
+    operationId: getGitService
+    summary: Inspect the local Git service
+    tags: [git]
+    responses:
+      "200":
+        description: Inspect the local Git service
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitServiceStatus"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+control:
+  post:
+    operationId: controlGitService
+    summary: Control the registered Git service as a host administrator
+    tags: [git]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/git.yaml#/schemas/GitServiceOperation"
+    responses:
+      "200":
+        description: Control the registered Git service as a host administrator
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitServiceStatus"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+repositories:
+  get:
+    operationId: listGitRepositories
+    summary: List owned repositories
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/Limit"
+      - $ref: "../components/common.yaml#/parameters/Offset"
+    responses:
+      "200":
+        description: List owned repositories
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitRepositoryList"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  post:
+    operationId: createGitRepository
+    summary: Provision a private repository or resume the same creation
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/git.yaml#/schemas/CreateGitRepositoryRequest"
+    responses:
+      "201":
+        description: Provision a private repository or resume the same creation
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitRepository"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+repository:
+  get:
+    operationId: getGitRepository
+    summary: Read owned repository metadata
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Read owned repository metadata
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitRepository"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  patch:
+    operationId: setGitVisibility
+    summary: Confirm public history or withdraw anonymous access
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/git.yaml#/schemas/SetGitVisibilityRequest"
+    responses:
+      "200":
+        description: Confirm public history or withdraw anonymous access
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitRepository"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+refs:
+  get:
+    operationId: listGitRefs
+    summary: Read live branches and tags
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Read live branches and tags
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitRefList"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+credentials:
+  get:
+    operationId: listGitCredentials
+    summary: List repository credentials without secrets
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: List repository credentials without secrets
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitCredentialList"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  post:
+    operationId: createGitCredential
+    summary: Issue a scoped token or enroll a public key
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/git.yaml#/schemas/CreateGitCredentialRequest"
+    responses:
+      "201":
+        description: Issue a scoped token or enroll a public key
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/IssuedGitCredential"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+credential:
+  delete:
+    operationId: revokeGitCredential
+    summary: Revoke a repository credential
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: credentialId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204":
+        description: Revoke a repository credential
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"

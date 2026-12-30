@@ -1,0 +1,20 @@
+[Unit]
+Description=SoloMast Git hosting
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/solomast git serve
+EnvironmentFile=%h/.config/solomast/git.env
+UMask=0077
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=5s
+# Only the parent may initiate shutdown while native Git finalizes accepted writes.
+KillMode=mixed
+TimeoutStopSec=infinity
+
+[Install]
+WantedBy=default.target

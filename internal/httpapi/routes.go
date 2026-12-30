@@ -9,6 +9,8 @@ import (
 
 	"solomast/internal/access"
 	"solomast/internal/agents"
+	"solomast/internal/delivery"
+	"solomast/internal/delivery/gitlocal"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/mcp"
@@ -20,6 +22,8 @@ import (
 
 // Deps bundles explicit HTTP transport dependencies constructed in cmd/panel.
 type Deps struct {
+	Git               *delivery.Service
+	GitHost           *gitlocal.Client
 	Version           string
 	Logger            *slog.Logger
 	DB                DatabasePinger
@@ -65,6 +69,8 @@ func NewServer(deps Deps) http.Handler {
 
 	// OpenAPI v1 contract-driven routes.
 	strictImpl := &apiHandler{
+		git:      deps.Git,
+		gitHost:  deps.GitHost,
 		version:  version,
 		db:       deps.DB,
 		clock:    clk,

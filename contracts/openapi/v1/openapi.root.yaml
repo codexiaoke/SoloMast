@@ -124,6 +124,21 @@ paths:
   /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId}:
     $ref: "./paths/agents.yaml#/projectAgentGrant"
 
+  /api/v1/apps/solomast-git:
+    $ref: "./paths/git.yaml#/service"
+  /api/v1/apps/solomast-git/operations:
+    $ref: "./paths/git.yaml#/control"
+  /api/v1/workspaces/{workspaceId}/repositories:
+    $ref: "./paths/git.yaml#/repositories"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}:
+    $ref: "./paths/git.yaml#/repository"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/refs:
+    $ref: "./paths/git.yaml#/refs"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials:
+    $ref: "./paths/git.yaml#/credentials"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials/{credentialId}:
+    $ref: "./paths/git.yaml#/credential"
+
 components:
   securitySchemes:
     sessionCookie:

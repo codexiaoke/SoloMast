@@ -588,7 +588,7 @@ func (q *Queries) IncrementAuthChallengeAttempts(ctx context.Context, tokenHash 
 	return attempts, err
 }
 
-const insertAuditLog = `-- name: InsertAuditLog :one
+const insertAuditLog = `-- name: InsertAuditLog :exec
 INSERT INTO access.audit_logs (
     id,
     workspace_id,
@@ -601,7 +601,6 @@ INSERT INTO access.audit_logs (
     ip_addr,
     details
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, workspace_id, operation_id, actor_id, action, target_type, target_id, result, ip_addr, details, created_at
 `
 
 type InsertAuditLogParams struct {
@@ -617,8 +616,8 @@ type InsertAuditLogParams struct {
 	Details     []byte
 }
 
-func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) (AccessAuditLog, error) {
-	row := q.db.QueryRow(ctx, insertAuditLog,
+func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) error {
+	_, err := q.db.Exec(ctx, insertAuditLog,
 		arg.ID,
 		arg.WorkspaceID,
 		arg.OperationID,
@@ -630,21 +629,7 @@ func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) 
 		arg.IpAddr,
 		arg.Details,
 	)
-	var i AccessAuditLog
-	err := row.Scan(
-		&i.ID,
-		&i.WorkspaceID,
-		&i.OperationID,
-		&i.ActorID,
-		&i.Action,
-		&i.TargetType,
-		&i.TargetID,
-		&i.Result,
-		&i.IpAddr,
-		&i.Details,
-		&i.CreatedAt,
-	)
-	return i, err
+	return err
 }
 
 const insertSystemSettings = `-- name: InsertSystemSettings :one

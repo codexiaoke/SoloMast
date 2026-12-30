@@ -8,20 +8,6 @@ import (
 	"time"
 )
 
-type AccessAuditLog struct {
-	ID          string
-	WorkspaceID *string
-	OperationID *string
-	ActorID     *string
-	Action      string
-	TargetType  string
-	TargetID    string
-	Result      string
-	IpAddr      string
-	Details     []byte
-	CreatedAt   time.Time
-}
-
 type AccessAuthChallenge struct {
 	TokenHash  string
 	UserID     string

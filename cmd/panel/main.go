@@ -20,6 +20,9 @@ import (
 	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/agents"
 	agentspg "solomast/internal/agents/pgstore"
+	"solomast/internal/delivery"
+	"solomast/internal/delivery/gitlocal"
+	deliverypg "solomast/internal/delivery/pgstore"
 	"solomast/internal/harness"
 	harnesspg "solomast/internal/harness/pgstore"
 	"solomast/internal/httpapi"
@@ -57,6 +60,8 @@ func run(parent context.Context) error {
 	logger := newLogger()
 	listenAddr := envOrDefault("SOLOMAST_LISTEN_ADDR", defaultListenAddr)
 
+	gitHost := gitlocal.New(os.Getenv("SOLOMAST_GIT_SOCKET"))
+	var gitSvc *delivery.Service
 	var pool *pgxpool.Pool
 	if dsn := strings.TrimSpace(os.Getenv("SOLOMAST_DATABASE_URL")); dsn != "" {
 		var err error
@@ -108,6 +113,7 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init access service: %w", err)
 		}
 
+		gitSvc = delivery.New(deliverypg.New(pool, accessStore.InsertAuditLogTx), accessSvc, gitHost)
 		systemStore := systempg.New(pool, bgWorker.EnqueueTaskJobTx)
 		systemSvc, err = system.New(
 			systemStore,
@@ -253,6 +259,8 @@ func run(parent context.Context) error {
 
 	handler := httpapi.NewServer(httpapi.Deps{
 		Version:           panelVersion,
+		Git:               gitSvc,
+		GitHost:           gitHost,
 		Logger:            logger,
 		DB:                pinger,
 		Clock:             clock.Real(),
