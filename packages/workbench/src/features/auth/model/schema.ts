@@ -23,7 +23,7 @@ export const bootstrapSchema = z.object({
     .string()
     .trim()
     .regex(USERNAME_PATTERN, '用户名需为 3–64 位字母、数字、点、下划线或连字符'),
-  password: z.string().min(12, '初始化主口令长度需在 12–128 位之间').max(128),
+  password: z.string().min(8, '初始化主口令长度需在 8–128 位之间').max(128),
   displayName: z.string().trim().max(80, '显示名称最多 80 字符').optional(),
   workspaceName: z.string().trim().max(80, '空间名称最多 80 字符').optional(),
 });

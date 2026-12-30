@@ -17,7 +17,7 @@ const (
 	sessionTokenBytes    = 32
 	challengeTokenBytes  = 32
 	adminEntryTokenBytes = 16
-	minPasswordLen       = 12
+	minPasswordLen       = 8
 	maxPasswordLen       = 128
 	maxChallengeAttempts = 5
 	personalSlug         = "personal"
@@ -134,7 +134,7 @@ func (s *Service) Bootstrap(ctx context.Context, in BootstrapInput) (BootstrapRe
 		return BootstrapResult{}, apperr.InvalidArgument("INVALID_USERNAME", "Username must be 3-64 characters using letters, digits, '.', '_', or '-'.")
 	}
 	if len(in.Password) < minPasswordLen || len(in.Password) > maxPasswordLen {
-		return BootstrapResult{}, apperr.InvalidArgument("INVALID_PASSWORD", "Password must be between 12 and 128 characters.")
+		return BootstrapResult{}, apperr.InvalidArgument("INVALID_PASSWORD", "Password must be between 8 and 128 characters.")
 	}
 
 	displayName := strings.TrimSpace(in.DisplayName)

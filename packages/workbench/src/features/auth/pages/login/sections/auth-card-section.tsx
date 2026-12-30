@@ -106,13 +106,13 @@ export function AuthCardSection({
                   htmlFor="auth-password"
                   className="block text-[12px] font-medium text-[var(--sm-text)]"
                 >
-                  {isBootstrap ? '主口令（至少 12 位）' : '主口令'}
+                  {isBootstrap ? '主口令（至少 8 位）' : '主口令'}
                 </label>
                 <input
                   id="auth-password"
                   type="password"
                   autoComplete={isBootstrap ? 'new-password' : 'current-password'}
-                  placeholder={isBootstrap ? '请设置至少 12 位强口令' : '输入管理员主口令'}
+                  placeholder={isBootstrap ? '请设置至少 8 位口令' : '输入管理员主口令'}
                   value={password}
                   onChange={(event) => onPasswordChange(event.target.value)}
                   className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"

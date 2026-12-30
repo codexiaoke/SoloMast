@@ -22,13 +22,13 @@ describe('auth Zod validation schemas', () => {
       true,
     );
     expect(loginSchema.safeParse({ username: 'a b', password: 'ok' }).success).toBe(false);
-    expect(bootstrapSchema.safeParse({ username: 'xiaoke', password: 'too-short' }).success).toBe(
+    expect(bootstrapSchema.safeParse({ username: 'xiaoke', password: 'short77' }).success).toBe(
       false,
     );
     expect(
       bootstrapSchema.safeParse({
         username: 'xiaoke',
-        password: 'strong-admin-password-2026!',
+        password: 'password8',
         workspaceName: '个人工作台',
       }).success,
     ).toBe(true);

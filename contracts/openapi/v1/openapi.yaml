@@ -1349,7 +1349,7 @@ components:
           maxLength: 64
         password:
           type: string
-          minLength: 12
+          minLength: 8
           maxLength: 128
         displayName:
           type: string
