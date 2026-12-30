@@ -99,31 +99,34 @@ type DeliveryProtectionRule struct {
 }
 
 type DeliveryPullRequest struct {
-	ID                string
-	WorkspaceID       string
-	RepositoryID      string
-	Number            int32
-	AuthorID          string
-	Title             string
-	Description       string
-	State             string
-	SourceBranch      string
-	TargetBranch      string
-	HeadOid           string
-	BaseOid           string
-	MergeBaseOid      string
-	CurrentRevisionID string
-	SourceMissing     bool
-	ReviewerIds       []byte
-	MergeOperationID  string
-	MergeStrategy     string
-	MergeCommitOid    string
-	RebasedCommits    []byte
-	MergedBy          *string
-	MergedAt          *time.Time
-	ClosedAt          *time.Time
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	ID                        string
+	WorkspaceID               string
+	RepositoryID              string
+	Number                    int32
+	AuthorID                  string
+	Title                     string
+	Description               string
+	State                     string
+	SourceBranch              string
+	TargetBranch              string
+	HeadOid                   string
+	BaseOid                   string
+	MergeBaseOid              string
+	CurrentRevisionID         string
+	SourceMissing             bool
+	ReviewerIds               []byte
+	MergeOperationID          string
+	MergeStrategy             string
+	MergeCommitOid            string
+	RebasedCommits            []byte
+	MergedBy                  *string
+	MergedAt                  *time.Time
+	ClosedAt                  *time.Time
+	CreatedAt                 time.Time
+	UpdatedAt                 time.Time
+	SourceWorkspaceID         string
+	SourceRepositoryID        string
+	ConfirmPublicContribution bool
 }
 
 type DeliveryPullRevision struct {
@@ -139,21 +142,24 @@ type DeliveryPullRevision struct {
 }
 
 type DeliveryRepository struct {
-	ID                string
-	WorkspaceID       string
-	OwnerID           string
-	Name              string
-	DefaultBranch     string
-	Visibility        string
-	State             string
-	CreatedAt         time.Time
-	Description       string
-	ArchivedAt        *time.Time
-	DeletedAt         *time.Time
-	UpdatedAt         time.Time
-	InitReadme        bool
-	GitignoreTemplate string
-	LicenseTemplate   string
+	ID                     string
+	WorkspaceID            string
+	OwnerID                string
+	Name                   string
+	DefaultBranch          string
+	Visibility             string
+	State                  string
+	CreatedAt              time.Time
+	Description            string
+	ArchivedAt             *time.Time
+	DeletedAt              *time.Time
+	UpdatedAt              time.Time
+	InitReadme             bool
+	GitignoreTemplate      string
+	LicenseTemplate        string
+	ForkParentWorkspaceID  *string
+	ForkParentRepositoryID *string
+	ForkPrivateUpstream    bool
 }
 
 type DeliveryRepositoryCredential struct {

@@ -1,6 +1,7 @@
 -- name: Reserve :execrows
-INSERT INTO delivery.repositories (id, workspace_id, owner_id, name, default_branch, description, init_readme, gitignore_template, license_template)
-SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
+INSERT INTO delivery.repositories (id, workspace_id, owner_id, name, default_branch, description, init_readme, gitignore_template, license_template,
+    fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream)
+SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
 WHERE EXISTS (SELECT 1 FROM access.git_principals WHERE workspace_id = $2 AND user_id = $3)
 ON CONFLICT (workspace_id, name) DO NOTHING;
 
@@ -28,9 +29,19 @@ WHERE workspace_id = $1 AND name = $2 AND repository_id = $3 AND retired_at IS N
 -- name: RepositoryByID :one
 SELECT * FROM delivery.repositories WHERE workspace_id = $1 AND id = $2;
 
+-- name: CanReadRepository :one
+SELECT delivery.can_read_repository(sqlc.arg(workspace_id)::text, sqlc.arg(repository_id)::text, sqlc.arg(actor_id)::text)::boolean AS allowed;
+
+-- name: ListForks :many
+SELECT r.* FROM delivery.repositories r
+WHERE r.fork_parent_workspace_id = $1 AND r.fork_parent_repository_id = $2
+AND delivery.can_read_repository(r.workspace_id, r.id, sqlc.arg(actor_id)::text)
+ORDER BY r.created_at DESC, r.id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+
 -- name: VisibleRepositories :many
 -- Filter before pagination. Tombstones are discoverable only for recovery by administrators.
 SELECT r.* FROM delivery.repositories r WHERE r.workspace_id = $1
+AND (NOT r.fork_private_upstream OR delivery.can_read_repository(r.fork_parent_workspace_id, r.fork_parent_repository_id, sqlc.arg(actor_id)::text))
 AND (sqlc.arg(include_archived)::boolean OR r.archived_at IS NULL)
 AND (sqlc.arg(include_deleted)::boolean OR r.deleted_at IS NULL)
 AND (r.owner_id = sqlc.arg(actor_id)::text OR EXISTS (
@@ -47,6 +58,7 @@ ORDER BY r.created_at DESC, r.id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg
 UPDATE delivery.repositories AS r SET state = 'ready', updated_at = now()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND state = 'provisioning'
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND (r.fork_parent_repository_id IS NULL OR delivery.can_read_repository(r.fork_parent_workspace_id, r.fork_parent_repository_id, $3))
 AND NOT EXISTS (SELECT 1 FROM delivery.repository_imports i WHERE i.workspace_id = $1 AND i.repository_id = $2);
 
 -- name: EditRepository :one
@@ -279,8 +291,9 @@ WHERE workspace_id = $1 AND user_id = ANY(sqlc.arg(members)::text[]);
 -- name: CreatePullRequest :one
 INSERT INTO delivery.pull_requests
     (id, workspace_id, repository_id, number, author_id, title, description, state,
-     source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, reviewer_ids)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+     source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, reviewer_ids,
+     source_workspace_id, source_repository_id, confirm_public_contribution)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
 RETURNING *;
 
 -- name: CreatePullRevision :one
@@ -303,6 +316,7 @@ WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND revi
 -- name: ListPullRequests :many
 SELECT * FROM delivery.pull_requests
 WHERE workspace_id = $1 AND repository_id = $2
+  AND (NOT sqlc.arg(public_only)::boolean OR source_repository_id = repository_id OR confirm_public_contribution)
   AND (sqlc.arg(state)::text = '' OR state = sqlc.arg(state))
   AND (sqlc.arg(source_branch)::text = '' OR source_branch = sqlc.arg(source_branch))
   AND (sqlc.arg(target_branch)::text = '' OR target_branch = sqlc.arg(target_branch))

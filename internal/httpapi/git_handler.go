@@ -29,7 +29,7 @@ func (h *apiHandler) gitScope(ctx context.Context, workspace string) (delivery.S
 
 func gitDTO(r delivery.Repository) generated.GitRepository {
 	clonePath := "/" + r.WorkspaceID + "/" + r.Name + ".git"
-	return generated.GitRepository{
+	out := generated.GitRepository{
 		Id:            r.ID,
 		WorkspaceId:   r.WorkspaceID,
 		Name:          r.Name,
@@ -42,6 +42,10 @@ func gitDTO(r delivery.Repository) generated.GitRepository {
 		ClonePath:   clonePath,
 		SetupHints:  generated.GitSetupHints{ClonePath: clonePath, FirstPush: "git push -u origin HEAD:refs/heads/" + r.DefaultBranch},
 	}
+	if r.ForkParentRepositoryID != nil {
+		out.ForkParentRepositoryId, out.ForkParentWorkspaceId, out.ForkPrivateUpstream = r.ForkParentRepositoryID, r.ForkParentWorkspaceID, &r.ForkPrivateUpstream
+	}
+	return out
 }
 
 func credentialDTO(c delivery.Credential) generated.GitCredential {

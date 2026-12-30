@@ -54,6 +54,7 @@ func (s *Store) Reserve(ctx context.Context, r delivery.Repository) (delivery.Re
 		q := s.q.WithTx(tx)
 		n, err := q.Reserve(ctx, dbgen.ReserveParams{
 			WorkspaceID: r.WorkspaceID, ID: r.ID, Name: r.Name, OwnerID: r.OwnerID, DefaultBranch: r.DefaultBranch,
+			ForkParentWorkspaceID: r.ForkParentWorkspaceID, ForkParentRepositoryID: r.ForkParentRepositoryID, ForkPrivateUpstream: r.ForkPrivateUpstream,
 			Description: r.Description, InitReadme: r.InitReadme, GitignoreTemplate: r.GitignoreTemplate, LicenseTemplate: r.LicenseTemplate,
 		})
 		if err != nil {
@@ -123,7 +124,13 @@ func (s *Store) mutate(ctx context.Context, r delivery.Repository, actor, op, ac
 
 // Publish makes a prepared directory reachable only after its audit is durable.
 func (s *Store) Publish(ctx context.Context, r delivery.Repository, actor string) error {
-	return s.mutate(ctx, r, actor, id.NewOperation().String(), "git.create", nil, func(q *dbgen.Queries) (int64, error) {
+	action := "git.create"
+	var details map[string]any
+	if r.ForkParentRepositoryID != nil {
+		action = "git.fork.create"
+		details = map[string]any{"parentRepositoryId": *r.ForkParentRepositoryID, "parentWorkspaceId": *r.ForkParentWorkspaceID}
+	}
+	return s.mutate(ctx, r, actor, id.NewOperation().String(), action, details, func(q *dbgen.Queries) (int64, error) {
 		return q.Publish(ctx, dbgen.PublishParams{WorkspaceID: r.WorkspaceID, ID: r.ID, OwnerID: actor})
 	})
 }

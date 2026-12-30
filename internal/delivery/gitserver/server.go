@@ -96,13 +96,27 @@ func (s *Server) watchRead(cancel context.CancelFunc, conn net.Conn) (func(), bo
 }
 
 func (s *Server) enter(repo string, write bool) bool {
+	return s.enterRepos([]string{repo}, write)
+}
+
+func (s *Server) enterRepos(repos []string, write bool) bool {
+	// Opposite-direction operations must use the same stable order. Reserve
+	// every writer slot together so a busy peer never leaves a partial lease.
+	slices.Sort(repos)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.status.State != "running" || s.status.ActiveTransfers >= 32 || write && s.writers[repo] {
+	if s.status.State != "running" || s.status.ActiveTransfers >= 32 {
 		return false
 	}
 	if write {
-		s.writers[repo] = true
+		for _, repo := range repos {
+			if s.writers[repo] {
+				return false
+			}
+		}
+		for _, repo := range repos {
+			s.writers[repo] = true
+		}
 		s.writes.Add(1)
 	}
 	s.status.ActiveTransfers++
@@ -110,10 +124,16 @@ func (s *Server) enter(repo string, write bool) bool {
 }
 
 func (s *Server) leave(repo string, write bool) {
+	s.leaveRepos([]string{repo}, write)
+}
+
+func (s *Server) leaveRepos(repos []string, write bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if write {
-		delete(s.writers, repo)
+		for _, repo := range slices.Backward(repos) {
+			delete(s.writers, repo)
+		}
 		s.writes.Done()
 	}
 	s.status.ActiveTransfers--
@@ -185,6 +205,10 @@ func (s *Server) ControlHandler() http.Handler {
 		var result any = true
 		switch op {
 		case "prepare":
+			if r.ForkParentRepositoryID != nil {
+				controlError(w, http.StatusConflict, "REPOSITORY_NOT_READY", "Repository is reserved for a fork.")
+				return
+			}
 			if imports, ok := s.store.(importStore); ok && r.State == "provisioning" {
 				op, _, _, e := imports.ImportForRepository(ctx, r)
 				if e != nil || op != "" {
@@ -248,6 +272,7 @@ func (s *Server) ControlHandler() http.Handler {
 	s.RegisterBrowseControl(mux)
 	s.RegisterImportControl(mux)
 	s.RegisterWriteControl(mux)
+	s.RegisterForkControl(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		controlError(w, http.StatusNotFound, "NOT_FOUND", "Unknown control operation.")
 	})

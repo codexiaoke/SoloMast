@@ -49,6 +49,11 @@ schemas:
     type: object
     required: [sourceBranch, targetBranch, title]
     properties:
+      sourceWorkspaceId: { type: string, description: Defaults to the target workspace. }
+      sourceRepositoryId: { type: string, description: Defaults to the target repository. Cross-repository sources must be direct forks. }
+      confirmPublicContribution:
+        type: boolean
+        description: Required for a cross-repository proposal to a public upstream. Publishes the selected branch contribution including refreshed revisions and discussions.
       sourceBranch: { type: string, minLength: 1 }
       targetBranch: { type: string, minLength: 1 }
       title: &title { type: string, minLength: 1, maxLength: 255 }
@@ -96,6 +101,9 @@ schemas:
         properties:
           id: { type: string }
           authorId: { type: string }
+          sourceWorkspaceId: { type: string }
+          sourceRepositoryId: { type: string }
+          confirmPublicContribution: { type: boolean }
           reviewerIds: *reviewers
           currentRevisionId: { type: string }
           mergeStrategy: { $ref: "#/schemas/GitMergeStrategy" }

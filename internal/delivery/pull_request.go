@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
@@ -46,6 +47,8 @@ type PullRevision struct {
 
 // PullRequest keeps the current snapshot even after its source is deleted.
 type PullRequest struct {
+	SourceWorkspaceID, SourceRepositoryID                               string
+	ConfirmPublicContribution                                           bool
 	ID, AuthorID, Title, Description, State, SourceBranch, TargetBranch string
 	Number                                                              int32
 	CurrentRevision                                                     PullRevision
@@ -61,12 +64,15 @@ type PullRequest struct {
 
 // PullFilter scopes and pages requests by descending repository number.
 type PullFilter struct {
+	PublicOnly                        bool
 	State, SourceBranch, TargetBranch string
 	Limit, Offset                     int32
 }
 
 // CreatePullInput excludes server-assigned authorship and revision fields.
 type CreatePullInput struct {
+	SourceWorkspaceID, SourceRepositoryID          string
+	ConfirmPublicContribution                      bool
 	SourceBranch, TargetBranch, Title, Description string
 	Draft                                          bool
 	ReviewerIDs                                    []string
@@ -168,9 +174,9 @@ func validPullText(value string, max int) bool {
 	return utf8.ValidString(value) && !strings.ContainsRune(value, 0) && utf8.RuneCountInString(value) <= max
 }
 
-func (p PullRequest) validate() error {
+func (p PullRequest) validate(target Repository) error {
 	if p.Title == "" || !validPullText(p.Title, 255) || !validPullText(p.Description, 20000) ||
-		!ValidBranch(p.SourceBranch) || !ValidBranch(p.TargetBranch) || p.SourceBranch == p.TargetBranch {
+		!ValidBranch(p.SourceBranch) || !ValidBranch(p.TargetBranch) || !p.crossRepo(target) && p.SourceBranch == p.TargetBranch {
 		return invalidPull()
 	}
 	for _, member := range p.ReviewerIDs {
@@ -195,11 +201,28 @@ func (s *Service) pullAccess(ctx context.Context, a Scope, repo string, number i
 	return r, p, perms, err
 }
 
-func (s *Service) editPull(ctx context.Context, a Scope, repo string, number int32) (Repository, PullRequest, EffectivePermissions, error) {
-	if err := s.access.CanWriteWorkspace(ctx, a.User, a.Workspace); err != nil {
-		return Repository{}, PullRequest{}, nil, err
-	}
+// External authors can refresh and discuss their own public contributions
+// without acquiring access to the target's internal checks or other proposals.
+func (s *Service) proposalAccess(ctx context.Context, a Scope, repo string, number int32) (Repository, PullRequest, EffectivePermissions, error) {
 	r, p, perms, err := s.pullAccess(ctx, a, repo, number, ActionRead)
+	if app, ok := apperr.As(err); !ok || app.Kind != apperr.KindNotFound && app.Kind != apperr.KindForbidden {
+		return r, p, perms, err
+	}
+	target, lookup := s.contributionRepo(ctx, a, repo)
+	if lookup == nil && target.Visibility == "public" {
+		proposal, lookup := s.store.PullRequest(ctx, target, number)
+		if lookup == nil && proposal.crossRepo(target) && proposal.AuthorID == a.User.String() {
+			return target, proposal, EffectivePermissions{ActionRead: true}, nil
+		}
+	}
+	return r, p, perms, err
+}
+
+func (s *Service) editPull(ctx context.Context, a Scope, repo string, number int32) (Repository, PullRequest, EffectivePermissions, error) {
+	r, p, perms, err := s.proposalAccess(ctx, a, repo, number)
+	if err == nil && (!p.crossRepo(r) || p.AuthorID != a.User.String()) {
+		err = s.access.CanWriteWorkspace(ctx, a.User, a.Workspace)
+	}
 	if err == nil {
 		err = r.writable()
 	}
@@ -216,14 +239,25 @@ func (s *Service) revision(ctx context.Context, r Repository, number int32, base
 
 // CreatePullRequest resolves only branch refs, never same-named tags or object abbreviations.
 func (s *Service) CreatePullRequest(ctx context.Context, a Scope, repo string, in CreatePullInput) (PullRequest, error) {
-	r, err := s.authorizeRepo(ctx, a, repo, ActionContribute)
+	sourceWS, sourceID := cmp.Or(in.SourceWorkspaceID, a.Workspace.String()), cmp.Or(in.SourceRepositoryID, repo)
+	if _, err := id.ParseWorkspace(sourceWS); err != nil || !id.ValidRepository(sourceID) || sourceID == repo && sourceWS != a.Workspace.String() {
+		return PullRequest{}, invalidPull()
+	}
+	var r Repository
+	var err error
+	if sourceID != repo {
+		r, err = s.contributionRepo(ctx, a, repo)
+	} else {
+		r, err = s.authorizeRepo(ctx, a, repo, ActionContribute)
+	}
 	if err != nil {
 		return PullRequest{}, err
 	}
 	if err = r.writable(); err != nil {
 		return PullRequest{}, err
 	}
-	p := PullRequest{ID: id.NewPullRequest(), AuthorID: a.User.String(), State: "open", SourceBranch: in.SourceBranch, TargetBranch: in.TargetBranch,
+	p := PullRequest{SourceWorkspaceID: sourceWS, SourceRepositoryID: sourceID, ConfirmPublicContribution: in.ConfirmPublicContribution,
+		ID: id.NewPullRequest(), AuthorID: a.User.String(), State: "open", SourceBranch: in.SourceBranch, TargetBranch: in.TargetBranch,
 		Title: strings.TrimSpace(in.Title), Description: in.Description, ReviewerIDs: in.ReviewerIDs}
 	if in.Draft {
 		p.State = "draft"
@@ -231,10 +265,14 @@ func (s *Service) CreatePullRequest(ctx context.Context, a Scope, repo string, i
 	if p.ReviewerIDs == nil {
 		p.ReviewerIDs = []string{}
 	}
-	if err = p.validate(); err != nil {
+	if err = p.validate(r); err != nil {
 		return PullRequest{}, err
 	}
-	p.CurrentRevision, err = s.revision(ctx, r, 1, "refs/heads/"+p.TargetBranch, "refs/heads/"+p.SourceBranch)
+	if p.crossRepo(r) {
+		p.CurrentRevision, err = s.crossRevision(ctx, r, p)
+	} else {
+		p.CurrentRevision, err = s.revision(ctx, r, 1, "refs/heads/"+p.TargetBranch, "refs/heads/"+p.SourceBranch)
+	}
 	if err != nil {
 		return PullRequest{}, err
 	}
@@ -280,6 +318,23 @@ func liveTip(refs []Ref, branch string) string {
 
 // observe leaves closed history unchanged unless the user explicitly reopens it.
 func (s *Service) observe(ctx context.Context, r Repository, p *PullRequest) (bool, error) {
+	if p.crossRepo(r) {
+		next, err := s.crossRevision(ctx, r, *p)
+		missing := p.SourceMissing
+		if app, ok := apperr.As(err); ok && (app.Kind == apperr.KindNotFound || app.Kind == apperr.KindForbidden) {
+			p.SourceMissing = true
+			return !missing, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		p.SourceMissing = false
+		if next.HeadOID == p.CurrentRevision.HeadOID && next.BaseOID == p.CurrentRevision.BaseOID {
+			return missing, nil
+		}
+		p.CurrentRevision = next
+		return true, nil
+	}
 	refs, err := s.host.Refs(ctx, r)
 	if err != nil {
 		return false, hostError(err)
@@ -321,7 +376,7 @@ func (s *Service) UpdatePullRequest(ctx context.Context, a Scope, repo string, n
 	p.Title = strings.TrimSpace(ruleValue(patch.Title, p.Title))
 	p.Description = ruleValue(patch.Description, p.Description)
 	p.ReviewerIDs = ruleValue(patch.ReviewerIDs, p.ReviewerIDs)
-	if err = p.validate(); err != nil {
+	if err = p.validate(r); err != nil {
 		return PullRequest{}, err
 	}
 	if p.State == "closed" && next == "open" {
@@ -349,7 +404,7 @@ func (s *Service) refresh(ctx context.Context, r Repository, actor string, p Pul
 
 // RefreshPullRequest appends a revision only when one of the live OIDs changes.
 func (s *Service) RefreshPullRequest(ctx context.Context, a Scope, repo string, number int32) (PullRequest, error) {
-	r, p, _, err := s.pullAccess(ctx, a, repo, number, ActionRead)
+	r, p, _, err := s.proposalAccess(ctx, a, repo, number)
 	if err != nil {
 		return PullRequest{}, err
 	}
@@ -368,12 +423,16 @@ func (s *Service) pullDiff(ctx context.Context, r Repository, p PullRequest, ver
 			return CompareResult{}, err
 		}
 	}
-	return browseResult(s.host.Compare(ctx, r, CompareOptions{Base: v.BaseOID, Head: v.HeadOID, ThreeDot: true, Path: file}))
+	opts := CompareOptions{Base: v.BaseOID, Head: v.HeadOID, ThreeDot: true, Path: file}
+	if p.crossRepo(r) {
+		return browseResult(s.host.CompareCrossRepoPRSnapshot(ctx, r, p.ID, opts))
+	}
+	return browseResult(s.host.Compare(ctx, r, opts))
 }
 
 // GetPullRequestDiff uses the original snapshot for explicit historical requests.
 func (s *Service) GetPullRequestDiff(ctx context.Context, a Scope, repo string, number int32, version *int32, file string) (CompareResult, error) {
-	r, p, _, err := s.pullAccess(ctx, a, repo, number, ActionRead)
+	r, p, _, err := s.proposalAccess(ctx, a, repo, number)
 	if err == nil && version == nil {
 		p, err = s.refresh(ctx, r, a.User.String(), p)
 	}
@@ -609,7 +668,11 @@ func (s *Service) mergeability(ctx context.Context, r Repository, p PullRequest,
 	var check MergeCheckResult
 	if p.active() && !p.SourceMissing {
 		var err error
-		check, err = s.host.CheckMerge(ctx, r, v.BaseOID, v.HeadOID)
+		if p.crossRepo(r) {
+			check, err = s.host.CheckCrossRepoMerge(ctx, r, p.ID, v.BaseOID, v.HeadOID)
+		} else {
+			check, err = s.host.CheckMerge(ctx, r, v.BaseOID, v.HeadOID)
+		}
 		if err != nil {
 			return out, hostError(err)
 		}
@@ -707,8 +770,15 @@ func (s *Service) MergePullRequest(ctx context.Context, a Scope, repo string, nu
 	person := a.commitIdentity()
 	// Once reserved, a client disconnect must not interrupt receipt processing.
 	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
-	result, gitErr := s.host.MergePullRequest(write, r, MergeRequest{Strategy: in.Strategy, SourceBranch: p.SourceBranch, TargetBranch: p.TargetBranch,
-		ExpectedHeadOID: in.ExpectedHeadOID, ExpectedBaseOID: in.ExpectedBaseOID, Message: in.Message, Author: person, Committer: person})
+	req := MergeRequest{Strategy: in.Strategy, SourceBranch: p.SourceBranch, TargetBranch: p.TargetBranch,
+		ExpectedHeadOID: in.ExpectedHeadOID, ExpectedBaseOID: in.ExpectedBaseOID, Message: in.Message, Author: person, Committer: person}
+	var result MergeResult
+	var gitErr error
+	if p.crossRepo(r) {
+		result, gitErr = s.host.MergeCrossRepoPR(write, r, p, actor, req)
+	} else {
+		result, gitErr = s.host.MergePullRequest(write, r, req)
+	}
 	cancel()
 	finish, done := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer done()
@@ -721,6 +791,9 @@ func (s *Service) MergePullRequest(ctx context.Context, a Scope, repo string, nu
 	out.PullRequest, err = s.store.FinishPRMerge(finish, r, p, actor, op, &result)
 	if err == nil && in.DeleteSourceBranch {
 		// Cleanup needs a fresh write grant, deletion policy and a separate expected-tip check.
+		if p.crossRepo(r) {
+			a.Workspace, repo = id.WorkspaceID(p.SourceWorkspaceID), p.SourceRepositoryID
+		}
 		out.SourceBranchDeleted = s.DeleteBranch(finish, a, repo, p.SourceBranch, in.ExpectedHeadOID) == nil
 	}
 	return out, err
@@ -862,6 +935,9 @@ func (s *Service) publicRequest(ctx context.Context, ws, name string, number int
 		return r, PullRequest{}, err
 	}
 	p, err := s.store.PullRequest(ctx, r, number)
+	if err == nil && p.crossRepo(r) && !p.ConfirmPublicContribution {
+		return r, PullRequest{}, apperr.NotFound("PULL_REQUEST_NOT_FOUND", "Pull request not found.")
+	}
 	return r, p, err
 }
 
@@ -871,6 +947,8 @@ func (s *Service) PublicListPullRequests(ctx context.Context, ws, name string, f
 	if err != nil {
 		return nil, err
 	}
+	// Publishing the upstream later cannot grant consent on behalf of the author.
+	filter.PublicOnly = true
 	list, err := s.pulls(ctx, r, filter)
 	if err != nil {
 		return nil, err

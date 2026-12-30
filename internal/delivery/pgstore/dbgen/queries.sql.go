@@ -135,6 +135,23 @@ func (q *Queries) BeginPush(ctx context.Context, arg BeginPushParams) error {
 	return err
 }
 
+const canReadRepository = `-- name: CanReadRepository :one
+SELECT delivery.can_read_repository($1::text, $2::text, $3::text)::boolean AS allowed
+`
+
+type CanReadRepositoryParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ActorID      string
+}
+
+func (q *Queries) CanReadRepository(ctx context.Context, arg CanReadRepositoryParams) (bool, error) {
+	row := q.db.QueryRow(ctx, canReadRepository, arg.WorkspaceID, arg.RepositoryID, arg.ActorID)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
 const cancelPRMerge = `-- name: CancelPRMerge :execrows
 UPDATE delivery.pull_requests SET merge_operation_id = ''
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND merge_operation_id = $4
@@ -210,7 +227,7 @@ const completePRMerge = `-- name: CompletePRMerge :one
 UPDATE delivery.pull_requests SET state = 'merged', merge_operation_id = '', merge_strategy = $5,
     merge_commit_oid = $6, rebased_commits = $7, merged_by = $8, merged_at = now(), updated_at = now()
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND merge_operation_id = $4
-RETURNING id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at
+RETURNING id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at, source_workspace_id, source_repository_id, confirm_public_contribution
 `
 
 type CompletePRMergeParams struct {
@@ -262,6 +279,9 @@ func (q *Queries) CompletePRMerge(ctx context.Context, arg CompletePRMergeParams
 		&i.ClosedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SourceWorkspaceID,
+		&i.SourceRepositoryID,
+		&i.ConfirmPublicContribution,
 	)
 	return i, err
 }
@@ -552,27 +572,31 @@ func (q *Queries) CreateProtectionRule(ctx context.Context, arg CreateProtection
 const createPullRequest = `-- name: CreatePullRequest :one
 INSERT INTO delivery.pull_requests
     (id, workspace_id, repository_id, number, author_id, title, description, state,
-     source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, reviewer_ids)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-RETURNING id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at
+     source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, reviewer_ids,
+     source_workspace_id, source_repository_id, confirm_public_contribution)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+RETURNING id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at, source_workspace_id, source_repository_id, confirm_public_contribution
 `
 
 type CreatePullRequestParams struct {
-	ID                string
-	WorkspaceID       string
-	RepositoryID      string
-	Number            int32
-	AuthorID          string
-	Title             string
-	Description       string
-	State             string
-	SourceBranch      string
-	TargetBranch      string
-	HeadOid           string
-	BaseOid           string
-	MergeBaseOid      string
-	CurrentRevisionID string
-	ReviewerIds       []byte
+	ID                        string
+	WorkspaceID               string
+	RepositoryID              string
+	Number                    int32
+	AuthorID                  string
+	Title                     string
+	Description               string
+	State                     string
+	SourceBranch              string
+	TargetBranch              string
+	HeadOid                   string
+	BaseOid                   string
+	MergeBaseOid              string
+	CurrentRevisionID         string
+	ReviewerIds               []byte
+	SourceWorkspaceID         string
+	SourceRepositoryID        string
+	ConfirmPublicContribution bool
 }
 
 func (q *Queries) CreatePullRequest(ctx context.Context, arg CreatePullRequestParams) (DeliveryPullRequest, error) {
@@ -592,6 +616,9 @@ func (q *Queries) CreatePullRequest(ctx context.Context, arg CreatePullRequestPa
 		arg.MergeBaseOid,
 		arg.CurrentRevisionID,
 		arg.ReviewerIds,
+		arg.SourceWorkspaceID,
+		arg.SourceRepositoryID,
+		arg.ConfirmPublicContribution,
 	)
 	var i DeliveryPullRequest
 	err := row.Scan(
@@ -620,6 +647,9 @@ func (q *Queries) CreatePullRequest(ctx context.Context, arg CreatePullRequestPa
 		&i.ClosedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SourceWorkspaceID,
+		&i.SourceRepositoryID,
+		&i.ConfirmPublicContribution,
 	)
 	return i, err
 }
@@ -741,7 +771,7 @@ UPDATE delivery.repositories AS r SET deleted_at = now(), updated_at = clock_tim
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.name = $4 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream
 `
 
 type DeleteRepositoryParams struct {
@@ -779,6 +809,9 @@ func (q *Queries) DeleteRepository(ctx context.Context, arg DeleteRepositoryPara
 		&i.InitReadme,
 		&i.GitignoreTemplate,
 		&i.LicenseTemplate,
+		&i.ForkParentWorkspaceID,
+		&i.ForkParentRepositoryID,
+		&i.ForkPrivateUpstream,
 	)
 	return i, err
 }
@@ -819,7 +852,7 @@ SET name = $4, description = $5, visibility = $6, updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $7
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $8::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream
 `
 
 type EditRepositoryParams struct {
@@ -861,6 +894,9 @@ func (q *Queries) EditRepository(ctx context.Context, arg EditRepositoryParams) 
 		&i.InitReadme,
 		&i.GitignoreTemplate,
 		&i.LicenseTemplate,
+		&i.ForkParentWorkspaceID,
+		&i.ForkParentRepositoryID,
+		&i.ForkPrivateUpstream,
 	)
 	return i, err
 }
@@ -1169,6 +1205,66 @@ func (q *Queries) InsertImport(ctx context.Context, arg InsertImportParams) erro
 	return err
 }
 
+const listForks = `-- name: ListForks :many
+SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream FROM delivery.repositories r
+WHERE r.fork_parent_workspace_id = $1 AND r.fork_parent_repository_id = $2
+AND delivery.can_read_repository(r.workspace_id, r.id, $3::text)
+ORDER BY r.created_at DESC, r.id DESC LIMIT $4 OFFSET $5
+`
+
+type ListForksParams struct {
+	ForkParentWorkspaceID  *string
+	ForkParentRepositoryID *string
+	ActorID                string
+	PageLimit              int32
+	PageOffset             int32
+}
+
+func (q *Queries) ListForks(ctx context.Context, arg ListForksParams) ([]DeliveryRepository, error) {
+	rows, err := q.db.Query(ctx, listForks,
+		arg.ForkParentWorkspaceID,
+		arg.ForkParentRepositoryID,
+		arg.ActorID,
+		arg.PageLimit,
+		arg.PageOffset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeliveryRepository
+	for rows.Next() {
+		var i DeliveryRepository
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.OwnerID,
+			&i.Name,
+			&i.DefaultBranch,
+			&i.Visibility,
+			&i.State,
+			&i.CreatedAt,
+			&i.Description,
+			&i.ArchivedAt,
+			&i.DeletedAt,
+			&i.UpdatedAt,
+			&i.InitReadme,
+			&i.GitignoreTemplate,
+			&i.LicenseTemplate,
+			&i.ForkParentWorkspaceID,
+			&i.ForkParentRepositoryID,
+			&i.ForkPrivateUpstream,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listImports = `-- name: ListImports :many
 SELECT id, workspace_id, owner_id, repository_id, operation_id, task_id, target_name, default_branch, description, source_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, selected_branches, selected_tags, preview_snapshot, status, verification, error_code, error_message, created_at, updated_at, finished_at FROM delivery.repository_imports WHERE workspace_id = $1 AND owner_id = $2
 ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4
@@ -1391,17 +1487,19 @@ func (q *Queries) ListPRThreads(ctx context.Context, arg ListPRThreadsParams) ([
 }
 
 const listPullRequests = `-- name: ListPullRequests :many
-SELECT id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at FROM delivery.pull_requests
+SELECT id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at, source_workspace_id, source_repository_id, confirm_public_contribution FROM delivery.pull_requests
 WHERE workspace_id = $1 AND repository_id = $2
-  AND ($3::text = '' OR state = $3)
-  AND ($4::text = '' OR source_branch = $4)
-  AND ($5::text = '' OR target_branch = $5)
-ORDER BY number DESC LIMIT $6 OFFSET $7
+  AND (NOT $3::boolean OR source_repository_id = repository_id OR confirm_public_contribution)
+  AND ($4::text = '' OR state = $4)
+  AND ($5::text = '' OR source_branch = $5)
+  AND ($6::text = '' OR target_branch = $6)
+ORDER BY number DESC LIMIT $7 OFFSET $8
 `
 
 type ListPullRequestsParams struct {
 	WorkspaceID  string
 	RepositoryID string
+	PublicOnly   bool
 	State        string
 	SourceBranch string
 	TargetBranch string
@@ -1413,6 +1511,7 @@ func (q *Queries) ListPullRequests(ctx context.Context, arg ListPullRequestsPara
 	rows, err := q.db.Query(ctx, listPullRequests,
 		arg.WorkspaceID,
 		arg.RepositoryID,
+		arg.PublicOnly,
 		arg.State,
 		arg.SourceBranch,
 		arg.TargetBranch,
@@ -1452,6 +1551,9 @@ func (q *Queries) ListPullRequests(ctx context.Context, arg ListPullRequestsPara
 			&i.ClosedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.SourceWorkspaceID,
+			&i.SourceRepositoryID,
+			&i.ConfirmPublicContribution,
 		); err != nil {
 			return nil, err
 		}
@@ -1560,6 +1662,7 @@ const publish = `-- name: Publish :execrows
 UPDATE delivery.repositories AS r SET state = 'ready', updated_at = now()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND state = 'provisioning'
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND (r.fork_parent_repository_id IS NULL OR delivery.can_read_repository(r.fork_parent_workspace_id, r.fork_parent_repository_id, $3))
 AND NOT EXISTS (SELECT 1 FROM delivery.repository_imports i WHERE i.workspace_id = $1 AND i.repository_id = $2)
 `
 
@@ -1607,7 +1710,7 @@ func (q *Queries) PublishImportedRepository(ctx context.Context, arg PublishImpo
 }
 
 const pullRequest = `-- name: PullRequest :one
-SELECT p.id, p.workspace_id, p.repository_id, p.number, p.author_id, p.title, p.description, p.state, p.source_branch, p.target_branch, p.head_oid, p.base_oid, p.merge_base_oid, p.current_revision_id, p.source_missing, p.reviewer_ids, p.merge_operation_id, p.merge_strategy, p.merge_commit_oid, p.rebased_commits, p.merged_by, p.merged_at, p.closed_at, p.created_at, p.updated_at, v.id, v.workspace_id, v.repository_id, v.pull_request_id, v.revision_number, v.head_oid, v.base_oid, v.merge_base_oid, v.created_at
+SELECT p.id, p.workspace_id, p.repository_id, p.number, p.author_id, p.title, p.description, p.state, p.source_branch, p.target_branch, p.head_oid, p.base_oid, p.merge_base_oid, p.current_revision_id, p.source_missing, p.reviewer_ids, p.merge_operation_id, p.merge_strategy, p.merge_commit_oid, p.rebased_commits, p.merged_by, p.merged_at, p.closed_at, p.created_at, p.updated_at, p.source_workspace_id, p.source_repository_id, p.confirm_public_contribution, v.id, v.workspace_id, v.repository_id, v.pull_request_id, v.revision_number, v.head_oid, v.base_oid, v.merge_base_oid, v.created_at
 FROM delivery.pull_requests p JOIN delivery.pull_revisions v
   ON v.workspace_id = p.workspace_id AND v.repository_id = p.repository_id
  AND v.pull_request_id = p.id AND v.id = p.current_revision_id
@@ -1654,6 +1757,9 @@ func (q *Queries) PullRequest(ctx context.Context, arg PullRequestParams) (PullR
 		&i.DeliveryPullRequest.ClosedAt,
 		&i.DeliveryPullRequest.CreatedAt,
 		&i.DeliveryPullRequest.UpdatedAt,
+		&i.DeliveryPullRequest.SourceWorkspaceID,
+		&i.DeliveryPullRequest.SourceRepositoryID,
+		&i.DeliveryPullRequest.ConfirmPublicContribution,
 		&i.DeliveryPullRevision.ID,
 		&i.DeliveryPullRevision.WorkspaceID,
 		&i.DeliveryPullRevision.RepositoryID,
@@ -1702,7 +1808,7 @@ func (q *Queries) PullRevision(ctx context.Context, arg PullRevisionParams) (Del
 }
 
 const repositoryByID = `-- name: RepositoryByID :one
-SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template FROM delivery.repositories WHERE workspace_id = $1 AND id = $2
+SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream FROM delivery.repositories WHERE workspace_id = $1 AND id = $2
 `
 
 type RepositoryByIDParams struct {
@@ -1729,12 +1835,15 @@ func (q *Queries) RepositoryByID(ctx context.Context, arg RepositoryByIDParams) 
 		&i.InitReadme,
 		&i.GitignoreTemplate,
 		&i.LicenseTemplate,
+		&i.ForkParentWorkspaceID,
+		&i.ForkParentRepositoryID,
+		&i.ForkPrivateUpstream,
 	)
 	return i, err
 }
 
 const repositoryByName = `-- name: RepositoryByName :one
-SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template FROM delivery.repositories r
+SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream FROM delivery.repositories r
 JOIN delivery.repository_paths p ON p.workspace_id = r.workspace_id AND p.repository_id = r.id AND p.name = r.name
 WHERE p.workspace_id = $1 AND p.name = $2 AND p.retired_at IS NULL AND r.deleted_at IS NULL
 AND (r.state = 'ready' OR ($3::boolean AND NOT EXISTS (
@@ -1767,6 +1876,9 @@ func (q *Queries) RepositoryByName(ctx context.Context, arg RepositoryByNamePara
 		&i.InitReadme,
 		&i.GitignoreTemplate,
 		&i.LicenseTemplate,
+		&i.ForkParentWorkspaceID,
+		&i.ForkParentRepositoryID,
+		&i.ForkPrivateUpstream,
 	)
 	return i, err
 }
@@ -1819,22 +1931,26 @@ func (q *Queries) RepositoryGrants(ctx context.Context, arg RepositoryGrantsPara
 }
 
 const reserve = `-- name: Reserve :execrows
-INSERT INTO delivery.repositories (id, workspace_id, owner_id, name, default_branch, description, init_readme, gitignore_template, license_template)
-SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
+INSERT INTO delivery.repositories (id, workspace_id, owner_id, name, default_branch, description, init_readme, gitignore_template, license_template,
+    fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream)
+SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
 WHERE EXISTS (SELECT 1 FROM access.git_principals WHERE workspace_id = $2 AND user_id = $3)
 ON CONFLICT (workspace_id, name) DO NOTHING
 `
 
 type ReserveParams struct {
-	ID                string
-	WorkspaceID       string
-	OwnerID           string
-	Name              string
-	DefaultBranch     string
-	Description       string
-	InitReadme        bool
-	GitignoreTemplate string
-	LicenseTemplate   string
+	ID                     string
+	WorkspaceID            string
+	OwnerID                string
+	Name                   string
+	DefaultBranch          string
+	Description            string
+	InitReadme             bool
+	GitignoreTemplate      string
+	LicenseTemplate        string
+	ForkParentWorkspaceID  *string
+	ForkParentRepositoryID *string
+	ForkPrivateUpstream    bool
 }
 
 func (q *Queries) Reserve(ctx context.Context, arg ReserveParams) (int64, error) {
@@ -1848,6 +1964,9 @@ func (q *Queries) Reserve(ctx context.Context, arg ReserveParams) (int64, error)
 		arg.InitReadme,
 		arg.GitignoreTemplate,
 		arg.LicenseTemplate,
+		arg.ForkParentWorkspaceID,
+		arg.ForkParentRepositoryID,
+		arg.ForkPrivateUpstream,
 	)
 	if err != nil {
 		return 0, err
@@ -1879,7 +1998,7 @@ UPDATE delivery.repositories AS r SET deleted_at = NULL, name = $4, visibility =
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NOT NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream
 `
 
 type RestoreRepositoryParams struct {
@@ -1917,6 +2036,9 @@ func (q *Queries) RestoreRepository(ctx context.Context, arg RestoreRepositoryPa
 		&i.InitReadme,
 		&i.GitignoreTemplate,
 		&i.LicenseTemplate,
+		&i.ForkParentWorkspaceID,
+		&i.ForkParentRepositoryID,
+		&i.ForkPrivateUpstream,
 	)
 	return i, err
 }
@@ -2063,7 +2185,7 @@ SET archived_at = CASE WHEN $5::boolean THEN now() ELSE NULL END, updated_at = c
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $4
 AND r.state = 'ready' AND r.deleted_at IS NULL AND (r.archived_at IS NULL) = $5::boolean
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream
 `
 
 type SetArchivedParams struct {
@@ -2101,6 +2223,9 @@ func (q *Queries) SetArchived(ctx context.Context, arg SetArchivedParams) (Deliv
 		&i.InitReadme,
 		&i.GitignoreTemplate,
 		&i.LicenseTemplate,
+		&i.ForkParentWorkspaceID,
+		&i.ForkParentRepositoryID,
+		&i.ForkPrivateUpstream,
 	)
 	return i, err
 }
@@ -2110,7 +2235,7 @@ UPDATE delivery.repositories AS r SET default_branch = $4, updated_at = clock_ti
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream
 `
 
 type SetDefaultBranchParams struct {
@@ -2148,6 +2273,9 @@ func (q *Queries) SetDefaultBranch(ctx context.Context, arg SetDefaultBranchPara
 		&i.InitReadme,
 		&i.GitignoreTemplate,
 		&i.LicenseTemplate,
+		&i.ForkParentWorkspaceID,
+		&i.ForkParentRepositoryID,
+		&i.ForkPrivateUpstream,
 	)
 	return i, err
 }
@@ -2294,7 +2422,7 @@ UPDATE delivery.pull_requests SET title = $5, description = $6, state = $7, revi
     updated_at = clock_timestamp()
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4
   AND state <> 'merged' AND merge_operation_id = ''
-RETURNING id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at
+RETURNING id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at, source_workspace_id, source_repository_id, confirm_public_contribution
 `
 
 type UpdatePullRequestParams struct {
@@ -2356,6 +2484,9 @@ func (q *Queries) UpdatePullRequest(ctx context.Context, arg UpdatePullRequestPa
 		&i.ClosedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SourceWorkspaceID,
+		&i.SourceRepositoryID,
+		&i.ConfirmPublicContribution,
 	)
 	return i, err
 }
@@ -2415,12 +2546,13 @@ func (q *Queries) UpsertPRCheck(ctx context.Context, arg UpsertPRCheckParams) (D
 }
 
 const visibleRepositories = `-- name: VisibleRepositories :many
-SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template FROM delivery.repositories r WHERE r.workspace_id = $1
-AND ($2::boolean OR r.archived_at IS NULL)
-AND ($3::boolean OR r.deleted_at IS NULL)
-AND (r.owner_id = $4::text OR EXISTS (
+SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream FROM delivery.repositories r WHERE r.workspace_id = $1
+AND (NOT r.fork_private_upstream OR delivery.can_read_repository(r.fork_parent_workspace_id, r.fork_parent_repository_id, $2::text))
+AND ($3::boolean OR r.archived_at IS NULL)
+AND ($4::boolean OR r.deleted_at IS NULL)
+AND (r.owner_id = $2::text OR EXISTS (
     SELECT 1 FROM delivery.repository_grants g
-    WHERE g.workspace_id = $1 AND g.repository_id = r.id AND g.user_id = $4
+    WHERE g.workspace_id = $1 AND g.repository_id = r.id AND g.user_id = $2
     AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
     AND (g.source_kind = 'direct' OR g.source_id <> '')
     HAVING bool_or(g.role <> '' OR g.extra_actions @> '["read"]')
@@ -2431,9 +2563,9 @@ ORDER BY r.created_at DESC, r.id DESC LIMIT $5 OFFSET $6
 
 type VisibleRepositoriesParams struct {
 	WorkspaceID     string
+	ActorID         string
 	IncludeArchived bool
 	IncludeDeleted  bool
-	ActorID         string
 	PageLimit       int32
 	PageOffset      int32
 }
@@ -2442,9 +2574,9 @@ type VisibleRepositoriesParams struct {
 func (q *Queries) VisibleRepositories(ctx context.Context, arg VisibleRepositoriesParams) ([]DeliveryRepository, error) {
 	rows, err := q.db.Query(ctx, visibleRepositories,
 		arg.WorkspaceID,
+		arg.ActorID,
 		arg.IncludeArchived,
 		arg.IncludeDeleted,
-		arg.ActorID,
 		arg.PageLimit,
 		arg.PageOffset,
 	)
@@ -2471,6 +2603,9 @@ func (q *Queries) VisibleRepositories(ctx context.Context, arg VisibleRepositori
 			&i.InitReadme,
 			&i.GitignoreTemplate,
 			&i.LicenseTemplate,
+			&i.ForkParentWorkspaceID,
+			&i.ForkParentRepositoryID,
+			&i.ForkPrivateUpstream,
 		); err != nil {
 			return nil, err
 		}

@@ -8,6 +8,9 @@ schemas:
       name: { type: string }
       defaultBranch: { type: string }
       visibility: { type: string }
+      forkParentWorkspaceId: { type: string }
+      forkParentRepositoryId: { type: string }
+      forkPrivateUpstream: { type: boolean }
       state: { type: string }
       createdAt: { type: string, format: date-time }
       updatedAt: { type: string, format: date-time }

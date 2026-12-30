@@ -462,3 +462,55 @@ func TestPullRequestTransactions(t *testing.T) {
 		t.Fatalf("completion: %+v %v", m, err)
 	}
 }
+
+func TestForkMigrationBackfillsSameRepository(t *testing.T) {
+	t.Parallel()
+	ctx, pool := t.Context(), pgdb.OpenTestPool(t)
+	db := pgdb.OpenStdDB(pool)
+	t.Cleanup(func() { _ = db.Close() })
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = provider.DownTo(ctx, 104); err != nil {
+		t.Fatal(err)
+	}
+	ws, owner, repo := id.NewWorkspace().String(), id.NewUser().String(), id.NewRepository()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO access.workspaces (id, slug, name, kind) VALUES ($1,'fork','Fork','team')", ws)
+	exec("INSERT INTO access.users (id, username, password_hash, role) VALUES ($1,'owner','-','member')", owner)
+	exec("INSERT INTO delivery.repositories (id,workspace_id,owner_id,name,default_branch,state) VALUES ($1,$2,$3,'upstream','main','ready')", repo, ws, owner)
+	exec(`INSERT INTO delivery.pull_requests (id,workspace_id,repository_id,number,author_id,title,state,source_branch,target_branch,head_oid,base_oid)
+        VALUES ($1,$2,$3,1,$4,'before migration','open','topic','main','a','b')`, id.NewPullRequest(), ws, repo, owner)
+	if err = migrations.Up(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	store := pgstore.New(pool, nil)
+	target, err := store.ByID(ctx, ws, repo)
+	if err != nil || target.ForkParentRepositoryID != nil || target.ForkPrivateUpstream {
+		t.Fatal(target, err)
+	}
+	pulls, err := store.ListPullRequests(ctx, target, delivery.PullFilter{Limit: 10})
+	if err != nil || len(pulls) != 1 || pulls[0].SourceWorkspaceID != ws || pulls[0].SourceRepositoryID != repo || pulls[0].ConfirmPublicContribution {
+		t.Fatal(pulls, err)
+	}
+	for n, name := range []string{"fork-a", "fork-b"} {
+		fork := id.NewRepository()
+		exec(`INSERT INTO delivery.repositories (id,workspace_id,owner_id,name,default_branch,state,fork_parent_workspace_id,fork_parent_repository_id,fork_private_upstream)
+            VALUES ($1,$2,$3,$4,'main','ready',$2,$5,true)`, fork, ws, owner, name, repo)
+		exec(`INSERT INTO delivery.pull_requests (id,workspace_id,repository_id,number,author_id,title,state,source_branch,target_branch,head_oid,base_oid,source_workspace_id,source_repository_id)
+            VALUES ($1,$2,$3,$4,$5,'after migration','open','topic','main','a','b',$2,$6)`, id.NewPullRequest(), ws, repo, n+2, owner, fork)
+		if _, err := pool.Exec(ctx, "UPDATE delivery.repositories SET visibility='public' WHERE workspace_id=$1 AND id=$2", ws, fork); err == nil {
+			t.Fatal("database allowed a private-origin fork to become public")
+		}
+	}
+	pulls, err = store.ListPullRequests(ctx, target, delivery.PullFilter{Limit: 10, PublicOnly: true})
+	if err != nil || len(pulls) != 1 || pulls[0].Number != 1 {
+		t.Fatal(pulls, err)
+	}
+}

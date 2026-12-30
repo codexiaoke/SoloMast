@@ -13,6 +13,7 @@ import (
 
 // GrantReader loads independent sources for one user or, with an empty user, for administration.
 type GrantReader interface {
+	CanReadRepository(ctx context.Context, workspace, repo, actor string) (bool, error)
 	Grants(context.Context, Repository, string) ([]RepositoryGrant, error)
 }
 
@@ -30,6 +31,16 @@ type CollaborationStore interface {
 
 // RepositoryPermissions evaluates fresh grants for panel requests and transport checks alike.
 func RepositoryPermissions(ctx context.Context, store GrantReader, r Repository, user string) (EffectivePermissions, error) {
+	// Ownership of a private fork cannot outlive access to its protected ancestors.
+	if r.ForkPrivateUpstream {
+		if r.ForkParentWorkspaceID == nil || r.ForkParentRepositoryID == nil {
+			return EffectivePermissions{}, nil
+		}
+		allowed, err := store.CanReadRepository(ctx, *r.ForkParentWorkspaceID, *r.ForkParentRepositoryID, user)
+		if err != nil || !allowed {
+			return EffectivePermissions{}, err
+		}
+	}
 	var grants []RepositoryGrant
 	if user != "" && user != r.OwnerID && r.DeletedAt == nil {
 		var err error

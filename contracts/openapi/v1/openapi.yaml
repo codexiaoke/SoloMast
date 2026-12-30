@@ -3591,6 +3591,137 @@ paths:
           $ref: '#/components/responses/GitBrowseNotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/forks:
+    post:
+      operationId: createGitFork
+      summary: Create an independent private fork
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGitForkRequest'
+      responses:
+        '201':
+          description: Create an independent private fork
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    get:
+      operationId: listGitForks
+      summary: List visible direct forks
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullLimit'
+        - $ref: '#/components/parameters/PullOffset'
+      responses:
+        '200':
+          description: List visible direct forks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepositoryList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/fork-sync/preview:
+    post:
+      operationId: previewGitForkSync
+      summary: Compare the fork branch with its upstream
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewGitForkSyncRequest'
+      responses:
+        '200':
+          description: Compare the fork branch with its upstream
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitForkSyncResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/fork-sync:
+    post:
+      operationId: syncGitFork
+      summary: Fast-forward or create a fork branch
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncGitForkRequest'
+      responses:
+        '200':
+          description: Fast-forward or create a fork branch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitForkSyncResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests:
     get:
       operationId: listGitPullRequests
@@ -3626,7 +3757,7 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
     post:
       operationId: createGitPullRequest
-      summary: Open a same-repository pull request
+      summary: Open a pull request from this repository or a fork
       tags:
         - git
       parameters:
@@ -3640,7 +3771,7 @@ paths:
               $ref: '#/components/schemas/CreateGitPullRequest'
       responses:
         '201':
-          description: Open a same-repository pull request
+          description: Open a pull request from this repository or a fork
           content:
             application/json:
               schema:
@@ -7177,6 +7308,12 @@ components:
           type: string
         visibility:
           type: string
+        forkParentWorkspaceId:
+          type: string
+        forkParentRepositoryId:
+          type: string
+        forkPrivateUpstream:
+          type: boolean
         state:
           type: string
         createdAt:
@@ -8194,6 +8331,80 @@ components:
         updatedAt:
           type: string
           format: date-time
+    CreateGitForkRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 63
+        targetWorkspaceId:
+          type: string
+          description: Defaults to the upstream workspace.
+        description:
+          type: string
+          maxLength: 1000
+    PreviewGitForkSyncRequest:
+      type: object
+      required:
+        - branch
+      properties:
+        branch:
+          type: string
+          minLength: 1
+          maxLength: 127
+    GitForkSyncResult:
+      type: object
+      required:
+        - branch
+        - status
+        - forkOid
+        - upstreamOid
+        - mergeBaseOid
+      properties:
+        branch:
+          type: string
+          minLength: 1
+          maxLength: 127
+        status:
+          type: string
+          enum:
+            - up_to_date
+            - fast_forward
+            - diverged
+            - branch_missing
+          x-enum-varnames:
+            - GitForkUpToDate
+            - GitForkFastForward
+            - GitForkDiverged
+            - GitForkBranchMissing
+        forkOid:
+          type: string
+          description: Fork tip before synchronization. Empty if absent.
+        upstreamOid:
+          type: string
+          description: Upstream tip. Empty if absent.
+        mergeBaseOid:
+          type: string
+          description: Common ancestor when available.
+        resultOid:
+          type: string
+          description: Actual fork tip after successful synchronization.
+    SyncGitForkRequest:
+      type: object
+      required:
+        - branch
+        - expectedForkOid
+      properties:
+        branch:
+          type: string
+          minLength: 1
+          maxLength: 127
+        expectedForkOid:
+          type: string
+          description: Full previewed tip or an empty string to create a missing branch.
     GitPullState:
       type: string
       enum:
@@ -8295,6 +8506,12 @@ components:
               type: string
             authorId:
               type: string
+            sourceWorkspaceId:
+              type: string
+            sourceRepositoryId:
+              type: string
+            confirmPublicContribution:
+              type: boolean
             reviewerIds:
               type: array
               items:
@@ -8326,6 +8543,15 @@ components:
         - targetBranch
         - title
       properties:
+        sourceWorkspaceId:
+          type: string
+          description: Defaults to the target workspace.
+        sourceRepositoryId:
+          type: string
+          description: Defaults to the target repository. Cross-repository sources must be direct forks.
+        confirmPublicContribution:
+          type: boolean
+          description: Required for a cross-repository proposal to a public upstream. Publishes the selected branch contribution including refreshed revisions and discussions.
         sourceBranch:
           type: string
           minLength: 1
@@ -9168,21 +9394,6 @@ components:
         type: string
         minLength: 1
         maxLength: 63
-    PullState:
-      name: state
-      in: query
-      schema:
-        $ref: '#/components/schemas/GitPullState'
-    SourceBranch:
-      name: sourceBranch
-      in: query
-      schema:
-        type: string
-    TargetBranch:
-      name: targetBranch
-      in: query
-      schema:
-        type: string
     PullLimit:
       name: limit
       in: query
@@ -9201,6 +9412,21 @@ components:
         minimum: 0
         maximum: 1000000
         default: 0
+    PullState:
+      name: state
+      in: query
+      schema:
+        $ref: '#/components/schemas/GitPullState'
+    SourceBranch:
+      name: sourceBranch
+      in: query
+      schema:
+        type: string
+    TargetBranch:
+      name: targetBranch
+      in: query
+      schema:
+        type: string
     PullNumber:
       name: number
       in: path

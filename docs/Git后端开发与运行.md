@@ -1,6 +1,6 @@
 # SoloMast Git 后端开发与运行
 
-本工作区提供独立托管进程、私有收发、仓库生命周期管理、同仓 PR 评审合并和一次性迁入。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
+本工作区提供独立托管进程、私有收发、仓库生命周期管理、Fork、同仓与跨仓 PR 评审合并和一次性迁入。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
 
 仓库所有者与获授权的空间成员可使用限定到仓库的访问令牌或 SSH 密钥。短操作同步完成，建仓先登记再由托管服务创建裸仓库，失败重试沿用原编号。第三方仓库迁入由面板通过独立的 River 队列执行。公开仅开放匿名读取，通过 Git 客户端推送仍需本仓库的有效写凭证。
 
@@ -13,7 +13,7 @@ SOLOMAST_TEST_DATABASE_URL='postgres://solomast:solomast@127.0.0.1:5440/solomast
   go test -race -count=1 -v ./internal/httpapi -run '^TestGit'
 ```
 
-测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。集成测试构建并运行真实的 `solomast git serve` 子进程，用系统 Git 验证克隆、推送和合并历史，再核对代码浏览、公开撤回和两种源码包的解压内容。`TestGitCollaboration` 使用三个会话验证授权、保护、网页编辑和挑选提交，并分别在推送上传中及登记推送意图后撤权。`TestGitPullRequests` 和 `TestGitPullLifecycle` 验证多成员评审、分支变化、三种合并、撤销和公开访问撤回。停服测试向托管进程发送信号，不依赖本机运行 systemd。使用 `go test -short` 或未配置测试库地址时，跳过依赖数据库的集成测试。
+测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。集成测试构建并运行真实的 `solomast git serve` 子进程，用系统 Git 验证克隆、推送和合并历史，再核对代码浏览、公开撤回和两种源码包的解压内容。`TestGitCollaboration` 使用三个会话验证授权、保护、网页编辑和挑选提交，并分别在推送上传中及登记推送意图后撤权。`TestGitPullRequests` 和 `TestGitPullLifecycle` 验证多成员评审、分支变化、三种合并、撤销和公开访问撤回。`TestGitCrossWorkspaceFork`、`TestGitCrossRepoRebaseAndAuthorizedCleanup` 和 `TestGitPrivateForkRevocation` 验证跨空间贡献、匿名差异和讨论、上游同步、私有来源撤权和旧凭证失效。停服测试向托管进程发送信号，不依赖本机运行 systemd。使用 `go test -short` 或未配置测试库地址时，跳过依赖数据库的集成测试。
 
 ## 2. 运行托管进程
 
@@ -28,6 +28,7 @@ GRANT SELECT ON access.git_principals, delivery.repositories,
     delivery.repository_grants, delivery.protection_rules TO solomast_git;
 GRANT SELECT (workspace_id, repository_id, operation_id, status, verification)
     ON delivery.repository_imports TO solomast_git;
+GRANT EXECUTE ON FUNCTION delivery.can_read_repository(TEXT, TEXT, TEXT) TO solomast_git;
 GRANT UPDATE (default_branch, updated_at) ON delivery.repositories TO solomast_git;
 GRANT INSERT ON delivery.git_pushes, access.audit_logs TO solomast_git;
 GRANT UPDATE (applied, finished_at) ON delivery.git_pushes TO solomast_git;
@@ -122,9 +123,44 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 ### 4.6 合并与撤销
 
 - `GET D/mergeability?strategy=merge` 列出冲突文件及所有未满足的 `policyDecision.violations`。使用 `POST D/merge` 传 `expectedHeadOid`、`expectedBaseOid` 和 `strategy`。可选 `merge`（双亲合并提交）、`squash`（单提交）或 `rebase`（逐个重放并记录新旧提交映射）。预检使用 `merge-tree`，重放期间仍可能遇到冲突。Rebase 最多重放 200 个提交，源端独有历史不能包含合并节点。
-- 合并前会重查权限、规则、讨论、评审和检查。保护条件不满足返回 409 `PR_MERGE_BLOCKED`。托管进程在同一引用事务里核对源端并更新目标端。任一端变化会拒绝旧请求，遇到 409 `REF_CHANGED` 时刷新后重新确认。只有显式传 `deleteSourceBranch: true` 才会另行核对写权限、删除保护和源提交。清理失败返回 `sourceBranchDeleted: false`，已合并结果保留。
+- 合并前会重查权限、规则、讨论、评审和检查。保护条件不满足返回 409 `PR_MERGE_BLOCKED`。同仓合并时，托管进程在同一引用事务里核对源端并更新目标端。任一端变化会拒绝旧请求，遇到 409 `REF_CHANGED` 时刷新后重新确认。只有显式传 `deleteSourceBranch: true` 才会另行核对写权限、删除保护和源提交。清理失败返回 `sourceBranchDeleted: false`，已合并结果保留。
 - 面板先短事务登记 `git.pr.merge.requested` 和操作编号，阻止并发关闭、换版或修改评审依据。Git 返回后，短事务记录 `git.pr.merge` 和实际结果。若面板进程意外终止或数据库持续不可用，未完成登记可能保留。需按操作编号核对审计和真实引用，当前没有自动修复 PR 回执的后台任务。
 - `POST D/revert` 需要写权限。受保护目标分支建议传 `{"createPullRequest":true}`，可指定新分支 `revertBranch`。返回反向提交和新 PR，新 PR 仍须通过同一套门禁。直接撤销传 `{"createPullRequest":false}`，受目标分支直接写入规则约束。两种方式都可用 `expectedHeadOid` 指定当前目标提交。Merge 以第一父提交为主线，Squash 和单提交 Rebase 撤销实际落地的提交。多提交 Rebase 返回 409 `REVERT_MULTI_COMMIT_UNSUPPORTED`，需按逆序逐个撤销。
+
+### 4.7 Fork、同步与跨仓 PR
+
+先执行迁移 `000105`，再升级面板和托管进程。旧 PR 的来源回填为本仓。已有 Fork 或跨仓 PR 时，降级会被拒绝，以免丢失来源和权限限制。
+
+- 在上游调用 `POST R/forks`，传 `{"name":"my-copy"}`。可选 `targetWorkspaceId` 指定另一个有建仓权的空间。公开上游允许已登录用户跨空间复制，私有上游要求当前读权。`GET R/forks` 只列出当前用户可见的直接 Fork，支持 `limit` 和 `offset`。
+- 新副本默认私有，仓库响应含 `forkParentWorkspaceId`、`forkParentRepositoryId` 和 `forkPrivateUpstream`。私有来源标记会保留，上游后来公开也不能公开该副本。面板和 Git 都会复核每层私有上游的读权。上游删除或撤权后，旧凭证也不能继续使用。原本公开的上游转为私有后，已有普通 Fork 不再同步新的私有历史。
+- 裸仓按上游实际对象格式在 `staging/<operationId>` 初始化，只复制分支、标签和已引用且存在的 LFS 实体。校验后原子改名，不依赖上游对象文件或硬链接。复制中断后用相同名称和参数重试。
+- 在副本调用 `POST R/fork-sync/preview`，传 `{"branch":"main"}`。返回 `forkOid`、`upstreamOid`、`mergeBaseOid` 和状态。用 `POST R/fork-sync` 传相同的 `branch` 和预演得到的 `expectedForkOid`，成功时 `resultOid` 是实际分支头。同步遵守副本的分支保护，旧版本返回 409 `REF_CHANGED`。
+
+| 预演状态 | 执行结果 |
+| --- | --- |
+| `up_to_date` | 副本已包含上游提交，保留本地进度 |
+| `fast_forward` | 将副本分支快进到上游 |
+| `diverged` | 返回 409 `FORK_DIVERGED`，保留双方历史 |
+| `branch_missing` | 仅副本缺少分支时，传空字符串作为期望值即可新建。上游缺少分支时返回 404 |
+
+在上游调用 `POST Q`，例如从私有副本向公开上游贡献同名分支。
+
+```json
+{
+  "sourceWorkspaceId": "<forkWorkspaceId>",
+  "sourceRepositoryId": "<forkRepositoryId>",
+  "sourceBranch": "main",
+  "targetBranch": "main",
+  "title": "更新说明",
+  "confirmPublicContribution": true
+}
+```
+
+来源须为目标的直接 Fork。同空间可省略 `sourceWorkspaceId`。省略两个来源编号沿用同仓流程。向公开上游发起跨仓 PR 前，调用方应提示所选分支贡献、后续刷新版本及讨论会公开，未确认返回 400 `CONFIRM_PUBLIC_CONTRIBUTION`。上游后来改为公开时，未经确认的旧跨仓 PR 不进入匿名列表和详情。贡献者可以回复自己的 PR，提交 PR 不会获得上游推送权。
+
+每条跨仓 PR 在 `reviews/<targetRepoId>/<pullRequestId>.git` 独立保存评审历史，目录不提供 SSH 或 HTTPS 克隆。只取目标和贡献分支两个提交可达的对象。匿名差异只读已发布的版本。源端推送后，可调用 `POST D/refresh`，面板读取最新差异、评审和合并时也会核对两端。贡献者丧失来源读权或源分支被删除后，保留历史并标记 `sourceMissing`，不再读取新内容。
+
+跨仓合并沿用同仓审批、检查、讨论和保护规则。托管进程按仓库编号升序同时占用两端，复核源和目标提交，仅从隔离快照导入已确认的源提交可达对象，以原目标提交为条件更新目标分支。默认保留源分支。显式指定 `deleteSourceBranch` 时，按源空间、源仓库重新核权并检查分支保护和版本。
 
 ## 5. 浏览代码与下载源码包
 
@@ -176,4 +212,4 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 - 同仓写入互斥，客户端可新建分支和标签、正常推送及删除非默认分支。禁止非快进、改写或删除已有标签和直接删除默认分支。单次更新最多 1024 个引用，推送包上限 1 GiB。管理接口读取的引用清单上限 4 MiB。
 - 收发使用原生 `upload-pack` 和 `receive-pack`。托管进程在接收前和实际提交前复核授权。客户端推送的写入意图与最终回执分开保存。如果 Git 已更新但审计落库中断，下一次写入前按真实引用补记，不能确定时阻止后续写入。禁止直接在服务器目录运行写操作。
-- 暂未接入工作台 UI、自动安装配置、完整停服影响预演、镜像、LFS 实体传输、跨仓 PR 和备份恢复。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。
+- 暂未接入工作台 UI、自动安装配置、完整停服影响预演、镜像、LFS 实体传输和备份恢复。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。

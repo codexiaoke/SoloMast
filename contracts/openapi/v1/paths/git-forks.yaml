@@ -1,0 +1,120 @@
+forks:
+  post:
+    operationId: createGitFork
+    summary: Create an independent private fork
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-forks.yaml#/schemas/CreateGitForkRequest" }
+    responses:
+      "201":
+        description: Create an independent private fork
+        content:
+          application/json:
+            schema: { $ref: "../components/git.yaml#/schemas/GitRepository" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  get:
+    operationId: listGitForks
+    summary: List visible direct forks
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullLimit"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullOffset"
+    responses:
+      "200":
+        description: List visible direct forks
+        content:
+          application/json:
+            schema: { $ref: "../components/git.yaml#/schemas/GitRepositoryList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+preview:
+  post:
+    operationId: previewGitForkSync
+    summary: Compare the fork branch with its upstream
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-forks.yaml#/schemas/PreviewGitForkSyncRequest" }
+    responses:
+      "200":
+        description: Compare the fork branch with its upstream
+        content:
+          application/json:
+            schema: { $ref: "../components/git-forks.yaml#/schemas/GitForkSyncResult" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+sync:
+  post:
+    operationId: syncGitFork
+    summary: Fast-forward or create a fork branch
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-forks.yaml#/schemas/SyncGitForkRequest" }
+    responses:
+      "200":
+        description: Fast-forward or create a fork branch
+        content:
+          application/json:
+            schema: { $ref: "../components/git-forks.yaml#/schemas/GitForkSyncResult" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"

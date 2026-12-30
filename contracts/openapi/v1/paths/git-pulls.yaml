@@ -31,7 +31,7 @@ pulls:
         $ref: "../components/common.yaml#/responses/ServiceUnavailable"
   post:
     operationId: createGitPullRequest
-    summary: Open a same-repository pull request
+    summary: Open a pull request from this repository or a fork
     tags: [git]
     parameters:
       - $ref: "../components/common.yaml#/parameters/WorkspaceId"
@@ -43,7 +43,7 @@ pulls:
           schema: { $ref: "../components/git-pulls.yaml#/schemas/CreateGitPullRequest" }
     responses:
       "201":
-        description: Open a same-repository pull request
+        description: Open a pull request from this repository or a fork
         content:
           application/json:
             schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPullRequest" }

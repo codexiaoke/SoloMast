@@ -142,6 +142,9 @@ func (s *Service) Edit(ctx context.Context, a Scope, repo string, patch Reposito
 	}
 	if patch.Visibility != nil {
 		next.Visibility = *patch.Visibility
+		if r.ForkPrivateUpstream && next.Visibility == "public" {
+			return Repository{}, apperr.Forbidden("PRIVATE_UPSTREAM_FORK", "A fork of a private repository must remain private.")
+		}
 		if next.Visibility != "private" && (next.Visibility != "public" || !patch.ConfirmPublicHistory) {
 			return Repository{}, apperr.InvalidArgument("INVALID_VISIBILITY", "Public history must be explicitly confirmed.")
 		}

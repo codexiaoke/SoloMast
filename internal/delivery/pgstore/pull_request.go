@@ -37,6 +37,7 @@ func revision(v dbgen.DeliveryPullRevision) delivery.PullRevision {
 
 func pull(row dbgen.DeliveryPullRequest, v delivery.PullRevision) (delivery.PullRequest, error) {
 	p := delivery.PullRequest{ID: row.ID, Number: row.Number, Title: row.Title, Description: row.Description, AuthorID: row.AuthorID, State: row.State,
+		SourceWorkspaceID: row.SourceWorkspaceID, SourceRepositoryID: row.SourceRepositoryID, ConfirmPublicContribution: row.ConfirmPublicContribution,
 		SourceBranch: row.SourceBranch, TargetBranch: row.TargetBranch, SourceMissing: row.SourceMissing, CurrentRevision: v,
 		MergeStrategy: delivery.MergeStrategy(row.MergeStrategy), MergeCommitOID: row.MergeCommitOid, MergedBy: row.MergedBy, MergedAt: row.MergedAt,
 		ClosedAt: row.ClosedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
@@ -70,7 +71,7 @@ func (s *Store) PullRevision(ctx context.Context, r delivery.Repository, pr stri
 
 // ListPullRequests uses the denormalized tips to avoid loading historical revisions.
 func (s *Store) ListPullRequests(ctx context.Context, r delivery.Repository, f delivery.PullFilter) ([]delivery.PullRequest, error) {
-	rows, err := s.q.ListPullRequests(ctx, dbgen.ListPullRequestsParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, State: f.State,
+	rows, err := s.q.ListPullRequests(ctx, dbgen.ListPullRequestsParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, State: f.State, PublicOnly: f.PublicOnly,
 		SourceBranch: f.SourceBranch, TargetBranch: f.TargetBranch, PageSize: f.Limit, PageOffset: f.Offset})
 	if err != nil {
 		return nil, err
@@ -121,7 +122,11 @@ func pullAudit(p delivery.PullRequest) map[string]any {
 // CreatePullRequest rolls back number allocation together with any failed insert or audit.
 func (s *Store) CreatePullRequest(ctx context.Context, r delivery.Repository, p delivery.PullRequest) (delivery.PullRequest, error) {
 	var result delivery.PullRequest
+	if p.SourceRepositoryID == "" {
+		p.SourceWorkspaceID, p.SourceRepositoryID = r.WorkspaceID, r.ID
+	}
 	details := pullAudit(p)
+	details["sourceWorkspaceId"], details["sourceRepositoryId"], details["confirmPublicContribution"] = p.SourceWorkspaceID, p.SourceRepositoryID, p.ConfirmPublicContribution
 	err := s.mutate(ctx, r, p.AuthorID, id.NewOperation().String(), "git.pr.create", details, func(q *dbgen.Queries) (int64, error) {
 		members, err := reviewers(ctx, q, r.WorkspaceID, p.ReviewerIDs, true)
 		if err != nil {
@@ -134,6 +139,7 @@ func (s *Store) CreatePullRequest(ctx context.Context, r delivery.Repository, p 
 		details["number"] = number
 		v := p.CurrentRevision
 		row, err := q.CreatePullRequest(ctx, dbgen.CreatePullRequestParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: p.ID, Number: number,
+			SourceWorkspaceID: p.SourceWorkspaceID, SourceRepositoryID: p.SourceRepositoryID, ConfirmPublicContribution: p.ConfirmPublicContribution,
 			AuthorID: p.AuthorID, Title: p.Title, Description: p.Description, State: p.State, SourceBranch: p.SourceBranch, TargetBranch: p.TargetBranch,
 			HeadOid: v.HeadOID, BaseOid: v.BaseOID, MergeBaseOid: v.MergeBaseOID, CurrentRevisionID: v.ID, ReviewerIds: members})
 		if err != nil {

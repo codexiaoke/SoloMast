@@ -26,6 +26,8 @@ type Repository struct {
 	UpdatedAt                                                        time.Time
 	InitReadme                                                       bool
 	GitignoreTemplate, LicenseTemplate                               string
+	ForkParentWorkspaceID, ForkParentRepositoryID                    *string
+	ForkPrivateUpstream                                              bool
 }
 
 // Credential stores only a token digest or a public key fingerprint.
@@ -52,6 +54,7 @@ type Push struct {
 
 // Store holds panel-side repository metadata and audited mutations.
 type Store interface {
+	ListForks(ctx context.Context, parent Repository, actor string, limit, offset int32) ([]Repository, error)
 	PullRequestStore
 	CollaborationStore
 	Reserve(context.Context, Repository) (Repository, error)
@@ -71,6 +74,7 @@ type Store interface {
 
 // Hosting is the restricted control channel to the independent Git process.
 type Hosting interface {
+	ForkHosting
 	BrowseHosting
 	WriteHosting
 	Prepare(context.Context, Repository) error
@@ -172,6 +176,8 @@ func hostError(err error) error {
 			}
 		case http.StatusConflict:
 			switch code {
+			case "FORK_DIVERGED":
+				return apperr.Conflict(code, "The branches have diverged. Merge the upstream changes manually.")
 			case "REF_CHANGED":
 				return apperr.Conflict(code, "The reference changed. Reload and retry.")
 			case "REF_EXISTS":
@@ -236,7 +242,7 @@ func (s *Service) Create(ctx context.Context, a Scope, input CreateOptions) (Rep
 	if err != nil {
 		return Repository{}, err
 	}
-	if r.OwnerID != a.User.String() || r.Name != name || r.DeletedAt != nil || r.DefaultBranch != branch ||
+	if r.ForkParentRepositoryID != nil || r.OwnerID != a.User.String() || r.Name != name || r.DeletedAt != nil || r.DefaultBranch != branch ||
 		r.Description != input.Description || r.Templates() != input.Templates {
 		return Repository{}, NameTaken()
 	}

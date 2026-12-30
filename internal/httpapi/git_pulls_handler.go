@@ -29,6 +29,7 @@ func pullFilter(q generated.ListGitPullRequestsParams) delivery.PullFilter {
 func pullDTO(p delivery.PullRequest) generated.GitPullRequest {
 	v := p.CurrentRevision
 	out := generated.GitPullRequest{Id: p.ID, AuthorId: p.AuthorID, Number: p.Number, Title: p.Title, Description: p.Description, State: generated.GitPullState(p.State),
+		SourceWorkspaceId: &p.SourceWorkspaceID, SourceRepositoryId: &p.SourceRepositoryID, ConfirmPublicContribution: &p.ConfirmPublicContribution,
 		SourceBranch: p.SourceBranch, TargetBranch: p.TargetBranch, SourceMissing: p.SourceMissing, HeadOid: v.HeadOID, BaseOid: v.BaseOID,
 		MergeBaseOid: v.MergeBaseOID, CurrentRevisionId: v.ID, ReviewerIds: p.ReviewerIDs, MergedAt: p.MergedAt, MergedBy: p.MergedBy,
 		ClosedAt: p.ClosedAt, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
@@ -45,6 +46,7 @@ func pullDTO(p delivery.PullRequest) generated.GitPullRequest {
 func pullDetailDTO(d delivery.PullDetail) generated.GitPullRequestDetail {
 	p, v := pullDTO(d.PullRequest), d.CurrentRevision
 	return generated.GitPullRequestDetail{Id: p.Id, AuthorId: p.AuthorId, Number: p.Number, Title: p.Title, Description: p.Description, State: p.State,
+		SourceWorkspaceId: p.SourceWorkspaceId, SourceRepositoryId: p.SourceRepositoryId, ConfirmPublicContribution: p.ConfirmPublicContribution,
 		SourceBranch: p.SourceBranch, TargetBranch: p.TargetBranch, SourceMissing: p.SourceMissing, HeadOid: p.HeadOid, BaseOid: p.BaseOid,
 		MergeBaseOid: p.MergeBaseOid, CurrentRevisionId: p.CurrentRevisionId, ReviewerIds: p.ReviewerIds, MergedAt: p.MergedAt, MergedBy: p.MergedBy,
 		ClosedAt: p.ClosedAt, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, RebasedCommits: p.RebasedCommits, MergeStrategy: p.MergeStrategy, MergeCommitOid: p.MergeCommitOid,
@@ -127,7 +129,8 @@ func (h *apiHandler) CreateGitPullRequest(ctx context.Context, req generated.Cre
 	if b == nil {
 		return nil, invalidGitBody()
 	}
-	in := delivery.CreatePullInput{SourceBranch: b.SourceBranch, TargetBranch: b.TargetBranch, Title: b.Title, Description: derefString(b.Description), Draft: derefBool(b.Draft)}
+	in := delivery.CreatePullInput{SourceWorkspaceID: derefString(b.SourceWorkspaceId), SourceRepositoryID: derefString(b.SourceRepositoryId), ConfirmPublicContribution: derefBool(b.ConfirmPublicContribution),
+		SourceBranch: b.SourceBranch, TargetBranch: b.TargetBranch, Title: b.Title, Description: derefString(b.Description), Draft: derefBool(b.Draft)}
 	if b.ReviewerIds != nil {
 		in.ReviewerIDs = *b.ReviewerIds
 	}

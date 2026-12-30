@@ -1057,6 +1057,9 @@ export type GitRepository = {
     name: string;
     defaultBranch: string;
     visibility: string;
+    forkParentWorkspaceId?: string;
+    forkParentRepositoryId?: string;
+    forkPrivateUpstream?: boolean;
     state: string;
     createdAt: string;
     updatedAt: string;
@@ -1506,6 +1509,48 @@ export type PublicGitRepository = {
     updatedAt: string;
 };
 
+export type CreateGitForkRequest = {
+    name: string;
+    /**
+     * Defaults to the upstream workspace.
+     */
+    targetWorkspaceId?: string;
+    description?: string;
+};
+
+export type PreviewGitForkSyncRequest = {
+    branch: string;
+};
+
+export type GitForkSyncResult = {
+    branch: string;
+    status: 'up_to_date' | 'fast_forward' | 'diverged' | 'branch_missing';
+    /**
+     * Fork tip before synchronization. Empty if absent.
+     */
+    forkOid: string;
+    /**
+     * Upstream tip. Empty if absent.
+     */
+    upstreamOid: string;
+    /**
+     * Common ancestor when available.
+     */
+    mergeBaseOid: string;
+    /**
+     * Actual fork tip after successful synchronization.
+     */
+    resultOid?: string;
+};
+
+export type SyncGitForkRequest = {
+    branch: string;
+    /**
+     * Full previewed tip or an empty string to create a missing branch.
+     */
+    expectedForkOid: string;
+};
+
 export type GitPullState = 'draft' | 'open' | 'closed' | 'merged';
 
 export type PublicGitPullRequest = {
@@ -1536,6 +1581,9 @@ export type GitRebasedCommit = {
 export type GitPullRequest = PublicGitPullRequest & {
     id: string;
     authorId: string;
+    sourceWorkspaceId?: string;
+    sourceRepositoryId?: string;
+    confirmPublicContribution?: boolean;
     reviewerIds: Array<string>;
     currentRevisionId: string;
     mergeStrategy?: GitMergeStrategy;
@@ -1548,6 +1596,18 @@ export type GitPullRequestList = {
 };
 
 export type CreateGitPullRequest = {
+    /**
+     * Defaults to the target workspace.
+     */
+    sourceWorkspaceId?: string;
+    /**
+     * Defaults to the target repository. Cross-repository sources must be direct forks.
+     */
+    sourceRepositoryId?: string;
+    /**
+     * Required for a cross-repository proposal to a public upstream. Publishes the selected branch contribution including refreshed revisions and discussions.
+     */
+    confirmPublicContribution?: boolean;
     sourceBranch: string;
     targetBranch: string;
     title: string;
@@ -1899,15 +1959,15 @@ export type GitFormat = GitArchiveFormat;
 
 export type PublicGitName = string;
 
+export type PullLimit = number;
+
+export type PullOffset = number;
+
 export type PullState = GitPullState;
 
 export type SourceBranch = string;
 
 export type TargetBranch = string;
-
-export type PullLimit = number;
-
-export type PullOffset = number;
 
 export type PullNumber = number;
 
@@ -7706,6 +7766,213 @@ export type GetPublicGitArchiveResponses = {
 
 export type GetPublicGitArchiveResponse = GetPublicGitArchiveResponses[keyof GetPublicGitArchiveResponses];
 
+export type ListGitForksData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: {
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/forks';
+};
+
+export type ListGitForksErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitForksError = ListGitForksErrors[keyof ListGitForksErrors];
+
+export type ListGitForksResponses = {
+    /**
+     * List visible direct forks
+     */
+    200: GitRepositoryList;
+};
+
+export type ListGitForksResponse = ListGitForksResponses[keyof ListGitForksResponses];
+
+export type CreateGitForkData = {
+    body: CreateGitForkRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/forks';
+};
+
+export type CreateGitForkErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitForkError = CreateGitForkErrors[keyof CreateGitForkErrors];
+
+export type CreateGitForkResponses = {
+    /**
+     * Create an independent private fork
+     */
+    201: GitRepository;
+};
+
+export type CreateGitForkResponse = CreateGitForkResponses[keyof CreateGitForkResponses];
+
+export type PreviewGitForkSyncData = {
+    body: PreviewGitForkSyncRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/fork-sync/preview';
+};
+
+export type PreviewGitForkSyncErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type PreviewGitForkSyncError = PreviewGitForkSyncErrors[keyof PreviewGitForkSyncErrors];
+
+export type PreviewGitForkSyncResponses = {
+    /**
+     * Compare the fork branch with its upstream
+     */
+    200: GitForkSyncResult;
+};
+
+export type PreviewGitForkSyncResponse = PreviewGitForkSyncResponses[keyof PreviewGitForkSyncResponses];
+
+export type SyncGitForkData = {
+    body: SyncGitForkRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/fork-sync';
+};
+
+export type SyncGitForkErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type SyncGitForkError = SyncGitForkErrors[keyof SyncGitForkErrors];
+
+export type SyncGitForkResponses = {
+    /**
+     * Fast-forward or create a fork branch
+     */
+    200: GitForkSyncResult;
+};
+
+export type SyncGitForkResponse = SyncGitForkResponses[keyof SyncGitForkResponses];
+
 export type ListGitPullRequestsData = {
     body?: never;
     path: {
@@ -7807,7 +8074,7 @@ export type CreateGitPullRequestError = CreateGitPullRequestErrors[keyof CreateG
 
 export type CreateGitPullRequestResponses = {
     /**
-     * Open a same-repository pull request
+     * Open a pull request from this repository or a fork
      */
     201: GitPullRequest;
 };

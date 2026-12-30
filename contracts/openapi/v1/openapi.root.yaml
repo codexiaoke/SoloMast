@@ -213,6 +213,12 @@ paths:
   /api/v1/public/repositories/{workspaceId}/{name}/archives:
     $ref: "./paths/git-browse.yaml#/getPublicGitArchive"
 
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/forks:
+    $ref: "./paths/git-forks.yaml#/forks"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/fork-sync/preview:
+    $ref: "./paths/git-forks.yaml#/preview"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/fork-sync:
+    $ref: "./paths/git-forks.yaml#/sync"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests:
     $ref: "./paths/git-pulls.yaml#/pulls"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}:
