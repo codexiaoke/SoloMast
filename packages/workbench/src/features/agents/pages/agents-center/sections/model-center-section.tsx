@@ -51,7 +51,7 @@ export function ModelCenterSection({
         <SectionHeader
           title="模型用量统计与手动切换策略"
           subtitle="严格遵循「不静默自动切换模型」原则：任一通道限流或超预算时仅明确报错，由你手动切换"
-          badge={<Badge tone="ok">已接真实后端</Badge>}
+          badge={<Badge tone="ok">手动切换策略</Badge>}
           action={
             <Button variant="primary" size="sm" onClick={onOpenCreateModel}>
               <PlusIcon size={13} />

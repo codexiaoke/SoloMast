@@ -78,7 +78,7 @@ export function StartResearchDialog({
       open={open}
       onClose={onClose}
       title="发起后台云端调研"
-      subtitle="通过 River 队列异步执行，关闭网页不中断；严禁自动切换其他付费模型"
+      subtitle="任务将在云端后台持续执行，关闭页面不中断；绝不私自切换其他付费模型"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={submitting}>

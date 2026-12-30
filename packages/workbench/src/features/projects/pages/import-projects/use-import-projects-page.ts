@@ -48,7 +48,7 @@ export function useImportProjectsPage() {
   const handleManualSubmit = (input: ManualProjectInput) => {
     registerManual.mutate(input, {
       onSuccess: (projectId) => {
-        showToast(`已在 PostgreSQL 登记项目「${input.name}」`, {
+        showToast(`已创建项目「${input.name}」`, {
           actionLabel: '进入项目',
           onAction: () => openProject(projectId),
         });

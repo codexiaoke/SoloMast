@@ -92,8 +92,8 @@ export function mapApiProjectToRecord(
       done: project.sourceIdeaId
         ? `由想法 ${project.sourceIdeaId} 幂等立项，当前处于「${meta.label}」阶段。`
         : `已登记至工作区，当前处于「${meta.label}」阶段。`,
-      next: latestHandoff?.content ?? '点击下方输入框记录下一步交接说明，持久化至 PostgreSQL。',
-      openIssues: '任务看板、外部 MCP Agent 权限与主机部署环境将在 M2–M4 逐步接入。',
+      next: latestHandoff?.content ?? '可在下方输入框记录下一步交接说明与关键决策。',
+      openIssues: '任务清单、外部 Agent 权限与部署环境将在后续版本逐步开放。',
     },
     decisions: decisions.map((d) => ({
       date: formatDateTime(d.createdAt),

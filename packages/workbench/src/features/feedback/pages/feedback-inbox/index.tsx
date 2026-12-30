@@ -95,10 +95,7 @@ export function FeedbackInboxPage() {
         </Button>
       }
     >
-      <PreviewDataBanner
-        milestone="公开反馈收集与追踪闭环将在 M5（B15）接入真实后端"
-        detail="当前展示公开反馈分诊与发版同步交互预览"
-      />
+      <PreviewDataBanner milestone="公开反馈收集功能建设中" detail="当前展示示例数据" />
 
       <SurfaceCard className="space-y-3.5">
         <SectionHeader

@@ -170,9 +170,7 @@ export function IdeaResearchSection({
             </div>
 
             <div className="border-t border-[var(--sm-hairline)] pt-3">
-              <p className="mb-2 text-[11.5px] font-semibold text-[var(--sm-text)]">
-                调研正文（Markdown）
-              </p>
+              <p className="mb-2 text-[11.5px] font-semibold text-[var(--sm-text)]">调研正文</p>
               <pre className="whitespace-pre-wrap break-words rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-well)] p-3 font-sans text-[12.5px] leading-[1.65] text-[var(--sm-text)]">
                 {activeReport.markdownBody}
               </pre>
@@ -221,7 +219,7 @@ export function IdeaResearchSection({
           title={idea.researchStatus === 'running' ? '云端调研正在后台执行' : '尚未发起云端调研'}
           description={
             idea.researchStatus === 'running'
-              ? '内置 Go Harness 正在后台执行只读调研，关闭浏览器不中断；完成后将通过 SSE 自动刷新报告。'
+              ? '云端助手正在后台执行只读调研，关闭页面不会中断，完成后将自动展示报告。'
               : '想法池默认保持轻量，不会自动消耗模型额度；点击上方「发起云端调研」手动指定模型启动。'
           }
         />

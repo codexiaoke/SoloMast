@@ -51,10 +51,7 @@ export function MyWorkPage() {
         </Button>
       }
     >
-      <PreviewDataBanner
-        milestone="个人日程与跨项目指派待办将在 M4（B13）接入后端"
-        detail="当前为预览数据"
-      />
+      <PreviewDataBanner milestone="个人日程与跨项目待办功能建设中" detail="当前展示示例数据" />
 
       <SurfaceCard className="space-y-3">
         <SectionHeader title="今日个人工作负载构成" />

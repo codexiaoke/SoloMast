@@ -64,7 +64,7 @@ export function HandoverSection({
           <SectionHeader
             title="项目交接与持久化记忆"
             subtitle={`最近更新：${project.updatedAt} · 共 ${memories.length} 条记录`}
-            badge={<Badge tone="ok">已接真实 PostgreSQL</Badge>}
+            badge={<Badge tone="ok">跨设备共享记忆</Badge>}
           />
 
           <div className="rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-well)] p-3">

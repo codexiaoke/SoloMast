@@ -33,10 +33,10 @@ export function ProjectListPage() {
     <PageShell
       eyebrow="产品与交付生命周期"
       title="全部项目"
-      description="从 PostgreSQL 实时读取当前工作区项目；支持从想法池一键幂等立项或手动新建项目。"
+      description="统一管理当前工作区的所有项目，支持从想法池一键立项或手动新建。"
       actions={
         <>
-          <Badge tone="ok">{projects.length} 个真实项目</Badge>
+          <Badge tone="neutral">{projects.length} 个项目</Badge>
           <Button
             variant="secondary"
             size="sm"

@@ -47,9 +47,9 @@ function buildSteps(task: BackgroundTask): TaskStep[] {
   return [
     {
       no: 1,
-      name: '事务入队与 River 调度',
+      name: '任务已入队并开始调度',
       state: 'done',
-      note: `${formatTime(task.createdAt)} · 队列 ${task.queue}`,
+      note: formatTime(task.createdAt),
     },
     {
       no: 2,
@@ -61,11 +61,9 @@ function buildSteps(task: BackgroundTask): TaskStep[] {
     },
     {
       no: 3,
-      name: '沉淀结果与广播 SSE 事件',
+      name: '保存结果并同步状态',
       state: isDone ? 'done' : isFailed || isCanceled ? 'failed' : 'pending',
-      note: task.finishedAt
-        ? `结束于 ${formatTime(task.finishedAt)}`
-        : '完成后自动刷新关联页面与时间线',
+      note: task.finishedAt ? `结束于 ${formatTime(task.finishedAt)}` : '完成后自动刷新关联页面',
     },
   ];
 }
@@ -86,11 +84,11 @@ export function mapApiTaskToRecord(task: BackgroundTask): BackgroundTaskRecord {
       ? `${task.resourceType} · ${task.resourceId || task.kind}`
       : task.kind,
     type: task.kind,
-    device: `River 队列 · ${task.queue}`,
+    device: '云端后台执行',
     status: uiStatus,
     statusLabel: label,
     progress: task.progress ?? (task.status === 'succeeded' ? 100 : 0),
-    lockInfo: `operationId: ${task.operationId} · 队列 ${task.queue}`,
+    lockInfo: `关闭浏览器后仍在后台持续执行 · 队列 ${task.queue}`,
     updatedAt: formatTime(task.updatedAt),
     cancelable,
     recoverySummary: task.errorMessage || undefined,

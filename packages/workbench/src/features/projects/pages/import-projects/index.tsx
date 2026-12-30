@@ -13,12 +13,12 @@ export function ImportProjectsPage() {
     <PageShell
       eyebrow="老项目接回与新建"
       title="新建 / 接入项目"
-      description="下方手动登记表单直接写入 PostgreSQL；本机目录与容器自动发现将在 M2（B6–B7）接入。"
+      description="手动登记新项目或从已有目录与仓库接回历史项目。"
     >
       <ManualRegisterSection onSubmit={handleManualSubmit} />
       <PreviewDataBanner
-        milestone="本地目录与运行容器自动发现将在 M2（B6–B7）接入后端"
-        detail="点击确认接入仍会为你向真实数据库创建一条项目档案"
+        milestone="本地目录与运行容器自动发现建设中"
+        detail="当前下方候选列表为示例数据，点击接入后会为你创建正式项目档案"
       />
       <CandidateDedupeSection
         candidates={candidates}

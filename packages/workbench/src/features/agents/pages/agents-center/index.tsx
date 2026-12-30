@@ -36,8 +36,8 @@ export function AgentsCenterPage({ initialTab = 'agents' }: AgentsCenterPageProp
       {state.tab === 'agents' ? (
         <div className="space-y-3">
           <PreviewDataBanner
-            milestone="外部 MCP / CLI Agent 接力与独立凭证将在 M4（B12–B13）接入后端"
-            detail="「云端会话」与「模型管理」已接通真实 PostgreSQL 与 SSE"
+            milestone="外部 Agent 接力与独立凭证管理建设中"
+            detail="当前展示示例数据"
           />
           <AgentWorkSection
             agents={state.agents}
@@ -92,8 +92,8 @@ export function AgentsCenterPage({ initialTab = 'agents' }: AgentsCenterPageProp
       {state.tab === 'mcp' ? (
         <div className="space-y-3">
           <PreviewDataBanner
-            milestone="外部 MCP Token 签发与配置将在 M4（B12）接入真实后端"
-            detail="当前展示标准接入配置模板预览"
+            milestone="外部 MCP 凭证签发与配置向导建设中"
+            detail="当前展示标准配置模板示例"
           />
           <McpSetupSection onCopy={state.copySnippet} />
         </div>

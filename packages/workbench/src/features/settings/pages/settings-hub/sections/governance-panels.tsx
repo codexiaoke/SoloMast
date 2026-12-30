@@ -45,8 +45,8 @@ export function ConnectionsPanel({
   return (
     <div className="space-y-3">
       <PreviewDataBanner
-        milestone="服务连接将在 M5（B15）接入真实后端"
-        detail="当前仅用于展示多账户依赖与停用影响评估交互"
+        milestone="服务连接功能建设中"
+        detail="当前展示示例数据，用于预览多账户依赖与停用影响评估"
       />
       {connections.map((conn) => (
         <SurfaceCard key={conn.id} className="space-y-3">
@@ -110,8 +110,8 @@ export function SecretsPanel({
     <SurfaceCard className="space-y-3.5">
       <SectionHeader
         title="密钥管理中心（仅展示加密引用，永不明文回显）"
-        subtitle="所有 AI 模型、后台任务与审计日志仅引用 sec_* 标识，严禁落盘或返回明文凭证"
-        badge={<Badge tone="ok">AES-256-GCM 已接真实后端</Badge>}
+        subtitle="模型、任务与操作日志仅保存安全引用，提交后永不明文回显"
+        badge={<Badge tone="ok">加密存储</Badge>}
         action={
           <Button variant="primary" size="sm" onClick={onOpenCreateSecret}>
             <PlusIcon size={13} />
@@ -189,8 +189,8 @@ export function ConfigsPanel({
   return (
     <div className="space-y-3">
       <PreviewDataBanner
-        milestone="分层配置中心将在 M5（B15）接入真实后端"
-        detail="当前展示全局默认 → 设备覆盖 → 项目覆盖的继承模型预览"
+        milestone="分层配置中心功能建设中"
+        detail="当前展示全局默认、设备与项目级继承示例数据"
       />
       <SurfaceCard className="space-y-3.5">
         <SectionHeader

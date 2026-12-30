@@ -79,7 +79,7 @@ export function CreateSecretDialog({
       open={open}
       onClose={resetAndClose}
       title="新建加密密钥"
-      subtitle="明文仅在提交时经后端 AES-256-GCM 信封加密落盘，保存后永不再回显"
+      subtitle="密钥提交后将自动加密保存，后续仅展示脱敏提示，不再回显明文"
       footer={
         <>
           <Button variant="secondary" onClick={resetAndClose} disabled={submitting}>

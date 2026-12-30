@@ -56,8 +56,8 @@ export function ObservabilityHubPage({ initialTab = 'metrics' }: ObservabilityHu
       }
     >
       <PreviewDataBanner
-        milestone="主机指标采集、脱敏实时日志流与 PG/S3 备份恢复将在 M2 & M5（B7 / B14）接入后端"
-        detail="当前为预览数据"
+        milestone="主机监控、日志流与备份恢复功能建设中"
+        detail="当前展示示例数据"
       />
 
       {tab === 'metrics' ? (

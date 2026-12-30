@@ -52,10 +52,7 @@ export function ReposCenterPage() {
         </>
       }
     >
-      <PreviewDataBanner
-        milestone="Git 仓库镜像与 PR 评审流将在 M4（B12–B13）接入真实后端"
-        detail="当前为预览数据"
-      />
+      <PreviewDataBanner milestone="代码仓库与 PR 评审功能建设中" detail="当前展示示例数据" />
       <ReposListsSection
         tab={tab}
         repos={INITIAL_REPOS}

@@ -82,7 +82,7 @@ export function useOperationsPage(
         onSuccess: () => {
           setTotpCode('');
           setMobileDetailOpen(false);
-          showToast('预览审批已标记批准（真实发布审批将在 M3 B11 接入）');
+          showToast('已标记批准（当前为示例预览）');
         },
       },
     );
@@ -103,7 +103,7 @@ export function useOperationsPage(
 
   const handleCancelTask = (taskId: string) => {
     cancelTask.mutate(taskId, {
-      onSuccess: () => showToast('已向 River 队列发出取消指令，任务状态将自动收敛'),
+      onSuccess: () => showToast('已发送取消请求，任务将自动停止'),
       onError: (err) => showToast(formatApiError(err, '取消后台任务失败')),
     });
   };
@@ -130,8 +130,8 @@ export function useOperationsPage(
     handleSelectTask,
     handleApprove,
     handleReject,
-    handleRecheckDns: () => showToast('断点续跑与 DNS 复检将在 M3（B10–B11）接入'),
-    handleResumeTask: () => showToast('断点续跑将在 M3（B11）接入'),
+    handleRecheckDns: () => showToast('DNS 复检与断点续跑功能建设中'),
+    handleResumeTask: () => showToast('断点续跑功能建设中'),
     handleCancelTask,
   };
 }

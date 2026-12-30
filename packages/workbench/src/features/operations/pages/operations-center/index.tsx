@@ -29,8 +29,8 @@ export function OperationsCenterPage({
     tab === 'approvals' ? (
       <div className="space-y-3 p-4">
         <PreviewDataBanner
-          milestone="发布预演审批与一次性核销票据将在 M3（B11）接入后端"
-          detail="「后台任务」已完整接通真实 River 队列与 SSE 实时进度"
+          milestone="发布预演与人工审批功能建设中"
+          detail="当前展示审批流程示例数据"
         />
         <ApprovalDetailSection
           approval={activeApproval}
@@ -82,10 +82,10 @@ export function OperationsCenterPage({
               <h1 className="text-[17px] font-semibold text-[var(--sm-text)]">
                 {tab === 'approvals' ? '审批中心' : '后台任务'}
               </h1>
-              <Badge tone={tab === 'approvals' ? 'warn' : 'ok'}>
+              <Badge tone={tab === 'approvals' ? 'warn' : 'accent'}>
                 {tab === 'approvals'
-                  ? `${pendingApprovals} 待确认（预览）`
-                  : `${state.tasks.length} 条真实任务 · ${liveTasks} 活跃`}
+                  ? `${pendingApprovals} 待确认`
+                  : `${state.tasks.length} 条任务 · ${liveTasks} 进行中`}
               </Badge>
             </div>
           </div>

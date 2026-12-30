@@ -83,13 +83,13 @@ export function CloudSessionsSection({
       <SurfaceCard className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[13px] font-semibold text-[var(--sm-text)]">
-            内置 Go 原生轻量云端 Harness（私有会话 · 只读工具网关）
+            云端只读助手（私有会话）
           </p>
           <p className="mt-0.5 text-[12px] text-[var(--sm-text-muted)]">
-            仅开放只读想法/项目检索与公网搜索；支持同会话手动切模型与上下文压缩，原文历史永久保留。
+            仅可查阅想法、项目信息与公开资料；支持同会话手动切换模型与上下文压缩，原始记录完整保留。
           </p>
         </div>
-        <Badge tone="ok">已接真实后端 + SSE 流式</Badge>
+        <Badge tone="ok">只读安全隔离</Badge>
       </SurfaceCard>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">

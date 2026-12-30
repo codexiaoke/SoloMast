@@ -27,7 +27,7 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
     return (
       <PageShell title="加载项目…">
         <p className="py-8 text-center text-[12.5px] text-[var(--sm-text-muted)]">
-          正在从 PostgreSQL 读取项目档案与历史记忆…
+          正在加载项目档案与历史记忆…
         </p>
       </PageShell>
     );
@@ -87,9 +87,9 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
         onChange={state.setTab}
         options={[
           { id: 'handover', label: '交接与记忆', count: state.memories.length },
-          { id: 'tasks', label: '任务清单（M4）' },
-          { id: 'agents', label: 'Agent 权限（M4）' },
-          { id: 'envs', label: '部署与环境（M3）' },
+          { id: 'tasks', label: '任务清单' },
+          { id: 'agents', label: 'Agent 权限' },
+          { id: 'envs', label: '部署与环境' },
         ]}
       />
 
@@ -104,8 +104,8 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
       ) : (
         <div className="space-y-3">
           <PreviewDataBanner
-            milestone="项目子任务、外部 MCP Agent 凭证与主机环境编排将在 M3–M4（B8–B13）接入后端"
-            detail="当前「交接与记忆」和阶段流转已完整持久化至 PostgreSQL 17"
+            milestone="该子模块功能建设中"
+            detail="项目交接说明、架构决策与阶段流转已可正常保存使用"
           />
           <EmptyState
             title="该模块尚未接入后端"

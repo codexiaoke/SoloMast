@@ -60,19 +60,20 @@ export function AuthCardSection({
           </h1>
           <p className="mt-1 text-[12.5px] text-[var(--sm-text-muted)]">
             {isBootstrap
-              ? '检测到全新 PostgreSQL 实例，请创建首位超级管理员与默认工作空间'
-              : '使用管理员用户名与主口令建立 HttpOnly 安全会话'}
+              ? '欢迎使用 SoloMast，请先创建管理员账号与默认工作空间'
+              : '输入管理员用户名与口令继续'}
           </p>
         </div>
 
         <div className="sm-module-surface rounded-[var(--sm-radius-xl)] border border-[var(--sm-hairline-strong)] p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sm-hairline)] pb-3">
-            <Badge tone={isBootstrap ? 'accent' : 'ok'}>
-              <LockIcon size={11} />
-              {isBootstrap ? '首次初始化向导' : 'HttpOnly Session · Argon2id'}
-            </Badge>
-            <span className="sm-mono text-[11px] text-[var(--sm-text-muted)]">/api/v1/auth</span>
-          </div>
+          {isBootstrap ? (
+            <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--sm-hairline)] pb-3">
+              <Badge tone="accent">
+                <LockIcon size={11} />
+                首次初始化
+              </Badge>
+            </div>
+          ) : null}
 
           {loading ? (
             <p className="py-8 text-center text-[12.5px] text-[var(--sm-text-muted)]">
@@ -186,7 +187,7 @@ export function AuthCardSection({
         </div>
 
         <p className="text-center text-[11px] text-[var(--sm-text-muted)]">
-          所有外部 Agent 凭独立受限 Token 接入，严禁共享管理员会话 Cookie
+          外部 Agent 使用独立受限凭证接入，与管理员登录会话完全隔离
         </p>
       </div>
     </div>

@@ -72,11 +72,11 @@ export function useLoginPage() {
       setErrors({});
       setSubmitting(true);
       try {
-        const res = await completeBootstrap(parsed.data);
-        showToast(`管理员初始化完成，安全入口路径：/entry/${res.adminEntryPath}`);
+        await completeBootstrap(parsed.data);
+        showToast('初始化完成，欢迎使用 SoloMast');
         void navigate({ to: '/', replace: true });
       } catch (err) {
-        setErrors({ submit: formatApiError(err, '初始化管理员失败，请检查后端日志。') });
+        setErrors({ submit: formatApiError(err, '初始化失败，请稍后重试。') });
       } finally {
         setSubmitting(false);
       }

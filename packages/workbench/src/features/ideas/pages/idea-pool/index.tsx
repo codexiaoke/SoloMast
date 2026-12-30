@@ -23,7 +23,7 @@ export function IdeaPoolPage({ initialIdeaId }: IdeaPoolPageProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h1 className="text-[14.5px] font-semibold text-[var(--sm-text)]">想法池</h1>
-              <Badge tone="ok">{state.allIdeas.length} 条真实记录</Badge>
+              <Badge tone="neutral">{state.allIdeas.length} 条记录</Badge>
               <span className="hidden text-[12px] text-[var(--sm-text-muted)] sm:inline">
                 轻量记录灵感 · 按需云端调研 · 一键幂等立项
               </span>

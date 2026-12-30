@@ -53,10 +53,7 @@ export function InfrastructureHubPage({ initialTab = 'apps' }: InfrastructureHub
     >
       {state.tab === 'apps' ? (
         <div className="space-y-3">
-          <PreviewDataBanner
-            milestone="主机应用商店、frp 隧道、域名 HTTPS 与漂移检测将在 M2–M3（B6–B10）接入后端"
-            detail="当前展示基础设施编排交互预览"
-          />
+          <PreviewDataBanner milestone="基础设施应用管理功能建设中" detail="当前展示示例数据" />
           <AppStorePanel
             apps={state.apps}
             onInstall={state.handleInstallApp}
@@ -67,10 +64,7 @@ export function InfrastructureHubPage({ initialTab = 'apps' }: InfrastructureHub
 
       {state.tab === 'frp' || state.tab === 'domains' ? (
         <div className="space-y-3">
-          <PreviewDataBanner
-            milestone="frp 隧道与 Caddy 域名证书将在 M3（B9–B10）接入真实后端"
-            detail="当前为预览数据"
-          />
+          <PreviewDataBanner milestone="内网穿透与域名证书管理建设中" detail="当前展示示例数据" />
           {netSubTab === 'frp' ? (
             <FrpTunnelsSection tunnels={state.tunnels} onUpdateTunnel={state.handleUpdateTunnel} />
           ) : (
@@ -81,10 +75,7 @@ export function InfrastructureHubPage({ initialTab = 'apps' }: InfrastructureHub
 
       {state.tab === 'topology' ? (
         <div className="space-y-3">
-          <PreviewDataBanner
-            milestone="实时节点与服务拓扑图将在 M2–M3（B6–B10）接入后端"
-            detail="当前为预览数据"
-          />
+          <PreviewDataBanner milestone="节点与服务拓扑图功能建设中" detail="当前展示示例数据" />
           <SurfaceCard>
             <TopologyGraph nodes={state.topologyNodes} edges={state.topologyEdges} />
           </SurfaceCard>
@@ -93,10 +84,7 @@ export function InfrastructureHubPage({ initialTab = 'apps' }: InfrastructureHub
 
       {state.tab === 'drift' ? (
         <div className="space-y-4">
-          <PreviewDataBanner
-            milestone="配置漂移检测与回正将在 M3（B10）接入后端"
-            detail="当前为预览数据"
-          />
+          <PreviewDataBanner milestone="配置漂移检测功能建设中" detail="当前展示示例数据" />
           {state.drifts.map((drift) => (
             <SurfaceCard key={drift.id} className="space-y-3">
               <SectionHeader
