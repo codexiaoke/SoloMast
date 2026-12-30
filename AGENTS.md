@@ -22,6 +22,7 @@
 ## 契约、数据与生成代码
 
 - **契约与迁移先行**：先改 `contracts/openapi/v1/`（`camelCase` JSON，`/api/v1`）或追加 `internal/migrations/000XXX_*.sql`，再跑 `make gen`。已发布迁移脚本严禁原地修改。
+- **PostgreSQL 按业务域分 Schema**：严禁将业务表或队列内部表放入 `public`（`public` 仅保留 Goose 迁移元表 `goose_db_version`）。每个 Go 业务域独占同名 Schema（`access`、`projects`、`harness`、`agents`、`system`，后续模块按域新增），River 队列独占 `river` Schema；所有 `queries.sql` 与迁移脚本必须使用显式 `schema.table` 限定名，`sqlc.yaml` 强制开启 `omit_unused_structs: true`。
 - **严禁手改生成目录**：`internal/httpapi/generated/`、`internal/*/pgstore/dbgen/`、`packages/api-client/src/generated/`。
 - **主键与租户隔离**：统一使用带业务前缀的 Base32 UUIDv7 TypeID（`TEXT`，如 `wks_`、`prj_`、`idea_`、`opr_`、`dev_`）与 `TIMESTAMPTZ`（UTC）。所有多租户表及读写 SQL 必须显式带 `workspace_id` 过滤。
 

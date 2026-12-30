@@ -736,7 +736,7 @@ func (s *txStore) ListWorkspaceProjectSources(ctx context.Context, workspaceID i
 	return out, nil
 }
 
-func toProjectMemory(row dbgen.ProjectMemory) (projects.ProjectMemory, error) {
+func toProjectMemory(row dbgen.ProjectsProjectMemory) (projects.ProjectMemory, error) {
 	meta := map[string]any{}
 	if len(row.Metadata) > 0 {
 		if err := json.Unmarshal(row.Metadata, &meta); err != nil {
@@ -760,7 +760,7 @@ func toProjectMemory(row dbgen.ProjectMemory) (projects.ProjectMemory, error) {
 	}, nil
 }
 
-func toIdea(row dbgen.Idea) projects.Idea {
+func toIdea(row dbgen.ProjectsIdea) projects.Idea {
 	var prjID id.ProjectID
 	if row.ProjectID != nil {
 		prjID = id.ProjectID(*row.ProjectID)
@@ -791,7 +791,7 @@ func toIdea(row dbgen.Idea) projects.Idea {
 	}
 }
 
-func toIdeaCategory(row dbgen.IdeaCategory) projects.IdeaCategory {
+func toIdeaCategory(row dbgen.ProjectsIdeaCategory) projects.IdeaCategory {
 	return projects.IdeaCategory{
 		ID:          id.CategoryID(row.ID),
 		WorkspaceID: id.WorkspaceID(row.WorkspaceID),
@@ -803,7 +803,7 @@ func toIdeaCategory(row dbgen.IdeaCategory) projects.IdeaCategory {
 	}
 }
 
-func toProject(row dbgen.Project) (projects.Project, error) {
+func toProject(row dbgen.ProjectsProject) (projects.Project, error) {
 	meta := map[string]any{}
 	if len(row.Metadata) > 0 {
 		if err := json.Unmarshal(row.Metadata, &meta); err != nil {
@@ -881,7 +881,7 @@ func fromPgDate(d pgtype.Date) string {
 	return d.Time.Format("2006-01-02")
 }
 
-func toWorkItem(row dbgen.WorkItem) projects.WorkItem {
+func toWorkItem(row dbgen.ProjectsWorkItem) projects.WorkItem {
 	var prjID id.ProjectID
 	if row.ProjectID != nil {
 		prjID = id.ProjectID(*row.ProjectID)
@@ -914,7 +914,7 @@ func toWorkItem(row dbgen.WorkItem) projects.WorkItem {
 	}
 }
 
-func toProjectSource(row dbgen.ProjectSource) projects.ProjectSource {
+func toProjectSource(row dbgen.ProjectsProjectSource) projects.ProjectSource {
 	return projects.ProjectSource{
 		ID:                id.ProjectSourceID(row.ID),
 		WorkspaceID:       id.WorkspaceID(row.WorkspaceID),

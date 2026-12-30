@@ -226,6 +226,7 @@ internal/
 
 ### pgx 和 sqlc 如何配合
 
+- **按域分 Schema**：面板专用 PostgreSQL 按 Go 业务域分设独立 Schema（`access`、`projects`、`harness`、`agents`、`system` 等），River 后台队列独占 `river` Schema，`public` 不存放任何业务表。每个模块的 `queries.sql` 必须显式书写 `schema.table` 限定名，确保数据库层面与 Go 模块边界一一对应。
 - **开发时**。在 `queries.sql` 中写查询，由 [sqlc](https://docs.sqlc.dev/en/latest/guides/using-go-and-pgx.html) 读取表结构和查询，生成参数、结果类型和 Go 方法。修改 SQL 后重新生成并检查差异。用户安装面板时无需另装 sqlc。
 - **运行时**。pgx 负责与 PostgreSQL 通信。`Store.InTx` 从连接池开启事务，使用 [`queries.WithTx(tx)`](https://docs.sqlc.dev/en/latest/howto/transactions.html) 把生成的查询绑定到该事务。立项、写入记忆、审计和事件都使用同一个事务，避免部分数据提前提交。
 - **业务边界**。数据库实现将可空字段和查询错误转换成项目模块约定的结果。业务层保留 `Store` 和 `Tx` 接口，HTTP 和 MCP 入口不直接调用生成的查询。

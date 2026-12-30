@@ -1,8 +1,8 @@
--- System domain SQL queries covering the unified operation timeline.
+-- System domain SQL queries covering the unified operation timeline and background tasks.
 -- Every read and write explicitly scopes by workspace_id = $1 to enforce tenant isolation.
 
 -- name: InsertTimelineEvent :one
-INSERT INTO timeline_events (
+INSERT INTO system.timeline_events (
     id,
     workspace_id,
     operation_id,
@@ -20,7 +20,7 @@ RETURNING id, workspace_id, operation_id, event_type, actor_id, project_id, reso
 
 -- name: ListTimelineEvents :many
 SELECT id, workspace_id, operation_id, event_type, actor_id, project_id, resource_type, resource_id, summary, metadata, occurred_at, received_at
-FROM timeline_events
+FROM system.timeline_events
 WHERE workspace_id = $1
   AND (sqlc.narg('project_id')::text IS NULL OR project_id = sqlc.narg('project_id')::text)
   AND (sqlc.narg('operation_id')::text IS NULL OR operation_id = sqlc.narg('operation_id')::text)
@@ -33,7 +33,7 @@ OFFSET sqlc.arg('offset_rows')::int;
 
 -- name: CountTimelineEvents :one
 SELECT COUNT(*)::bigint
-FROM timeline_events
+FROM system.timeline_events
 WHERE workspace_id = $1
   AND (sqlc.narg('project_id')::text IS NULL OR project_id = sqlc.narg('project_id')::text)
   AND (sqlc.narg('operation_id')::text IS NULL OR operation_id = sqlc.narg('operation_id')::text)
@@ -44,7 +44,7 @@ WHERE workspace_id = $1
 -- Background task center queries (every query explicitly scopes by workspace_id = $1).
 
 -- name: CreateBackgroundTask :one
-INSERT INTO background_tasks (
+INSERT INTO system.background_tasks (
     id,
     workspace_id,
     operation_id,
@@ -64,24 +64,24 @@ INSERT INTO background_tasks (
 RETURNING id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at;
 
 -- name: AttachBackgroundTaskRiverJob :one
-UPDATE background_tasks
+UPDATE system.background_tasks
 SET river_job_id = $3, updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
 RETURNING id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at;
 
 -- name: GetBackgroundTask :one
 SELECT id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
-FROM background_tasks
+FROM system.background_tasks
 WHERE workspace_id = $1 AND id = $2;
 
 -- name: LockBackgroundTask :one
 SELECT id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
-FROM background_tasks
+FROM system.background_tasks
 WHERE workspace_id = $1 AND id = $2
 FOR UPDATE;
 
 -- name: UpdateBackgroundTaskState :one
-UPDATE background_tasks
+UPDATE system.background_tasks
 SET
     status = $3,
     current_step = $4,
@@ -100,7 +100,7 @@ RETURNING id, workspace_id, operation_id, kind, queue, title, status, current_st
 
 -- name: ListBackgroundTasks :many
 SELECT id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
-FROM background_tasks
+FROM system.background_tasks
 WHERE workspace_id = $1
   AND (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status')::text)
   AND (sqlc.narg('kind')::text IS NULL OR kind = sqlc.narg('kind')::text)
@@ -112,7 +112,7 @@ OFFSET sqlc.arg('offset_rows')::int;
 
 -- name: CountBackgroundTasks :one
 SELECT COUNT(*)::bigint
-FROM background_tasks
+FROM system.background_tasks
 WHERE workspace_id = $1
   AND (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status')::text)
   AND (sqlc.narg('kind')::text IS NULL OR kind = sqlc.narg('kind')::text)

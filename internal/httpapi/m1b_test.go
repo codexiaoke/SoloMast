@@ -94,7 +94,7 @@ func TestHTTPM1BSecretsModelsTasksAndSSE(t *testing.T) {
 	}
 
 	var storedCipher string
-	if err := pool.QueryRow(t.Context(), `SELECT ciphertext FROM secrets WHERE id = $1`, secSummary.Id).Scan(&storedCipher); err != nil {
+	if err := pool.QueryRow(t.Context(), `SELECT ciphertext FROM access.secrets WHERE id = $1`, secSummary.Id).Scan(&storedCipher); err != nil {
 		t.Fatalf("query secrets.ciphertext: %v", err)
 	}
 	if !strings.HasPrefix(storedCipher, "v1:") || strings.Contains(storedCipher, rawAPIKey) {
@@ -109,7 +109,7 @@ func TestHTTPM1BSecretsModelsTasksAndSSE(t *testing.T) {
 
 	// Verify audit_logs never recorded plaintext API key.
 	var leakedAudits int
-	if err := pool.QueryRow(t.Context(), `SELECT COUNT(*) FROM audit_logs WHERE details::text LIKE $1`, "%"+rawAPIKey+"%").Scan(&leakedAudits); err != nil {
+	if err := pool.QueryRow(t.Context(), `SELECT COUNT(*) FROM access.audit_logs WHERE details::text LIKE $1`, "%"+rawAPIKey+"%").Scan(&leakedAudits); err != nil {
 		t.Fatalf("query audit_logs: %v", err)
 	}
 	if leakedAudits != 0 {

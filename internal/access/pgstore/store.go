@@ -414,7 +414,7 @@ func (s *txStore) InsertAuditLog(ctx context.Context, entry access.AuditEntry) e
 	return err
 }
 
-func toSystemSettings(row dbgen.SystemSetting) access.SystemSettings {
+func toSystemSettings(row dbgen.AccessSystemSetting) access.SystemSettings {
 	var bootstrappedBy id.UserID
 	if row.BootstrappedBy != nil {
 		bootstrappedBy = id.UserID(*row.BootstrappedBy)
@@ -433,7 +433,7 @@ func toSystemSettings(row dbgen.SystemSetting) access.SystemSettings {
 	}
 }
 
-func toUser(row dbgen.User) access.User {
+func toUser(row dbgen.AccessUser) access.User {
 	return access.User{
 		ID:           id.UserID(row.ID),
 		Username:     row.Username,
@@ -446,7 +446,7 @@ func toUser(row dbgen.User) access.User {
 	}
 }
 
-func toTOTPConfig(row dbgen.UserTotp) access.TOTPConfig {
+func toTOTPConfig(row dbgen.AccessUserTotp) access.TOTPConfig {
 	return access.TOTPConfig{
 		UserID:            id.UserID(row.UserID),
 		SecretCiphertext:  row.SecretCiphertext,
@@ -459,7 +459,7 @@ func toTOTPConfig(row dbgen.UserTotp) access.TOTPConfig {
 	}
 }
 
-func toSession(row dbgen.UserSession) access.Session {
+func toSession(row dbgen.AccessUserSession) access.Session {
 	return access.Session{
 		ID:         id.SessionID(row.ID),
 		UserID:     id.UserID(row.UserID),
@@ -473,7 +473,7 @@ func toSession(row dbgen.UserSession) access.Session {
 	}
 }
 
-func toAuthChallenge(row dbgen.AuthChallenge) access.AuthChallenge {
+func toAuthChallenge(row dbgen.AccessAuthChallenge) access.AuthChallenge {
 	return access.AuthChallenge{
 		TokenHash:  row.TokenHash,
 		UserID:     id.UserID(row.UserID),

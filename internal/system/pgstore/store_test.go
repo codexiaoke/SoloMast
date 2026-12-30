@@ -19,7 +19,7 @@ func TestPGStoreTimelineFilteringAndIsolation(t *testing.T) {
 	wsA := id.NewWorkspace()
 	wsB := id.NewWorkspace()
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO workspaces (id, slug, name, kind) VALUES ($1, 'tl-a', 'TL A', 'personal'), ($2, 'tl-b', 'TL B', 'team')`,
+		`INSERT INTO access.workspaces (id, slug, name, kind) VALUES ($1, 'tl-a', 'TL A', 'personal'), ($2, 'tl-b', 'TL B', 'team')`,
 		wsA.String(), wsB.String(),
 	); err != nil {
 		t.Fatalf("insert workspaces: %v", err)

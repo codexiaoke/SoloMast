@@ -11,7 +11,7 @@ import (
 )
 
 const confirmUserTOTP = `-- name: ConfirmUserTOTP :one
-UPDATE user_totp
+UPDATE access.user_totp
 SET
     enabled = TRUE,
     recovery_codes_hash = $2,
@@ -29,14 +29,14 @@ type ConfirmUserTOTPParams struct {
 	ConfirmedAt       *time.Time
 }
 
-func (q *Queries) ConfirmUserTOTP(ctx context.Context, arg ConfirmUserTOTPParams) (UserTotp, error) {
+func (q *Queries) ConfirmUserTOTP(ctx context.Context, arg ConfirmUserTOTPParams) (AccessUserTotp, error) {
 	row := q.db.QueryRow(ctx, confirmUserTOTP,
 		arg.UserID,
 		arg.RecoveryCodesHash,
 		arg.LastUsedStep,
 		arg.ConfirmedAt,
 	)
-	var i UserTotp
+	var i AccessUserTotp
 	err := row.Scan(
 		&i.UserID,
 		&i.SecretCiphertext,
@@ -51,7 +51,7 @@ func (q *Queries) ConfirmUserTOTP(ctx context.Context, arg ConfirmUserTOTPParams
 }
 
 const consumeAuthChallenge = `-- name: ConsumeAuthChallenge :execrows
-UPDATE auth_challenges
+UPDATE access.auth_challenges
 SET consumed_at = $2
 WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > $2
 `
@@ -70,7 +70,7 @@ func (q *Queries) ConsumeAuthChallenge(ctx context.Context, arg ConsumeAuthChall
 }
 
 const createAuthChallenge = `-- name: CreateAuthChallenge :one
-INSERT INTO auth_challenges (
+INSERT INTO access.auth_challenges (
     token_hash,
     user_id,
     purpose,
@@ -90,7 +90,7 @@ type CreateAuthChallengeParams struct {
 	ExpiresAt time.Time
 }
 
-func (q *Queries) CreateAuthChallenge(ctx context.Context, arg CreateAuthChallengeParams) (AuthChallenge, error) {
+func (q *Queries) CreateAuthChallenge(ctx context.Context, arg CreateAuthChallengeParams) (AccessAuthChallenge, error) {
 	row := q.db.QueryRow(ctx, createAuthChallenge,
 		arg.TokenHash,
 		arg.UserID,
@@ -99,7 +99,7 @@ func (q *Queries) CreateAuthChallenge(ctx context.Context, arg CreateAuthChallen
 		arg.UserAgent,
 		arg.ExpiresAt,
 	)
-	var i AuthChallenge
+	var i AccessAuthChallenge
 	err := row.Scan(
 		&i.TokenHash,
 		&i.UserID,
@@ -116,7 +116,7 @@ func (q *Queries) CreateAuthChallenge(ctx context.Context, arg CreateAuthChallen
 
 const createSecret = `-- name: CreateSecret :one
 
-INSERT INTO secrets (
+INSERT INTO access.secrets (
     id,
     workspace_id,
     scope,
@@ -145,7 +145,7 @@ type CreateSecretParams struct {
 }
 
 // Secret vault queries (every query explicitly scopes by workspace_id = $1).
-func (q *Queries) CreateSecret(ctx context.Context, arg CreateSecretParams) (Secret, error) {
+func (q *Queries) CreateSecret(ctx context.Context, arg CreateSecretParams) (AccessSecret, error) {
 	row := q.db.QueryRow(ctx, createSecret,
 		arg.WorkspaceID,
 		arg.ID,
@@ -158,7 +158,7 @@ func (q *Queries) CreateSecret(ctx context.Context, arg CreateSecretParams) (Sec
 		arg.Hint,
 		arg.CreatedBy,
 	)
-	var i Secret
+	var i AccessSecret
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -177,7 +177,7 @@ func (q *Queries) CreateSecret(ctx context.Context, arg CreateSecretParams) (Sec
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (
+INSERT INTO access.users (
     id,
     username,
     display_name,
@@ -197,7 +197,7 @@ type CreateUserParams struct {
 	IsActive     bool
 }
 
-func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (AccessUser, error) {
 	row := q.db.QueryRow(ctx, createUser,
 		arg.ID,
 		arg.Username,
@@ -206,7 +206,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.Role,
 		arg.IsActive,
 	)
-	var i User
+	var i AccessUser
 	err := row.Scan(
 		&i.ID,
 		&i.Username,
@@ -221,7 +221,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const createUserSession = `-- name: CreateUserSession :one
-INSERT INTO user_sessions (
+INSERT INTO access.user_sessions (
     id,
     user_id,
     token_hash,
@@ -243,7 +243,7 @@ type CreateUserSessionParams struct {
 	LastSeenAt time.Time
 }
 
-func (q *Queries) CreateUserSession(ctx context.Context, arg CreateUserSessionParams) (UserSession, error) {
+func (q *Queries) CreateUserSession(ctx context.Context, arg CreateUserSessionParams) (AccessUserSession, error) {
 	row := q.db.QueryRow(ctx, createUserSession,
 		arg.ID,
 		arg.UserID,
@@ -253,7 +253,7 @@ func (q *Queries) CreateUserSession(ctx context.Context, arg CreateUserSessionPa
 		arg.ExpiresAt,
 		arg.LastSeenAt,
 	)
-	var i UserSession
+	var i AccessUserSession
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
@@ -269,7 +269,7 @@ func (q *Queries) CreateUserSession(ctx context.Context, arg CreateUserSessionPa
 }
 
 const createWorkspace = `-- name: CreateWorkspace :one
-INSERT INTO workspaces (
+INSERT INTO access.workspaces (
     id,
     slug,
     name,
@@ -285,14 +285,14 @@ type CreateWorkspaceParams struct {
 	Kind string
 }
 
-func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams) (Workspace, error) {
+func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams) (AccessWorkspace, error) {
 	row := q.db.QueryRow(ctx, createWorkspace,
 		arg.ID,
 		arg.Slug,
 		arg.Name,
 		arg.Kind,
 	)
-	var i Workspace
+	var i AccessWorkspace
 	err := row.Scan(
 		&i.ID,
 		&i.Slug,
@@ -305,7 +305,7 @@ func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams
 }
 
 const deleteSecret = `-- name: DeleteSecret :execrows
-DELETE FROM secrets
+DELETE FROM access.secrets
 WHERE workspace_id = $1 AND id = $2
 `
 
@@ -323,7 +323,7 @@ func (q *Queries) DeleteSecret(ctx context.Context, arg DeleteSecretParams) (int
 }
 
 const deleteUserTOTP = `-- name: DeleteUserTOTP :execrows
-DELETE FROM user_totp
+DELETE FROM access.user_totp
 WHERE user_id = $1
 `
 
@@ -337,7 +337,7 @@ func (q *Queries) DeleteUserTOTP(ctx context.Context, userID string) (int64, err
 
 const getActiveSessionByTokenHash = `-- name: GetActiveSessionByTokenHash :one
 SELECT id, user_id, token_hash, user_agent, ip_addr, expires_at, revoked_at, last_seen_at, created_at
-FROM user_sessions
+FROM access.user_sessions
 WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > $2
 `
 
@@ -346,9 +346,9 @@ type GetActiveSessionByTokenHashParams struct {
 	ExpiresAt time.Time
 }
 
-func (q *Queries) GetActiveSessionByTokenHash(ctx context.Context, arg GetActiveSessionByTokenHashParams) (UserSession, error) {
+func (q *Queries) GetActiveSessionByTokenHash(ctx context.Context, arg GetActiveSessionByTokenHashParams) (AccessUserSession, error) {
 	row := q.db.QueryRow(ctx, getActiveSessionByTokenHash, arg.TokenHash, arg.ExpiresAt)
-	var i UserSession
+	var i AccessUserSession
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
@@ -365,13 +365,13 @@ func (q *Queries) GetActiveSessionByTokenHash(ctx context.Context, arg GetActive
 
 const getAuthChallengeByTokenHash = `-- name: GetAuthChallengeByTokenHash :one
 SELECT token_hash, user_id, purpose, ip_addr, user_agent, attempts, expires_at, consumed_at, created_at
-FROM auth_challenges
+FROM access.auth_challenges
 WHERE token_hash = $1
 `
 
-func (q *Queries) GetAuthChallengeByTokenHash(ctx context.Context, tokenHash string) (AuthChallenge, error) {
+func (q *Queries) GetAuthChallengeByTokenHash(ctx context.Context, tokenHash string) (AccessAuthChallenge, error) {
 	row := q.db.QueryRow(ctx, getAuthChallengeByTokenHash, tokenHash)
-	var i AuthChallenge
+	var i AccessAuthChallenge
 	err := row.Scan(
 		&i.TokenHash,
 		&i.UserID,
@@ -388,7 +388,7 @@ func (q *Queries) GetAuthChallengeByTokenHash(ctx context.Context, tokenHash str
 
 const getSecret = `-- name: GetSecret :one
 SELECT id, workspace_id, scope, owner_user_id, name, kind, description, ciphertext, hint, created_by, created_at, updated_at
-FROM secrets
+FROM access.secrets
 WHERE workspace_id = $1 AND id = $2
 `
 
@@ -397,9 +397,9 @@ type GetSecretParams struct {
 	ID          string
 }
 
-func (q *Queries) GetSecret(ctx context.Context, arg GetSecretParams) (Secret, error) {
+func (q *Queries) GetSecret(ctx context.Context, arg GetSecretParams) (AccessSecret, error) {
 	row := q.db.QueryRow(ctx, getSecret, arg.WorkspaceID, arg.ID)
-	var i Secret
+	var i AccessSecret
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -420,15 +420,15 @@ func (q *Queries) GetSecret(ctx context.Context, arg GetSecretParams) (Secret, e
 const getSystemSettings = `-- name: GetSystemSettings :one
 
 SELECT id, admin_entry_path, bootstrapped_at, bootstrapped_by, default_workspace_id, created_at, updated_at
-FROM system_settings
+FROM access.system_settings
 WHERE id = 1
 `
 
 // Access domain SQL queries covering bootstrap settings, users, TOTP,
-// sessions, login challenges, workspace memberships, and security audit logs.
-func (q *Queries) GetSystemSettings(ctx context.Context) (SystemSetting, error) {
+// sessions, login challenges, workspace memberships, secrets, and security audit logs.
+func (q *Queries) GetSystemSettings(ctx context.Context) (AccessSystemSetting, error) {
 	row := q.db.QueryRow(ctx, getSystemSettings)
-	var i SystemSetting
+	var i AccessSystemSetting
 	err := row.Scan(
 		&i.ID,
 		&i.AdminEntryPath,
@@ -443,13 +443,13 @@ func (q *Queries) GetSystemSettings(ctx context.Context) (SystemSetting, error) 
 
 const getUserByID = `-- name: GetUserByID :one
 SELECT id, username, display_name, password_hash, role, is_active, created_at, updated_at
-FROM users
+FROM access.users
 WHERE id = $1
 `
 
-func (q *Queries) GetUserByID(ctx context.Context, id string) (User, error) {
+func (q *Queries) GetUserByID(ctx context.Context, id string) (AccessUser, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
-	var i User
+	var i AccessUser
 	err := row.Scan(
 		&i.ID,
 		&i.Username,
@@ -465,13 +465,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id string) (User, error) {
 
 const getUserByUsername = `-- name: GetUserByUsername :one
 SELECT id, username, display_name, password_hash, role, is_active, created_at, updated_at
-FROM users
+FROM access.users
 WHERE LOWER(username) = LOWER($1)
 `
 
-func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (User, error) {
+func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (AccessUser, error) {
 	row := q.db.QueryRow(ctx, getUserByUsername, lower)
-	var i User
+	var i AccessUser
 	err := row.Scan(
 		&i.ID,
 		&i.Username,
@@ -487,13 +487,13 @@ func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (User, er
 
 const getUserTOTP = `-- name: GetUserTOTP :one
 SELECT user_id, secret_ciphertext, enabled, recovery_codes_hash, last_used_step, confirmed_at, created_at, updated_at
-FROM user_totp
+FROM access.user_totp
 WHERE user_id = $1
 `
 
-func (q *Queries) GetUserTOTP(ctx context.Context, userID string) (UserTotp, error) {
+func (q *Queries) GetUserTOTP(ctx context.Context, userID string) (AccessUserTotp, error) {
 	row := q.db.QueryRow(ctx, getUserTOTP, userID)
-	var i UserTotp
+	var i AccessUserTotp
 	err := row.Scan(
 		&i.UserID,
 		&i.SecretCiphertext,
@@ -516,8 +516,8 @@ SELECT
     wm.role,
     w.created_at,
     w.updated_at
-FROM workspaces w
-JOIN workspace_members wm ON wm.workspace_id = w.id
+FROM access.workspaces w
+JOIN access.workspace_members wm ON wm.workspace_id = w.id
 WHERE w.id = $1 AND wm.user_id = $2
 `
 
@@ -553,7 +553,7 @@ func (q *Queries) GetWorkspaceForUser(ctx context.Context, arg GetWorkspaceForUs
 
 const getWorkspaceMember = `-- name: GetWorkspaceMember :one
 SELECT workspace_id, user_id, role, created_at
-FROM workspace_members
+FROM access.workspace_members
 WHERE workspace_id = $1 AND user_id = $2
 `
 
@@ -562,9 +562,9 @@ type GetWorkspaceMemberParams struct {
 	UserID      string
 }
 
-func (q *Queries) GetWorkspaceMember(ctx context.Context, arg GetWorkspaceMemberParams) (WorkspaceMember, error) {
+func (q *Queries) GetWorkspaceMember(ctx context.Context, arg GetWorkspaceMemberParams) (AccessWorkspaceMember, error) {
 	row := q.db.QueryRow(ctx, getWorkspaceMember, arg.WorkspaceID, arg.UserID)
-	var i WorkspaceMember
+	var i AccessWorkspaceMember
 	err := row.Scan(
 		&i.WorkspaceID,
 		&i.UserID,
@@ -575,7 +575,7 @@ func (q *Queries) GetWorkspaceMember(ctx context.Context, arg GetWorkspaceMember
 }
 
 const incrementAuthChallengeAttempts = `-- name: IncrementAuthChallengeAttempts :one
-UPDATE auth_challenges
+UPDATE access.auth_challenges
 SET attempts = attempts + 1
 WHERE token_hash = $1 AND consumed_at IS NULL
 RETURNING attempts
@@ -589,7 +589,7 @@ func (q *Queries) IncrementAuthChallengeAttempts(ctx context.Context, tokenHash 
 }
 
 const insertAuditLog = `-- name: InsertAuditLog :one
-INSERT INTO audit_logs (
+INSERT INTO access.audit_logs (
     id,
     workspace_id,
     operation_id,
@@ -617,7 +617,7 @@ type InsertAuditLogParams struct {
 	Details     []byte
 }
 
-func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) (AuditLog, error) {
+func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) (AccessAuditLog, error) {
 	row := q.db.QueryRow(ctx, insertAuditLog,
 		arg.ID,
 		arg.WorkspaceID,
@@ -630,7 +630,7 @@ func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) 
 		arg.IpAddr,
 		arg.Details,
 	)
-	var i AuditLog
+	var i AccessAuditLog
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -648,7 +648,7 @@ func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) 
 }
 
 const insertSystemSettings = `-- name: InsertSystemSettings :one
-INSERT INTO system_settings (
+INSERT INTO access.system_settings (
     id,
     admin_entry_path,
     bootstrapped_at,
@@ -665,14 +665,14 @@ type InsertSystemSettingsParams struct {
 	DefaultWorkspaceID *string
 }
 
-func (q *Queries) InsertSystemSettings(ctx context.Context, arg InsertSystemSettingsParams) (SystemSetting, error) {
+func (q *Queries) InsertSystemSettings(ctx context.Context, arg InsertSystemSettingsParams) (AccessSystemSetting, error) {
 	row := q.db.QueryRow(ctx, insertSystemSettings,
 		arg.AdminEntryPath,
 		arg.BootstrappedAt,
 		arg.BootstrappedBy,
 		arg.DefaultWorkspaceID,
 	)
-	var i SystemSetting
+	var i AccessSystemSetting
 	err := row.Scan(
 		&i.ID,
 		&i.AdminEntryPath,
@@ -686,7 +686,7 @@ func (q *Queries) InsertSystemSettings(ctx context.Context, arg InsertSystemSett
 }
 
 const insertWorkspaceMember = `-- name: InsertWorkspaceMember :one
-INSERT INTO workspace_members (
+INSERT INTO access.workspace_members (
     workspace_id,
     user_id,
     role
@@ -700,9 +700,9 @@ type InsertWorkspaceMemberParams struct {
 	Role        string
 }
 
-func (q *Queries) InsertWorkspaceMember(ctx context.Context, arg InsertWorkspaceMemberParams) (WorkspaceMember, error) {
+func (q *Queries) InsertWorkspaceMember(ctx context.Context, arg InsertWorkspaceMemberParams) (AccessWorkspaceMember, error) {
 	row := q.db.QueryRow(ctx, insertWorkspaceMember, arg.WorkspaceID, arg.UserID, arg.Role)
-	var i WorkspaceMember
+	var i AccessWorkspaceMember
 	err := row.Scan(
 		&i.WorkspaceID,
 		&i.UserID,
@@ -714,7 +714,7 @@ func (q *Queries) InsertWorkspaceMember(ctx context.Context, arg InsertWorkspace
 
 const listActiveUserSessions = `-- name: ListActiveUserSessions :many
 SELECT id, user_id, token_hash, user_agent, ip_addr, expires_at, revoked_at, last_seen_at, created_at
-FROM user_sessions
+FROM access.user_sessions
 WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > $2
 ORDER BY created_at DESC, id DESC
 `
@@ -724,15 +724,15 @@ type ListActiveUserSessionsParams struct {
 	ExpiresAt time.Time
 }
 
-func (q *Queries) ListActiveUserSessions(ctx context.Context, arg ListActiveUserSessionsParams) ([]UserSession, error) {
+func (q *Queries) ListActiveUserSessions(ctx context.Context, arg ListActiveUserSessionsParams) ([]AccessUserSession, error) {
 	rows, err := q.db.Query(ctx, listActiveUserSessions, arg.UserID, arg.ExpiresAt)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []UserSession
+	var items []AccessUserSession
 	for rows.Next() {
-		var i UserSession
+		var i AccessUserSession
 		if err := rows.Scan(
 			&i.ID,
 			&i.UserID,
@@ -756,7 +756,7 @@ func (q *Queries) ListActiveUserSessions(ctx context.Context, arg ListActiveUser
 
 const listSecretsVisibleToUser = `-- name: ListSecretsVisibleToUser :many
 SELECT id, workspace_id, scope, owner_user_id, name, kind, description, hint, created_by, created_at, updated_at
-FROM secrets
+FROM access.secrets
 WHERE workspace_id = $1
   AND (scope <> 'personal' OR owner_user_id = $2)
   AND ($3::text IS NULL OR kind = $3::text)
@@ -824,8 +824,8 @@ SELECT
     wm.role,
     w.created_at,
     w.updated_at
-FROM workspaces w
-JOIN workspace_members wm ON wm.workspace_id = w.id
+FROM access.workspaces w
+JOIN access.workspace_members wm ON wm.workspace_id = w.id
 WHERE wm.user_id = $1
 ORDER BY (w.kind = 'personal') DESC, w.created_at ASC, w.id ASC
 `
@@ -869,7 +869,7 @@ func (q *Queries) ListWorkspacesForUser(ctx context.Context, userID string) ([]L
 }
 
 const revokeAllUserSessions = `-- name: RevokeAllUserSessions :exec
-UPDATE user_sessions
+UPDATE access.user_sessions
 SET revoked_at = $2
 WHERE user_id = $1 AND revoked_at IS NULL
 `
@@ -885,7 +885,7 @@ func (q *Queries) RevokeAllUserSessions(ctx context.Context, arg RevokeAllUserSe
 }
 
 const revokeUserSession = `-- name: RevokeUserSession :execrows
-UPDATE user_sessions
+UPDATE access.user_sessions
 SET revoked_at = $3
 WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
 `
@@ -905,7 +905,7 @@ func (q *Queries) RevokeUserSession(ctx context.Context, arg RevokeUserSessionPa
 }
 
 const touchUserSession = `-- name: TouchUserSession :exec
-UPDATE user_sessions
+UPDATE access.user_sessions
 SET last_seen_at = $2
 WHERE id = $1 AND revoked_at IS NULL
 `
@@ -921,7 +921,7 @@ func (q *Queries) TouchUserSession(ctx context.Context, arg TouchUserSessionPara
 }
 
 const updateUserTOTPLastUsedStep = `-- name: UpdateUserTOTPLastUsedStep :execrows
-UPDATE user_totp
+UPDATE access.user_totp
 SET
     last_used_step = $2,
     updated_at = NOW()
@@ -942,7 +942,7 @@ func (q *Queries) UpdateUserTOTPLastUsedStep(ctx context.Context, arg UpdateUser
 }
 
 const updateUserTOTPRecoveryCodes = `-- name: UpdateUserTOTPRecoveryCodes :exec
-UPDATE user_totp
+UPDATE access.user_totp
 SET
     recovery_codes_hash = $2,
     updated_at = NOW()
@@ -960,7 +960,7 @@ func (q *Queries) UpdateUserTOTPRecoveryCodes(ctx context.Context, arg UpdateUse
 }
 
 const upsertPendingUserTOTP = `-- name: UpsertPendingUserTOTP :one
-INSERT INTO user_totp (
+INSERT INTO access.user_totp (
     user_id,
     secret_ciphertext,
     enabled,
@@ -985,9 +985,9 @@ type UpsertPendingUserTOTPParams struct {
 	SecretCiphertext string
 }
 
-func (q *Queries) UpsertPendingUserTOTP(ctx context.Context, arg UpsertPendingUserTOTPParams) (UserTotp, error) {
+func (q *Queries) UpsertPendingUserTOTP(ctx context.Context, arg UpsertPendingUserTOTPParams) (AccessUserTotp, error) {
 	row := q.db.QueryRow(ctx, upsertPendingUserTOTP, arg.UserID, arg.SecretCiphertext)
-	var i UserTotp
+	var i AccessUserTotp
 	err := row.Scan(
 		&i.UserID,
 		&i.SecretCiphertext,

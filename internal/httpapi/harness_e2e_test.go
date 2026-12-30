@@ -555,8 +555,8 @@ func TestHTTPHarnessResearchCarryOverModelSwitchAndRevocationE2E(t *testing.T) {
 	// Verify neither River jobs nor background_tasks contain plaintext API keys.
 	var leakedPayloads int
 	if err := pool.QueryRow(t.Context(), `
-		SELECT (SELECT COUNT(*) FROM background_tasks WHERE payload::text LIKE $1)
-		     + (SELECT COUNT(*) FROM river_job WHERE args::text LIKE $1)
+		SELECT (SELECT COUNT(*) FROM system.background_tasks WHERE payload::text LIKE $1)
+		     + (SELECT COUNT(*) FROM river.river_job WHERE args::text LIKE $1)
 	`, "%"+rawAPIKey+"%").Scan(&leakedPayloads); err != nil {
 		t.Fatalf("check secret leakage in queue tables: %v", err)
 	}
@@ -729,7 +729,7 @@ func TestHTTPHarnessResearchCarryOverModelSwitchAndRevocationE2E(t *testing.T) {
 	}
 
 	// 6. Revoke workspace membership directly in PG -> continuing session is rejected immediately with 403.
-	if _, err := pool.Exec(t.Context(), `DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2`, wsID, userID); err != nil {
+	if _, err := pool.Exec(t.Context(), `DELETE FROM access.workspace_members WHERE workspace_id = $1 AND user_id = $2`, wsID, userID); err != nil {
 		t.Fatalf("revoke workspace membership: %v", err)
 	}
 	revokedRec := doJSON(t, srv, http.MethodPost, "/api/v1/workspaces/"+wsID+"/harness/sessions/"+accepted.SessionId+"/messages", map[string]any{

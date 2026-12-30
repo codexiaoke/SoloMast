@@ -1,8 +1,9 @@
--- Harness domain SQL queries covering AI model profiles and usage accounting.
+-- Harness domain SQL queries covering AI model profiles, usage accounting,
+-- cloud sessions, messages, and idea research reports.
 -- Every read and write explicitly scopes by workspace_id = $1 to enforce tenant isolation.
 
 -- name: CreateAIModel :one
-INSERT INTO ai_models (
+INSERT INTO harness.ai_models (
     id,
     workspace_id,
     name,
@@ -25,18 +26,18 @@ RETURNING id, workspace_id, name, provider, model_name, base_url, access_mode, o
 
 -- name: GetAIModel :one
 SELECT id, workspace_id, name, provider, model_name, base_url, access_mode, owner_user_id, secret_id, device_label, enabled, input_cost_per_1m_micros, output_cost_per_1m_micros, cost_known, monthly_budget_micros, max_tokens_per_request, created_by, created_at, updated_at
-FROM ai_models
+FROM harness.ai_models
 WHERE workspace_id = $1 AND id = $2;
 
 -- name: ListAIModelsVisibleToUser :many
 SELECT id, workspace_id, name, provider, model_name, base_url, access_mode, owner_user_id, secret_id, device_label, enabled, input_cost_per_1m_micros, output_cost_per_1m_micros, cost_known, monthly_budget_micros, max_tokens_per_request, created_by, created_at, updated_at
-FROM ai_models
+FROM harness.ai_models
 WHERE workspace_id = $1
   AND (access_mode <> 'personal' OR owner_user_id = $2)
 ORDER BY enabled DESC, updated_at DESC, id DESC;
 
 -- name: UpdateAIModel :one
-UPDATE ai_models
+UPDATE harness.ai_models
 SET
     name = $3,
     model_name = $4,
@@ -54,11 +55,11 @@ WHERE workspace_id = $1 AND id = $2
 RETURNING id, workspace_id, name, provider, model_name, base_url, access_mode, owner_user_id, secret_id, device_label, enabled, input_cost_per_1m_micros, output_cost_per_1m_micros, cost_known, monthly_budget_micros, max_tokens_per_request, created_by, created_at, updated_at;
 
 -- name: DeleteAIModel :execrows
-DELETE FROM ai_models
+DELETE FROM harness.ai_models
 WHERE workspace_id = $1 AND id = $2;
 
 -- name: InsertAIUsageRecord :one
-INSERT INTO ai_usage_records (
+INSERT INTO harness.ai_usage_records (
     id,
     workspace_id,
     model_id,
@@ -79,7 +80,7 @@ RETURNING id, workspace_id, model_id, actor_id, operation_id, project_id, idea_i
 
 -- name: SumModelSpendMicrosSince :one
 SELECT COALESCE(SUM(estimated_cost_micros), 0)::bigint
-FROM ai_usage_records
+FROM harness.ai_usage_records
 WHERE workspace_id = $1
   AND model_id = $2
   AND created_at >= $3;
@@ -95,7 +96,7 @@ SELECT
     COALESCE(SUM(total_tokens), 0)::bigint AS total_tokens,
     COALESCE(SUM(estimated_cost_micros), 0)::bigint AS known_cost_micros,
     COUNT(*) FILTER (WHERE estimated_cost_micros IS NULL)::bigint AS unknown_cost_requests
-FROM ai_usage_records
+FROM harness.ai_usage_records
 WHERE workspace_id = $1
   AND (sqlc.narg('model_id')::text IS NULL OR model_id = sqlc.narg('model_id')::text)
   AND (sqlc.narg('project_id')::text IS NULL OR project_id = sqlc.narg('project_id')::text)
@@ -108,7 +109,7 @@ ORDER BY total_tokens DESC, model_id ASC;
 -- Harness session, message, and idea research report queries (all workspace_id = $1 scoped).
 
 -- name: CreateHarnessSession :one
-INSERT INTO harness_sessions (
+INSERT INTO harness.harness_sessions (
     id,
     workspace_id,
     owner_user_id,
@@ -121,23 +122,23 @@ RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id,
 
 -- name: GetHarnessSession :one
 SELECT id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at
-FROM harness_sessions
+FROM harness.harness_sessions
 WHERE workspace_id = $1 AND id = $2;
 
 -- name: ListHarnessSessionsForOwner :many
 SELECT id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at
-FROM harness_sessions
+FROM harness.harness_sessions
 WHERE workspace_id = $1 AND owner_user_id = $2
 ORDER BY updated_at DESC, id DESC;
 
 -- name: UpdateHarnessSessionModel :one
-UPDATE harness_sessions
+UPDATE harness.harness_sessions
 SET model_id = $3, updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
 RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at;
 
 -- name: UpdateHarnessSessionCompaction :one
-UPDATE harness_sessions
+UPDATE harness.harness_sessions
 SET
     compacted_summary = $3,
     compacted_before_seq = $4,
@@ -146,18 +147,18 @@ WHERE workspace_id = $1 AND id = $2
 RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at;
 
 -- name: AddHarnessSessionTokens :one
-UPDATE harness_sessions
+UPDATE harness.harness_sessions
 SET total_tokens = total_tokens + $3, updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
 RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at;
 
 -- name: NextHarnessMessageSeq :one
 SELECT COALESCE(MAX(seq), 0)::int + 1
-FROM harness_messages
+FROM harness.harness_messages
 WHERE workspace_id = $1 AND session_id = $2;
 
 -- name: InsertHarnessMessage :one
-INSERT INTO harness_messages (
+INSERT INTO harness.harness_messages (
     id,
     workspace_id,
     session_id,
@@ -175,12 +176,12 @@ RETURNING id, workspace_id, session_id, seq, role, content, tool_name, tool_call
 
 -- name: ListHarnessMessages :many
 SELECT id, workspace_id, session_id, seq, role, content, tool_name, tool_call_id, model_id, pinned, token_estimate, metadata, created_at
-FROM harness_messages
+FROM harness.harness_messages
 WHERE workspace_id = $1 AND session_id = $2
 ORDER BY seq ASC;
 
 -- name: InsertIdeaResearchReport :one
-INSERT INTO idea_research_reports (
+INSERT INTO harness.idea_research_reports (
     id,
     workspace_id,
     idea_id,
@@ -202,11 +203,11 @@ RETURNING id, workspace_id, idea_id, session_id, task_id, operation_id, actor_id
 
 -- name: GetIdeaResearchReport :one
 SELECT id, workspace_id, idea_id, session_id, task_id, operation_id, actor_id, model_id, mode, topic, question, summary, markdown_body, sources, open_questions, stop_reason, created_at
-FROM idea_research_reports
+FROM harness.idea_research_reports
 WHERE workspace_id = $1 AND idea_id = $2 AND id = $3;
 
 -- name: ListIdeaResearchReports :many
 SELECT id, workspace_id, idea_id, session_id, task_id, operation_id, actor_id, model_id, mode, topic, question, summary, markdown_body, sources, open_questions, stop_reason, created_at
-FROM idea_research_reports
+FROM harness.idea_research_reports
 WHERE workspace_id = $1 AND idea_id = $2
 ORDER BY created_at DESC, id DESC;

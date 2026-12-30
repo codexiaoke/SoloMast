@@ -11,7 +11,7 @@ import (
 )
 
 const createAgentReport = `-- name: CreateAgentReport :one
-INSERT INTO agent_reports (
+INSERT INTO agents.agent_reports (
     id,
     workspace_id,
     agent_id,
@@ -37,7 +37,7 @@ type CreateAgentReportParams struct {
 	SyncState    string
 }
 
-func (q *Queries) CreateAgentReport(ctx context.Context, arg CreateAgentReportParams) (AgentReport, error) {
+func (q *Queries) CreateAgentReport(ctx context.Context, arg CreateAgentReportParams) (AgentsAgentReport, error) {
 	row := q.db.QueryRow(ctx, createAgentReport,
 		arg.WorkspaceID,
 		arg.ID,
@@ -49,7 +49,7 @@ func (q *Queries) CreateAgentReport(ctx context.Context, arg CreateAgentReportPa
 		arg.Branch,
 		arg.SyncState,
 	)
-	var i AgentReport
+	var i AgentsAgentReport
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -67,7 +67,7 @@ func (q *Queries) CreateAgentReport(ctx context.Context, arg CreateAgentReportPa
 
 const createExternalAgent = `-- name: CreateExternalAgent :one
 
-INSERT INTO external_agents (
+INSERT INTO agents.external_agents (
     id,
     workspace_id,
     name,
@@ -100,7 +100,7 @@ type CreateExternalAgentParams struct {
 }
 
 // External agents domain SQL queries (strictly scoped by workspace_id = $1).
-func (q *Queries) CreateExternalAgent(ctx context.Context, arg CreateExternalAgentParams) (ExternalAgent, error) {
+func (q *Queries) CreateExternalAgent(ctx context.Context, arg CreateExternalAgentParams) (AgentsExternalAgent, error) {
 	row := q.db.QueryRow(ctx, createExternalAgent,
 		arg.WorkspaceID,
 		arg.ID,
@@ -115,7 +115,7 @@ func (q *Queries) CreateExternalAgent(ctx context.Context, arg CreateExternalAge
 		arg.ExpiresAt,
 		arg.CreatedBy,
 	)
-	var i ExternalAgent
+	var i AgentsExternalAgent
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -138,7 +138,7 @@ func (q *Queries) CreateExternalAgent(ctx context.Context, arg CreateExternalAge
 }
 
 const deleteAgentProjectGrant = `-- name: DeleteAgentProjectGrant :execrows
-DELETE FROM agent_project_grants
+DELETE FROM agents.agent_project_grants
 WHERE workspace_id = $1 AND agent_id = $2 AND project_id = $3
 `
 
@@ -157,7 +157,7 @@ func (q *Queries) DeleteAgentProjectGrant(ctx context.Context, arg DeleteAgentPr
 }
 
 const deleteExternalAgent = `-- name: DeleteExternalAgent :execrows
-DELETE FROM external_agents
+DELETE FROM agents.external_agents
 WHERE workspace_id = $1 AND id = $2
 `
 
@@ -176,7 +176,7 @@ func (q *Queries) DeleteExternalAgent(ctx context.Context, arg DeleteExternalAge
 
 const getExternalAgent = `-- name: GetExternalAgent :one
 SELECT id, workspace_id, name, kind, client_type, device_label, permission_mode, all_projects, token_hash, token_hint, expires_at, revoked_at, last_seen_at, created_by, created_at, updated_at
-FROM external_agents
+FROM agents.external_agents
 WHERE workspace_id = $1 AND id = $2
 `
 
@@ -185,9 +185,9 @@ type GetExternalAgentParams struct {
 	ID          string
 }
 
-func (q *Queries) GetExternalAgent(ctx context.Context, arg GetExternalAgentParams) (ExternalAgent, error) {
+func (q *Queries) GetExternalAgent(ctx context.Context, arg GetExternalAgentParams) (AgentsExternalAgent, error) {
 	row := q.db.QueryRow(ctx, getExternalAgent, arg.WorkspaceID, arg.ID)
-	var i ExternalAgent
+	var i AgentsExternalAgent
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -211,13 +211,13 @@ func (q *Queries) GetExternalAgent(ctx context.Context, arg GetExternalAgentPara
 
 const getExternalAgentByTokenHash = `-- name: GetExternalAgentByTokenHash :one
 SELECT id, workspace_id, name, kind, client_type, device_label, permission_mode, all_projects, token_hash, token_hint, expires_at, revoked_at, last_seen_at, created_by, created_at, updated_at
-FROM external_agents
+FROM agents.external_agents
 WHERE token_hash = $1
 `
 
-func (q *Queries) GetExternalAgentByTokenHash(ctx context.Context, tokenHash string) (ExternalAgent, error) {
+func (q *Queries) GetExternalAgentByTokenHash(ctx context.Context, tokenHash string) (AgentsExternalAgent, error) {
 	row := q.db.QueryRow(ctx, getExternalAgentByTokenHash, tokenHash)
-	var i ExternalAgent
+	var i AgentsExternalAgent
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -241,7 +241,7 @@ func (q *Queries) GetExternalAgentByTokenHash(ctx context.Context, tokenHash str
 
 const listAgentGrantsByAgent = `-- name: ListAgentGrantsByAgent :many
 SELECT id, workspace_id, agent_id, project_id, permission_mode, expires_at, created_by, created_at, updated_at
-FROM agent_project_grants
+FROM agents.agent_project_grants
 WHERE workspace_id = $1 AND agent_id = $2
 ORDER BY created_at ASC, id ASC
 `
@@ -251,15 +251,15 @@ type ListAgentGrantsByAgentParams struct {
 	AgentID     string
 }
 
-func (q *Queries) ListAgentGrantsByAgent(ctx context.Context, arg ListAgentGrantsByAgentParams) ([]AgentProjectGrant, error) {
+func (q *Queries) ListAgentGrantsByAgent(ctx context.Context, arg ListAgentGrantsByAgentParams) ([]AgentsAgentProjectGrant, error) {
 	rows, err := q.db.Query(ctx, listAgentGrantsByAgent, arg.WorkspaceID, arg.AgentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AgentProjectGrant
+	var items []AgentsAgentProjectGrant
 	for rows.Next() {
-		var i AgentProjectGrant
+		var i AgentsAgentProjectGrant
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -283,7 +283,7 @@ func (q *Queries) ListAgentGrantsByAgent(ctx context.Context, arg ListAgentGrant
 
 const listAgentReportsByAgent = `-- name: ListAgentReportsByAgent :many
 SELECT id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at
-FROM agent_reports
+FROM agents.agent_reports
 WHERE workspace_id = $1 AND agent_id = $2
 ORDER BY created_at DESC, id DESC
 LIMIT 50
@@ -294,15 +294,15 @@ type ListAgentReportsByAgentParams struct {
 	AgentID     string
 }
 
-func (q *Queries) ListAgentReportsByAgent(ctx context.Context, arg ListAgentReportsByAgentParams) ([]AgentReport, error) {
+func (q *Queries) ListAgentReportsByAgent(ctx context.Context, arg ListAgentReportsByAgentParams) ([]AgentsAgentReport, error) {
 	rows, err := q.db.Query(ctx, listAgentReportsByAgent, arg.WorkspaceID, arg.AgentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AgentReport
+	var items []AgentsAgentReport
 	for rows.Next() {
-		var i AgentReport
+		var i AgentsAgentReport
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -327,20 +327,20 @@ func (q *Queries) ListAgentReportsByAgent(ctx context.Context, arg ListAgentRepo
 
 const listExternalAgents = `-- name: ListExternalAgents :many
 SELECT id, workspace_id, name, kind, client_type, device_label, permission_mode, all_projects, token_hash, token_hint, expires_at, revoked_at, last_seen_at, created_by, created_at, updated_at
-FROM external_agents
+FROM agents.external_agents
 WHERE workspace_id = $1
 ORDER BY revoked_at NULLS FIRST, updated_at DESC, id DESC
 `
 
-func (q *Queries) ListExternalAgents(ctx context.Context, workspaceID string) ([]ExternalAgent, error) {
+func (q *Queries) ListExternalAgents(ctx context.Context, workspaceID string) ([]AgentsExternalAgent, error) {
 	rows, err := q.db.Query(ctx, listExternalAgents, workspaceID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ExternalAgent
+	var items []AgentsExternalAgent
 	for rows.Next() {
-		var i ExternalAgent
+		var i AgentsExternalAgent
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -372,20 +372,20 @@ func (q *Queries) ListExternalAgents(ctx context.Context, workspaceID string) ([
 const listLatestReportsPerWorkspace = `-- name: ListLatestReportsPerWorkspace :many
 SELECT DISTINCT ON (agent_id)
     id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at
-FROM agent_reports
+FROM agents.agent_reports
 WHERE workspace_id = $1
 ORDER BY agent_id, created_at DESC, id DESC
 `
 
-func (q *Queries) ListLatestReportsPerWorkspace(ctx context.Context, workspaceID string) ([]AgentReport, error) {
+func (q *Queries) ListLatestReportsPerWorkspace(ctx context.Context, workspaceID string) ([]AgentsAgentReport, error) {
 	rows, err := q.db.Query(ctx, listLatestReportsPerWorkspace, workspaceID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AgentReport
+	var items []AgentsAgentReport
 	for rows.Next() {
-		var i AgentReport
+		var i AgentsAgentReport
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -410,20 +410,20 @@ func (q *Queries) ListLatestReportsPerWorkspace(ctx context.Context, workspaceID
 
 const listWorkspaceAgentGrants = `-- name: ListWorkspaceAgentGrants :many
 SELECT id, workspace_id, agent_id, project_id, permission_mode, expires_at, created_by, created_at, updated_at
-FROM agent_project_grants
+FROM agents.agent_project_grants
 WHERE workspace_id = $1
 ORDER BY created_at ASC, id ASC
 `
 
-func (q *Queries) ListWorkspaceAgentGrants(ctx context.Context, workspaceID string) ([]AgentProjectGrant, error) {
+func (q *Queries) ListWorkspaceAgentGrants(ctx context.Context, workspaceID string) ([]AgentsAgentProjectGrant, error) {
 	rows, err := q.db.Query(ctx, listWorkspaceAgentGrants, workspaceID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AgentProjectGrant
+	var items []AgentsAgentProjectGrant
 	for rows.Next() {
-		var i AgentProjectGrant
+		var i AgentsAgentProjectGrant
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -446,7 +446,7 @@ func (q *Queries) ListWorkspaceAgentGrants(ctx context.Context, workspaceID stri
 }
 
 const restoreExternalAgent = `-- name: RestoreExternalAgent :one
-UPDATE external_agents
+UPDATE agents.external_agents
 SET revoked_at = NULL, updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
 RETURNING id, workspace_id, name, kind, client_type, device_label, permission_mode, all_projects, token_hash, token_hint, expires_at, revoked_at, last_seen_at, created_by, created_at, updated_at
@@ -457,9 +457,9 @@ type RestoreExternalAgentParams struct {
 	ID          string
 }
 
-func (q *Queries) RestoreExternalAgent(ctx context.Context, arg RestoreExternalAgentParams) (ExternalAgent, error) {
+func (q *Queries) RestoreExternalAgent(ctx context.Context, arg RestoreExternalAgentParams) (AgentsExternalAgent, error) {
 	row := q.db.QueryRow(ctx, restoreExternalAgent, arg.WorkspaceID, arg.ID)
-	var i ExternalAgent
+	var i AgentsExternalAgent
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -482,7 +482,7 @@ func (q *Queries) RestoreExternalAgent(ctx context.Context, arg RestoreExternalA
 }
 
 const revokeExternalAgent = `-- name: RevokeExternalAgent :one
-UPDATE external_agents
+UPDATE agents.external_agents
 SET revoked_at = NOW(), updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
 RETURNING id, workspace_id, name, kind, client_type, device_label, permission_mode, all_projects, token_hash, token_hint, expires_at, revoked_at, last_seen_at, created_by, created_at, updated_at
@@ -493,9 +493,9 @@ type RevokeExternalAgentParams struct {
 	ID          string
 }
 
-func (q *Queries) RevokeExternalAgent(ctx context.Context, arg RevokeExternalAgentParams) (ExternalAgent, error) {
+func (q *Queries) RevokeExternalAgent(ctx context.Context, arg RevokeExternalAgentParams) (AgentsExternalAgent, error) {
 	row := q.db.QueryRow(ctx, revokeExternalAgent, arg.WorkspaceID, arg.ID)
-	var i ExternalAgent
+	var i AgentsExternalAgent
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -518,7 +518,7 @@ func (q *Queries) RevokeExternalAgent(ctx context.Context, arg RevokeExternalAge
 }
 
 const rotateExternalAgentToken = `-- name: RotateExternalAgentToken :one
-UPDATE external_agents
+UPDATE agents.external_agents
 SET token_hash = $3, token_hint = $4, revoked_at = NULL, updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
 RETURNING id, workspace_id, name, kind, client_type, device_label, permission_mode, all_projects, token_hash, token_hint, expires_at, revoked_at, last_seen_at, created_by, created_at, updated_at
@@ -531,14 +531,14 @@ type RotateExternalAgentTokenParams struct {
 	TokenHint   string
 }
 
-func (q *Queries) RotateExternalAgentToken(ctx context.Context, arg RotateExternalAgentTokenParams) (ExternalAgent, error) {
+func (q *Queries) RotateExternalAgentToken(ctx context.Context, arg RotateExternalAgentTokenParams) (AgentsExternalAgent, error) {
 	row := q.db.QueryRow(ctx, rotateExternalAgentToken,
 		arg.WorkspaceID,
 		arg.ID,
 		arg.TokenHash,
 		arg.TokenHint,
 	)
-	var i ExternalAgent
+	var i AgentsExternalAgent
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -561,7 +561,7 @@ func (q *Queries) RotateExternalAgentToken(ctx context.Context, arg RotateExtern
 }
 
 const touchExternalAgentLastSeen = `-- name: TouchExternalAgentLastSeen :exec
-UPDATE external_agents
+UPDATE agents.external_agents
 SET last_seen_at = NOW()
 WHERE workspace_id = $1 AND id = $2
 `
@@ -577,7 +577,7 @@ func (q *Queries) TouchExternalAgentLastSeen(ctx context.Context, arg TouchExter
 }
 
 const upsertAgentProjectGrant = `-- name: UpsertAgentProjectGrant :one
-INSERT INTO agent_project_grants (
+INSERT INTO agents.agent_project_grants (
     id,
     workspace_id,
     agent_id,
@@ -604,7 +604,7 @@ type UpsertAgentProjectGrantParams struct {
 	CreatedBy      string
 }
 
-func (q *Queries) UpsertAgentProjectGrant(ctx context.Context, arg UpsertAgentProjectGrantParams) (AgentProjectGrant, error) {
+func (q *Queries) UpsertAgentProjectGrant(ctx context.Context, arg UpsertAgentProjectGrantParams) (AgentsAgentProjectGrant, error) {
 	row := q.db.QueryRow(ctx, upsertAgentProjectGrant,
 		arg.WorkspaceID,
 		arg.ID,
@@ -614,7 +614,7 @@ func (q *Queries) UpsertAgentProjectGrant(ctx context.Context, arg UpsertAgentPr
 		arg.ExpiresAt,
 		arg.CreatedBy,
 	)
-	var i AgentProjectGrant
+	var i AgentsAgentProjectGrant
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,

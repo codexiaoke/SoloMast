@@ -303,7 +303,7 @@ func (s *txStore) RecordAudit(ctx context.Context, rec agents.AuditRecord) error
 	return s.hooks.OnAudit(ctx, s.tx, rec)
 }
 
-func toAgent(row dbgen.ExternalAgent) agents.Agent {
+func toAgent(row dbgen.AgentsExternalAgent) agents.Agent {
 	return agents.Agent{
 		ID:             id.AgentID(row.ID),
 		WorkspaceID:    id.WorkspaceID(row.WorkspaceID),
@@ -325,7 +325,7 @@ func toAgent(row dbgen.ExternalAgent) agents.Agent {
 	}
 }
 
-func toGrant(row dbgen.AgentProjectGrant) agents.ProjectGrant {
+func toGrant(row dbgen.AgentsAgentProjectGrant) agents.ProjectGrant {
 	return agents.ProjectGrant{
 		ID:             id.AgentGrantID(row.ID),
 		WorkspaceID:    id.WorkspaceID(row.WorkspaceID),
@@ -339,7 +339,7 @@ func toGrant(row dbgen.AgentProjectGrant) agents.ProjectGrant {
 	}
 }
 
-func toReport(row dbgen.AgentReport) agents.Report {
+func toReport(row dbgen.AgentsAgentReport) agents.Report {
 	var prjID id.ProjectID
 	if row.ProjectID != nil {
 		prjID = id.ProjectID(*row.ProjectID)

@@ -88,10 +88,10 @@ func TestRiverTransactionalRollbackAndCancelConvergence(t *testing.T) {
 	}
 
 	var taskCount, riverCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM background_tasks`).Scan(&taskCount); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM system.background_tasks`).Scan(&taskCount); err != nil {
 		t.Fatalf("count background_tasks: %v", err)
 	}
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM river_job`).Scan(&riverCount); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM river.river_job`).Scan(&riverCount); err != nil {
 		t.Fatalf("count river_job: %v", err)
 	}
 	if taskCount != 0 || riverCount != 0 {

@@ -299,7 +299,7 @@ func insertTimelineEventWith(ctx context.Context, q *dbgen.Queries, ev system.Ti
 	return toTimelineEvent(row)
 }
 
-func toTimelineEvent(row dbgen.TimelineEvent) (system.TimelineEvent, error) {
+func toTimelineEvent(row dbgen.SystemTimelineEvent) (system.TimelineEvent, error) {
 	meta, err := unmarshalJSONMap(row.Metadata)
 	if err != nil {
 		return system.TimelineEvent{}, fmt.Errorf("unmarshal timeline metadata: %w", err)
@@ -332,7 +332,7 @@ func toTimelineEvent(row dbgen.TimelineEvent) (system.TimelineEvent, error) {
 	}, nil
 }
 
-func toBackgroundTask(row dbgen.BackgroundTask) (system.BackgroundTask, error) {
+func toBackgroundTask(row dbgen.SystemBackgroundTask) (system.BackgroundTask, error) {
 	payload, err := unmarshalJSONMap(row.Payload)
 	if err != nil {
 		return system.BackgroundTask{}, fmt.Errorf("unmarshal task payload: %w", err)

@@ -22,6 +22,7 @@ const (
 	researchQueueWorkers = 2
 	notifyQueueWorkers   = 4
 	stopGracePeriod      = 10 * time.Second
+	riverSchema          = "river"
 )
 
 // Config configures the River background job runner and per-kind handlers.
@@ -80,6 +81,7 @@ func New(cfg Config) (*Runner, error) {
 
 	client, err := river.NewClient(riverpgxv5.New(cfg.Pool), &river.Config{
 		Logger: logger,
+		Schema: riverSchema,
 		Queues: map[string]river.QueueConfig{
 			QueueDefault:  {MaxWorkers: defLimit},
 			QueueResearch: {MaxWorkers: resLimit},

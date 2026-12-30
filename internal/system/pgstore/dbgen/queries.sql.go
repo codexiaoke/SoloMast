@@ -11,7 +11,7 @@ import (
 )
 
 const attachBackgroundTaskRiverJob = `-- name: AttachBackgroundTaskRiverJob :one
-UPDATE background_tasks
+UPDATE system.background_tasks
 SET river_job_id = $3, updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
 RETURNING id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
@@ -23,9 +23,9 @@ type AttachBackgroundTaskRiverJobParams struct {
 	RiverJobID  *int64
 }
 
-func (q *Queries) AttachBackgroundTaskRiverJob(ctx context.Context, arg AttachBackgroundTaskRiverJobParams) (BackgroundTask, error) {
+func (q *Queries) AttachBackgroundTaskRiverJob(ctx context.Context, arg AttachBackgroundTaskRiverJobParams) (SystemBackgroundTask, error) {
 	row := q.db.QueryRow(ctx, attachBackgroundTaskRiverJob, arg.WorkspaceID, arg.ID, arg.RiverJobID)
-	var i BackgroundTask
+	var i SystemBackgroundTask
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -59,7 +59,7 @@ func (q *Queries) AttachBackgroundTaskRiverJob(ctx context.Context, arg AttachBa
 
 const countBackgroundTasks = `-- name: CountBackgroundTasks :one
 SELECT COUNT(*)::bigint
-FROM background_tasks
+FROM system.background_tasks
 WHERE workspace_id = $1
   AND ($2::text IS NULL OR status = $2::text)
   AND ($3::text IS NULL OR kind = $3::text)
@@ -90,7 +90,7 @@ func (q *Queries) CountBackgroundTasks(ctx context.Context, arg CountBackgroundT
 
 const countTimelineEvents = `-- name: CountTimelineEvents :one
 SELECT COUNT(*)::bigint
-FROM timeline_events
+FROM system.timeline_events
 WHERE workspace_id = $1
   AND ($2::text IS NULL OR project_id = $2::text)
   AND ($3::text IS NULL OR operation_id = $3::text)
@@ -124,7 +124,7 @@ func (q *Queries) CountTimelineEvents(ctx context.Context, arg CountTimelineEven
 
 const createBackgroundTask = `-- name: CreateBackgroundTask :one
 
-INSERT INTO background_tasks (
+INSERT INTO system.background_tasks (
     id,
     workspace_id,
     operation_id,
@@ -162,7 +162,7 @@ type CreateBackgroundTaskParams struct {
 }
 
 // Background task center queries (every query explicitly scopes by workspace_id = $1).
-func (q *Queries) CreateBackgroundTask(ctx context.Context, arg CreateBackgroundTaskParams) (BackgroundTask, error) {
+func (q *Queries) CreateBackgroundTask(ctx context.Context, arg CreateBackgroundTaskParams) (SystemBackgroundTask, error) {
 	row := q.db.QueryRow(ctx, createBackgroundTask,
 		arg.WorkspaceID,
 		arg.ID,
@@ -179,7 +179,7 @@ func (q *Queries) CreateBackgroundTask(ctx context.Context, arg CreateBackground
 		arg.ActorID,
 		arg.Payload,
 	)
-	var i BackgroundTask
+	var i SystemBackgroundTask
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -213,7 +213,7 @@ func (q *Queries) CreateBackgroundTask(ctx context.Context, arg CreateBackground
 
 const getBackgroundTask = `-- name: GetBackgroundTask :one
 SELECT id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
-FROM background_tasks
+FROM system.background_tasks
 WHERE workspace_id = $1 AND id = $2
 `
 
@@ -222,9 +222,9 @@ type GetBackgroundTaskParams struct {
 	ID          string
 }
 
-func (q *Queries) GetBackgroundTask(ctx context.Context, arg GetBackgroundTaskParams) (BackgroundTask, error) {
+func (q *Queries) GetBackgroundTask(ctx context.Context, arg GetBackgroundTaskParams) (SystemBackgroundTask, error) {
 	row := q.db.QueryRow(ctx, getBackgroundTask, arg.WorkspaceID, arg.ID)
-	var i BackgroundTask
+	var i SystemBackgroundTask
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -258,7 +258,7 @@ func (q *Queries) GetBackgroundTask(ctx context.Context, arg GetBackgroundTaskPa
 
 const insertTimelineEvent = `-- name: InsertTimelineEvent :one
 
-INSERT INTO timeline_events (
+INSERT INTO system.timeline_events (
     id,
     workspace_id,
     operation_id,
@@ -290,9 +290,9 @@ type InsertTimelineEventParams struct {
 	ReceivedAt   time.Time
 }
 
-// System domain SQL queries covering the unified operation timeline.
+// System domain SQL queries covering the unified operation timeline and background tasks.
 // Every read and write explicitly scopes by workspace_id = $1 to enforce tenant isolation.
-func (q *Queries) InsertTimelineEvent(ctx context.Context, arg InsertTimelineEventParams) (TimelineEvent, error) {
+func (q *Queries) InsertTimelineEvent(ctx context.Context, arg InsertTimelineEventParams) (SystemTimelineEvent, error) {
 	row := q.db.QueryRow(ctx, insertTimelineEvent,
 		arg.WorkspaceID,
 		arg.ID,
@@ -307,7 +307,7 @@ func (q *Queries) InsertTimelineEvent(ctx context.Context, arg InsertTimelineEve
 		arg.OccurredAt,
 		arg.ReceivedAt,
 	)
-	var i TimelineEvent
+	var i SystemTimelineEvent
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -327,7 +327,7 @@ func (q *Queries) InsertTimelineEvent(ctx context.Context, arg InsertTimelineEve
 
 const listBackgroundTasks = `-- name: ListBackgroundTasks :many
 SELECT id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
-FROM background_tasks
+FROM system.background_tasks
 WHERE workspace_id = $1
   AND ($2::text IS NULL OR status = $2::text)
   AND ($3::text IS NULL OR kind = $3::text)
@@ -348,7 +348,7 @@ type ListBackgroundTasksParams struct {
 	OffsetRows  int32
 }
 
-func (q *Queries) ListBackgroundTasks(ctx context.Context, arg ListBackgroundTasksParams) ([]BackgroundTask, error) {
+func (q *Queries) ListBackgroundTasks(ctx context.Context, arg ListBackgroundTasksParams) ([]SystemBackgroundTask, error) {
 	rows, err := q.db.Query(ctx, listBackgroundTasks,
 		arg.WorkspaceID,
 		arg.Status,
@@ -362,9 +362,9 @@ func (q *Queries) ListBackgroundTasks(ctx context.Context, arg ListBackgroundTas
 		return nil, err
 	}
 	defer rows.Close()
-	var items []BackgroundTask
+	var items []SystemBackgroundTask
 	for rows.Next() {
-		var i BackgroundTask
+		var i SystemBackgroundTask
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -405,7 +405,7 @@ func (q *Queries) ListBackgroundTasks(ctx context.Context, arg ListBackgroundTas
 
 const listTimelineEvents = `-- name: ListTimelineEvents :many
 SELECT id, workspace_id, operation_id, event_type, actor_id, project_id, resource_type, resource_id, summary, metadata, occurred_at, received_at
-FROM timeline_events
+FROM system.timeline_events
 WHERE workspace_id = $1
   AND ($2::text IS NULL OR project_id = $2::text)
   AND ($3::text IS NULL OR operation_id = $3::text)
@@ -428,7 +428,7 @@ type ListTimelineEventsParams struct {
 	OffsetRows   int32
 }
 
-func (q *Queries) ListTimelineEvents(ctx context.Context, arg ListTimelineEventsParams) ([]TimelineEvent, error) {
+func (q *Queries) ListTimelineEvents(ctx context.Context, arg ListTimelineEventsParams) ([]SystemTimelineEvent, error) {
 	rows, err := q.db.Query(ctx, listTimelineEvents,
 		arg.WorkspaceID,
 		arg.ProjectID,
@@ -443,9 +443,9 @@ func (q *Queries) ListTimelineEvents(ctx context.Context, arg ListTimelineEvents
 		return nil, err
 	}
 	defer rows.Close()
-	var items []TimelineEvent
+	var items []SystemTimelineEvent
 	for rows.Next() {
-		var i TimelineEvent
+		var i SystemTimelineEvent
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -472,7 +472,7 @@ func (q *Queries) ListTimelineEvents(ctx context.Context, arg ListTimelineEvents
 
 const lockBackgroundTask = `-- name: LockBackgroundTask :one
 SELECT id, workspace_id, operation_id, kind, queue, title, status, current_step, progress, resource_type, resource_id, project_id, idea_id, actor_id, river_job_id, payload, result, error_code, error_message, attempts, started_at, finished_at, cancel_requested_at, cancel_requested_by, created_at, updated_at
-FROM background_tasks
+FROM system.background_tasks
 WHERE workspace_id = $1 AND id = $2
 FOR UPDATE
 `
@@ -482,9 +482,9 @@ type LockBackgroundTaskParams struct {
 	ID          string
 }
 
-func (q *Queries) LockBackgroundTask(ctx context.Context, arg LockBackgroundTaskParams) (BackgroundTask, error) {
+func (q *Queries) LockBackgroundTask(ctx context.Context, arg LockBackgroundTaskParams) (SystemBackgroundTask, error) {
 	row := q.db.QueryRow(ctx, lockBackgroundTask, arg.WorkspaceID, arg.ID)
-	var i BackgroundTask
+	var i SystemBackgroundTask
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -517,7 +517,7 @@ func (q *Queries) LockBackgroundTask(ctx context.Context, arg LockBackgroundTask
 }
 
 const updateBackgroundTaskState = `-- name: UpdateBackgroundTaskState :one
-UPDATE background_tasks
+UPDATE system.background_tasks
 SET
     status = $3,
     current_step = $4,
@@ -551,7 +551,7 @@ type UpdateBackgroundTaskStateParams struct {
 	CancelRequestedBy *string
 }
 
-func (q *Queries) UpdateBackgroundTaskState(ctx context.Context, arg UpdateBackgroundTaskStateParams) (BackgroundTask, error) {
+func (q *Queries) UpdateBackgroundTaskState(ctx context.Context, arg UpdateBackgroundTaskStateParams) (SystemBackgroundTask, error) {
 	row := q.db.QueryRow(ctx, updateBackgroundTaskState,
 		arg.WorkspaceID,
 		arg.ID,
@@ -567,7 +567,7 @@ func (q *Queries) UpdateBackgroundTaskState(ctx context.Context, arg UpdateBackg
 		arg.CancelRequestedAt,
 		arg.CancelRequestedBy,
 	)
-	var i BackgroundTask
+	var i SystemBackgroundTask
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,

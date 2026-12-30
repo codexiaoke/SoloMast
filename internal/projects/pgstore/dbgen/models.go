@@ -10,177 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type AgentProjectGrant struct {
-	ID             string
-	WorkspaceID    string
-	AgentID        string
-	ProjectID      string
-	PermissionMode string
-	ExpiresAt      *time.Time
-	CreatedBy      string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-}
-
-type AgentReport struct {
-	ID           string
-	WorkspaceID  string
-	AgentID      string
-	ProjectID    *string
-	Status       string
-	Summary      string
-	HandoverNote string
-	Branch       string
-	SyncState    string
-	CreatedAt    time.Time
-}
-
-type AiModel struct {
-	ID                    string
-	WorkspaceID           string
-	Name                  string
-	Provider              string
-	ModelName             string
-	BaseUrl               string
-	AccessMode            string
-	OwnerUserID           *string
-	SecretID              *string
-	DeviceLabel           string
-	Enabled               bool
-	InputCostPer1mMicros  int64
-	OutputCostPer1mMicros int64
-	CostKnown             bool
-	MonthlyBudgetMicros   *int64
-	MaxTokensPerRequest   int32
-	CreatedBy             string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
-}
-
-type AiUsageRecord struct {
-	ID                  string
-	WorkspaceID         string
-	ModelID             string
-	ActorID             string
-	OperationID         *string
-	ProjectID           *string
-	IdeaID              *string
-	Provider            string
-	ModelName           string
-	InputTokens         int64
-	OutputTokens        int64
-	TotalTokens         int64
-	EstimatedCostMicros *int64
-	CostBasis           string
-	CreatedAt           time.Time
-}
-
-type AuditLog struct {
-	ID          string
-	WorkspaceID *string
-	OperationID *string
-	ActorID     *string
-	Action      string
-	TargetType  string
-	TargetID    string
-	Result      string
-	IpAddr      string
-	Details     []byte
-	CreatedAt   time.Time
-}
-
-type AuthChallenge struct {
-	TokenHash  string
-	UserID     string
-	Purpose    string
-	IpAddr     string
-	UserAgent  string
-	Attempts   int32
-	ExpiresAt  time.Time
-	ConsumedAt *time.Time
-	CreatedAt  time.Time
-}
-
-type BackgroundTask struct {
-	ID                string
-	WorkspaceID       string
-	OperationID       string
-	Kind              string
-	Queue             string
-	Title             string
-	Status            string
-	CurrentStep       string
-	Progress          *int16
-	ResourceType      string
-	ResourceID        string
-	ProjectID         *string
-	IdeaID            *string
-	ActorID           string
-	RiverJobID        *int64
-	Payload           []byte
-	Result            []byte
-	ErrorCode         string
-	ErrorMessage      string
-	Attempts          int32
-	StartedAt         *time.Time
-	FinishedAt        *time.Time
-	CancelRequestedAt *time.Time
-	CancelRequestedBy *string
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-}
-
-type ExternalAgent struct {
-	ID             string
-	WorkspaceID    string
-	Name           string
-	Kind           string
-	ClientType     string
-	DeviceLabel    string
-	PermissionMode string
-	AllProjects    bool
-	TokenHash      string
-	TokenHint      string
-	ExpiresAt      *time.Time
-	RevokedAt      *time.Time
-	LastSeenAt     *time.Time
-	CreatedBy      string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-}
-
-type HarnessMessage struct {
-	ID            string
-	WorkspaceID   string
-	SessionID     string
-	Seq           int32
-	Role          string
-	Content       string
-	ToolName      string
-	ToolCallID    string
-	ModelID       *string
-	Pinned        bool
-	TokenEstimate int32
-	Metadata      []byte
-	CreatedAt     time.Time
-}
-
-type HarnessSession struct {
-	ID                 string
-	WorkspaceID        string
-	OwnerUserID        string
-	Title              string
-	ModelID            string
-	IdeaID             *string
-	ProjectID          *string
-	CompactedSummary   string
-	CompactedBeforeSeq int32
-	TotalTokens        int64
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-}
-
-type Idea struct {
+type ProjectsIdea struct {
 	ID          string
 	WorkspaceID string
 	Title       string
@@ -197,7 +27,7 @@ type Idea struct {
 	CategoryID  *string
 }
 
-type IdeaCategory struct {
+type ProjectsIdeaCategory struct {
 	ID          string
 	WorkspaceID string
 	Name        string
@@ -207,27 +37,7 @@ type IdeaCategory struct {
 	UpdatedAt   time.Time
 }
 
-type IdeaResearchReport struct {
-	ID            string
-	WorkspaceID   string
-	IdeaID        string
-	SessionID     *string
-	TaskID        *string
-	OperationID   *string
-	ActorID       string
-	ModelID       string
-	Mode          string
-	Topic         string
-	Question      string
-	Summary       string
-	MarkdownBody  string
-	Sources       []byte
-	OpenQuestions []byte
-	StopReason    string
-	CreatedAt     time.Time
-}
-
-type Project struct {
+type ProjectsProject struct {
 	ID           string
 	WorkspaceID  string
 	Name         string
@@ -243,7 +53,7 @@ type Project struct {
 	UpdatedAt    time.Time
 }
 
-type ProjectMemory struct {
+type ProjectsProjectMemory struct {
 	ID          string
 	WorkspaceID string
 	ProjectID   string
@@ -259,7 +69,7 @@ type ProjectMemory struct {
 	UpdatedAt   time.Time
 }
 
-type ProjectSource struct {
+type ProjectsProjectSource struct {
 	ID                string
 	WorkspaceID       string
 	ProjectID         string
@@ -275,81 +85,7 @@ type ProjectSource struct {
 	UpdatedAt         time.Time
 }
 
-type Secret struct {
-	ID          string
-	WorkspaceID string
-	Scope       string
-	OwnerUserID *string
-	Name        string
-	Kind        string
-	Description string
-	Ciphertext  string
-	Hint        string
-	CreatedBy   string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
-type SystemSetting struct {
-	ID                 int16
-	AdminEntryPath     string
-	BootstrappedAt     *time.Time
-	BootstrappedBy     *string
-	DefaultWorkspaceID *string
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-}
-
-type TimelineEvent struct {
-	ID           string
-	WorkspaceID  string
-	OperationID  *string
-	EventType    string
-	ActorID      *string
-	ProjectID    *string
-	ResourceType string
-	ResourceID   string
-	Summary      string
-	Metadata     []byte
-	OccurredAt   time.Time
-	ReceivedAt   time.Time
-}
-
-type User struct {
-	ID           string
-	Username     string
-	DisplayName  string
-	PasswordHash string
-	Role         string
-	IsActive     bool
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-}
-
-type UserSession struct {
-	ID         string
-	UserID     string
-	TokenHash  string
-	UserAgent  string
-	IpAddr     string
-	ExpiresAt  time.Time
-	RevokedAt  *time.Time
-	LastSeenAt time.Time
-	CreatedAt  time.Time
-}
-
-type UserTotp struct {
-	UserID            string
-	SecretCiphertext  string
-	Enabled           bool
-	RecoveryCodesHash []string
-	LastUsedStep      *int64
-	ConfirmedAt       *time.Time
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-}
-
-type WorkItem struct {
+type ProjectsWorkItem struct {
 	ID           string
 	WorkspaceID  string
 	ProjectID    *string
@@ -366,20 +102,4 @@ type WorkItem struct {
 	CompletedAt  *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
-}
-
-type Workspace struct {
-	ID        string
-	Slug      string
-	Name      string
-	Kind      string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type WorkspaceMember struct {
-	WorkspaceID string
-	UserID      string
-	Role        string
-	CreatedAt   time.Time
 }

@@ -105,7 +105,7 @@ func (s *txStore) DeleteSecret(ctx context.Context, workspaceID id.WorkspaceID, 
 	return n > 0, nil
 }
 
-func toSecretRecord(row dbgen.Secret) access.SecretRecord {
+func toSecretRecord(row dbgen.AccessSecret) access.SecretRecord {
 	var ownerID id.UserID
 	if row.OwnerUserID != nil {
 		ownerID = id.UserID(*row.OwnerUserID)

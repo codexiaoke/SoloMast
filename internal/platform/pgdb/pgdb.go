@@ -1,5 +1,5 @@
 // Package pgdb manages PostgreSQL 17 connection pools, short transaction helpers,
-// and isolated per-test schema provisioning for integration tests.
+// and isolated per-test database provisioning for multi-schema integration tests.
 package pgdb
 
 import (
@@ -61,9 +61,10 @@ func InTx(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) error 
 	return pgx.BeginFunc(ctx, pool, fn)
 }
 
-// OpenTestPool provisions an isolated PostgreSQL schema inside the database
-// configured by SOLOMAST_TEST_DATABASE_URL, runs embedded migrations, and drops
-// the schema automatically when the test ends.
+// OpenTestPool provisions an isolated temporary PostgreSQL database on the server
+// configured by SOLOMAST_TEST_DATABASE_URL, applies all embedded domain-schema and
+// River migrations, and drops the database automatically when the test finishes.
+// Using per-test databases ensures full multi-schema isolation across parallel tests.
 func OpenTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
@@ -82,22 +83,23 @@ func OpenTestPool(t *testing.T) *pgxpool.Pool {
 	}
 	t.Cleanup(adminPool.Close)
 
-	schema := "test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	if _, err := adminPool.Exec(ctx, "CREATE SCHEMA "+pgx.Identifier{schema}.Sanitize()); err != nil {
-		t.Fatalf("create isolated test schema %q: %v", schema, err)
+	dbName := "test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	if _, err := adminPool.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{dbName}.Sanitize()); err != nil {
+		t.Fatalf("create isolated test database %q: %v", dbName, err)
 	}
 	t.Cleanup(func() {
-		dropCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		dropCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_, _ = adminPool.Exec(dropCtx, "DROP SCHEMA IF EXISTS "+pgx.Identifier{schema}.Sanitize()+" CASCADE")
+		_, _ = adminPool.Exec(dropCtx, "DROP DATABASE IF EXISTS "+pgx.Identifier{dbName}.Sanitize()+" WITH (FORCE)")
 	})
 
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		t.Fatalf("parse test dsn: %v", err)
 	}
-	// Pin search_path to the isolated schema so parallel integration tests never collide.
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	cfg.ConnConfig.Database = dbName
+	cfg.MaxConns = defaultMaxConns
+	cfg.MinConns = defaultMinConns
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
@@ -109,10 +111,10 @@ func OpenTestPool(t *testing.T) *pgxpool.Pool {
 	t.Cleanup(func() { _ = stdDB.Close() })
 
 	if err := migrations.Up(ctx, stdDB); err != nil {
-		t.Fatalf("apply test migrations in schema %q: %v", schema, err)
+		t.Fatalf("apply test migrations in database %q: %v", dbName, err)
 	}
 	if _, err := migrations.UpRiver(ctx, pool); err != nil {
-		t.Fatalf("apply river migrations in schema %q: %v", schema, err)
+		t.Fatalf("apply river migrations in database %q: %v", dbName, err)
 	}
 	return pool
 }

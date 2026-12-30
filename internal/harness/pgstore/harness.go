@@ -269,7 +269,7 @@ func listResearchReportsWith(ctx context.Context, q *dbgen.Queries, workspaceID 
 	return out, nil
 }
 
-func toHarnessSession(row dbgen.HarnessSession) harness.Session {
+func toHarnessSession(row dbgen.HarnessHarnessSession) harness.Session {
 	var ideaID id.IdeaID
 	if row.IdeaID != nil {
 		ideaID = id.IdeaID(*row.IdeaID)
@@ -294,7 +294,7 @@ func toHarnessSession(row dbgen.HarnessSession) harness.Session {
 	}
 }
 
-func toHarnessMessage(row dbgen.HarnessMessage) (harness.SessionMessage, error) {
+func toHarnessMessage(row dbgen.HarnessHarnessMessage) (harness.SessionMessage, error) {
 	meta := map[string]any{}
 	if len(row.Metadata) > 0 {
 		if err := json.Unmarshal(row.Metadata, &meta); err != nil {
@@ -322,7 +322,7 @@ func toHarnessMessage(row dbgen.HarnessMessage) (harness.SessionMessage, error) 
 	}, nil
 }
 
-func toResearchReport(row dbgen.IdeaResearchReport) (harness.ResearchReport, error) {
+func toResearchReport(row dbgen.HarnessIdeaResearchReport) (harness.ResearchReport, error) {
 	var sources []harness.ResearchSource
 	if len(row.Sources) > 0 {
 		if err := json.Unmarshal(row.Sources, &sources); err != nil {

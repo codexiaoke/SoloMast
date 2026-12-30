@@ -13,7 +13,7 @@ import (
 )
 
 const clearIdeasCategory = `-- name: ClearIdeasCategory :exec
-UPDATE ideas
+UPDATE projects.ideas
 SET category = '', category_id = NULL
 WHERE workspace_id = $1 AND category_id = $2
 `
@@ -30,7 +30,7 @@ func (q *Queries) ClearIdeasCategory(ctx context.Context, arg ClearIdeasCategory
 
 const countIdeas = `-- name: CountIdeas :one
 SELECT COUNT(*)::bigint
-FROM ideas
+FROM projects.ideas
 WHERE workspace_id = $1
   AND ($2::text IS NULL OR status = $2::text)
   AND ($3::text IS NULL OR category = $3::text)
@@ -71,7 +71,7 @@ func (q *Queries) CountIdeas(ctx context.Context, arg CountIdeasParams) (int64, 
 
 const countProjects = `-- name: CountProjects :one
 SELECT COUNT(*)::bigint
-FROM projects
+FROM projects.projects
 WHERE workspace_id = $1
   AND ($2::text IS NULL OR stage = $2::text)
   AND (
@@ -97,7 +97,7 @@ func (q *Queries) CountProjects(ctx context.Context, arg CountProjectsParams) (i
 
 const countWorkItems = `-- name: CountWorkItems :one
 SELECT COUNT(*)::bigint
-FROM work_items
+FROM projects.work_items
 WHERE workspace_id = $1
   AND (NOT personal_only OR created_by = $2::text)
   AND ($3::text IS NULL OR project_id = $3::text)
@@ -143,7 +143,7 @@ func (q *Queries) CountWorkItems(ctx context.Context, arg CountWorkItemsParams) 
 
 const createIdea = `-- name: CreateIdea :one
 
-INSERT INTO ideas (
+INSERT INTO projects.ideas (
     id,
     workspace_id,
     title,
@@ -172,9 +172,10 @@ type CreateIdeaParams struct {
 	CreatedBy   string
 }
 
-// Projects domain SQL queries covering workspace-scoped ideas and projects.
+// Projects domain SQL queries covering workspace-scoped ideas, categories,
+// projects, project memories, work items, and project source bindings.
 // Every read and write explicitly scopes by workspace_id = $1 to enforce tenant isolation.
-func (q *Queries) CreateIdea(ctx context.Context, arg CreateIdeaParams) (Idea, error) {
+func (q *Queries) CreateIdea(ctx context.Context, arg CreateIdeaParams) (ProjectsIdea, error) {
 	row := q.db.QueryRow(ctx, createIdea,
 		arg.WorkspaceID,
 		arg.ID,
@@ -187,7 +188,7 @@ func (q *Queries) CreateIdea(ctx context.Context, arg CreateIdeaParams) (Idea, e
 		arg.Pinned,
 		arg.CreatedBy,
 	)
-	var i Idea
+	var i ProjectsIdea
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -208,7 +209,7 @@ func (q *Queries) CreateIdea(ctx context.Context, arg CreateIdeaParams) (Idea, e
 }
 
 const createIdeaCategory = `-- name: CreateIdeaCategory :one
-INSERT INTO idea_categories (
+INSERT INTO projects.idea_categories (
     id,
     workspace_id,
     name,
@@ -226,7 +227,7 @@ type CreateIdeaCategoryParams struct {
 	CreatedBy   string
 }
 
-func (q *Queries) CreateIdeaCategory(ctx context.Context, arg CreateIdeaCategoryParams) (IdeaCategory, error) {
+func (q *Queries) CreateIdeaCategory(ctx context.Context, arg CreateIdeaCategoryParams) (ProjectsIdeaCategory, error) {
 	row := q.db.QueryRow(ctx, createIdeaCategory,
 		arg.WorkspaceID,
 		arg.ID,
@@ -234,7 +235,7 @@ func (q *Queries) CreateIdeaCategory(ctx context.Context, arg CreateIdeaCategory
 		arg.SortOrder,
 		arg.CreatedBy,
 	)
-	var i IdeaCategory
+	var i ProjectsIdeaCategory
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -248,7 +249,7 @@ func (q *Queries) CreateIdeaCategory(ctx context.Context, arg CreateIdeaCategory
 }
 
 const createProject = `-- name: CreateProject :one
-INSERT INTO projects (
+INSERT INTO projects.projects (
     id,
     workspace_id,
     name,
@@ -278,7 +279,7 @@ type CreateProjectParams struct {
 	CreatedBy    string
 }
 
-func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (Project, error) {
+func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (ProjectsProject, error) {
 	row := q.db.QueryRow(ctx, createProject,
 		arg.WorkspaceID,
 		arg.ID,
@@ -292,7 +293,7 @@ func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (P
 		arg.SourceIdeaID,
 		arg.CreatedBy,
 	)
-	var i Project
+	var i ProjectsProject
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -313,7 +314,7 @@ func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (P
 
 const createWorkItem = `-- name: CreateWorkItem :one
 
-INSERT INTO work_items (
+INSERT INTO projects.work_items (
     id,
     workspace_id,
     project_id,
@@ -350,7 +351,7 @@ type CreateWorkItemParams struct {
 }
 
 // Work items queries (strictly scoped by workspace_id = $1; personal_only items restricted to creator).
-func (q *Queries) CreateWorkItem(ctx context.Context, arg CreateWorkItemParams) (WorkItem, error) {
+func (q *Queries) CreateWorkItem(ctx context.Context, arg CreateWorkItemParams) (ProjectsWorkItem, error) {
 	row := q.db.QueryRow(ctx, createWorkItem,
 		arg.WorkspaceID,
 		arg.ID,
@@ -367,7 +368,7 @@ func (q *Queries) CreateWorkItem(ctx context.Context, arg CreateWorkItemParams) 
 		arg.CreatedBy,
 		arg.CompletedAt,
 	)
-	var i WorkItem
+	var i ProjectsWorkItem
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -390,7 +391,7 @@ func (q *Queries) CreateWorkItem(ctx context.Context, arg CreateWorkItemParams) 
 }
 
 const deleteIdeaCategory = `-- name: DeleteIdeaCategory :execrows
-DELETE FROM idea_categories
+DELETE FROM projects.idea_categories
 WHERE workspace_id = $1 AND id = $2
 `
 
@@ -408,7 +409,7 @@ func (q *Queries) DeleteIdeaCategory(ctx context.Context, arg DeleteIdeaCategory
 }
 
 const deleteWorkItem = `-- name: DeleteWorkItem :execrows
-DELETE FROM work_items
+DELETE FROM projects.work_items
 WHERE workspace_id = $1 AND id = $2
 `
 
@@ -427,7 +428,7 @@ func (q *Queries) DeleteWorkItem(ctx context.Context, arg DeleteWorkItemParams) 
 
 const getIdea = `-- name: GetIdea :one
 SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
-FROM ideas
+FROM projects.ideas
 WHERE workspace_id = $1 AND id = $2
 `
 
@@ -436,9 +437,9 @@ type GetIdeaParams struct {
 	ID          string
 }
 
-func (q *Queries) GetIdea(ctx context.Context, arg GetIdeaParams) (Idea, error) {
+func (q *Queries) GetIdea(ctx context.Context, arg GetIdeaParams) (ProjectsIdea, error) {
 	row := q.db.QueryRow(ctx, getIdea, arg.WorkspaceID, arg.ID)
-	var i Idea
+	var i ProjectsIdea
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -468,8 +469,8 @@ SELECT
     c.created_by,
     c.created_at,
     c.updated_at
-FROM idea_categories c
-LEFT JOIN ideas i
+FROM projects.idea_categories c
+LEFT JOIN projects.ideas i
     ON i.workspace_id = c.workspace_id
    AND i.category_id = c.id
 WHERE c.workspace_id = $1 AND c.id = $2
@@ -510,7 +511,7 @@ func (q *Queries) GetIdeaCategory(ctx context.Context, arg GetIdeaCategoryParams
 
 const getIdeaCategoryByName = `-- name: GetIdeaCategoryByName :one
 SELECT id, workspace_id, name, sort_order, created_by, created_at, updated_at
-FROM idea_categories
+FROM projects.idea_categories
 WHERE workspace_id = $1 AND LOWER(name) = LOWER($2)
 `
 
@@ -519,9 +520,9 @@ type GetIdeaCategoryByNameParams struct {
 	Lower       string
 }
 
-func (q *Queries) GetIdeaCategoryByName(ctx context.Context, arg GetIdeaCategoryByNameParams) (IdeaCategory, error) {
+func (q *Queries) GetIdeaCategoryByName(ctx context.Context, arg GetIdeaCategoryByNameParams) (ProjectsIdeaCategory, error) {
 	row := q.db.QueryRow(ctx, getIdeaCategoryByName, arg.WorkspaceID, arg.Lower)
-	var i IdeaCategory
+	var i ProjectsIdeaCategory
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -536,7 +537,7 @@ func (q *Queries) GetIdeaCategoryByName(ctx context.Context, arg GetIdeaCategory
 
 const getProject = `-- name: GetProject :one
 SELECT id, workspace_id, name, slug, summary, stage, visibility, repo_url, metadata, source_idea_id, created_by, created_at, updated_at
-FROM projects
+FROM projects.projects
 WHERE workspace_id = $1 AND id = $2
 `
 
@@ -545,9 +546,9 @@ type GetProjectParams struct {
 	ID          string
 }
 
-func (q *Queries) GetProject(ctx context.Context, arg GetProjectParams) (Project, error) {
+func (q *Queries) GetProject(ctx context.Context, arg GetProjectParams) (ProjectsProject, error) {
 	row := q.db.QueryRow(ctx, getProject, arg.WorkspaceID, arg.ID)
-	var i Project
+	var i ProjectsProject
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -568,7 +569,7 @@ func (q *Queries) GetProject(ctx context.Context, arg GetProjectParams) (Project
 
 const getProjectBySourceIdea = `-- name: GetProjectBySourceIdea :one
 SELECT id, workspace_id, name, slug, summary, stage, visibility, repo_url, metadata, source_idea_id, created_by, created_at, updated_at
-FROM projects
+FROM projects.projects
 WHERE workspace_id = $1 AND source_idea_id = $2
 `
 
@@ -577,9 +578,9 @@ type GetProjectBySourceIdeaParams struct {
 	SourceIdeaID *string
 }
 
-func (q *Queries) GetProjectBySourceIdea(ctx context.Context, arg GetProjectBySourceIdeaParams) (Project, error) {
+func (q *Queries) GetProjectBySourceIdea(ctx context.Context, arg GetProjectBySourceIdeaParams) (ProjectsProject, error) {
 	row := q.db.QueryRow(ctx, getProjectBySourceIdea, arg.WorkspaceID, arg.SourceIdeaID)
-	var i Project
+	var i ProjectsProject
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -600,7 +601,7 @@ func (q *Queries) GetProjectBySourceIdea(ctx context.Context, arg GetProjectBySo
 
 const getWorkItem = `-- name: GetWorkItem :one
 SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
-FROM work_items
+FROM projects.work_items
 WHERE workspace_id = $1 AND id = $2
 `
 
@@ -609,9 +610,9 @@ type GetWorkItemParams struct {
 	ID          string
 }
 
-func (q *Queries) GetWorkItem(ctx context.Context, arg GetWorkItemParams) (WorkItem, error) {
+func (q *Queries) GetWorkItem(ctx context.Context, arg GetWorkItemParams) (ProjectsWorkItem, error) {
 	row := q.db.QueryRow(ctx, getWorkItem, arg.WorkspaceID, arg.ID)
-	var i WorkItem
+	var i ProjectsWorkItem
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -635,7 +636,7 @@ func (q *Queries) GetWorkItem(ctx context.Context, arg GetWorkItemParams) (WorkI
 
 const insertProjectMemory = `-- name: InsertProjectMemory :one
 
-INSERT INTO project_memories (
+INSERT INTO projects.project_memories (
     id,
     workspace_id,
     project_id,
@@ -668,7 +669,7 @@ type InsertProjectMemoryParams struct {
 }
 
 // Project memory queries (strictly scoped by workspace_id = $1).
-func (q *Queries) InsertProjectMemory(ctx context.Context, arg InsertProjectMemoryParams) (ProjectMemory, error) {
+func (q *Queries) InsertProjectMemory(ctx context.Context, arg InsertProjectMemoryParams) (ProjectsProjectMemory, error) {
 	row := q.db.QueryRow(ctx, insertProjectMemory,
 		arg.WorkspaceID,
 		arg.ID,
@@ -682,7 +683,7 @@ func (q *Queries) InsertProjectMemory(ctx context.Context, arg InsertProjectMemo
 		arg.Metadata,
 		arg.CreatedBy,
 	)
-	var i ProjectMemory
+	var i ProjectsProjectMemory
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -702,7 +703,7 @@ func (q *Queries) InsertProjectMemory(ctx context.Context, arg InsertProjectMemo
 }
 
 const linkIdeaToProject = `-- name: LinkIdeaToProject :one
-UPDATE ideas
+UPDATE projects.ideas
 SET
     project_id = $3,
     status = 'converted',
@@ -717,9 +718,9 @@ type LinkIdeaToProjectParams struct {
 	ProjectID   *string
 }
 
-func (q *Queries) LinkIdeaToProject(ctx context.Context, arg LinkIdeaToProjectParams) (Idea, error) {
+func (q *Queries) LinkIdeaToProject(ctx context.Context, arg LinkIdeaToProjectParams) (ProjectsIdea, error) {
 	row := q.db.QueryRow(ctx, linkIdeaToProject, arg.WorkspaceID, arg.ID, arg.ProjectID)
-	var i Idea
+	var i ProjectsIdea
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -750,8 +751,8 @@ SELECT
     c.created_by,
     c.created_at,
     c.updated_at
-FROM idea_categories c
-LEFT JOIN ideas i
+FROM projects.idea_categories c
+LEFT JOIN projects.ideas i
     ON i.workspace_id = c.workspace_id
    AND i.category_id = c.id
 WHERE c.workspace_id = $1
@@ -802,7 +803,7 @@ func (q *Queries) ListIdeaCategories(ctx context.Context, workspaceID string) ([
 
 const listIdeas = `-- name: ListIdeas :many
 SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
-FROM ideas
+FROM projects.ideas
 WHERE workspace_id = $1
   AND ($2::text IS NULL OR status = $2::text)
   AND ($3::text IS NULL OR category = $3::text)
@@ -831,7 +832,7 @@ type ListIdeasParams struct {
 	OffsetRows  int32
 }
 
-func (q *Queries) ListIdeas(ctx context.Context, arg ListIdeasParams) ([]Idea, error) {
+func (q *Queries) ListIdeas(ctx context.Context, arg ListIdeasParams) ([]ProjectsIdea, error) {
 	rows, err := q.db.Query(ctx, listIdeas,
 		arg.WorkspaceID,
 		arg.Status,
@@ -847,9 +848,9 @@ func (q *Queries) ListIdeas(ctx context.Context, arg ListIdeasParams) ([]Idea, e
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Idea
+	var items []ProjectsIdea
 	for rows.Next() {
-		var i Idea
+		var i ProjectsIdea
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -878,7 +879,7 @@ func (q *Queries) ListIdeas(ctx context.Context, arg ListIdeasParams) ([]Idea, e
 
 const listProjectMemories = `-- name: ListProjectMemories :many
 SELECT id, workspace_id, project_id, kind, title, content, source_type, source_id, confirmed, metadata, created_by, created_at, updated_at
-FROM project_memories
+FROM projects.project_memories
 WHERE workspace_id = $1 AND project_id = $2
 ORDER BY created_at ASC, id ASC
 `
@@ -888,15 +889,15 @@ type ListProjectMemoriesParams struct {
 	ProjectID   string
 }
 
-func (q *Queries) ListProjectMemories(ctx context.Context, arg ListProjectMemoriesParams) ([]ProjectMemory, error) {
+func (q *Queries) ListProjectMemories(ctx context.Context, arg ListProjectMemoriesParams) ([]ProjectsProjectMemory, error) {
 	rows, err := q.db.Query(ctx, listProjectMemories, arg.WorkspaceID, arg.ProjectID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ProjectMemory
+	var items []ProjectsProjectMemory
 	for rows.Next() {
-		var i ProjectMemory
+		var i ProjectsProjectMemory
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -924,7 +925,7 @@ func (q *Queries) ListProjectMemories(ctx context.Context, arg ListProjectMemori
 
 const listProjectSources = `-- name: ListProjectSources :many
 SELECT id, workspace_id, project_id, kind, label, locator, normalized_locator, branch, device_label, sync_state, created_by, created_at, updated_at
-FROM project_sources
+FROM projects.project_sources
 WHERE workspace_id = $1 AND project_id = $2
 ORDER BY created_at ASC, id ASC
 `
@@ -934,15 +935,15 @@ type ListProjectSourcesParams struct {
 	ProjectID   string
 }
 
-func (q *Queries) ListProjectSources(ctx context.Context, arg ListProjectSourcesParams) ([]ProjectSource, error) {
+func (q *Queries) ListProjectSources(ctx context.Context, arg ListProjectSourcesParams) ([]ProjectsProjectSource, error) {
 	rows, err := q.db.Query(ctx, listProjectSources, arg.WorkspaceID, arg.ProjectID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ProjectSource
+	var items []ProjectsProjectSource
 	for rows.Next() {
-		var i ProjectSource
+		var i ProjectsProjectSource
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -970,7 +971,7 @@ func (q *Queries) ListProjectSources(ctx context.Context, arg ListProjectSources
 
 const listProjects = `-- name: ListProjects :many
 SELECT id, workspace_id, name, slug, summary, stage, visibility, repo_url, metadata, source_idea_id, created_by, created_at, updated_at
-FROM projects
+FROM projects.projects
 WHERE workspace_id = $1
   AND ($2::text IS NULL OR stage = $2::text)
   AND (
@@ -992,7 +993,7 @@ type ListProjectsParams struct {
 	OffsetRows  int32
 }
 
-func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]Project, error) {
+func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]ProjectsProject, error) {
 	rows, err := q.db.Query(ctx, listProjects,
 		arg.WorkspaceID,
 		arg.Stage,
@@ -1004,9 +1005,9 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]P
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Project
+	var items []ProjectsProject
 	for rows.Next() {
-		var i Project
+		var i ProjectsProject
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -1034,7 +1035,7 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]P
 
 const listWorkItems = `-- name: ListWorkItems :many
 SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
-FROM work_items
+FROM projects.work_items
 WHERE workspace_id = $1
   AND (NOT personal_only OR created_by = $2::text)
   AND ($3::text IS NULL OR project_id = $3::text)
@@ -1073,7 +1074,7 @@ type ListWorkItemsParams struct {
 	OffsetRows  int32
 }
 
-func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([]WorkItem, error) {
+func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([]ProjectsWorkItem, error) {
 	rows, err := q.db.Query(ctx, listWorkItems,
 		arg.WorkspaceID,
 		arg.ActorID,
@@ -1089,9 +1090,9 @@ func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([
 		return nil, err
 	}
 	defer rows.Close()
-	var items []WorkItem
+	var items []ProjectsWorkItem
 	for rows.Next() {
-		var i WorkItem
+		var i ProjectsWorkItem
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -1122,20 +1123,20 @@ func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([
 
 const listWorkspaceProjectSources = `-- name: ListWorkspaceProjectSources :many
 SELECT id, workspace_id, project_id, kind, label, locator, normalized_locator, branch, device_label, sync_state, created_by, created_at, updated_at
-FROM project_sources
+FROM projects.project_sources
 WHERE workspace_id = $1
 ORDER BY created_at ASC, id ASC
 `
 
-func (q *Queries) ListWorkspaceProjectSources(ctx context.Context, workspaceID string) ([]ProjectSource, error) {
+func (q *Queries) ListWorkspaceProjectSources(ctx context.Context, workspaceID string) ([]ProjectsProjectSource, error) {
 	rows, err := q.db.Query(ctx, listWorkspaceProjectSources, workspaceID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ProjectSource
+	var items []ProjectsProjectSource
 	for rows.Next() {
-		var i ProjectSource
+		var i ProjectsProjectSource
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -1163,7 +1164,7 @@ func (q *Queries) ListWorkspaceProjectSources(ctx context.Context, workspaceID s
 
 const lockIdeaForConversion = `-- name: LockIdeaForConversion :one
 SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
-FROM ideas
+FROM projects.ideas
 WHERE workspace_id = $1 AND id = $2
 FOR UPDATE
 `
@@ -1173,9 +1174,9 @@ type LockIdeaForConversionParams struct {
 	ID          string
 }
 
-func (q *Queries) LockIdeaForConversion(ctx context.Context, arg LockIdeaForConversionParams) (Idea, error) {
+func (q *Queries) LockIdeaForConversion(ctx context.Context, arg LockIdeaForConversionParams) (ProjectsIdea, error) {
 	row := q.db.QueryRow(ctx, lockIdeaForConversion, arg.WorkspaceID, arg.ID)
-	var i Idea
+	var i ProjectsIdea
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -1196,7 +1197,7 @@ func (q *Queries) LockIdeaForConversion(ctx context.Context, arg LockIdeaForConv
 }
 
 const syncIdeasCategoryName = `-- name: SyncIdeasCategoryName :exec
-UPDATE ideas
+UPDATE projects.ideas
 SET category = $3
 WHERE workspace_id = $1 AND category_id = $2
 `
@@ -1213,7 +1214,7 @@ func (q *Queries) SyncIdeasCategoryName(ctx context.Context, arg SyncIdeasCatego
 }
 
 const updateIdea = `-- name: UpdateIdea :one
-UPDATE ideas
+UPDATE projects.ideas
 SET
     title = $3,
     summary = $4,
@@ -1241,7 +1242,7 @@ type UpdateIdeaParams struct {
 	Pinned      bool
 }
 
-func (q *Queries) UpdateIdea(ctx context.Context, arg UpdateIdeaParams) (Idea, error) {
+func (q *Queries) UpdateIdea(ctx context.Context, arg UpdateIdeaParams) (ProjectsIdea, error) {
 	row := q.db.QueryRow(ctx, updateIdea,
 		arg.WorkspaceID,
 		arg.ID,
@@ -1254,7 +1255,7 @@ func (q *Queries) UpdateIdea(ctx context.Context, arg UpdateIdeaParams) (Idea, e
 		arg.Starred,
 		arg.Pinned,
 	)
-	var i Idea
+	var i ProjectsIdea
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -1275,7 +1276,7 @@ func (q *Queries) UpdateIdea(ctx context.Context, arg UpdateIdeaParams) (Idea, e
 }
 
 const updateIdeaCategory = `-- name: UpdateIdeaCategory :one
-UPDATE idea_categories
+UPDATE projects.idea_categories
 SET
     name = $3,
     sort_order = $4,
@@ -1291,14 +1292,14 @@ type UpdateIdeaCategoryParams struct {
 	SortOrder   int32
 }
 
-func (q *Queries) UpdateIdeaCategory(ctx context.Context, arg UpdateIdeaCategoryParams) (IdeaCategory, error) {
+func (q *Queries) UpdateIdeaCategory(ctx context.Context, arg UpdateIdeaCategoryParams) (ProjectsIdeaCategory, error) {
 	row := q.db.QueryRow(ctx, updateIdeaCategory,
 		arg.WorkspaceID,
 		arg.ID,
 		arg.Name,
 		arg.SortOrder,
 	)
-	var i IdeaCategory
+	var i ProjectsIdeaCategory
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -1312,7 +1313,7 @@ func (q *Queries) UpdateIdeaCategory(ctx context.Context, arg UpdateIdeaCategory
 }
 
 const updateProject = `-- name: UpdateProject :one
-UPDATE projects
+UPDATE projects.projects
 SET
     name = $3,
     slug = $4,
@@ -1338,7 +1339,7 @@ type UpdateProjectParams struct {
 	Metadata    []byte
 }
 
-func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) (Project, error) {
+func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) (ProjectsProject, error) {
 	row := q.db.QueryRow(ctx, updateProject,
 		arg.WorkspaceID,
 		arg.ID,
@@ -1350,7 +1351,7 @@ func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) (P
 		arg.RepoUrl,
 		arg.Metadata,
 	)
-	var i Project
+	var i ProjectsProject
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -1370,7 +1371,7 @@ func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) (P
 }
 
 const updateWorkItem = `-- name: UpdateWorkItem :one
-UPDATE work_items
+UPDATE projects.work_items
 SET
     project_id = $3,
     title = $4,
@@ -1404,7 +1405,7 @@ type UpdateWorkItemParams struct {
 	CompletedAt  *time.Time
 }
 
-func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) (WorkItem, error) {
+func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) (ProjectsWorkItem, error) {
 	row := q.db.QueryRow(ctx, updateWorkItem,
 		arg.WorkspaceID,
 		arg.ID,
@@ -1420,7 +1421,7 @@ func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) 
 		arg.Tags,
 		arg.CompletedAt,
 	)
-	var i WorkItem
+	var i ProjectsWorkItem
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -1444,7 +1445,7 @@ func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) 
 
 const upsertProjectSource = `-- name: UpsertProjectSource :one
 
-INSERT INTO project_sources (
+INSERT INTO projects.project_sources (
     id,
     workspace_id,
     project_id,
@@ -1481,7 +1482,7 @@ type UpsertProjectSourceParams struct {
 }
 
 // Project sources queries (strictly scoped by workspace_id = $1).
-func (q *Queries) UpsertProjectSource(ctx context.Context, arg UpsertProjectSourceParams) (ProjectSource, error) {
+func (q *Queries) UpsertProjectSource(ctx context.Context, arg UpsertProjectSourceParams) (ProjectsProjectSource, error) {
 	row := q.db.QueryRow(ctx, upsertProjectSource,
 		arg.WorkspaceID,
 		arg.ID,
@@ -1495,7 +1496,7 @@ func (q *Queries) UpsertProjectSource(ctx context.Context, arg UpsertProjectSour
 		arg.SyncState,
 		arg.CreatedBy,
 	)
-	var i ProjectSource
+	var i ProjectsProjectSource
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,

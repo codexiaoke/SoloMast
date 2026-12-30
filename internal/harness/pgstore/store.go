@@ -192,7 +192,7 @@ func (s *Store) SummarizeAIUsageByModel(ctx context.Context, filter harness.Usag
 	return out, nil
 }
 
-func toAIModel(row dbgen.AiModel) harness.AIModel {
+func toAIModel(row dbgen.HarnessAiModel) harness.AIModel {
 	var ownerID id.UserID
 	if row.OwnerUserID != nil {
 		ownerID = id.UserID(*row.OwnerUserID)
@@ -224,7 +224,7 @@ func toAIModel(row dbgen.AiModel) harness.AIModel {
 	}
 }
 
-func toUsageRecord(row dbgen.AiUsageRecord) harness.UsageRecord {
+func toUsageRecord(row dbgen.HarnessAiUsageRecord) harness.UsageRecord {
 	var opID id.OperationID
 	if row.OperationID != nil {
 		opID = id.OperationID(*row.OperationID)

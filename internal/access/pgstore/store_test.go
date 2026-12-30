@@ -76,13 +76,13 @@ func TestConcurrentBootstrapSucceedsExactlyOnce(t *testing.T) {
 	}
 
 	var userCount, wsCount, settingsCount int
-	if err := pool.QueryRow(t.Context(), `SELECT COUNT(*) FROM users`).Scan(&userCount); err != nil {
+	if err := pool.QueryRow(t.Context(), `SELECT COUNT(*) FROM access.users`).Scan(&userCount); err != nil {
 		t.Fatalf("count users: %v", err)
 	}
-	if err := pool.QueryRow(t.Context(), `SELECT COUNT(*) FROM workspaces`).Scan(&wsCount); err != nil {
+	if err := pool.QueryRow(t.Context(), `SELECT COUNT(*) FROM access.workspaces`).Scan(&wsCount); err != nil {
 		t.Fatalf("count workspaces: %v", err)
 	}
-	if err := pool.QueryRow(t.Context(), `SELECT COUNT(*) FROM system_settings`).Scan(&settingsCount); err != nil {
+	if err := pool.QueryRow(t.Context(), `SELECT COUNT(*) FROM access.system_settings`).Scan(&settingsCount); err != nil {
 		t.Fatalf("count system_settings: %v", err)
 	}
 	if userCount != 1 || wsCount != 1 || settingsCount != 1 {
@@ -170,7 +170,7 @@ func TestPGStoreSessionsMembershipAndTOTP(t *testing.T) {
 	}
 
 	var storedCiphertext string
-	if err := pool.QueryRow(ctx, `SELECT secret_ciphertext FROM user_totp WHERE user_id = $1`, boot.User.ID.String()).Scan(&storedCiphertext); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT secret_ciphertext FROM access.user_totp WHERE user_id = $1`, boot.User.ID.String()).Scan(&storedCiphertext); err != nil {
 		t.Fatalf("select secret_ciphertext: %v", err)
 	}
 	if storedCiphertext == setup.Secret {
@@ -220,7 +220,7 @@ func TestPGStoreSessionsMembershipAndTOTP(t *testing.T) {
 
 	// Verify audit logs were written.
 	var auditCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM audit_logs`).Scan(&auditCount); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM access.audit_logs`).Scan(&auditCount); err != nil {
 		t.Fatalf("count audit_logs: %v", err)
 	}
 	if auditCount < 5 {

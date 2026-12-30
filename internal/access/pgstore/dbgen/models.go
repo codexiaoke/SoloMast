@@ -6,76 +6,9 @@ package dbgen
 
 import (
 	"time"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type AgentProjectGrant struct {
-	ID             string
-	WorkspaceID    string
-	AgentID        string
-	ProjectID      string
-	PermissionMode string
-	ExpiresAt      *time.Time
-	CreatedBy      string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-}
-
-type AgentReport struct {
-	ID           string
-	WorkspaceID  string
-	AgentID      string
-	ProjectID    *string
-	Status       string
-	Summary      string
-	HandoverNote string
-	Branch       string
-	SyncState    string
-	CreatedAt    time.Time
-}
-
-type AiModel struct {
-	ID                    string
-	WorkspaceID           string
-	Name                  string
-	Provider              string
-	ModelName             string
-	BaseUrl               string
-	AccessMode            string
-	OwnerUserID           *string
-	SecretID              *string
-	DeviceLabel           string
-	Enabled               bool
-	InputCostPer1mMicros  int64
-	OutputCostPer1mMicros int64
-	CostKnown             bool
-	MonthlyBudgetMicros   *int64
-	MaxTokensPerRequest   int32
-	CreatedBy             string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
-}
-
-type AiUsageRecord struct {
-	ID                  string
-	WorkspaceID         string
-	ModelID             string
-	ActorID             string
-	OperationID         *string
-	ProjectID           *string
-	IdeaID              *string
-	Provider            string
-	ModelName           string
-	InputTokens         int64
-	OutputTokens        int64
-	TotalTokens         int64
-	EstimatedCostMicros *int64
-	CostBasis           string
-	CreatedAt           time.Time
-}
-
-type AuditLog struct {
+type AccessAuditLog struct {
 	ID          string
 	WorkspaceID *string
 	OperationID *string
@@ -89,7 +22,7 @@ type AuditLog struct {
 	CreatedAt   time.Time
 }
 
-type AuthChallenge struct {
+type AccessAuthChallenge struct {
 	TokenHash  string
 	UserID     string
 	Purpose    string
@@ -101,181 +34,7 @@ type AuthChallenge struct {
 	CreatedAt  time.Time
 }
 
-type BackgroundTask struct {
-	ID                string
-	WorkspaceID       string
-	OperationID       string
-	Kind              string
-	Queue             string
-	Title             string
-	Status            string
-	CurrentStep       string
-	Progress          *int16
-	ResourceType      string
-	ResourceID        string
-	ProjectID         *string
-	IdeaID            *string
-	ActorID           string
-	RiverJobID        *int64
-	Payload           []byte
-	Result            []byte
-	ErrorCode         string
-	ErrorMessage      string
-	Attempts          int32
-	StartedAt         *time.Time
-	FinishedAt        *time.Time
-	CancelRequestedAt *time.Time
-	CancelRequestedBy *string
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-}
-
-type ExternalAgent struct {
-	ID             string
-	WorkspaceID    string
-	Name           string
-	Kind           string
-	ClientType     string
-	DeviceLabel    string
-	PermissionMode string
-	AllProjects    bool
-	TokenHash      string
-	TokenHint      string
-	ExpiresAt      *time.Time
-	RevokedAt      *time.Time
-	LastSeenAt     *time.Time
-	CreatedBy      string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-}
-
-type HarnessMessage struct {
-	ID            string
-	WorkspaceID   string
-	SessionID     string
-	Seq           int32
-	Role          string
-	Content       string
-	ToolName      string
-	ToolCallID    string
-	ModelID       *string
-	Pinned        bool
-	TokenEstimate int32
-	Metadata      []byte
-	CreatedAt     time.Time
-}
-
-type HarnessSession struct {
-	ID                 string
-	WorkspaceID        string
-	OwnerUserID        string
-	Title              string
-	ModelID            string
-	IdeaID             *string
-	ProjectID          *string
-	CompactedSummary   string
-	CompactedBeforeSeq int32
-	TotalTokens        int64
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-}
-
-type Idea struct {
-	ID          string
-	WorkspaceID string
-	Title       string
-	Summary     string
-	Category    string
-	Tags        []string
-	Status      string
-	Starred     bool
-	Pinned      bool
-	ProjectID   *string
-	CreatedBy   string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	CategoryID  *string
-}
-
-type IdeaCategory struct {
-	ID          string
-	WorkspaceID string
-	Name        string
-	SortOrder   int32
-	CreatedBy   string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
-type IdeaResearchReport struct {
-	ID            string
-	WorkspaceID   string
-	IdeaID        string
-	SessionID     *string
-	TaskID        *string
-	OperationID   *string
-	ActorID       string
-	ModelID       string
-	Mode          string
-	Topic         string
-	Question      string
-	Summary       string
-	MarkdownBody  string
-	Sources       []byte
-	OpenQuestions []byte
-	StopReason    string
-	CreatedAt     time.Time
-}
-
-type Project struct {
-	ID           string
-	WorkspaceID  string
-	Name         string
-	Slug         string
-	Summary      string
-	Stage        string
-	Visibility   string
-	RepoUrl      string
-	Metadata     []byte
-	SourceIdeaID *string
-	CreatedBy    string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-}
-
-type ProjectMemory struct {
-	ID          string
-	WorkspaceID string
-	ProjectID   string
-	Kind        string
-	Title       string
-	Content     string
-	SourceType  string
-	SourceID    string
-	Confirmed   bool
-	Metadata    []byte
-	CreatedBy   string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
-type ProjectSource struct {
-	ID                string
-	WorkspaceID       string
-	ProjectID         string
-	Kind              string
-	Label             string
-	Locator           string
-	NormalizedLocator string
-	Branch            string
-	DeviceLabel       string
-	SyncState         string
-	CreatedBy         string
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-}
-
-type Secret struct {
+type AccessSecret struct {
 	ID          string
 	WorkspaceID string
 	Scope       string
@@ -290,7 +49,7 @@ type Secret struct {
 	UpdatedAt   time.Time
 }
 
-type SystemSetting struct {
+type AccessSystemSetting struct {
 	ID                 int16
 	AdminEntryPath     string
 	BootstrappedAt     *time.Time
@@ -300,22 +59,7 @@ type SystemSetting struct {
 	UpdatedAt          time.Time
 }
 
-type TimelineEvent struct {
-	ID           string
-	WorkspaceID  string
-	OperationID  *string
-	EventType    string
-	ActorID      *string
-	ProjectID    *string
-	ResourceType string
-	ResourceID   string
-	Summary      string
-	Metadata     []byte
-	OccurredAt   time.Time
-	ReceivedAt   time.Time
-}
-
-type User struct {
+type AccessUser struct {
 	ID           string
 	Username     string
 	DisplayName  string
@@ -326,7 +70,7 @@ type User struct {
 	UpdatedAt    time.Time
 }
 
-type UserSession struct {
+type AccessUserSession struct {
 	ID         string
 	UserID     string
 	TokenHash  string
@@ -338,7 +82,7 @@ type UserSession struct {
 	CreatedAt  time.Time
 }
 
-type UserTotp struct {
+type AccessUserTotp struct {
 	UserID            string
 	SecretCiphertext  string
 	Enabled           bool
@@ -349,26 +93,7 @@ type UserTotp struct {
 	UpdatedAt         time.Time
 }
 
-type WorkItem struct {
-	ID           string
-	WorkspaceID  string
-	ProjectID    *string
-	Title        string
-	Description  string
-	Status       string
-	Priority     string
-	AssigneeID   *string
-	DueDate      pgtype.Date
-	PlannedDate  pgtype.Date
-	PersonalOnly bool
-	Tags         []string
-	CreatedBy    string
-	CompletedAt  *time.Time
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-}
-
-type Workspace struct {
+type AccessWorkspace struct {
 	ID        string
 	Slug      string
 	Name      string
@@ -377,7 +102,7 @@ type Workspace struct {
 	UpdatedAt time.Time
 }
 
-type WorkspaceMember struct {
+type AccessWorkspaceMember struct {
 	WorkspaceID string
 	UserID      string
 	Role        string
