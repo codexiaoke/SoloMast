@@ -219,6 +219,7 @@ func (s *Server) ControlHandler() http.Handler {
 	mux.HandleFunc("POST /v1/repos/{workspace}/{repo}/default-branch", operation)
 	mux.HandleFunc("GET /v1/repos/{workspace}/{repo}/stats", operation)
 	mux.HandleFunc("GET /v1/repos/{workspace}/{repo}/refs", operation)
+	s.RegisterBrowseControl(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		controlError(w, http.StatusNotFound, "NOT_FOUND", "Unknown control operation.")
 	})

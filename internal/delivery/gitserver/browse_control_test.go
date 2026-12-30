@@ -20,8 +20,8 @@ import (
 
 type browseStore struct {
 	Store
-	ready            delivery.Repository
-	pending, offline string
+	ready                     delivery.Repository
+	pending, offline, deleted string
 }
 
 func (b browseStore) ByID(_ context.Context, ws, repo string) (delivery.Repository, error) {
@@ -31,6 +31,9 @@ func (b browseStore) ByID(_ context.Context, ws, repo string) (delivery.Reposito
 			return b.ready, nil
 		case b.pending:
 			return delivery.Repository{ID: repo, WorkspaceID: ws, State: "provisioning"}, nil
+		case b.deleted:
+			now := time.Now().UTC()
+			return delivery.Repository{ID: repo, WorkspaceID: ws, State: "ready", DeletedAt: &now}, nil
 		case b.offline:
 			return delivery.Repository{}, errors.New("private lookup failure")
 		}
@@ -54,12 +57,10 @@ func TestBrowseControl(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.State = "ready"
-	store := browseStore{ready: r, pending: id.NewRepository(), offline: id.NewRepository()}
+	store := browseStore{ready: r, pending: id.NewRepository(), offline: id.NewRepository(), deleted: id.NewRepository()}
 	s := New(store, disk)
 	defer s.cancelReads()
-	mux := http.NewServeMux()
-	s.RegisterBrowseControl(mux)
-	host := httptest.NewServer(mux)
+	host := httptest.NewServer(s.ControlHandler())
 	defer host.Close()
 	check := func(ws, repo, p string, status int, code string) {
 		t.Helper()
@@ -84,6 +85,7 @@ func TestBrowseControl(t *testing.T) {
 	check("invalid", r.ID, "branches", 400, "INVALID_GIT_REQUEST")
 	check(r.WorkspaceID, "bad", "tags", 400, "INVALID_GIT_REQUEST")
 	check(id.NewWorkspace().String(), r.ID, "commit", 404, "REPOSITORY_NOT_FOUND")
+	check(r.WorkspaceID, store.deleted, "tree", 404, "REPOSITORY_NOT_FOUND")
 	check(r.WorkspaceID, store.pending, "tree", 409, "REPOSITORY_NOT_READY")
 	check(r.WorkspaceID, store.offline, "tags", 503, "UNAVAILABLE")
 	check(r.WorkspaceID, r.ID, "tree", 404, "EMPTY_REPOSITORY")

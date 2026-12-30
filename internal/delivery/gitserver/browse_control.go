@@ -68,6 +68,10 @@ func (s *Server) browseControl(w http.ResponseWriter, req *http.Request, op stri
 		}
 		return
 	}
+	if r.DeletedAt != nil {
+		controlError(w, http.StatusNotFound, "REPOSITORY_NOT_FOUND", "Repository not found.")
+		return
+	}
 	if r.State != "ready" {
 		controlError(w, http.StatusConflict, "REPOSITORY_NOT_READY", "Repository is not ready.")
 		return
