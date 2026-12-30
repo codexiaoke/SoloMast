@@ -89,6 +89,9 @@ export function IdeaPoolPage({ initialIdeaId }: IdeaPoolPageProps) {
 
       <CreateIdeaDialog
         open={state.createOpen}
+        submitting={state.creatingIdea}
+        existingCategories={state.existingCategories}
+        existingTags={state.existingTags}
         onClose={() => state.setCreateOpen(false)}
         onSubmit={state.handleCreate}
       />

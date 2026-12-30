@@ -64,7 +64,7 @@ export function IdeaResearchSection({
           <Badge tone={reports.length > 0 ? 'ok' : 'accent'}>
             {reports.length > 0 ? `已沉淀 ${reports.length} 份报告` : idea.researchLabel}
           </Badge>
-          <PropPill>{idea.category}</PropPill>
+          {idea.category ? <PropPill>{idea.category}</PropPill> : null}
           {idea.tags.map((tag) => (
             <PropPill key={tag}>#{tag}</PropPill>
           ))}

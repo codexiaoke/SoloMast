@@ -74,7 +74,7 @@ function toIdeaViewItem(idea: Idea, runningSet: Set<string>): IdeaViewItem {
   return {
     id: idea.id,
     title: idea.title,
-    category: idea.category || '未分类',
+    category: idea.category.trim(),
     tags: idea.tags,
     starred: idea.starred,
     status: idea.status,

@@ -42,6 +42,32 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
 
   const allIdeas = ideasQuery.data ?? [];
 
+  const existingCategories = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const idea of allIdeas) {
+      const cat = idea.category.trim();
+      if (!cat || seen.has(cat.toLowerCase())) continue;
+      seen.add(cat.toLowerCase());
+      list.push(cat);
+    }
+    return list;
+  }, [allIdeas]);
+
+  const existingTags = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const idea of allIdeas) {
+      for (const raw of idea.tags) {
+        const tag = raw.trim();
+        if (!tag || seen.has(tag.toLowerCase())) continue;
+        seen.add(tag.toLowerCase());
+        list.push(tag);
+      }
+    }
+    return list;
+  }, [allIdeas]);
+
   const filteredIdeas = useMemo(() => {
     const q = query.trim().toLowerCase();
     return allIdeas.filter((idea) => {
@@ -140,7 +166,10 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
   return {
     allIdeas,
     filteredIdeas,
+    existingCategories,
+    existingTags,
     loadingIdeas: ideasQuery.isLoading,
+    creatingIdea: createIdea.isPending,
     selectedIdea,
     reports: reportsQuery.data ?? [],
     loadingReports: reportsQuery.isLoading,

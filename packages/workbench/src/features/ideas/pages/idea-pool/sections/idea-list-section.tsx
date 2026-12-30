@@ -157,7 +157,11 @@ export function IdeaListSection({
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <Badge tone={STATUS_TONES[idea.researchStatus]}>{idea.researchLabel}</Badge>
-                    <span className="text-[11px] text-[var(--sm-text-muted)]">{idea.category}</span>
+                    {idea.category ? (
+                      <span className="text-[11px] text-[var(--sm-text-muted)]">
+                        {idea.category}
+                      </span>
+                    ) : null}
                     <span className="sm-mono ml-auto text-[10.5px] text-[var(--sm-text-muted)]">
                       {idea.updatedAt}
                     </span>

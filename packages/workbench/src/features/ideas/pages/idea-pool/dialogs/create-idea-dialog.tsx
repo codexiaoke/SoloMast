@@ -1,25 +1,25 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { z } from 'zod';
 
 import { Button } from '../../../../../shared/components/ui/button';
+import { ComboboxInput } from '../../../../../shared/components/ui/combobox-input';
 import { Modal } from '../../../../../shared/components/ui/dialog-shells';
-import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
+import { TagInput } from '../../../../../shared/components/ui/tag-input';
 import type { CreateIdeaInput } from '../../../api/use-ideas';
 
 const createIdeaSchema = z.object({
-  title: z.string().trim().min(4, '请用至少 4 个字概括你的想法'),
-  summary: z.string().trim().min(8, '请补充至少 8 个字的背景或思路'),
+  title: z.string().trim().min(1, '请用一句话写下你的想法').max(200, '标题最多 200 个字'),
+  category: z.string().trim().max(64, '分类最多 64 个字'),
+  summary: z.string().trim().max(5000, '补充说明过长'),
 });
 
-const CATEGORY_OPTIONS = [
-  { id: '开发工具', label: '开发工具', description: 'CLI、IDE 扩展与工程效率工具' },
-  { id: 'SaaS 组件', label: 'SaaS 组件', description: '独立站插件、计费与反馈能力' },
-  { id: '运维工具', label: '运维工具', description: '数据库巡检、监控与自动化部署' },
-  { id: '效率工具', label: '效率工具', description: '个人知识流、跨端协同小工具' },
-] as const;
+const STARTER_CATEGORIES = ['开发工具', '效率工具', 'SaaS 产品', '运维工具'] as const;
 
 export interface CreateIdeaDialogProps {
   open: boolean;
+  submitting?: boolean;
+  existingCategories?: readonly string[];
+  existingTags?: readonly string[];
   onClose: () => void;
   onSubmit: (input: CreateIdeaInput) => void;
 }
@@ -27,13 +27,33 @@ export interface CreateIdeaDialogProps {
 const INPUT_CLASS =
   'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]';
 
-/** Modal dialog for quickly recording an idea: headline and context first, metadata cleanly grouped below. */
-export function CreateIdeaDialog({ open, onClose, onSubmit }: CreateIdeaDialogProps) {
+/** Lightweight modal for capturing an idea with custom category combobox and interactive tag chips. */
+export function CreateIdeaDialog({
+  open,
+  submitting = false,
+  existingCategories = [],
+  existingTags = [],
+  onClose,
+  onSubmit,
+}: CreateIdeaDialogProps) {
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<string>('开发工具');
-  const [tagsRaw, setTagsRaw] = useState('');
   const [summary, setSummary] = useState('');
-  const [errors, setErrors] = useState<{ title?: string; summary?: string }>({});
+  const [category, setCategory] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
+  const [errors, setErrors] = useState<{ title?: string; category?: string }>({});
+
+  const categorySuggestions = useMemo(() => {
+    const merged = [...existingCategories, ...STARTER_CATEGORIES];
+    const seen = new Set<string>();
+    return merged.filter((item) => {
+      const cleaned = item.trim();
+      if (!cleaned) return false;
+      const key = cleaned.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [existingCategories]);
 
   const resetAndClose = () => {
     setErrors({});
@@ -42,27 +62,23 @@ export function CreateIdeaDialog({ open, onClose, onSubmit }: CreateIdeaDialogPr
 
   const handleFormSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    const parsed = createIdeaSchema.safeParse({ title, summary });
+    const parsed = createIdeaSchema.safeParse({ title, category, summary });
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
-      setErrors({ title: flat.title?.[0], summary: flat.summary?.[0] });
+      setErrors({ title: flat.title?.[0], category: flat.category?.[0] });
       return;
     }
 
-    const tags = tagsRaw
-      .split(/[,，\s]+/)
-      .map((item) => item.trim())
-      .filter(Boolean);
-
     onSubmit({
       title: parsed.data.title,
-      category,
+      category: parsed.data.category,
       tags,
       summary: parsed.data.summary,
     });
     setTitle('');
-    setTagsRaw('');
     setSummary('');
+    setCategory('');
+    setTags([]);
     setErrors({});
   };
 
@@ -71,14 +87,14 @@ export function CreateIdeaDialog({ open, onClose, onSubmit }: CreateIdeaDialogPr
       open={open}
       onClose={resetAndClose}
       title="记录新想法"
-      subtitle="先随手记下灵感，保存后不会自动触发调研或消耗额度"
+      subtitle="一句话即可保存，不会自动触发云端调研或消耗额度"
       footer={
         <>
-          <Button variant="secondary" onClick={resetAndClose}>
+          <Button variant="secondary" onClick={resetAndClose} disabled={submitting}>
             取消
           </Button>
-          <Button variant="primary" type="submit" form="create-idea-form">
-            保存想法
+          <Button variant="primary" type="submit" form="create-idea-form" disabled={submitting}>
+            {submitting ? '保存中…' : '保存想法'}
           </Button>
         </>
       }
@@ -109,39 +125,53 @@ export function CreateIdeaDialog({ open, onClose, onSubmit }: CreateIdeaDialogPr
           </div>
 
           <div className="space-y-1.5">
-            <label
-              htmlFor="idea-summary"
-              className="block text-[12px] font-medium text-[var(--sm-text)]"
-            >
-              背景痛点与初步思路
-            </label>
+            <div className="flex items-baseline justify-between gap-2">
+              <label
+                htmlFor="idea-summary"
+                className="block text-[12px] font-medium text-[var(--sm-text)]"
+              >
+                背景与初步思路
+              </label>
+              <span className="text-[11px] text-[var(--sm-text-muted)]">可选</span>
+            </div>
             <textarea
               id="idea-summary"
-              rows={4}
+              rows={3}
               value={summary}
-              onChange={(event) => {
-                setSummary(event.target.value);
-                if (errors.summary) setErrors((prev) => ({ ...prev, summary: undefined }));
-              }}
-              placeholder="想解决什么问题、目标用户是谁、为什么值得做…"
+              onChange={(event) => setSummary(event.target.value)}
+              placeholder="补充想解决的痛点、目标用户或实现灵感…"
               className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2.5 text-[13px] leading-[1.6] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
             />
-            {errors.summary ? (
-              <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.summary}</p>
-            ) : null}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3.5 border-t border-[var(--sm-hairline)] pt-4 sm:grid-cols-[172px_minmax(0,1fr)]">
+        <div className="space-y-4 border-t border-[var(--sm-hairline)] pt-4">
           <div className="space-y-1.5">
-            <span className="block text-[12px] font-medium text-[var(--sm-text)]">所属分类</span>
-            <PopoverSelect
-              ariaLabel="选择想法分类"
+            <div className="flex items-baseline justify-between gap-2">
+              <label
+                htmlFor="idea-category"
+                className="block text-[12px] font-medium text-[var(--sm-text)]"
+              >
+                自定义分类
+              </label>
+              <span className="text-[11px] text-[var(--sm-text-muted)]">
+                可选，支持点选或自由输入
+              </span>
+            </div>
+            <ComboboxInput
+              id="idea-category"
+              ariaLabel="选择或输入自定义分类"
               value={category}
-              options={CATEGORY_OPTIONS}
-              onChange={setCategory}
-              fullWidth
+              onChange={(next) => {
+                setCategory(next);
+                if (errors.category) setErrors((prev) => ({ ...prev, category: undefined }));
+              }}
+              suggestions={categorySuggestions}
+              placeholder="例如：开发工具、独立站、硬件…"
             />
+            {errors.category ? (
+              <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.category}</p>
+            ) : null}
           </div>
 
           <div className="space-y-1.5">
@@ -152,15 +182,16 @@ export function CreateIdeaDialog({ open, onClose, onSubmit }: CreateIdeaDialogPr
               >
                 标签
               </label>
-              <span className="text-[11px] text-[var(--sm-text-muted)]">可选，逗号分隔</span>
+              <span className="text-[11px] text-[var(--sm-text-muted)]">
+                可选，按回车或逗号生成标签
+              </span>
             </div>
-            <input
+            <TagInput
               id="idea-tags"
-              type="text"
-              value={tagsRaw}
-              onChange={(event) => setTagsRaw(event.target.value)}
-              placeholder="例如：CLI, 独立开发"
-              className={INPUT_CLASS}
+              value={tags}
+              onChange={setTags}
+              suggestions={existingTags}
+              placeholder="输入标签后按回车，如 CLI、AI"
             />
           </div>
         </div>
