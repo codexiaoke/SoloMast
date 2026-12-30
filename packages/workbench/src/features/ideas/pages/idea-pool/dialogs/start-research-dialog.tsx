@@ -108,7 +108,7 @@ export function StartResearchDialog({
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
             <div className="space-y-1.5">
               <span className="block text-[12px] font-medium text-[var(--sm-text)]">
                 指定执行模型
@@ -122,7 +122,7 @@ export function StartResearchDialog({
                   description: m.modelName,
                 }))}
                 onChange={setModelId}
-                className="w-full"
+                fullWidth
               />
             </div>
 
@@ -133,7 +133,7 @@ export function StartResearchDialog({
                 value={mode}
                 options={MODE_OPTIONS}
                 onChange={(next) => setMode(next as ResearchMode)}
-                className="w-full"
+                fullWidth
               />
             </div>
           </div>
@@ -151,7 +151,7 @@ export function StartResearchDialog({
             rows={4}
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
-            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[12.5px] leading-[1.55] text-[var(--sm-text)] focus:border-[var(--sm-focus-ring)]"
+            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2.5 text-[13px] leading-[1.6] text-[var(--sm-text)] focus:border-[var(--sm-focus-ring)]"
           />
         </div>
 

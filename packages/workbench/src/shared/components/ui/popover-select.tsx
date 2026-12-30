@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { cn } from '../../lib/cn';
 import { CheckIcon, ChevronIcon } from '../icons/glyphs';
@@ -19,10 +19,11 @@ export interface PopoverSelectProps<T extends string> {
   prefixLabel?: string;
   align?: 'left' | 'right';
   compact?: boolean;
+  fullWidth?: boolean;
   className?: string;
 }
 
-/** Custom accessible popover selector replacing browser-native select controls. */
+/** Custom accessible popover selector supporting compact toolbar pills and full-width form fields. */
 export function PopoverSelect<T extends string>({
   value,
   options,
@@ -31,14 +32,42 @@ export function PopoverSelect<T extends string>({
   prefixLabel,
   align = 'left',
   compact = false,
+  fullWidth = false,
   className,
 }: PopoverSelectProps<T>) {
   const [open, setOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties | undefined>(undefined);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
   const activeOption = options.find((item) => item.id === value) ?? options[0];
+  const isField = fullWidth || Boolean(className?.includes('w-full'));
 
-  // Close floating menu on outside pointer interaction or Escape key.
+  // Position the listbox in viewport coordinates so scrollable modals never clip the popover.
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const menuWidth = isField ? Math.max(rect.width, 200) : Math.max(rect.width, 210);
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+    const left =
+      align === 'right'
+        ? Math.max(12, rect.right - menuWidth)
+        : Math.max(12, Math.min(rect.left, window.innerWidth - menuWidth - 12));
+
+    setMenuStyle({
+      position: 'fixed',
+      left,
+      width: isField ? rect.width : undefined,
+      minWidth: menuWidth,
+      maxWidth: window.innerWidth - 24,
+      ...(openUp ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
+    });
+  }, [align, isField, open]);
+
+  // Close floating menu on outside pointer interaction, Escape, resize, or external scroll.
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: MouseEvent) => {
@@ -47,21 +76,31 @@ export function PopoverSelect<T extends string>({
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-      }
+      if (event.key === 'Escape') setOpen(false);
+    };
+    const onViewportChange = (event: Event) => {
+      if (event.type === 'scroll' && listRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('scroll', onViewportChange, true);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('scroll', onViewportChange, true);
     };
   }, [open]);
 
   return (
-    <div ref={rootRef} className={cn('relative inline-block', className)}>
+    <div
+      ref={rootRef}
+      className={cn('relative', isField ? 'block w-full' : 'inline-block', className)}
+    >
       <button
+        ref={triggerRef}
         type="button"
         aria-label={ariaLabel}
         aria-haspopup="listbox"
@@ -69,29 +108,43 @@ export function PopoverSelect<T extends string>({
         aria-controls={listId}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          'sm-pressable inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-pill)] text-[var(--sm-text)] shadow-[var(--sm-rim-top)] hover:border-[var(--sm-border-hover)]',
-          compact ? 'min-h-[26px] px-2 text-[11.5px]' : 'min-h-[30px] px-2.5 text-[12px]',
+          'sm-pressable cursor-pointer items-center rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] text-[var(--sm-text)] transition-colors hover:border-[var(--sm-border-hover)]',
+          isField
+            ? 'flex h-9 w-full justify-between gap-2 bg-[var(--sm-bg-well)] px-3 text-[13px]'
+            : cn(
+                'inline-flex gap-1.5 bg-[var(--sm-bg-pill)] shadow-[var(--sm-rim-top)]',
+                compact ? 'min-h-[26px] px-2 text-[11.5px]' : 'min-h-[30px] px-2.5 text-[12px]',
+              ),
+          open && 'border-[var(--sm-focus-ring)]',
         )}
       >
-        {activeOption?.tone ? <StatusDot tone={activeOption.tone} /> : null}
-        {prefixLabel ? <span className="text-[var(--sm-text-muted)]">{prefixLabel}</span> : null}
-        <span className="font-medium">{activeOption?.label ?? value}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          {activeOption?.tone ? <StatusDot tone={activeOption.tone} /> : null}
+          {prefixLabel ? (
+            <span className="shrink-0 text-[var(--sm-text-muted)]">{prefixLabel}</span>
+          ) : null}
+          <span className={cn('truncate', isField ? 'font-normal' : 'font-medium')}>
+            {activeOption?.label ?? value}
+          </span>
+        </span>
         <ChevronIcon
           direction="down"
-          size={12}
-          className={cn('text-[var(--sm-text-muted)] transition-transform', open && 'rotate-180')}
+          size={13}
+          className={cn(
+            'shrink-0 text-[var(--sm-text-muted)] transition-transform',
+            open && 'rotate-180',
+          )}
         />
       </button>
 
       {open ? (
         <div
+          ref={listRef}
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
-          className={cn(
-            'absolute top-[calc(100%+6px)] z-50 min-w-[210px] rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-elevated)] p-1 shadow-[var(--sm-shadow-dialog)]',
-            align === 'right' ? 'right-0' : 'left-0',
-          )}
+          style={menuStyle}
+          className="z-[70] max-h-[240px] overflow-y-auto rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-elevated)] p-1 shadow-[var(--sm-shadow-dialog)]"
         >
           {options.map((option) => {
             const selected = option.id === value;
@@ -106,14 +159,14 @@ export function PopoverSelect<T extends string>({
                   setOpen(false);
                 }}
                 className={cn(
-                  'flex w-full cursor-pointer items-start justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left transition-colors',
+                  'flex w-full cursor-pointer items-start justify-between gap-2 rounded-[6px] px-2.5 py-2 text-left transition-colors',
                   selected
                     ? 'bg-[var(--sm-bg-selected)] text-[var(--sm-text)]'
                     : 'text-[var(--sm-text)] hover:bg-[var(--sm-bg-hover)]',
                 )}
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[12px] font-medium">
+                  <div className="flex items-center gap-1.5 text-[12.5px] font-medium">
                     {option.tone ? <StatusDot tone={option.tone} /> : null}
                     <span>{option.label}</span>
                   </div>

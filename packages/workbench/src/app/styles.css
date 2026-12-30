@@ -260,7 +260,7 @@ dialog.sm-dialog-modal:not([open]) {
 
 dialog.sm-dialog-modal[open] {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: none;
   transition:
     opacity var(--sm-duration-overlay) var(--sm-ease-enter),
     transform var(--sm-duration-overlay) var(--sm-ease-enter),

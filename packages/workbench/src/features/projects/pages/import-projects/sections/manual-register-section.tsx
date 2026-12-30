@@ -21,6 +21,9 @@ const SOURCE_MODES = [
   },
 ];
 
+const INPUT_CLASS =
+  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]';
+
 export interface ManualRegisterSectionProps {
   onSubmit: (input: ManualProjectInput) => void;
 }
@@ -55,8 +58,8 @@ export function ManualRegisterSection({ onSubmit }: ManualRegisterSectionProps) 
         subtitle="桌面软件、静态页面或早期构想均可在没有仓库或服务器时直接接入工作台"
       />
 
-      <form noValidate onSubmit={handleSubmit} className="space-y-3.5">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <div className="space-y-1.5">
             <label
               htmlFor="manual-prj-name"
@@ -73,7 +76,7 @@ export function ManualRegisterSection({ onSubmit }: ManualRegisterSectionProps) 
                 if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
               }}
               placeholder="例如：ClipNote 桌面版"
-              className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[12.5px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+              className={INPUT_CLASS}
             />
             {errors.name ? (
               <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.name}</p>
@@ -87,7 +90,7 @@ export function ManualRegisterSection({ onSubmit }: ManualRegisterSectionProps) 
               value={sourceMode}
               options={SOURCE_MODES}
               onChange={setSourceMode}
-              className="w-full"
+              fullWidth
             />
           </div>
         </div>
@@ -110,7 +113,7 @@ export function ManualRegisterSection({ onSubmit }: ManualRegisterSectionProps) 
                   ? 'git@github.com:xiaoke/clipnote.git'
                   : '~/code/projects/clipnote'
               }
-              className="sm-mono w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[12px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+              className={`sm-mono ${INPUT_CLASS}`}
             />
           </div>
         ) : null}
@@ -131,7 +134,7 @@ export function ManualRegisterSection({ onSubmit }: ManualRegisterSectionProps) 
               if (errors.goal) setErrors((prev) => ({ ...prev, goal: undefined }));
             }}
             placeholder="例如：整理 v1.0 用户反馈并规划快捷键同步方案"
-            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[12.5px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+            className={INPUT_CLASS}
           />
           {errors.goal ? (
             <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.goal}</p>

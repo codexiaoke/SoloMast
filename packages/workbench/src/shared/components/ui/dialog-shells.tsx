@@ -126,11 +126,13 @@ export function Modal({ open, onClose, title, subtitle, footer, children, classN
       className={cn('sm-dialog-modal', className)}
     >
       <div className="flex max-h-[calc(100dvh-48px)] min-h-0 flex-col">
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--sm-hairline)] px-4 py-3">
-          <div className="min-w-0">
-            <h2 className="text-[14px] font-semibold text-[var(--sm-text)]">{title}</h2>
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--sm-hairline)] px-5 py-4">
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--sm-text)]">
+              {title}
+            </h2>
             {subtitle ? (
-              <p className="mt-0.5 text-[11.5px] text-[var(--sm-text-muted)]">{subtitle}</p>
+              <p className="text-[12px] leading-[1.45] text-[var(--sm-text-muted)]">{subtitle}</p>
             ) : null}
           </div>
           <IconButton label="关闭弹窗" size="sm" onClick={onClose}>
@@ -138,10 +140,10 @@ export function Modal({ open, onClose, title, subtitle, footer, children, classN
           </IconButton>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
 
         {footer ? (
-          <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--sm-hairline)] bg-[var(--sm-bg-well)] px-4 py-3">
+          <footer className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[var(--sm-hairline)] bg-[var(--sm-bg-well)] px-5 py-3.5">
             {footer}
           </footer>
         ) : null}
