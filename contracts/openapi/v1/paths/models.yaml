@@ -121,6 +121,31 @@ modelById:
       "404":
         $ref: "../components/common.yaml#/responses/NotFound"
 
+modelProbe:
+  post:
+    operationId: probeAIModel
+    summary: Probe upstream connectivity and latency for a configured AI model profile
+    tags:
+      - models
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ModelId"
+    responses:
+      "200":
+        description: Connectivity probe result
+        content:
+          application/json:
+            schema:
+              $ref: "../components/models.yaml#/schemas/ProbeAIModelResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
 modelUsage:
   get:
     operationId: getAIUsageSummary

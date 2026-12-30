@@ -431,3 +431,34 @@ schemas:
         type: array
         items:
           $ref: "#/schemas/ProjectMemory"
+
+  ManualProjectMemoryKind:
+    type: string
+    enum:
+      - decision
+      - handoff
+      - note
+
+  CreateProjectMemoryRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - kind
+      - title
+      - content
+    properties:
+      kind:
+        $ref: "#/schemas/ManualProjectMemoryKind"
+      title:
+        type: string
+        minLength: 1
+        maxLength: 200
+      content:
+        type: string
+        minLength: 1
+        maxLength: 12000
+      confirmed:
+        type: boolean
+      metadata:
+        type: object
+        additionalProperties: true

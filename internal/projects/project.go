@@ -324,3 +324,104 @@ func (s *Service) ListProjectMemories(ctx context.Context, actorID id.UserID, wo
 	}
 	return items, nil
 }
+
+// CreateProjectMemory appends a manual handover note, architecture decision, or note
+// to project memory and records a corresponding timeline and audit entry atomically.
+func (s *Service) CreateProjectMemory(ctx context.Context, in CreateProjectMemoryInput) (ProjectMemory, error) {
+	if in.WorkspaceID.IsZero() || in.ProjectID.IsZero() {
+		return ProjectMemory{}, apperr.InvalidArgument("INVALID_ID", "Workspace ID and project ID are required.")
+	}
+	if err := s.access.CanWriteWorkspace(ctx, in.ActorID, in.WorkspaceID); err != nil {
+		return ProjectMemory{}, err
+	}
+
+	if in.Kind != MemoryKindDecision && in.Kind != MemoryKindHandoff && in.Kind != MemoryKindNote {
+		return ProjectMemory{}, apperr.InvalidArgument("INVALID_MEMORY_KIND", "Memory kind must be decision, handoff, or note.")
+	}
+	title := strings.TrimSpace(in.Title)
+	if title == "" || len(title) > maxTitleLen {
+		return ProjectMemory{}, apperr.InvalidArgument("INVALID_MEMORY_TITLE", "Memory title must be 1-200 characters.")
+	}
+	content := strings.TrimSpace(in.Content)
+	if content == "" || len(content) > 12_000 {
+		return ProjectMemory{}, apperr.InvalidArgument("INVALID_MEMORY_CONTENT", "Memory content must be 1-12000 characters.")
+	}
+
+	confirmed := true
+	if in.Confirmed != nil {
+		confirmed = *in.Confirmed
+	}
+
+	now := s.clock.Now().UTC()
+	opID := id.NewOperation()
+	var created ProjectMemory
+
+	err := s.store.InTx(ctx, func(tx Tx) error {
+		prj, txErr := tx.GetProject(ctx, in.WorkspaceID, in.ProjectID)
+		if txErr != nil {
+			if errors.Is(txErr, ErrNotFound) {
+				return apperr.NotFound("PROJECT_NOT_FOUND", "Project not found in this workspace.")
+			}
+			return fmt.Errorf("verify project for memory create: %w", txErr)
+		}
+
+		created, txErr = tx.InsertProjectMemory(ctx, ProjectMemory{
+			ID:          id.NewMemory(),
+			WorkspaceID: in.WorkspaceID,
+			ProjectID:   prj.ID,
+			Kind:        in.Kind,
+			Title:       title,
+			Content:     content,
+			SourceType:  "manual",
+			SourceID:    in.ActorID.String(),
+			Confirmed:   confirmed,
+			Metadata:    cloneMetadata(in.Metadata),
+			CreatedBy:   in.ActorID,
+		})
+		if txErr != nil {
+			return fmt.Errorf("insert project memory: %w", txErr)
+		}
+
+		if txErr = tx.RecordTimeline(ctx, TimelineRecord{
+			ID:           id.NewEvent(),
+			WorkspaceID:  in.WorkspaceID,
+			OperationID:  opID,
+			EventType:    "project.memory_added",
+			ActorID:      in.ActorID,
+			ProjectID:    prj.ID,
+			ResourceType: "project_memory",
+			ResourceID:   created.ID.String(),
+			Summary:      fmt.Sprintf("Added %s memory %q to %q", created.Kind, created.Title, prj.Name),
+			Metadata: map[string]any{
+				"kind":      string(created.Kind),
+				"confirmed": created.Confirmed,
+			},
+			OccurredAt: now,
+		}); txErr != nil {
+			return fmt.Errorf("record project memory timeline: %w", txErr)
+		}
+
+		if txErr = tx.RecordAudit(ctx, AuditRecord{
+			ID:          id.NewAudit(),
+			WorkspaceID: in.WorkspaceID,
+			OperationID: opID,
+			ActorID:     in.ActorID,
+			Action:      "project.memory_create",
+			TargetType:  "project_memory",
+			TargetID:    created.ID.String(),
+			Result:      "success",
+			IPAddr:      in.IPAddr,
+			Details: map[string]any{
+				"projectId": prj.ID.String(),
+				"kind":      string(created.Kind),
+			},
+		}); txErr != nil {
+			return fmt.Errorf("record project memory audit: %w", txErr)
+		}
+		return nil
+	})
+	if err != nil {
+		return ProjectMemory{}, err
+	}
+	return created, nil
+}

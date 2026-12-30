@@ -11,6 +11,7 @@ import (
 
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/id"
+	"solomast/internal/providers/llm"
 )
 
 const (
@@ -255,6 +256,51 @@ func (s *Service) UpdateModel(ctx context.Context, in UpdateModelInput) (AIModel
 		return AIModel{}, fmt.Errorf("update ai model: %w", err)
 	}
 	return updated, nil
+}
+
+// ProbeModelResult describes an explicit upstream reachability check for a model profile.
+type ProbeModelResult struct {
+	OK         bool
+	StatusCode int
+	LatencyMs  int64
+	Message    string
+	CheckedAt  time.Time
+}
+
+// ProbeModel checks upstream connectivity and latency for a model visible to actorID
+// without consuming generation tokens or exposing plaintext credentials.
+func (s *Service) ProbeModel(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, modelID id.ModelID) (ProbeModelResult, error) {
+	model, err := s.GetModel(ctx, actorID, workspaceID, modelID)
+	if err != nil {
+		return ProbeModelResult{}, err
+	}
+
+	var apiKey string
+	if !model.SecretID.IsZero() {
+		if s.secretResolver == nil {
+			return ProbeModelResult{}, apperr.Unavailable("SECRET_RESOLVER_UNAVAILABLE", "Secret resolver is not configured.", nil)
+		}
+		apiKey, err = s.secretResolver.ResolveSecretValue(ctx, actorID, workspaceID, model.SecretID)
+		if err != nil {
+			return ProbeModelResult{}, err
+		}
+	}
+
+	res, err := llm.Probe(ctx, llm.ProviderConfig{
+		Provider: string(model.Provider),
+		BaseURL:  model.BaseURL,
+		APIKey:   apiKey,
+	})
+	if err != nil {
+		return ProbeModelResult{}, fmt.Errorf("probe model %s: %w", model.ID, err)
+	}
+	return ProbeModelResult{
+		OK:         res.OK,
+		StatusCode: res.StatusCode,
+		LatencyMs:  res.LatencyMs,
+		Message:    res.Message,
+		CheckedAt:  s.clock.Now().UTC(),
+	}, nil
 }
 
 // DeleteModel removes an AI model profile visible to actorID.

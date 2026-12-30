@@ -943,6 +943,30 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/models/{modelId}/probe:
+    post:
+      operationId: probeAIModel
+      summary: Probe upstream connectivity and latency for a configured AI model profile
+      tags:
+        - models
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ModelId'
+      responses:
+        '200':
+          description: Connectivity probe result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProbeAIModelResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research:
     post:
       operationId: startIdeaResearch
@@ -1207,6 +1231,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectMemoryListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createProjectMemory
+      summary: Append a manual handover note, architecture decision, or note to project memory
+      tags:
+        - projects
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProjectMemoryRequest'
+      responses:
+        '201':
+          description: Created project memory record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMemory'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2430,6 +2483,27 @@ components:
           type: integer
           minimum: 64
           maximum: 200000
+    ProbeAIModelResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - ok
+        - statusCode
+        - latencyMs
+        - message
+        - checkedAt
+      properties:
+        ok:
+          type: boolean
+        statusCode:
+          type: integer
+        latencyMs:
+          type: integer
+        message:
+          type: string
+        checkedAt:
+          type: string
+          format: date-time
     ResearchMode:
       type: string
       enum:
@@ -2843,6 +2917,35 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProjectMemory'
+    ManualProjectMemoryKind:
+      type: string
+      enum:
+        - decision
+        - handoff
+        - note
+    CreateProjectMemoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - title
+        - content
+      properties:
+        kind:
+          $ref: '#/components/schemas/ManualProjectMemoryKind'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content:
+          type: string
+          minLength: 1
+          maxLength: 12000
+        confirmed:
+          type: boolean
+        metadata:
+          type: object
+          additionalProperties: true
   responses:
     ServiceUnavailable:
       description: Panel dependency degraded or temporarily unavailable

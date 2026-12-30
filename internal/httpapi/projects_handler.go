@@ -453,27 +453,78 @@ func (h *apiHandler) ListProjectMemories(
 	}
 	items := make([]generated.ProjectMemory, 0, len(memories))
 	for _, mem := range memories {
-		meta := mem.Metadata
-		if meta == nil {
-			meta = map[string]any{}
-		}
-		items = append(items, generated.ProjectMemory{
-			Id:          mem.ID.String(),
-			WorkspaceId: mem.WorkspaceID.String(),
-			ProjectId:   mem.ProjectID.String(),
-			Kind:        generated.ProjectMemoryKind(mem.Kind),
-			Title:       mem.Title,
-			Content:     mem.Content,
-			SourceType:  mem.SourceType,
-			SourceId:    mem.SourceID,
-			Confirmed:   mem.Confirmed,
-			Metadata:    meta,
-			CreatedBy:   mem.CreatedBy.String(),
-			CreatedAt:   mem.CreatedAt,
-			UpdatedAt:   mem.UpdatedAt,
-		})
+		items = append(items, toProjectMemoryDTO(mem))
 	}
 	return generated.ListProjectMemories200JSONResponse{Items: items}, nil
+}
+
+// CreateProjectMemory appends a manual handover, decision, or note to project memory.
+func (h *apiHandler) CreateProjectMemory(
+	ctx context.Context,
+	request generated.CreateProjectMemoryRequestObject,
+) (generated.CreateProjectMemoryResponseObject, error) {
+	svc, err := h.requireProjectsService()
+	if err != nil {
+		return nil, err
+	}
+	actor, ok := actorFromContext(ctx)
+	if !ok {
+		return nil, apperr.Unauthenticated("UNAUTHENTICATED", "Authentication required.")
+	}
+	wsID, err := id.ParseWorkspace(request.WorkspaceId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_WORKSPACE_ID", "Invalid workspace identifier.")
+	}
+	projectID, err := id.ParseProject(request.ProjectId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_PROJECT_ID", "Invalid project identifier.")
+	}
+	if request.Body == nil {
+		return nil, apperr.InvalidArgument("INVALID_REQUEST", "Request body is required.")
+	}
+
+	var meta map[string]any
+	if request.Body.Metadata != nil {
+		meta = *request.Body.Metadata
+	}
+
+	created, err := svc.CreateProjectMemory(ctx, projects.CreateProjectMemoryInput{
+		ActorID:     actor.UserID,
+		WorkspaceID: wsID,
+		ProjectID:   projectID,
+		Kind:        projects.ProjectMemoryKind(request.Body.Kind),
+		Title:       request.Body.Title,
+		Content:     request.Body.Content,
+		Confirmed:   request.Body.Confirmed,
+		Metadata:    meta,
+		IPAddr:      requestMetaFromContext(ctx).IPAddr,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return generated.CreateProjectMemory201JSONResponse(toProjectMemoryDTO(created)), nil
+}
+
+func toProjectMemoryDTO(mem projects.ProjectMemory) generated.ProjectMemory {
+	meta := mem.Metadata
+	if meta == nil {
+		meta = map[string]any{}
+	}
+	return generated.ProjectMemory{
+		Id:          mem.ID.String(),
+		WorkspaceId: mem.WorkspaceID.String(),
+		ProjectId:   mem.ProjectID.String(),
+		Kind:        generated.ProjectMemoryKind(mem.Kind),
+		Title:       mem.Title,
+		Content:     mem.Content,
+		SourceType:  mem.SourceType,
+		SourceId:    mem.SourceID,
+		Confirmed:   mem.Confirmed,
+		Metadata:    meta,
+		CreatedBy:   mem.CreatedBy.String(),
+		CreatedAt:   mem.CreatedAt,
+		UpdatedAt:   mem.UpdatedAt,
+	}
 }
 
 func toIdeaDTO(idea projects.Idea) generated.Idea {

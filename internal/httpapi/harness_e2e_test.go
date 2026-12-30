@@ -153,6 +153,11 @@ func TestHTTPHarnessResearchCarryOverModelSwitchAndRevocationE2E(t *testing.T) {
 		if r.Header.Get("Authorization") == "Bearer "+rawAPIKey {
 			llmSeenAuthHeader.Store(true)
 		}
+		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/models") {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[{"id":"stub-research-v1"}]}`))
+			return
+		}
 		var req struct {
 			Model    string `json:"model"`
 			Messages []struct {
@@ -464,6 +469,17 @@ func TestHTTPHarnessResearchCarryOverModelSwitchAndRevocationE2E(t *testing.T) {
 	var model1DTO generated.AIModel
 	decodeJSON(t, model1Rec.Body.Bytes(), &model1DTO)
 
+	// Verify real connectivity probe returns ok=true with measured latency.
+	probeRec := doJSON(t, srv, http.MethodPost, "/api/v1/workspaces/"+wsID+"/models/"+model1DTO.Id+"/probe", nil, cookies)
+	if probeRec.Code != http.StatusOK {
+		t.Fatalf("POST /models/{id}/probe status = %d; body=%s", probeRec.Code, probeRec.Body.String())
+	}
+	var probeResp generated.ProbeAIModelResponse
+	decodeJSON(t, probeRec.Body.Bytes(), &probeResp)
+	if !probeResp.Ok || probeResp.StatusCode != http.StatusOK || probeResp.LatencyMs <= 0 {
+		t.Fatalf("unexpected probe response: %+v", probeResp)
+	}
+
 	model2Rec := doJSON(t, srv, http.MethodPost, "/api/v1/workspaces/"+wsID+"/models", map[string]any{
 		"name":       "Secondary Chat Model",
 		"provider":   "openai_compatible",
@@ -635,22 +651,37 @@ func TestHTTPHarnessResearchCarryOverModelSwitchAndRevocationE2E(t *testing.T) {
 	var originCount, unconfirmedResearchCount int
 	for _, mem := range memResp.Items {
 		switch mem.Kind {
-		case generated.IdeaOrigin:
+		case generated.ProjectMemoryKindIdeaOrigin:
 			if !mem.Confirmed {
 				t.Fatalf("idea_origin memory must have confirmed=true")
 			}
 			originCount++
-		case generated.ResearchReport:
+		case generated.ProjectMemoryKindResearchReport:
 			if mem.Confirmed {
 				t.Fatalf("carried-over research_report memory must have confirmed=false")
 			}
 			unconfirmedResearchCount++
-		case generated.Decision, generated.Handoff, generated.Note:
+		case generated.ProjectMemoryKindDecision, generated.ProjectMemoryKindHandoff, generated.ProjectMemoryKindNote:
 			t.Fatalf("unexpected carried-over memory kind %q", mem.Kind)
 		}
 	}
 	if originCount != 1 || unconfirmedResearchCount != 2 {
 		t.Fatalf("unexpected memory breakdown: origin=%d research=%d", originCount, unconfirmedResearchCount)
+	}
+
+	// Verify manual project memory append (handoff / decision) persists and records timeline.
+	addMemRec := doJSON(t, srv, http.MethodPost, "/api/v1/workspaces/"+wsID+"/projects/"+convResp.ProjectId+"/memories", map[string]any{
+		"kind":    "handoff",
+		"title":   "Next milestone handover",
+		"content": "Finish frontend API integration with Hey API SDK and queryOptions.",
+	}, cookies)
+	if addMemRec.Code != http.StatusCreated {
+		t.Fatalf("POST /projects/{id}/memories status = %d; body=%s", addMemRec.Code, addMemRec.Body.String())
+	}
+	var addedMem generated.ProjectMemory
+	decodeJSON(t, addMemRec.Body.Bytes(), &addedMem)
+	if addedMem.Kind != generated.ProjectMemoryKindHandoff || !addedMem.Confirmed {
+		t.Fatalf("unexpected created project memory: %+v", addedMem)
 	}
 
 	// 5. Switch model manually in the existing session, send pinned follow-up, and compact history.

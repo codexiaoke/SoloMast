@@ -248,6 +248,20 @@ type ProjectMemory struct {
 	UpdatedAt   time.Time
 }
 
+// CreateProjectMemoryInput holds parameters for manually appending a handover note,
+// architectural decision (ADR), or general note to a project's memory log.
+type CreateProjectMemoryInput struct {
+	ActorID     id.UserID
+	WorkspaceID id.WorkspaceID
+	ProjectID   id.ProjectID
+	Kind        ProjectMemoryKind
+	Title       string
+	Content     string
+	Confirmed   *bool
+	Metadata    map[string]any
+	IPAddr      string
+}
+
 // ResearchCarryOver carries a summarized idea research report into project memory during conversion.
 type ResearchCarryOver struct {
 	ReportID     string

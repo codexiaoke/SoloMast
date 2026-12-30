@@ -236,6 +236,41 @@ func (h *apiHandler) DeleteAIModel(
 	return generated.DeleteAIModel204Response{}, nil
 }
 
+// ProbeAIModel performs a read-only upstream connectivity and latency check for a configured model.
+func (h *apiHandler) ProbeAIModel(
+	ctx context.Context,
+	request generated.ProbeAIModelRequestObject,
+) (generated.ProbeAIModelResponseObject, error) {
+	svc, err := h.requireHarnessService()
+	if err != nil {
+		return nil, err
+	}
+	actor, ok := actorFromContext(ctx)
+	if !ok {
+		return nil, apperr.Unauthenticated("UNAUTHENTICATED", "Authentication required.")
+	}
+	wsID, err := id.ParseWorkspace(request.WorkspaceId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_WORKSPACE_ID", "Invalid workspace identifier.")
+	}
+	modelID, err := id.ParseModel(request.ModelId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_MODEL_ID", "Invalid model identifier.")
+	}
+
+	res, err := svc.ProbeModel(ctx, actor.UserID, wsID, modelID)
+	if err != nil {
+		return nil, err
+	}
+	return generated.ProbeAIModel200JSONResponse{
+		Ok:         res.OK,
+		StatusCode: res.StatusCode,
+		LatencyMs:  int(res.LatencyMs),
+		Message:    res.Message,
+		CheckedAt:  res.CheckedAt,
+	}, nil
+}
+
 // GetAIUsageSummary aggregates workspace token usage and estimated costs.
 func (h *apiHandler) GetAIUsageSummary(
 	ctx context.Context,

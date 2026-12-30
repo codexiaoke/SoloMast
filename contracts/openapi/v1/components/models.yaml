@@ -258,3 +258,25 @@ schemas:
         type: array
         items:
           $ref: "#/schemas/AIModelUsageBreakdown"
+
+  ProbeAIModelResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - ok
+      - statusCode
+      - latencyMs
+      - message
+      - checkedAt
+    properties:
+      ok:
+        type: boolean
+      statusCode:
+        type: integer
+      latencyMs:
+        type: integer
+      message:
+        type: string
+      checkedAt:
+        type: string
+        format: date-time

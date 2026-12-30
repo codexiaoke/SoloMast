@@ -202,6 +202,27 @@ func (e LoginResponseStatus) Valid() bool {
 	}
 }
 
+// Defines values for ManualProjectMemoryKind.
+const (
+	ManualProjectMemoryKindDecision ManualProjectMemoryKind = "decision"
+	ManualProjectMemoryKindHandoff  ManualProjectMemoryKind = "handoff"
+	ManualProjectMemoryKindNote     ManualProjectMemoryKind = "note"
+)
+
+// Valid indicates whether the value is a known member of the ManualProjectMemoryKind enum.
+func (e ManualProjectMemoryKind) Valid() bool {
+	switch e {
+	case ManualProjectMemoryKindDecision:
+		return true
+	case ManualProjectMemoryKindHandoff:
+		return true
+	case ManualProjectMemoryKindNote:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MutableIdeaStatus.
 const (
 	MutableIdeaStatusActive   MutableIdeaStatus = "active"
@@ -225,25 +246,25 @@ func (e MutableIdeaStatus) Valid() bool {
 
 // Defines values for ProjectMemoryKind.
 const (
-	Decision       ProjectMemoryKind = "decision"
-	Handoff        ProjectMemoryKind = "handoff"
-	IdeaOrigin     ProjectMemoryKind = "idea_origin"
-	Note           ProjectMemoryKind = "note"
-	ResearchReport ProjectMemoryKind = "research_report"
+	ProjectMemoryKindDecision       ProjectMemoryKind = "decision"
+	ProjectMemoryKindHandoff        ProjectMemoryKind = "handoff"
+	ProjectMemoryKindIdeaOrigin     ProjectMemoryKind = "idea_origin"
+	ProjectMemoryKindNote           ProjectMemoryKind = "note"
+	ProjectMemoryKindResearchReport ProjectMemoryKind = "research_report"
 )
 
 // Valid indicates whether the value is a known member of the ProjectMemoryKind enum.
 func (e ProjectMemoryKind) Valid() bool {
 	switch e {
-	case Decision:
+	case ProjectMemoryKindDecision:
 		return true
-	case Handoff:
+	case ProjectMemoryKindHandoff:
 		return true
-	case IdeaOrigin:
+	case ProjectMemoryKindIdeaOrigin:
 		return true
-	case Note:
+	case ProjectMemoryKindNote:
 		return true
-	case ResearchReport:
+	case ProjectMemoryKindResearchReport:
 		return true
 	default:
 		return false
@@ -684,6 +705,15 @@ type CreateIdeaRequest struct {
 	Title    string    `json:"title"`
 }
 
+// CreateProjectMemoryRequest defines model for CreateProjectMemoryRequest.
+type CreateProjectMemoryRequest struct {
+	Confirmed *bool                   `json:"confirmed,omitempty"`
+	Content   string                  `json:"content"`
+	Kind      ManualProjectMemoryKind `json:"kind"`
+	Metadata  *map[string]any         `json:"metadata,omitempty"`
+	Title     string                  `json:"title"`
+}
+
 // CreateProjectRequest defines model for CreateProjectRequest.
 type CreateProjectRequest struct {
 	Metadata   *map[string]any    `json:"metadata,omitempty"`
@@ -871,8 +901,20 @@ type LoginTotpRequest struct {
 	Code string `json:"code"`
 }
 
+// ManualProjectMemoryKind defines model for ManualProjectMemoryKind.
+type ManualProjectMemoryKind string
+
 // MutableIdeaStatus Manually assignable idea status; converted is set exclusively by project conversion.
 type MutableIdeaStatus string
+
+// ProbeAIModelResponse defines model for ProbeAIModelResponse.
+type ProbeAIModelResponse struct {
+	CheckedAt  time.Time `json:"checkedAt"`
+	LatencyMs  int       `json:"latencyMs"`
+	Message    string    `json:"message"`
+	Ok         bool      `json:"ok"`
+	StatusCode int       `json:"statusCode"`
+}
 
 // Project defines model for Project.
 type Project struct {
@@ -1330,6 +1372,9 @@ type CreateProjectJSONRequestBody = CreateProjectRequest
 // UpdateProjectJSONRequestBody defines body for UpdateProject for application/json ContentType.
 type UpdateProjectJSONRequestBody = UpdateProjectRequest
 
+// CreateProjectMemoryJSONRequestBody defines body for CreateProjectMemory for application/json ContentType.
+type CreateProjectMemoryJSONRequestBody = CreateProjectMemoryRequest
+
 // CreateSecretJSONRequestBody defines body for CreateSecret for application/json ContentType.
 type CreateSecretJSONRequestBody = CreateSecretRequest
 
@@ -1434,6 +1479,9 @@ type ServerInterface interface {
 	// UpdateAIModel Update an AI model profile's endpoint, secret reference, enabled flag, or budget
 	// (PATCH /api/v1/workspaces/{workspaceId}/models/{modelId})
 	UpdateAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId)
+	// ProbeAIModel Probe upstream connectivity and latency for a configured AI model profile
+	// (POST /api/v1/workspaces/{workspaceId}/models/{modelId}/probe)
+	ProbeAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId)
 	// ListProjects List and filter projects in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/projects)
 	ListProjects(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListProjectsParams)
@@ -1449,6 +1497,9 @@ type ServerInterface interface {
 	// ListProjectMemories List project memory records including idea origin and carried-over research reports
 	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
 	ListProjectMemories(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
+	// CreateProjectMemory Append a manual handover note, architecture decision, or note to project memory
+	// (POST /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
+	CreateProjectMemory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
 	// ListSecrets List encrypted secret metadata visible to the caller in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/secrets)
 	ListSecrets(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListSecretsParams)
@@ -1673,6 +1724,12 @@ func (_ Unimplemented) UpdateAIModel(w http.ResponseWriter, r *http.Request, wor
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ProbeAIModel Probe upstream connectivity and latency for a configured AI model profile
+// (POST /api/v1/workspaces/{workspaceId}/models/{modelId}/probe)
+func (_ Unimplemented) ProbeAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListProjects List and filter projects in a workspace
 // (GET /api/v1/workspaces/{workspaceId}/projects)
 func (_ Unimplemented) ListProjects(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListProjectsParams) {
@@ -1700,6 +1757,12 @@ func (_ Unimplemented) UpdateProject(w http.ResponseWriter, r *http.Request, wor
 // ListProjectMemories List project memory records including idea origin and carried-over research reports
 // (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
 func (_ Unimplemented) ListProjectMemories(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateProjectMemory Append a manual handover note, architecture decision, or note to project memory
+// (POST /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
+func (_ Unimplemented) CreateProjectMemory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2769,6 +2832,41 @@ func (siw *ServerInterfaceWrapper) UpdateAIModel(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ProbeAIModel operation middleware
+func (siw *ServerInterfaceWrapper) ProbeAIModel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "modelId" -------------
+	var modelId ModelId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "modelId", chi.URLParam(r, "modelId"), &modelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "modelId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProbeAIModel(w, r, workspaceId, modelId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProjects operation middleware
 func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.Request) {
 
@@ -2972,6 +3070,41 @@ func (siw *ServerInterfaceWrapper) ListProjectMemories(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListProjectMemories(w, r, workspaceId, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateProjectMemory operation middleware
+func (siw *ServerInterfaceWrapper) CreateProjectMemory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateProjectMemory(w, r, workspaceId, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3601,6 +3734,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/api/v1/workspaces/{workspaceId}/models/{modelId}", wrapper.UpdateAIModel)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/models/{modelId}/probe", wrapper.ProbeAIModel)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research", wrapper.StartIdeaResearch)
 	})
 	r.Group(func(r chi.Router) {
@@ -3629,6 +3765,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/memories", wrapper.ListProjectMemories)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/memories", wrapper.CreateProjectMemory)
 	})
 
 	return r
@@ -5869,6 +6008,85 @@ func (response UpdateAIModel404JSONResponse) VisitUpdateAIModelResponse(w http.R
 	return err
 }
 
+type ProbeAIModelRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ModelId     ModelId     `json:"modelId"`
+}
+
+type ProbeAIModelResponseObject interface {
+	VisitProbeAIModelResponse(w http.ResponseWriter) error
+}
+
+type ProbeAIModel200JSONResponse ProbeAIModelResponse
+
+func (response ProbeAIModel200JSONResponse) VisitProbeAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProbeAIModel400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ProbeAIModel400JSONResponse) VisitProbeAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProbeAIModel401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ProbeAIModel401JSONResponse) VisitProbeAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProbeAIModel403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ProbeAIModel403JSONResponse) VisitProbeAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProbeAIModel404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ProbeAIModel404JSONResponse) VisitProbeAIModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProjectsRequestObject struct {
 	WorkspaceId WorkspaceId `json:"workspaceId"`
 	Params      ListProjectsParams
@@ -6254,6 +6472,86 @@ func (response ListProjectMemories403JSONResponse) VisitListProjectMemoriesRespo
 type ListProjectMemories404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response ListProjectMemories404JSONResponse) VisitListProjectMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProjectMemoryRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ProjectId   ProjectId   `json:"projectId"`
+	Body        *CreateProjectMemoryJSONRequestBody
+}
+
+type CreateProjectMemoryResponseObject interface {
+	VisitCreateProjectMemoryResponse(w http.ResponseWriter) error
+}
+
+type CreateProjectMemory201JSONResponse ProjectMemory
+
+func (response CreateProjectMemory201JSONResponse) VisitCreateProjectMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProjectMemory400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateProjectMemory400JSONResponse) VisitCreateProjectMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProjectMemory401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateProjectMemory401JSONResponse) VisitCreateProjectMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProjectMemory403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateProjectMemory403JSONResponse) VisitCreateProjectMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProjectMemory404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateProjectMemory404JSONResponse) VisitCreateProjectMemoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -6899,6 +7197,9 @@ type StrictServerInterface interface {
 	// UpdateAIModel Update an AI model profile's endpoint, secret reference, enabled flag, or budget
 	// (PATCH /api/v1/workspaces/{workspaceId}/models/{modelId})
 	UpdateAIModel(ctx context.Context, request UpdateAIModelRequestObject) (UpdateAIModelResponseObject, error)
+	// ProbeAIModel Probe upstream connectivity and latency for a configured AI model profile
+	// (POST /api/v1/workspaces/{workspaceId}/models/{modelId}/probe)
+	ProbeAIModel(ctx context.Context, request ProbeAIModelRequestObject) (ProbeAIModelResponseObject, error)
 	// ListProjects List and filter projects in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/projects)
 	ListProjects(ctx context.Context, request ListProjectsRequestObject) (ListProjectsResponseObject, error)
@@ -6914,6 +7215,9 @@ type StrictServerInterface interface {
 	// ListProjectMemories List project memory records including idea origin and carried-over research reports
 	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
 	ListProjectMemories(ctx context.Context, request ListProjectMemoriesRequestObject) (ListProjectMemoriesResponseObject, error)
+	// CreateProjectMemory Append a manual handover note, architecture decision, or note to project memory
+	// (POST /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
+	CreateProjectMemory(ctx context.Context, request CreateProjectMemoryRequestObject) (CreateProjectMemoryResponseObject, error)
 	// ListSecrets List encrypted secret metadata visible to the caller in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/secrets)
 	ListSecrets(ctx context.Context, request ListSecretsRequestObject) (ListSecretsResponseObject, error)
@@ -7940,6 +8244,33 @@ func (sh *strictHandler) UpdateAIModel(w http.ResponseWriter, r *http.Request, w
 	}
 }
 
+// ProbeAIModel operation middleware
+func (sh *strictHandler) ProbeAIModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, modelId ModelId) {
+	var request ProbeAIModelRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ModelId = modelId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ProbeAIModel(ctx, request.(ProbeAIModelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ProbeAIModel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ProbeAIModelResponseObject); ok {
+		if err := validResponse.VisitProbeAIModelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListProjects operation middleware
 func (sh *strictHandler) ListProjects(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListProjectsParams) {
 	var request ListProjectsRequestObject
@@ -8081,6 +8412,40 @@ func (sh *strictHandler) ListProjectMemories(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListProjectMemoriesResponseObject); ok {
 		if err := validResponse.VisitListProjectMemoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateProjectMemory operation middleware
+func (sh *strictHandler) CreateProjectMemory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	var request CreateProjectMemoryRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ProjectId = projectId
+
+	var body CreateProjectMemoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateProjectMemory(ctx, request.(CreateProjectMemoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateProjectMemory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateProjectMemoryResponseObject); ok {
+		if err := validResponse.VisitCreateProjectMemoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8288,139 +8653,143 @@ func (sh *strictHandler) ListTimelineEvents(w http.ResponseWriter, r *http.Reque
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7H1bc9u2tvBfwej7ZnY7I1u20+a07pPjpq1nx423L7sPnUwGJpckRCTAAKBsnYz/+xlcSIIUeLWk2G76",
-	"UscmiYV1w7rjyyhgccIoUClGx19GCeY4Bglc/+uU0SVwgSVh9CxUvwlBBJwk6hej49EfmFMQAgXOc0iA",
-	"EOr/16sEzn5F3wV0+XF/f//70XhE1EsJlvPReERxDKPjkX36LByNRxw+p4RDODqWPIXxSARziLFaVq4S",
-	"/bDkhM5GDw/j0VkI2AeS+n2+NAkBN6xNzDf6LfyOxESur3uO70mcxoim8S1wxKaIQ8B4KJBkiINMOUXf",
-	"He4dHhzkwHxOga8KaCL9YXfxEKY4jeTo+OhgPIrNAqPjwwP1L0Ltv8YZjIRKmAHXQJ6zECIfek7OUKz+",
-	"hhLOpiSCHFVxGDVgKrbf64eq99OpAA+u/vThSCxIgqZM/Vq9hRI8I1RzVA2+zHN+hLkYOvBi6IKzTxBI",
-	"H47sn3LUJPxTA2qS/EP9kHMJCeOyloU5CMA8mCOun8uB4YlsAIZnH+0HyxUEHLywmL/kqwsIGmXZfqbf",
-	"6tdYLHxrv8HBYsZZSkMksVjkQEixaABCmq/1A+EvxhciwQH44Mj/mENwtxANENw5H+sDxoN6WCSMCtDa",
-	"9w0OL+FzCkKLUMCoBKp/xEkSkUDLxuSTUDB+cT77/zlMR8ej/zcpNPvE/FVM3nLO+KVdxCxZ4T26xBEJ",
-	"ETcLI0KTVI4exuoomEYk2CEoVxJLQIyjlJLPKWQHjYHiYTz6jfFbEoZAdwfSSSrnQKX6OoQowFEEHEU4",
-	"WAiUAI+JOfiUEpNzQBLzGUglySzlASiYz6gETnGkV9od3DcU7hMIFNAC+BI4Ag3Aw3j0J5O/KRHbHTDX",
-	"ZbSgkIFAlEkE90RIRXBi/r0kgtxGgAjV6MzFaqQ1Fl+SAG4oXmIS4dsIdreBC0whQiEkQEOgwQqFMOM4",
-	"hFDBLiFOGMecRCuUOtApPcfYOaYrK9NidwDbFRFXAqXNDAXpLU8l7E2ZooGccyZlBAjuA4AQQgXvDcWp",
-	"nDNO/hd2yB7nSorobIzgPlF6c6xg5bBkCwgRLgRQSVrAIVT/xJHQatwuomA4OdM2kAY2DIl6HEcXnCXA",
-	"JVH6dYojAWN1fOe/+jLCQQBCqDfb9mG/f1K88DAe3WIBNzzyKPfxKGBC/puyO+r89ZaxCDDVf+aglMqJ",
-	"Ru+U8RjL0fEoxBL2JIlhNPZ80bzyZuVdLwQlIO/wLfjhAar4MvRDQ/Tv4R7HSaTtvzD6eHD46Wd8Gxys",
-	"/+cDTh8cp0zIC+CH8Y0Iy/tiqRKK/D1jNav3Ynx/zRZAxQVw5/SrWnBjY5L+qU9cz+5iRuU8Wr1JwxnI",
-	"2tVpGlndYc7mNWho3fdZKoftj91R4DcCuLE0aiAoFko4W5IQeEd+vMgeV9JQa9VdwhQ4UCX4DGGKgAZ8",
-	"lZjjQdt7VuUulTX9C0oirBB/L9HJxRlawEogzAFRUCeJ8W0g3K/HZ7GbNAn7cvld2TRbt90KA+tvxbfj",
-	"iv2lSejg0eWcQmLHruiXqTR27VpXqgoZ8rG7l0dcNeBhUj/7u5LuKgoXnR9yzLFb5Y4ozK2rKCXTVPlE",
-	"f48S4EKpRIVywPFoPIpYgCPnQwUJ7IfeESFzzd1PrxIJcfmHDryslrawYM7xap3a+mMNW79whCfbOEuA",
-	"YvJRLYslMVKKqToAExKMxqMZKM9RkS+KcIybEHIj8AzecMCL0Or1HigBIUmsqKcYZLiG0oxnWKZBT3pl",
-	"p02HGv5t+rarnNZety7EKUtpjQqXTOKo6fspXShRURhyrSaPO++yRRGsqBH6EmRlFFZ2XYZxvE40P4x+",
-	"ltTscpXGMeargXJ0u8qtmj6SVGHUNbka74wb23lKI7yJ2lvjm/LK2+CLcU5AL4ekcn4OAzkDhzGhb6nk",
-	"qwss556gFkvSSLutyj0VaQL8o34HpQK4jsARKpSTqE9+HEiyBGUOpBwQqO8iAbMYqNz32qIp50DlVR7N",
-	"9ZukOjyXx1PauPcv1+OTTCZvm2xWtY9WeUjlXB3ra7TXL5cX8cDr2WcdIe0TPak4xAswEPlxYnwo0ed7",
-	"VdNfgOhr+icnYeg/EyIs5BUA7QOQIs3JrLzFJvOveD4HpcBSCQQXP65h1ULT3dlBDh89whYqvjIQ6qoc",
-	"1Ii3KFi+x642IbYeAAtw6nByYxferniGRCQRXtUaWVVxSwXvK27iRCtrvwbgLGrVswoTlyzqqGb7u3CK",
-	"SjWedJ0AW6/NxZ7di7Phqr7u7hoVqYVrLBa9g0SS8RoZwFJCnNQZLgGmAWQmRiMOWz3p4SfFlYTEHxHi",
-	"nPFT6yf6/3oOQpmS3gemhBIxf9yuqtIgxaKvNOR54dbFFoT6iaiI7eS8C3BY0lc4E85mHITmh5oM7kEt",
-	"XsqeVpGubN3Z5xRSqHHKTNS9hn2zP1/rP/gf0AnWOoEpAVTIm5CYP5LhhcQybT0yy4J9Zd5Rao3IyL+j",
-	"rxCScvnLsmFGswzSfL9lsXUYqkKsEmnHpax0XuaQKa6cjK7MVyTcUWUu+Upi7lNow7XwzsyqivL3eMNR",
-	"VuPhcWDzmoYav7SDo2mgzJ4f55Uf9tvtqLrKZSGLamnu0ZRNKVVsmNHG/Vk/INLApnjGoykm6pe+ENcb",
-	"xqSQHCdOEH6D7uj7xHwIBamQLM4cTeORltzNX9AMqJIXCBHHNGRxtEJ3c6CIxURKE3iO8f07oDO10usf",
-	"2q0w53Gti9fVNhbijvGw+vDRT1pxF/9usXYqcDmvvmrSKx3h9BjDWbQ7g9/LSwVpNxRq2Kyn/3T8CKUF",
-	"y5ttdityzBoBfTR+TxmdklnK62zx22y9xP9EZZelx8f+dXzbOmVxggNpq/1yX3KIXlgAJJcQAJX2oClb",
-	"Rj+6htGRt3DLAx1dApdnIeBhMHmE9fDooCzoPoMkSmeV137q8Ja09nMTn9oKtCv9rHrJBI3XVYJXeem6",
-	"CRIRueq4zn+LF9oxPIilrU3g52Jrq3QEds0ablaKriGUQVEs6eV2/ZSNnA88/TZWRuCQ+0fvadNSVlCp",
-	"Amg9+JqrArrl9D2Vl635/VwDHB0Yrs4/4pznddn/noLbrTagg3+2XidQxW8LJF2rCBoxuqEKgRYHrCJW",
-	"zVl1h//rJWwTx0kPb78pD9rPu859SZfar1vNswyAeowMP8ICLGHG1k4Iry2cEErrJFw5erXWRr9TSOJZ",
-	"2SVz3vnB90KM78/Ms0cH6y6ZD+lHrSJWzfDpj9QTwB4xw2gQg8Qhlrh3cGSg/cEhYV1PiRdrq6zppHri",
-	"mlL2YbQtOa9lfHu3lYUWmzZk4Pm3etLPBF0oFLAEui10pR9VKMeRCQ5WEsR5kZetAdPPIaXKdWUYowEg",
-	"TEMkAEcQojsi5+jk7dXe0Y+v934/PUdY1/TKijv+0+HPR/2E1B4tZmt5eMxA7aNuuaK0p97MqqLyEO/Z",
-	"n9dvL/88effx7eXl+0tvRgckJpHoLeZxETsvljuhKC2Ks3UEDrFAh/xCb6Ld1q5UI9McPn88OJz/cLSE",
-	"H5PX/4NFOJ3NPy2iz3fA5cr/IclXWeF0i+MYmABhnMcGCyjcD/moY095J3HQizx5xfEmEiCkpgpqqOJ2",
-	"TIr2Os6GU7dLjq6MxyxbJ+CzPxQpGgsxpLLA39qalbpYJotOcRTVfoHVFY754t9ul5+COc/lZRR2vlha",
-	"e+xWcxkUVsF3CNiWxPcg0YmhipWQENsEpLJihSBC4hw6b5y0bMX25m8dWIHwDUwZh6s6aubPXRWH6+YE",
-	"otAiAV1uL93WZIBXqqI3ZaB72LatcuwrZINKtcZZ+qdg+zx9UwplVDli7GOmapla99RMma1/1UfewDM2",
-	"dgJ9nfIzlSPDk5/pGCGuyGaVFtlXxgWI7ajYWZaqCvzg+p8/AEdyPrT0B0t8i0VJT7KFLm8sepvUvwJf",
-	"CNmXvS19Jeuc8r6jBE5IHCfdZXEJPGOMQqsd7B/uH+yFsBy1mZ55zjX7zrhAgAuPD83KeX+E176RAo/G",
-	"hqCqstfN8T2rGRqMmH4qujnQ0CnVrxBeJPhFw8m4FopYf6Iu2vAUygXyioBC1WeMY/fmVAtkiHXMJU8I",
-	"vGcniUL1zhSfFqRnkZS3CRHdp2/a+TdYSbYBc44ncrA55wnPcd098IaFq9pmkjbaZtjKMh2NNmEC9D/K",
-	"yySM9hTfSgFXl3opkcV26spauyo2XYPTndszjFzlPeJrxo5kySVg0W7v5N8q3mjVjNnohXajWvdH+T7y",
-	"WP2WG7iul5iPcSgXSxUlTIWBHJvohLQNXDkxXY1Z4t6CSlUuK2G7zZtcF/+d6siK5hluIDoHqWOf4azG",
-	"VswhWpqCAR7MifnRTPyRNZbbOzYjAzM6XStvBhfeHG6qjMZucljccY6jCOgM3vZv0NhqNf66nY7dmRe2",
-	"5Ppjji+v3c5kcpptUPuenrkyc8blXqS4CbEEf04B6agOSjgIoBJCU+Nl4EFEoNK6+3Vl5oMrgOzGawl9",
-	"zeTAUrhgDRVuCuvH1618nQWpyxh8vReSGZHo+v31BVKPIMYRRoLQWQR7qQA9XGkJfKX/WgnLvyoH5V+3",
-	"CUVlExYoH7bOU6nOkbJSqc7KoimOohXCQpCZrjhA6hCw1P4F5dpFEV6ARHAfRKkgS4hW6HaFrEWbzR0j",
-	"jO7rbux2zeXj14ui/mTLrVq9/LOEf+ppvT06A9mUY6zNKdaYQGfdI4OPzTNuwkl7VCJyY1MKNE5du8Wg",
-	"pgReQZVS5LuE9aGOnt3bzuwYp6br6bt7FthziG3Mpl8ma0p4XBfx2HCiq5+iiSHuqWi6pLdL2Mqy3IM1",
-	"VFPFX8H7DX+s7Wh5UqEeN1RjE99Z9KfIlJW6Ppyej4LHfCmxYZrAIZ9jE+rQIeNkRqhpJtGOyEczfVCH",
-	"dQNi46dzTEM2nSoVxyQ0nb9mqV2rHivNw72n0rnk4CgkwphfiqwRzroyblMSheZHqbxO/VOEUxrMTbAO",
-	"p6KzyfLf0qGVj3bhZGkSo3aySwzxLXDh/VIpIuN8ZMoCC4jCHYc5UGV/NX7DxjD6UU1QkiQg+8qm1yjx",
-	"lnuZh8f5Qj4ieiInDi4UBiIw7o+QkHzMDgvtsny81YWkNkHAUun22/jQ5RT+OItEUfwRJ+TjAlZ6Cg0F",
-	"ToKG93cmKLZ8yJokwwXFLUPyDyK6c/ousgptZdYvCWc0VsqvHh1OZrwRE5VJtIzuCcXZetpFpjT1iAzP",
-	"WCx3EhYRnvlXW/YQKlVoa3+fE+qdTCwWECrHekngDok0mCMskFjs7e/v/4SPpr/YncB9wgQINE2jyBmt",
-	"h2IsgRMc7XcbFxFswZjw18q1lRG0Ox4Dyue+glWQlcJZJ8EaBi6VLe2HHvZXQMNKbcywUEdhxpaLWTvU",
-	"wsf4/kpCUumUPmoede30EzR3Ebhlmm5bdW1Cc60CzuysK/aGNX5lBUdOtVy/QgmcSnaa1YHUJFeH1U48",
-	"Pg+RCuADN1ZbuOF+c7yOv0o4v4wdLyklzvucbHB9UCn41+DlR+bfakJ0AiJTm7o2Od6dGu89GtysWqn4",
-	"v4M2KCXdalqH9bxgQmdobq8hyG4eOPsVSYaUyBKa5vODBY71oFvA3WZVWmvuCgJGwzJJXpfpMfbGIWy6",
-	"bFiTiIO9jnw6SONUEqXNZKgp6qmLDxa5xRYr3Z/pK5WM5gt5kXFHZDDPdMbwrr36ZHSPTp5rEkNEKLxd",
-	"ZqOSB5UDtHInqO/XBjWqVhks5a5iyVn1eh8DqW++vl+tEYcAlCfdB6LHzklpik5vdnxIwQhudrx8K0X9",
-	"nBAnQ15EjBwSlrDXyu8780nLUvYsosfXTCanJkI31LgO11LbPZN4dTm7EmwDG2ls7LGPkDU2G2fZy1MW",
-	"Qq/yn8qmixnNLozV79dh5Vci1Osbo1hr3nU8vAKi2vneVLyg9nYFMh08AyQIWEpl/Vg7IdKaucBMJjiV",
-	"8xtOakwO5W63K0b7XOl7+brjEoA+BNxoh/hRXf7f2vS/tel3x2i/Xvsafn3qHeKdCrfXK0SebXN5DZm+",
-	"9ZE/+5k3+UxUt0GwmJqdZ9V0ls1c+bPypidKM7C2W19U9fruFmILsfh8Q63h+C59rfnX8pbWurKi3oF3",
-	"byOqKbApR9KzXtTO8fIyChpu1WhkiJ15S+U56sOyd2U6uX1cd9QYXGWx+OAjh57yR+TqSgFm078mzHPK",
-	"2IJ4qhz/kDJ5T3Uc0sT2Av0g0nZeiPBUAkeZpYu+wzRELIsPXr+/vvi+cmXUfnZln/mOc3chi1iMhfxY",
-	"BJczTCXk37AyV1UROmXrQJ4yKjkO5N6UcCHRH9fXF/qmnCnj6IpF7BwLiRJMIRqjv+B2jN5GEEjOKApB",
-	"LCRLxuj03dlYT1c4P71AQUQU/fbz6o/jUf6Zk4szpz/NNrdl7RI4IaPj0av9g/1XupRAzjWOJzghk+Xh",
-	"RKFikg+B09XWzBxPpQBMMcbuxNLUtvtnrR8buQhsbcDkQ5kZ1SFXvRHx6OBwG+u3XfXmzs3TRNK8TtSv",
-	"JONIkBmFEBFtAv1wcFC3cr6ViXOzo37l5/ZX8vsXXTkaHf/9wTkpR2eUSIIj8r+gI96GHfWpVQZ5XL7Y",
-	"QTGK4T5bW44yPYbclLwxukxF+OiDgsPPWHuFGTgDD3v9DrIyKHG0RueDzdO5MpPRQ+38UVuIrIjzYxd6",
-	"lq91bKLQ6RyCBbqbg5wDR8TQq8pPyi9HcyyQW3jSgv2IzQitF2ldw/4XkfOLLCqwHakudX50kuiDTa9d",
-	"T1/9AMoH4JqLBTV0QgkEo+HeVIdQTVH9EjiZWlAGi/Zh+yulexb1S6/aXypuP1VvHHXQINXrJ5vY9IrM",
-	"KCLUDPnJGmK0hsjPWpaxrwSEbRdC1iTQkV0nksmGY+i/Cv+rvPtimxzrdnfsmGt913P4bsMt8adhTXsa",
-	"eU2jnTLsptnv1Oo9pNkE3a7MhleEzhBGpc4XLcNOn0sn1mOpbFSVpoivQvIffLdjG8zb60kHItB1dkeX",
-	"+lP6+LaD33P6KloHEWBzu3CZ6u3bNj5a3YFs7p4abZnPndutPCx+avdb6jhDRJehmS6LxyL3d7C3W5VW",
-	"UPotq2oYG65S5z883iSyNKo3hZQL6CgAMdqNoil5nr57rrPbvyxUG0C9WjK7VcxIdfb1/L7sjN+zu7i6",
-	"4XbyJa8UeDASqjTHOqqNYLntjspD4jgGCVwtVCfcxd33ovHu+6JcofuV7x8Ga5ldmSI/tL+UXyHu1WQY",
-	"iQQCZUiV6Y5uIWJ0plS6ZAPon9kOdfS2mbstWg6e/GAn28FDYq10QvOtZ0Ngu3ejMSs3c/tk2kZrOOyV",
-	"LOtOlJ7Y5G39sW3z11umdyWDv2Nb0Zen992wrwhiU4T6DGPUxEjLppL4GqZi/1iHYxXqnaMEaKjUht0m",
-	"Z1EUKx7TzkphHuqeaLV7vcvK1jtynXbF63lOZ9Bzjtsi0cupel+gqgYnzgn3NUj2u726BeEy1eyIWc2b",
-	"Jn2Pbi5NwNRRJIw7W2mk2FzPOGsycM0UtG3SqTJnrTaaaGBFguJEzJk0QaYOHv8V8CUJ4MYZvNYeadJR",
-	"Z2PH2kFmdn0HnXbuZQmhuZHbbLv+VTy2Rcz6MyZeuzVQxoU6lJwNbMp6LT6JcLFQs/HigFGD38kXp7rv",
-	"YWJrmbu5DuUifbFu0fo2XDwycWeIeGzRDcpG/QxFnyOIowj4v0S1sFs85SjcOr9otsi2YpsyURCxNFzb",
-	"GCIUYa9naZ8cfXgY1xk+ntsUNsAJm7efmq592HHyZ20y6DoPmmRwlVJPPA7cz5p/pDmmMaRO9ibWRrdq",
-	"LaUlMYrXmkp0fZiX24foymoooNYW2KCsjFsfN7cniQyCHerZytheb1TZEMnMtDf2GA+BK9JkM3FfEsev",
-	"RQML7q3yrfYcpNBxPyIUswYOIQv0bIN5J3aWc5O367mS7atw8hbOiabr5h7sSbETAfIeDFkD4Ys+GkqC",
-	"kjcDWrZEgHlEgKOUmlLRXBoQoVrTZ0JUtJdsQUjcweJ1/nm1M/eFiEh9w/aOI1INvc8+/yxr0EUZQFrN",
-	"2mK7gmsklvDN0iqy8UBDZT4ZBBtfoXpcpYLQmb6AhxOtnTjgcI/RaIUkY9GWziljv+mxnTKYewTQbc20",
-	"SvXc2nwvQg5rW093LIft59aNFbJvDk2dmBU975qqJlNsMpam8535BO9uTiIwY0v5Usmgpue9HCxwJATc",
-	"HPY50088VoJ0EvNzaiZUZVnMfIx8J65zWzjqPunMqq/Pg9a8K/FsyGvFDPy1V535Hv5386n5za9WA1YC",
-	"9ggtJgktYKWLpER6a4BFsVKQ6gc96FSX9SLGHQPJB8zntt23kPydbkvt8OB707e6Vd907RIBb4R8RmhW",
-	"9oFRRDJt81xifsqcmZJIAtc7aAjsGTFvC+vpyxCebjDP7UfbcQjPXBNRH7gj9hqJZ8E7/0lJsFAOFk5k",
-	"ygFhROHOyMAdkXOWSiQ5mc1A6xKcShZjSQKUjV708FXno2byxQzgbwyZPZ4P25WQnV27dSXk4xr1exsF",
-	"e+kBLzMh3DDX7Qqd/apZrIue8tv4RWfqThlk8yptvcV2x0Z8HXNmpvtTV2k7ttffhkQduBot/xLIkmCM",
-	"gggLkdcXjVFC6ESZhGga4ZkYa7NLT4af2BmrKDd7H69EJ0kxTb62UGkJZnrTNbvIx1w+Z8lxtrSjOG1p",
-	"xXp7Uqv1OywQjjjgcFXcLPCLHdwptJuXjxKLCDXDMvO55Ju0WfpA7dyBYGKqFO6UhWDNGwfCb+rANL+F",
-	"ECdMESnK6ZyphwyHMaZ45mBvIxKfG2H1cejquLZnLu+1YxI7HZhH24SjobsPB4sZ19nojGJIYrEorjhX",
-	"ztvnFHZeEvm0T1mqUYIwunURmAWXTdI/R+gndptNTybGInxEEGxdxPbMiPn28Fj5cizxUlyXhuvGfNl9",
-	"vASHNhZ3eYafwh0IabqEn1eUReiNnds73dZ3iKXEwRxM2cl2OXHyxfzQwX+uXNi2I5Zsf/LSbmDX7Otj",
-	"2csyKf9ZLnlAZANbb0Sv6kRGSz+amYn2hKtJLYStZaT5ldRrw4ufWSXpGvhIzztyqo91mWl9sNmSvS3a",
-	"bBH7hAPOlYF9O445Z/hpCDtXSfVyVdclzIiQwHVvh+mNHSMJONYRlogFOFofGq57dPIJPebmFJRfp1Ll",
-	"1u4abZJmc+VrO5zPbtQjV3nCbfPZ02J4d++UpTuvt/fLxQW6fd+cchaX3us2V6smW8v6f2q7x4RL8caG",
-	"OX31qHL/QEgSY1PtqWfn5LfePIvT4mQ24zDDEpTkmQtVtWB49iY6nBY95O+LZf7GHuxf9e83csq0m7Xn",
-	"Vhq7NVmvaSqzh/Al6++YLRVnrGtppRa0XdFiS9Tr2q9N4YNdnPkennn53orZo0Bs6rb2r5k9ftuzKYP4",
-	"VZhmW1nEIXbqTng2yyX+c+xUs2OfnvuXQEDDhBEqx1lLMocpcKABjPMO+mmEZ9qmLS76G3JQWhOv2fm+",
-	"yB7aUnWfuRSpExOVB/I+rugtu7BbATJGIkoNQv9B1W++m5UbC+AylD3rGriM5+ttzVwq2mITG8mUbzU2",
-	"UZn6vePYRH6Vdn1s4pnkjDdQwc2d2ISVo5BwCGS0ygvqZkzPHppzls5MsbfOFCeMRX7+7KPkJ19yj74x",
-	"L7Cj+o+LPLywCyXnVWwZGf5JAf2M9zqU2ZX1YJOd/JVYZluW8hCtuROOzSzlb5U20m9RV4w68+cxisgU",
-	"glUQ6bK6GYx1+koQyfgK3Vy+04afc9nYBhXtJIaYcQKdTOzz7NkXpXo9l+g3KGONr5UejcXDF9zpr83S",
-	"xLtpRGgQpWHemcM4mRE7axVzTiDcY+aa73KNwXDONY5mM49e2We24QXaSy+69vcWF29vlX89l9r7pyAr",
-	"Jz2/qF05R+g7c325AgMTKopL2r9/Xn5T9br5Yps9s70Zh7W5VFfZFWpP1aMyAH4lh8re+55lgNaZ8W2V",
-	"XrY29+X6V1eS5c1Jds8F02Ld1W/cf1Nbreen5Eyc+V25eHo5tocGnXzJ7lTrkHTaBK+3H/ZX2SVvXSf7",
-	"ahy+xFTT4xjN0Axhuq4U7+ZAEdXXe2fVPSaom0duBSLDeUtisWg+m4s64mv97BPowy6D1NaRvWYAPJ0a",
-	"hecU0S0jvXtg1ymjNsz2rIyUpHYfzfENs9UeMjj5Yi6GbwyflWmwbe1+bW6q3yFXtfQx6PaFf27SucKB",
-	"aAvMNwkwDeyIG78lrf/+T+TDLD5WpYI5u9B3BnPmmiXzM6Gz778ZOU4Bjt6eRU5k5gpqDjdNSPpum5RS",
-	"QmdVJA/lbXttfqN9U7pb//HmTZlpfjN5wdtVHo7JrtdI+KfS9RpDjY+69fKN5iuyhDet6GJm4JpwjwOJ",
-	"QhZjQhEofCL1NvoO9mf7Ot60n7d51oGhX1Mg9wPijAZRKsxtK3cKGs07U8YRC/Ss6vBEou8ufztFr169",
-	"+hndXJ8ixR1C4jipA2VwtWgdaGmSbAi0IbWnz8zeLMlld3Mzk3nDf8+8++s/iuqODVoIdXWbzcZopgc/",
-	"PFRG6K9dSPv3B0VUAXzpvyXona5zD2EJEUvslQtUV7GlPBodj+ZSJseTyeHR/+wf7B/sHx7/dPDTwejh",
-	"w8P/BQAA//8=",
+	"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",
+	"AAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

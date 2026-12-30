@@ -70,6 +70,8 @@ paths:
     $ref: "./paths/models.yaml#/modelUsage"
   /api/v1/workspaces/{workspaceId}/models/{modelId}:
     $ref: "./paths/models.yaml#/modelById"
+  /api/v1/workspaces/{workspaceId}/models/{modelId}/probe:
+    $ref: "./paths/models.yaml#/modelProbe"
 
   /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research:
     $ref: "./paths/harness.yaml#/ideaResearch"

@@ -278,3 +278,32 @@ projectMemories:
         $ref: "../components/common.yaml#/responses/Forbidden"
       "404":
         $ref: "../components/common.yaml#/responses/NotFound"
+  post:
+    operationId: createProjectMemory
+    summary: Append a manual handover note, architecture decision, or note to project memory
+    tags:
+      - projects
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/harness.yaml#/schemas/CreateProjectMemoryRequest"
+    responses:
+      "201":
+        description: Created project memory record
+        content:
+          application/json:
+            schema:
+              $ref: "../components/harness.yaml#/schemas/ProjectMemory"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
