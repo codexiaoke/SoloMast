@@ -81,15 +81,15 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 以下管理接口均使用面板会话。以 `W` 表示 `/api/v1/workspaces/{workspaceId}`，以 `R` 表示 `W/repositories/{repositoryId}`。完整字段见[管理契约](../contracts/openapi/v1/paths/git.yaml)。
 
-| 操作               | 请求                                                                                                                                                        |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 创建私有仓库       | `POST W/repositories`，例如 `{"name":"shop","defaultBranch":"main"}`。名称使用小写字母、数字及 `._-`，不能带 `.git` 后缀。默认分支可省略                    |
-| 查看仓库           | `GET W/repositories` 默认包含归档仓库，排除已删除仓库，支持 `limit`、`offset`、`includeArchived` 和 `includeDeleted`。`GET R` 返回资料和相对克隆路径。服务不可用时保留 `provisioning`，相同所有者和参数可重试                      |
-| 查看远端分支和标签 | `GET R/refs` 从裸仓库取实际完整引用名和 OID                                                                                                                 |
-| 创建令牌           | `POST R/credentials`，例如 `{"kind":"token","writable":true,"expiresInHours":24}`。仅本次返回明文，后续用作 HTTPS 密码                                      |
-| 登记 SSH 公钥      | `POST R/credentials`，使用 `kind` 为 `ssh`，附 `publicKey`、`expiresInHours`，按需指定 `writable`。不可上传私钥                                             |
-| 查询或撤销凭证     | `GET R/credentials` 不返回令牌。`DELETE R/credentials/{credentialId}` 撤销单项。两种凭证默认只读，最长有效期 8760 小时                                      |
-| 公开与收回         | `PATCH R` 传 `{"visibility":"public","confirmPublicHistory":true}` 允许匿名读取完整历史。传 `{"visibility":"private"}` 收回后续匿名访问，已下载副本无法撤回 |
+| 操作               | 请求                                                                                                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 创建私有仓库       | `POST W/repositories`，例如 `{"name":"shop","defaultBranch":"main"}`。名称使用小写字母、数字及 `._-`，不能带 `.git` 后缀。默认分支可省略                                                                      |
+| 查看仓库           | `GET W/repositories` 默认包含归档仓库，排除已删除仓库，支持 `limit`、`offset`、`includeArchived` 和 `includeDeleted`。`GET R` 返回资料和相对克隆路径。服务不可用时保留 `provisioning`，相同所有者和参数可重试 |
+| 查看远端分支和标签 | `GET R/refs` 从裸仓库取实际完整引用名和 OID                                                                                                                                                                   |
+| 创建令牌           | `POST R/credentials`，例如 `{"kind":"token","writable":true,"expiresInHours":24}`。仅本次返回明文，后续用作 HTTPS 密码                                                                                        |
+| 登记 SSH 公钥      | `POST R/credentials`，使用 `kind` 为 `ssh`，附 `publicKey`、`expiresInHours`，按需指定 `writable`。不可上传私钥                                                                                               |
+| 查询或撤销凭证     | `GET R/credentials` 不返回令牌。`DELETE R/credentials/{credentialId}` 撤销单项。两种凭证默认只读，最长有效期 8760 小时                                                                                        |
+| 公开与收回         | `PATCH R` 传 `{"visibility":"public","confirmPublicHistory":true}` 允许匿名读取完整历史。传 `{"visibility":"private"}` 收回后续匿名访问，已下载副本无法撤回                                                   |
 
 ### 4.1 初始化和首次推送
 
@@ -148,11 +148,11 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 - 裸仓按上游实际对象格式在 `staging/<operationId>` 初始化，复制分支、标签和历史引用的 LFS 实体。建仓、同步和跨仓合并均先复制所需实体，缺件时拒绝更新目标引用。校验后原子改名，不依赖上游对象文件或硬链接。复制中断后用相同名称和参数重试。
 - 在副本调用 `POST R/fork-sync/preview`，传 `{"branch":"main"}`。返回 `forkOid`、`upstreamOid`、`mergeBaseOid` 和状态。用 `POST R/fork-sync` 传相同的 `branch` 和预演得到的 `expectedForkOid`，成功时 `resultOid` 是实际分支头。同步遵守副本的分支保护，旧版本返回 409 `REF_CHANGED`。
 
-| 预演状态 | 执行结果 |
-| --- | --- |
-| `up_to_date` | 副本已包含上游提交，保留本地进度 |
-| `fast_forward` | 将副本分支快进到上游 |
-| `diverged` | 返回 409 `FORK_DIVERGED`，保留双方历史 |
+| 预演状态         | 执行结果                                                               |
+| ---------------- | ---------------------------------------------------------------------- |
+| `up_to_date`     | 副本已包含上游提交，保留本地进度                                       |
+| `fast_forward`   | 将副本分支快进到上游                                                   |
+| `diverged`       | 返回 409 `FORK_DIVERGED`，保留双方历史                                 |
 | `branch_missing` | 仅副本缺少分支时，传空字符串作为期望值即可新建。上游缺少分支时返回 404 |
 
 在上游调用 `POST Q`，例如从私有副本向公开上游贡献同名分支。
@@ -182,14 +182,14 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 - 公开入口为 `P = /api/v1/public/repositories/{workspaceId}/{name}`。匿名访问 `GET P` 只返回仓库和空间编号、名称、描述、默认分支、归档标记、克隆路径及创建和更新时间。公开历史包含提交作者和提交者信息。
 - 两组入口均允许读取已归档仓库。公开入口逐次查询当前路径和可见性，所有响应均带 `Cache-Control: no-store`。私库、未就绪仓库、改名前的旧路径和已删除仓库统一返回 404。转回私有后，旧的提交编号、分页游标和下载链接都不能用于新的匿名读取。已下载的副本无法收回。
 
-| GET 路径 | 查询与结果 |
-| --- | --- |
-| `B/branches`、`B/tags` | 分支列出相对默认分支的领先和落后提交数。标签区分标签对象与目标对象，保留注释 |
-| `B/tree`、`B/blobs` | `ref` 选择版本，`path` 指定相对路径。目录默认取根目录，文件必须提供路径。文件预览 `maxBytes` 默认 1 MiB，最多 4 MiB。二进制文件只返回元数据 |
+| GET 路径                       | 查询与结果                                                                                                                                                                               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `B/branches`、`B/tags`         | 分支列出相对默认分支的领先和落后提交数。标签区分标签对象与目标对象，保留注释                                                                                                             |
+| `B/tree`、`B/blobs`            | `ref` 选择版本，`path` 指定相对路径。目录默认取根目录，文件必须提供路径。文件预览 `maxBytes` 默认 1 MiB，最多 4 MiB。二进制文件只返回元数据                                              |
 | `B/commits`、`B/commits/{ref}` | 历史支持 `ref`、`path`、`author` 和 `limit`（默认 30，最多 100）。保持筛选条件，将 `nextCursor` 原样传给 `cursor` 以固定起点，空字符串表示末页。详情返回全部父提交和相对第一父提交的差异 |
-| `B/compare` | 必填 `base` 和 `head`。默认 `mode=two-dot` 比较两端快照，`mode=three-dot` 比较共同祖先与目标版本，无共同祖先时返回 409。可用 `path` 选择单个文件的补丁，文件统计仍覆盖全部变更 |
-| `B/search`、`B/blame` | 搜索按 `q` 匹配字面文本，可指定 `ref`、`path`、`ignoreCase` 和 `limit`（默认 100，最多 500）。逐行追溯要求文本文件的 `path`，可指定 `ref` |
-| `B/archives` | 指定 `format=zip` 或 `format=tar.gz`，可选 `ref`。面板直接转发压缩包数据。下载中断时丢弃不完整的文件，重新请求会再次核权 |
+| `B/compare`                    | 必填 `base` 和 `head`。默认 `mode=two-dot` 比较两端快照，`mode=three-dot` 比较共同祖先与目标版本，无共同祖先时返回 409。可用 `path` 选择单个文件的补丁，文件统计仍覆盖全部变更           |
+| `B/search`、`B/blame`          | 搜索按 `q` 匹配字面文本，可指定 `ref`、`path`、`ignoreCase` 和 `limit`（默认 100，最多 500）。逐行追溯要求文本文件的 `path`，可指定 `ref`                                                |
+| `B/archives`                   | 指定 `format=zip` 或 `format=tar.gz`，可选 `ref`。面板直接转发压缩包数据。下载中断时丢弃不完整的文件，重新请求会再次核权                                                                 |
 
 公开仓库另开放 `GET P/pull-requests`、`GET P/pull-requests/{number}` 及详情下的 `/diff`、`/threads`、`/reviews`。匿名请求只读已记录的版本，包含旧 PR、评审和评论正文。公开前请确认这些文字适合公开。公开响应不含成员编号、指定评审人、检查详情和后台操作编号。
 

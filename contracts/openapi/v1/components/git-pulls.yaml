@@ -50,7 +50,11 @@ schemas:
     required: [sourceBranch, targetBranch, title]
     properties:
       sourceWorkspaceId: { type: string, description: Defaults to the target workspace. }
-      sourceRepositoryId: { type: string, description: Defaults to the target repository. Cross-repository sources must be direct forks. }
+      sourceRepositoryId:
+        {
+          type: string,
+          description: Defaults to the target repository. Cross-repository sources must be direct forks.,
+        }
       confirmPublicContribution:
         type: boolean
         description: Required for a cross-repository proposal to a public upstream. Publishes the selected branch contribution including refreshed revisions and discussions.
@@ -70,7 +74,21 @@ schemas:
       state: { $ref: "#/schemas/GitPullState" }
   PublicGitPullRequest:
     type: object
-    required: [number, title, description, state, sourceBranch, targetBranch, headOid, baseOid, mergeBaseOid, sourceMissing, createdAt, updatedAt]
+    required:
+      [
+        number,
+        title,
+        description,
+        state,
+        sourceBranch,
+        targetBranch,
+        headOid,
+        baseOid,
+        mergeBaseOid,
+        sourceMissing,
+        createdAt,
+        updatedAt,
+      ]
     properties:
       number: { type: integer, format: int32 }
       title: *title
@@ -238,7 +256,7 @@ schemas:
       body: *text
       expectedHeadOid:
         type: string
-        pattern: '^[0-9a-f]{40}([0-9a-f]{24})?$'
+        pattern: "^[0-9a-f]{40}([0-9a-f]{24})?$"
         description: Full reviewed commit ID. Required for approved and changes_requested. A stale head returns REF_CHANGED.
   PublicGitPRReview:
     type: object
@@ -338,7 +356,8 @@ schemas:
     properties:
       createPullRequest: { type: boolean, x-go-type: "*bool" }
       revertBranch: { type: string }
-      expectedHeadOid: { type: string, description: Current target tip. Defaults to the live target tip. }
+      expectedHeadOid:
+        { type: string, description: Current target tip. Defaults to the live target tip. }
       message: *text
   GitRevertResult:
     type: object

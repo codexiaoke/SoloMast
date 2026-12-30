@@ -16,7 +16,11 @@ schemas:
     required: [branch, expectedForkOid]
     properties:
       branch: *branch
-      expectedForkOid: { type: string, description: Full previewed tip or an empty string to create a missing branch. }
+      expectedForkOid:
+        {
+          type: string,
+          description: Full previewed tip or an empty string to create a missing branch.,
+        }
   GitForkSyncResult:
     type: object
     required: [branch, status, forkOid, upstreamOid, mergeBaseOid]
@@ -25,7 +29,8 @@ schemas:
       status:
         type: string
         enum: [up_to_date, fast_forward, diverged, branch_missing]
-        x-enum-varnames: [GitForkUpToDate, GitForkFastForward, GitForkDiverged, GitForkBranchMissing]
+        x-enum-varnames:
+          [GitForkUpToDate, GitForkFastForward, GitForkDiverged, GitForkBranchMissing]
       forkOid: { type: string, description: Fork tip before synchronization. Empty if absent. }
       upstreamOid: { type: string, description: Upstream tip. Empty if absent. }
       mergeBaseOid: { type: string, description: Common ancestor when available. }

@@ -1,7 +1,21 @@
 schemas:
   GitRepository:
     type: object
-    required: [id, workspaceId, name, defaultBranch, visibility, allowPrivateFork, state, createdAt, updatedAt, description, clonePath, setupHints]
+    required:
+      [
+        id,
+        workspaceId,
+        name,
+        defaultBranch,
+        visibility,
+        allowPrivateFork,
+        state,
+        createdAt,
+        updatedAt,
+        description,
+        clonePath,
+        setupHints,
+      ]
     properties:
       id: { type: string }
       workspaceId: { type: string }
@@ -25,7 +39,8 @@ schemas:
     required: [clonePath, firstPush]
     properties:
       clonePath: { type: string }
-      firstPush: { type: string, description: Command for an empty repository with an origin remote. }
+      firstPush:
+        { type: string, description: Command for an empty repository with an origin remote. }
   GitRepositoryStats:
     type: object
     required: [storageBytes, objectCount, branchCount, tagCount]
@@ -74,7 +89,8 @@ schemas:
       description: { type: string, maxLength: 1000 }
       defaultBranch: { type: string, minLength: 1, maxLength: 127 }
       visibility: { type: string, enum: [private, public] }
-      allowPrivateFork: { type: boolean, description: Administrators can opt private repositories into forking. }
+      allowPrivateFork:
+        { type: boolean, description: Administrators can opt private repositories into forking. }
       confirmPublicHistory: { type: boolean }
   GitRef:
     type: object

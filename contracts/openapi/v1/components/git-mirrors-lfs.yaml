@@ -10,16 +10,37 @@ schemas:
     required: [direction, remoteUrl]
     properties:
       direction: &direction { type: string, enum: [pull, push] }
-      remoteUrl: { type: string, maxLength: 4096, description: HTTPS or SSH address without inline credentials. }
+      remoteUrl:
+        {
+          type: string,
+          maxLength: 4096,
+          description: HTTPS or SSH address without inline credentials.,
+        }
       secretId: { type: string }
       authUsername: &user { type: string, maxLength: 256 }
       sshKnownHost: &host { type: string, maxLength: 16384 }
       sshHostFingerprint: &fingerprint { type: string, maxLength: 128 }
-      allowedBranches: &scope { type: array, maxItems: 256, items: { type: string, minLength: 1, maxLength: 1024 } }
+      allowedBranches:
+        &scope {
+          type: array,
+          maxItems: 256,
+          items: { type: string, minLength: 1, maxLength: 1024 },
+        }
       allowedTags: *scope
       enabled: { type: boolean, default: true }
-      syncIntervalMinutes: &interval { type: integer, format: int32, minimum: 0, maximum: 10080, description: Zero disables automatic sync. Positive intervals must be at least five minutes. }
-      confirmExternalPublish: { type: boolean, description: Required for a push mirror even when the remote visibility is unknown. }
+      syncIntervalMinutes:
+        &interval {
+          type: integer,
+          format: int32,
+          minimum: 0,
+          maximum: 10080,
+          description: Zero disables automatic sync. Positive intervals must be at least five minutes.,
+        }
+      confirmExternalPublish:
+        {
+          type: boolean,
+          description: Required for a push mirror even when the remote visibility is unknown.,
+        }
   GitMirrorPatch:
     type: object
     properties:
@@ -31,7 +52,8 @@ schemas:
       allowedTags: *scope
       enabled: { type: boolean }
       syncIntervalMinutes: *interval
-      confirmExternalPublish: { type: boolean, description: Required when changing the scope of a push mirror. }
+      confirmExternalPublish:
+        { type: boolean, description: Required when changing the scope of a push mirror. }
   GitMirrorSync:
     type: object
     properties:
@@ -55,7 +77,11 @@ schemas:
       lastBaselineOid: { type: string }
       sourceOid: { type: string }
       targetOid: { type: string }
-      action: { type: string, enum: [noop, create, fast_forward, delete, diverged, non_fast_forward, tag_changed] }
+      action:
+        {
+          type: string,
+          enum: [noop, create, fast_forward, delete, diverged, non_fast_forward, tag_changed],
+        }
       blockedReason: { type: string }
       approvedForce: { type: boolean }
   GitMirrorResult:
@@ -64,13 +90,42 @@ schemas:
     properties:
       applied: &refs { type: array, items: { $ref: "#/schemas/GitMirrorRef" } }
       blocked: *refs
-      reportDigest: { type: string, pattern: "^[a-f0-9]{64}$", description: SHA-256 of the reviewed blocked ref actions and both object IDs. }
+      reportDigest:
+        {
+          type: string,
+          pattern: "^[a-f0-9]{64}$",
+          description: SHA-256 of the reviewed blocked ref actions and both object IDs.,
+        }
       newBaseline: &baseline { type: object, additionalProperties: { type: string } }
       partial: { type: boolean }
-      missingLfs: &missing { type: array, items: { $ref: "./git-imports.yaml#/schemas/GitMissingLfs" } }
+      missingLfs:
+        &missing { type: array, items: { $ref: "./git-imports.yaml#/schemas/GitMissingLfs" } }
   GitMirror:
     type: object
-    required: [id, repositoryId, direction, remoteUrl, requiresSecret, authUsername, sshKnownHost, sshHostFingerprint, allowedBranches, allowedTags, enabled, syncIntervalMinutes, confirmExternalPublish, status, activeOperationId, lastBaseline, lastErrorCode, lastErrorMessage, createdBy, createdAt, updatedAt]
+    required:
+      [
+        id,
+        repositoryId,
+        direction,
+        remoteUrl,
+        requiresSecret,
+        authUsername,
+        sshKnownHost,
+        sshHostFingerprint,
+        allowedBranches,
+        allowedTags,
+        enabled,
+        syncIntervalMinutes,
+        confirmExternalPublish,
+        status,
+        activeOperationId,
+        lastBaseline,
+        lastErrorCode,
+        lastErrorMessage,
+        createdBy,
+        createdAt,
+        updatedAt,
+      ]
     properties:
       id: { type: string }
       repositoryId: { type: string }

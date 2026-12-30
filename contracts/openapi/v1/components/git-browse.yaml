@@ -109,7 +109,8 @@ schemas:
   PublicGitRepository:
     type: object
     additionalProperties: false
-    required: [id, workspaceId, name, description, defaultBranch, archived, clonePath, createdAt, updatedAt]
+    required:
+      [id, workspaceId, name, description, defaultBranch, archived, clonePath, createdAt, updatedAt]
     properties:
       id: { type: string }
       workspaceId: { type: string }
@@ -253,7 +254,8 @@ schemas:
     properties:
       baseOid: { type: string }
       headOid: { type: string }
-      mergeBaseOid: { type: string, description: Empty for a two-dot comparison of unrelated histories. }
+      mergeBaseOid:
+        { type: string, description: Empty for a two-dot comparison of unrelated histories. }
       threeDot: { type: boolean }
       files:
         type: array

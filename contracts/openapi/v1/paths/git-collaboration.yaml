@@ -120,7 +120,8 @@ protectionRules:
       required: true
       content:
         application/json:
-          schema: { $ref: "../components/git-collaboration.yaml#/schemas/CreateGitProtectionRuleRequest" }
+          schema:
+            { $ref: "../components/git-collaboration.yaml#/schemas/CreateGitProtectionRuleRequest" }
     responses:
       "201":
         description: Protect branches matching a pattern

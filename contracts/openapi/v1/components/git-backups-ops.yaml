@@ -7,7 +7,20 @@ parameters:
 schemas:
   GitHostDiagnostics:
     type: object
-    required: [state, gitVersion, httpEnabled, sshEnabled, lfsEnabled, activeTransfers, pendingPushes, storageTotalBytes, storageAvailableBytes, hooksHealthy, checkedAt]
+    required:
+      [
+        state,
+        gitVersion,
+        httpEnabled,
+        sshEnabled,
+        lfsEnabled,
+        activeTransfers,
+        pendingPushes,
+        storageTotalBytes,
+        storageAvailableBytes,
+        hooksHealthy,
+        checkedAt,
+      ]
     properties:
       state: { type: string }
       gitVersion: { type: string }
@@ -30,7 +43,24 @@ schemas:
       sha256: { type: string }
   GitBackupManifest:
     type: object
-    required: [version, backupId, workspaceId, repositoryId, repositoryName, defaultBranch, objectFormat, createdAt, refs, bundleSha256, bundleSize, emptyRepository, lfsObjects, attachments, notes]
+    required:
+      [
+        version,
+        backupId,
+        workspaceId,
+        repositoryId,
+        repositoryName,
+        defaultBranch,
+        objectFormat,
+        createdAt,
+        refs,
+        bundleSha256,
+        bundleSize,
+        emptyRepository,
+        lfsObjects,
+        attachments,
+        notes,
+      ]
     properties:
       version: { type: string }
       backupId: { type: string }
@@ -61,7 +91,20 @@ schemas:
       errors: *strings
   GitBackup:
     type: object
-    required: [id, workspaceId, repositoryId, triggerKind, status, operationId, sizeBytes, createdBy, createdAt, errorCode, errorMessage]
+    required:
+      [
+        id,
+        workspaceId,
+        repositoryId,
+        triggerKind,
+        status,
+        operationId,
+        sizeBytes,
+        createdBy,
+        createdAt,
+        errorCode,
+        errorMessage,
+      ]
     properties:
       id: { type: string }
       workspaceId: { type: string }
@@ -92,7 +135,8 @@ schemas:
       confirmName: { type: string, maxLength: 63 }
       confirmOverwrite: { type: boolean }
       previewToken: { type: string, pattern: "^[a-f0-9]{64}$" }
-      operationId: { type: string, description: Existing pre-restore operation to reconcile, maxLength: 30 }
+      operationId:
+        { type: string, description: Existing pre-restore operation to reconcile, maxLength: 30 }
   GitBackupRefDiff:
     type: object
     required: [name, currentOid, backupOid]
@@ -102,12 +146,28 @@ schemas:
       backupOid: { type: string }
   GitBackupRestorePreview:
     type: object
-    required: [backupId, targetRepositoryId, overwrite, previewToken, addedRefs, updatedRefs, removedRefs, objectFormatMismatch]
+    required:
+      [
+        backupId,
+        targetRepositoryId,
+        overwrite,
+        previewToken,
+        addedRefs,
+        updatedRefs,
+        removedRefs,
+        objectFormatMismatch,
+      ]
     properties:
       backupId: { type: string }
-      targetRepositoryId: { type: string, description: A provisional identifier for a new repository. }
+      targetRepositoryId:
+        { type: string, description: A provisional identifier for a new repository. }
       overwrite: { type: boolean }
-      previewToken: { type: string, pattern: "^([a-f0-9]{64})?$", description: Empty for a new repository. Only overwrite previews issue a token. }
+      previewToken:
+        {
+          type: string,
+          pattern: "^([a-f0-9]{64})?$",
+          description: Empty for a new repository. Only overwrite previews issue a token.,
+        }
       addedRefs: *refs
       updatedRefs: { type: array, items: { $ref: "#/schemas/GitBackupRefDiff" } }
       removedRefs: *refs

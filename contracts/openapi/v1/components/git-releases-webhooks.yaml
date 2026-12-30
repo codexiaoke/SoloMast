@@ -53,10 +53,18 @@ schemas:
     required: [tagName, title]
     properties: &releaseFields
       tagName: &tag { type: string, minLength: 1, maxLength: 255 }
-      targetRef: { type: string, description: Create a missing tag from this visible revision with write permission. }
+      targetRef:
+        {
+          type: string,
+          description: Create a missing tag from this visible revision with write permission.,
+        }
       title: &title { type: string, minLength: 1, maxLength: 255 }
       body: &notes { type: string, maxLength: 50000 }
-      draft: { type: boolean, description: Defaults to true on creation. Published releases cannot become drafts. }
+      draft:
+        {
+          type: boolean,
+          description: Defaults to true on creation. Published releases cannot become drafts.,
+        }
       prerelease: { type: boolean }
   GitReleasePatch:
     type: object
@@ -75,7 +83,21 @@ schemas:
       createdAt: &time { type: string, format: date-time }
   GitRelease:
     type: object
-    required: [id, tagName, tagOid, commitOid, tagState, title, body, draft, prerelease, attachments, createdAt, updatedAt]
+    required:
+      [
+        id,
+        tagName,
+        tagOid,
+        commitOid,
+        tagState,
+        title,
+        body,
+        draft,
+        prerelease,
+        attachments,
+        createdAt,
+        updatedAt,
+      ]
     properties:
       id: { type: string }
       tagName: *tag
@@ -107,9 +129,17 @@ schemas:
     required: [targetUrl, events]
     properties: &hookFields
       targetUrl: { type: string, maxLength: 4096 }
-      secretId: { type: string, description: Vault reference. An empty string explicitly disables signing. }
+      secretId:
+        { type: string, description: Vault reference. An empty string explicitly disables signing. }
       active: { type: boolean }
-      events: &events { type: array, minItems: 1, maxItems: 3, uniqueItems: true, items: { $ref: "#/schemas/GitWebhookEvent" } }
+      events:
+        &events {
+          type: array,
+          minItems: 1,
+          maxItems: 3,
+          uniqueItems: true,
+          items: { $ref: "#/schemas/GitWebhookEvent" },
+        }
   GitWebhookPatch:
     type: object
     minProperties: 1
@@ -119,7 +149,8 @@ schemas:
     required: [id, targetUrl, events, active, requiresSecret, createdAt, updatedAt]
     properties:
       id: { type: string }
-      targetUrl: { type: string, maxLength: 4096, description: HTTPS endpoint without query credentials. }
+      targetUrl:
+        { type: string, maxLength: 4096, description: HTTPS endpoint without query credentials. }
       secretId: { type: string }
       requiresSecret: { type: boolean }
       events: *events
@@ -133,7 +164,21 @@ schemas:
       items: { type: array, items: { $ref: "#/schemas/GitWebhook" } }
   GitWebhookDelivery:
     type: object
-    required: [id, webhookId, eventId, eventType, status, attempts, lastStatusCode, lastResponseSummary, lastError, durationMs, createdAt, updatedAt]
+    required:
+      [
+        id,
+        webhookId,
+        eventId,
+        eventType,
+        status,
+        attempts,
+        lastStatusCode,
+        lastResponseSummary,
+        lastError,
+        durationMs,
+        createdAt,
+        updatedAt,
+      ]
     properties:
       id: { type: string }
       webhookId: { type: string }

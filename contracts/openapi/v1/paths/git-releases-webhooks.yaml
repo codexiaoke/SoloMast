@@ -456,7 +456,8 @@ deliveries:
         description: List webhook deliveries
         content:
           application/json:
-            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitWebhookDeliveryList" }
+            schema:
+              { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitWebhookDeliveryList" }
       "400":
         $ref: "../components/common.yaml#/responses/BadRequest"
       "401":

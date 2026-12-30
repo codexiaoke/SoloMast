@@ -10,7 +10,8 @@ schemas:
   GitGrantAction:
     type: string
     enum: [read, write, contribute, review, merge, release, admin, publish]
-    x-enum-varnames: [GitRead, GitWrite, GitContribute, GitReview, GitMerge, GitRelease, GitManage, GitPublish]
+    x-enum-varnames:
+      [GitRead, GitWrite, GitContribute, GitReview, GitMerge, GitRelease, GitManage, GitPublish]
   CreateGitGrantRequest:
     type: object
     required: [userId]
@@ -39,8 +40,18 @@ schemas:
     type: object
     minProperties: 1
     properties: &ruleFields
-      pattern: { type: string, minLength: 1, maxLength: 255, description: Short branch pattern with * or ** wildcards. }
-      denyForcePush: { type: boolean, description: Defaults to true. Native Git also rejects non-fast-forward updates. }
+      pattern:
+        {
+          type: string,
+          minLength: 1,
+          maxLength: 255,
+          description: Short branch pattern with * or ** wildcards.,
+        }
+      denyForcePush:
+        {
+          type: boolean,
+          description: Defaults to true. Native Git also rejects non-fast-forward updates.,
+        }
       denyDelete: { type: boolean, description: Defaults to true. }
       requirePullRequest: { type: boolean }
       requiredApprovals: { type: integer, minimum: 0, maximum: 20 }
@@ -48,7 +59,8 @@ schemas:
       disallowSelfApproval: { type: boolean, description: Defaults to true. }
       requireConversationResolution: { type: boolean }
       requireLinearHistory: { type: boolean }
-      requiredChecks: { type: array, items: { type: string, minLength: 1, maxLength: 255 }, uniqueItems: true }
+      requiredChecks:
+        { type: array, items: { type: string, minLength: 1, maxLength: 255 }, uniqueItems: true }
       bypassUserIds: { type: array, items: { type: string }, uniqueItems: true }
   CreateGitProtectionRuleRequest:
     type: object
@@ -57,7 +69,20 @@ schemas:
   GitProtectionRule:
     allOf:
       - type: object
-        required: [pattern, denyForcePush, denyDelete, requirePullRequest, requiredApprovals, dismissStaleApprovals, disallowSelfApproval, requireConversationResolution, requireLinearHistory, requiredChecks, bypassUserIds]
+        required:
+          [
+            pattern,
+            denyForcePush,
+            denyDelete,
+            requirePullRequest,
+            requiredApprovals,
+            dismissStaleApprovals,
+            disallowSelfApproval,
+            requireConversationResolution,
+            requireLinearHistory,
+            requiredChecks,
+            bypassUserIds,
+          ]
         properties: *ruleFields
       - type: object
         required: [id]
@@ -97,7 +122,11 @@ schemas:
         enum: [create, update, delete]
         x-enum-varnames: [GitFileCreate, GitFileUpdate, GitFileDelete]
       path: { type: string, minLength: 1 }
-      content: { type: string, description: Required for create and update. Use an empty string for an empty file. }
+      content:
+        {
+          type: string,
+          description: Required for create and update. Use an empty string for an empty file.,
+        }
       encoding:
         type: string
         enum: [utf-8, base64]

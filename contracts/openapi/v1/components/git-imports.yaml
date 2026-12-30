@@ -9,7 +9,8 @@ schemas:
     type: object
     required: [sourceUrl]
     properties:
-      sourceUrl: { type: string, maxLength: 4096, description: HTTPS or SSH address without credentials. }
+      sourceUrl:
+        { type: string, maxLength: 4096, description: HTTPS or SSH address without credentials. }
       secretId: { type: string }
       authUsername: { type: string, maxLength: 256 }
       sshKnownHost: { type: string, maxLength: 16384 }
@@ -23,7 +24,11 @@ schemas:
           targetName: { type: string, maxLength: 63 }
           description: { type: string, maxLength: 1000 }
           defaultBranch: { type: string }
-          previewId: { type: string, description: Reject a changed source snapshot when confirming a preview. }
+          previewId:
+            {
+              type: string,
+              description: Reject a changed source snapshot when confirming a preview.,
+            }
           selectedBranches: { type: array, items: { type: string } }
           selectedTags: { type: array, items: { type: string } }
   GitImportPreviewRequest:
@@ -54,7 +59,8 @@ schemas:
       isAnnotatedTag: { type: boolean }
   GitImportSnapshot:
     type: object
-    required: [sourceUrl, previewId, defaultBranch, objectFormat, branches, tags, skippedInternalRefCount]
+    required:
+      [sourceUrl, previewId, defaultBranch, objectFormat, branches, tags, skippedInternalRefCount]
     properties:
       sourceUrl: { type: string }
       previewId: { type: string }
@@ -114,7 +120,18 @@ schemas:
       currentOid: { type: string }
   GitImportVerification:
     type: object
-    required: [operationId, objectFormat, importedBranches, importedTags, fsckPassed, missingLfs, submodules, driftedRefs, readyToPublish]
+    required:
+      [
+        operationId,
+        objectFormat,
+        importedBranches,
+        importedTags,
+        fsckPassed,
+        missingLfs,
+        submodules,
+        driftedRefs,
+        readyToPublish,
+      ]
     properties:
       operationId: { type: string }
       objectFormat: { type: string }
@@ -127,7 +144,27 @@ schemas:
       readyToPublish: { type: boolean }
   GitImport:
     type: object
-    required: [importId, workspaceId, operationId, repositoryId, taskId, targetName, defaultBranch, description, sourceUrl, selectedBranches, selectedTags, status, statusUrl, currentStep, errorCode, errorMessage, createdAt, updatedAt]
+    required:
+      [
+        importId,
+        workspaceId,
+        operationId,
+        repositoryId,
+        taskId,
+        targetName,
+        defaultBranch,
+        description,
+        sourceUrl,
+        selectedBranches,
+        selectedTags,
+        status,
+        statusUrl,
+        currentStep,
+        errorCode,
+        errorMessage,
+        createdAt,
+        updatedAt,
+      ]
     properties:
       importId: { type: string }
       workspaceId: { type: string }
