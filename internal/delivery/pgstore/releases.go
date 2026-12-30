@@ -65,17 +65,25 @@ func (s *Store) ReleaseAttachment(ctx context.Context, r delivery.Repository, f 
 	return attachment(row), err
 }
 
-func (s *Store) releaseMutation(ctx context.Context, r delivery.Repository, actor, action, key, file string, apply func(*dbgen.Queries) error) error {
+func (s *Store) releaseMutation(ctx context.Context, r delivery.Repository, actor, action, key, file string, publish bool, apply func(*dbgen.Queries) error) error {
 	info := map[string]any{"releaseId": key}
 	if file != "" {
 		info["attachmentId"] = file
 	}
 	return s.mutate(ctx, r, actor, id.NewOperation().String(), action, info, func(q *dbgen.Queries) (int64, error) {
 		// Host I/O may outlive a policy change. Reauthorize under the repository lock.
-		if err := lockAuthorized(ctx, q, r, actor, false, delivery.ActionRelease); err != nil {
+		actions := []delivery.RepositoryAction{delivery.ActionRelease}
+		if publish {
+			actions = append(actions, delivery.ActionPublish)
+		}
+		if err := lockAuthorized(ctx, q, r, actor, false, actions...); err != nil {
 			return 0, err
 		}
 		err := apply(q)
+		if err == nil && file != "" {
+			// Invalidate concurrent publication based on a different attachment list.
+			err = q.TouchRelease(ctx, dbgen.TouchReleaseParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: key})
+		}
 		if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" {
 			return 0, apperr.Conflict("RELEASE_CONFLICT", "The release tag or attachment filename already exists.")
 		}
@@ -93,7 +101,7 @@ func (s *Store) SaveRelease(ctx context.Context, r delivery.Repository, actor st
 		action = "git.release.publish"
 	}
 	var items [1]delivery.Release
-	err := s.releaseMutation(ctx, r, actor, action, v.ID, "", func(q *dbgen.Queries) error {
+	err := s.releaseMutation(ctx, r, actor, action, v.ID, "", action == "git.release.publish" && v.HasPublicAttachments(), func(q *dbgen.Queries) error {
 		var row dbgen.DeliveryRelease
 		var err error
 		if v.CreatedAt.IsZero() {
@@ -116,7 +124,7 @@ func (s *Store) SaveRelease(ctx context.Context, r delivery.Repository, actor st
 // DeleteRelease enumerates cleanup targets under the same lock as cascading deletion.
 func (s *Store) DeleteRelease(ctx context.Context, r delivery.Repository, actor, key string) ([]string, error) {
 	var keys []string
-	err := s.releaseMutation(ctx, r, actor, "git.release.delete", key, "", func(q *dbgen.Queries) error {
+	err := s.releaseMutation(ctx, r, actor, "git.release.delete", key, "", false, func(q *dbgen.Queries) error {
 		files, err := q.ReleaseAttachments(ctx, dbgen.ReleaseAttachmentsParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ReleaseIds: []string{key}, IncludePrivate: true})
 		if err != nil {
 			return err
@@ -133,7 +141,7 @@ func (s *Store) DeleteRelease(ctx context.Context, r delivery.Repository, actor,
 // AddAttachment requires the parent release to still exist after streaming.
 func (s *Store) AddAttachment(ctx context.Context, r delivery.Repository, actor string, v delivery.Attachment, releaseUpdatedAt time.Time) (delivery.Attachment, error) {
 	var row dbgen.DeliveryReleaseAttachment
-	err := s.releaseMutation(ctx, r, actor, "git.attachment.upload", v.ReleaseID, v.ID, func(q *dbgen.Queries) error {
+	err := s.releaseMutation(ctx, r, actor, "git.attachment.upload", v.ReleaseID, v.ID, v.Public, func(q *dbgen.Queries) error {
 		var err error
 		row, err = q.InsertReleaseAttachment(ctx, dbgen.InsertReleaseAttachmentParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: v.ID, ReleaseID: v.ReleaseID, ReleaseUpdatedAt: releaseUpdatedAt, Filename: v.Filename, SizeBytes: v.SizeBytes, Sha256: v.SHA256, IsPublic: v.Public, UploadedBy: actor})
 		// A draft might have been published during the upload. Never publish an unreviewed file.
@@ -147,7 +155,7 @@ func (s *Store) AddAttachment(ctx context.Context, r delivery.Repository, actor 
 
 // RemoveAttachment scopes the revocation to one release and repository.
 func (s *Store) RemoveAttachment(ctx context.Context, r delivery.Repository, actor, key, file string) error {
-	return s.releaseMutation(ctx, r, actor, "git.attachment.delete", key, file, func(q *dbgen.Queries) error {
+	return s.releaseMutation(ctx, r, actor, "git.attachment.delete", key, file, false, func(q *dbgen.Queries) error {
 		_, err := q.DeleteReleaseAttachment(ctx, dbgen.DeleteReleaseAttachmentParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ReleaseID: key, ID: file})
 		return err
 	})

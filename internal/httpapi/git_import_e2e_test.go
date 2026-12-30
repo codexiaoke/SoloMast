@@ -68,6 +68,7 @@ func importFile(t *testing.T, path string, data []byte) {
 
 type importOrigin struct {
 	url, ca, tip, lfsOID, dir string
+	requests                  atomic.Int32
 	block                     atomic.Bool
 	started, release          chan struct{}
 }
@@ -96,6 +97,7 @@ func newImportOrigin(t *testing.T, dir string) *importOrigin {
 	}
 	backend := cgi.Handler{Path: bin, Dir: dir, Args: []string{"http-backend"}, Env: []string{"GIT_HTTP_EXPORT_ALL=1", "GIT_PROJECT_ROOT=" + dir, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1"}}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		src.requests.Add(1)
 		if u, p, ok := r.BasicAuth(); !ok || u != "reader" || p != importToken {
 			w.Header().Set("WWW-Authenticate", `Basic realm="Git"`)
 			w.WriteHeader(401)
@@ -263,6 +265,23 @@ func TestGitImports(t *testing.T) {
 		r := panel.call(t, method, p, in, status, out)
 		if strings.Contains(r.Body.String(), importToken) || strings.Contains(r.Body.String(), secret.ID.String()) || strings.Contains(r.Body.String(), dir) {
 			t.Fatal("sensitive import response")
+		}
+	}
+	for _, kind := range []access.SecretKind{access.SecretKindLLMAPIKey, access.SecretKindGeneric} {
+		shared, e := auth.CreateSecret(ctx, access.CreateSecretInput{WorkspaceID: ws, ActorID: user, Name: "shared-" + string(kind), Scope: access.SecretScopeWorkspace, Kind: kind, Value: importToken})
+		if e != nil {
+			t.Fatal(e)
+		}
+		before := src.requests.Load()
+		body := map[string]any{"items": []map[string]any{{"targetName": "rejected", "sourceUrl": src.url, "secretId": shared.ID, "authUsername": "reader"}}}
+		for _, request := range []struct {
+			url    string
+			status int
+		}{{path + "/preview", 200}, {path, 202}} {
+			res := panel.call(t, "POST", request.url, body, request.status, nil)
+			if !strings.Contains(res.Body.String(), "SECRET_PURPOSE_FORBIDDEN") || before != src.requests.Load() {
+				t.Fatal("import used a shared secret", res.Body.String())
+			}
 		}
 	}
 	var preview generated.GitImportPreviews

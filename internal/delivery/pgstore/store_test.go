@@ -674,6 +674,28 @@ func TestReleaseAndWebhookTransactions(t *testing.T) {
 	if got, _, e := hooks.WebhookJob(ctx, ws, stale.ID, stale.JobID); e != nil || got.ID != "" {
 		t.Fatal("superseded job admitted", e)
 	}
+	// A concurrent upload and a later removal must each invalidate an older draft read.
+	stalePublish := func(draft delivery.Release) {
+		t.Helper()
+		draft.Draft = false
+		_, e := store.SaveRelease(ctx, r, owner, draft)
+		if app, ok := apperr.As(e); !ok || app.Code != "RELEASE_CHANGED" {
+			t.Fatalf("stale publication: %v", e)
+		}
+	}
+	file, err := store.AddAttachment(ctx, r, owner, delivery.Attachment{ID: id.NewGitAttachment(), ReleaseID: v.ID, Filename: "file", Public: true, AttachmentDigest: delivery.AttachmentDigest{SHA256: strings.Repeat("a", 64)}}, v.UpdatedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stalePublish(v)
+	drafts, err := store.Releases(ctx, r, delivery.ReleaseFilter{ID: v.ID, IncludeDrafts: true, IncludePrivate: true, Limit: 1})
+	if err != nil || len(drafts) != 1 || !drafts[0].HasPublicAttachments() {
+		t.Fatal(drafts, err)
+	}
+	if err = store.RemoveAttachment(ctx, r, owner, v.ID, file.ID); err != nil {
+		t.Fatal(err)
+	}
+	stalePublish(drafts[0])
 	if err = hooks.DeleteWebhook(ctx, r, owner, hook.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -750,7 +772,7 @@ func TestMirrorTransactions(t *testing.T) {
 	r = reload()
 	conflict := input
 	conflict.ID, conflict.Direction, conflict.ConfirmExternalPublish = id.NewGitMirror(), delivery.MirrorPush, true
-	conflict.Remote.URL = "https://example.com/repo"
+	conflict.Remote.URL = "https://other.example.com/unrelated"
 	_, err = records.SaveMirror(ctx, r, owner, conflict, "git.mirror.create", false)
 	require(err, "MIRROR_BIDIRECTIONAL_FORBIDDEN")
 	conflict.Direction, conflict.Remote.URL = delivery.MirrorPull, "https://example.com/second"
@@ -770,6 +792,9 @@ func TestMirrorTransactions(t *testing.T) {
 	m, err = records.SaveMirror(ctx, r, owner, m, "git.mirror.update", false)
 	if err != nil || m.NextSyncAt == nil || timer.OperationID == staleTimer.OperationID {
 		t.Fatal("timer not replaced", err)
+	}
+	if got, claimed, e := records.ClaimMirror(ctx, timer); e == nil || claimed || got.ID != "" {
+		t.Fatalf("early timer was consumed: %v %v %v", got, claimed, e)
 	}
 	// Advance the persisted deadline so the test can exercise the same claim as a due River job.
 	exec("UPDATE delivery.repository_mirrors SET next_sync_at=now() WHERE workspace_id=$1 AND repository_id=$2 AND id=$3", ws, r.ID, m.ID)
@@ -799,5 +824,69 @@ func TestMirrorTransactions(t *testing.T) {
 	}
 	if locked, e := store.HasPullMirror(ctx, r); e != nil || locked || reload().PolicyVersion != r.PolicyVersion+1 || !cmp.Equal(detached, job.LastBaseline) {
 		t.Fatal("detach lost the audit baseline or left a lock", e)
+	}
+}
+
+func TestAccessHardeningUpgrade(t *testing.T) {
+	t.Parallel()
+	ctx, pool := t.Context(), pgdb.OpenTestPool(t)
+	db := pgdb.OpenStdDB(pool)
+	t.Cleanup(func() { _ = db.Close() })
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = provider.DownTo(ctx, 109); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, e := pool.Exec(ctx, sql, args...); e != nil {
+			t.Fatal(e)
+		}
+	}
+	ws, owner, repo, deleted := id.NewWorkspace().String(), id.NewUser().String(), id.NewRepository(), id.NewRepository()
+	hook, oldHook, job := id.NewGitWebhook(), id.NewGitWebhook(), id.NewGitWebhookDelivery()
+	exec("INSERT INTO access.workspaces (id,slug,name,kind) VALUES ($1,'upgrade','Upgrade','team')", ws)
+	exec("INSERT INTO access.users (id,username,password_hash,role) VALUES ($1,'owner','-','member')", owner)
+	exec(`INSERT INTO delivery.repositories (workspace_id,owner_id,id,name,default_branch,state,deleted_at)
+		VALUES ($1,$2,$3,'live','main','ready',NULL),($1,$2,$4,'retired','main','ready',now())`, ws, owner, repo, deleted)
+	exec(`INSERT INTO delivery.webhooks (workspace_id,created_by,id,repository_id,target_url)
+		VALUES ($1,$2,$3,$4,'https://example.org/a'),($1,$2,$5,$6,'https://example.org/b')`, ws, owner, hook, repo, oldHook, deleted)
+	exec(`INSERT INTO delivery.webhook_deliveries (workspace_id,repository_id,webhook_id,id,event_id,event_type,payload,status,job_id)
+		VALUES ($1,$2,$3,$4,$5,'ping','{}','queued',1)`, ws, repo, hook, job, id.NewEvent().String())
+	exec(`INSERT INTO delivery.repository_mirrors (workspace_id,repository_id,created_by,id,direction,remote_url,canonical_key,confirm_external_publish)
+		VALUES ($1,$2,$3,$4,'pull','https://example.org/a','a',false),($1,$2,$3,$5,'push','https://example.org/b','b',true)`, ws, repo, owner, id.NewGitMirror(), id.NewGitMirror())
+	if err = migrations.Up(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	store := pgstore.New(pool, nil)
+	r, err := store.ByID(ctx, ws, repo)
+	if err != nil || r.AllowPrivateFork {
+		t.Fatal(r, err)
+	}
+	hooks := pgstore.NewWebhookStore(store, nil)
+	v, w, err := hooks.WebhookJob(ctx, ws, job, 1)
+	if err != nil || !w.Active || v.WebhookConfigVersion == w.ConfigVersion {
+		t.Fatal("legacy payload inherited the current destination", err)
+	}
+	retired, err := hooks.Webhooks(ctx, delivery.Repository{ID: deleted, WorkspaceID: ws}, oldHook)
+	if err != nil || len(retired) != 1 || retired[0].Active {
+		t.Fatal(retired, err)
+	}
+	mirrors, err := pgstore.NewMirrorStore(store, nil).Mirrors(ctx, r, "")
+	if err != nil || len(mirrors) != 2 {
+		t.Fatal(mirrors, err)
+	}
+	for _, m := range mirrors {
+		if m.Enabled != (m.Direction == delivery.MirrorPull) || len(m.ApprovedForceActions) != 0 {
+			t.Fatal(m)
+		}
+	}
+	if _, err = provider.DownTo(ctx, 109); err != nil {
+		t.Fatal(err)
+	}
+	if err = migrations.Up(ctx, db); err != nil {
+		t.Fatal(err)
 	}
 }

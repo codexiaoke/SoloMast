@@ -64,25 +64,7 @@ func NewServer(deps Deps) http.Handler {
 	r.Use(withGitBrowseResponse)
 	r.Use(recoverPanic(logger))
 	r.Use(requestLogger(logger))
-	// The generated decoder allocates the items slice before the batch limit is checked.
-	r.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.HasSuffix(r.URL.Path, "/solomast-git/diagnostics") || strings.Contains(r.URL.Path, "/repositories/") && (strings.Contains(r.URL.Path, "/backups") || strings.HasSuffix(r.URL.Path, "/backup-schedule")) {
-				w.Header().Set("Cache-Control", "no-store")
-				r.Body = http.MaxBytesReader(w, r.Body, 4096)
-			}
-			if strings.Contains(r.URL.Path, "/repositories/") && (strings.Contains(r.URL.Path, "/releases") || strings.Contains(r.URL.Path, "/webhooks")) {
-				w.Header().Set("Cache-Control", "no-store")
-				if r.Method == http.MethodPatch || r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, "/attachments") {
-					r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-				}
-			}
-			if r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/repository-imports") || strings.HasSuffix(r.URL.Path, "/repository-imports/preview")) {
-				r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
-			}
-			next.ServeHTTP(w, r)
-		})
-	})
+	r.Use(limitGitRequests)
 
 	authCfg := authMiddlewareConfig{
 		access:            deps.Access,
@@ -173,4 +155,63 @@ func serveOpenAPISpec(logger *slog.Logger) http.HandlerFunc {
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(spec)
 	}
+}
+
+// Bound JSON before the generated decoder allocates request slices. The binary
+// release upload streams directly to its own size and digest verifier.
+func limitGitRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		limit := gitRequestLimit(w, r)
+		if limit > 0 {
+			if r.ContentLength > limit {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusRequestEntityTooLarge)
+				_ = json.NewEncoder(w).Encode(generated.ErrorResponse{Code: "REQUEST_BODY_TOO_LARGE", Message: "Request body exceeds the Git endpoint limit.", RequestId: requestIDFromContext(r.Context()).String()})
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func gitRequestLimit(w http.ResponseWriter, r *http.Request) int64 {
+	const defaultLimit = 2 << 20
+	path := r.URL.Path
+	if path == "/api/v1/apps/solomast-git/diagnostics" {
+		w.Header().Set("Cache-Control", "no-store")
+		return 4096
+	}
+	if path == strings.TrimSuffix(publicGitPrefix, "/") || strings.HasPrefix(path, publicGitPrefix) {
+		return defaultLimit
+	}
+	ws, ok := strings.CutPrefix(path, "/api/v1/workspaces/")
+	if !ok {
+		return 0
+	}
+	_, rest, _ := strings.Cut(ws, "/")
+	collection, tail, _ := strings.Cut(rest, "/")
+	if collection == "repository-imports" {
+		return 8 << 20
+	}
+	if collection != "repositories" {
+		return 0
+	}
+	_, tail, _ = strings.Cut(tail, "/")
+	resource, rest, _ := strings.Cut(tail, "/")
+	switch resource {
+	case "backups", "backup-schedule":
+		w.Header().Set("Cache-Control", "no-store")
+		return 4096
+	case "releases", "webhooks":
+		w.Header().Set("Cache-Control", "no-store")
+		_, suffix, _ := strings.Cut(rest, "/")
+		if resource == "releases" && r.Method == http.MethodPost && suffix == "attachments" {
+			return 0
+		}
+		if r.Method == http.MethodPatch || r.Method == http.MethodPost {
+			return 1 << 20
+		}
+	}
+	return defaultLimit
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"solomast/internal/access"
 	"solomast/internal/delivery"
 	"solomast/internal/platform/id"
 	"solomast/internal/system"
@@ -21,10 +22,16 @@ type importStub struct {
 	row                                delivery.RepositoryImport
 	probe                              delivery.RemoteProbeResult
 	checked, resolved, called, cleaned int
+	secret                             id.SecretID
 	revoked                            bool
 }
 
-func (s *importStub) CanUseSecret(context.Context, id.UserID, id.WorkspaceID, id.SecretID) error {
+func (s *importStub) ListSecrets(_ context.Context, actor id.UserID, ws id.WorkspaceID, _ access.SecretKind) ([]access.SecretSummary, error) {
+	return []access.SecretSummary{{ID: s.secret, WorkspaceID: ws, OwnerUserID: actor, Kind: access.SecretKindGeneric, Scope: access.SecretScopePersonal}}, nil
+}
+
+func (s *importStub) CanUseSecret(_ context.Context, _ id.UserID, _ id.WorkspaceID, key id.SecretID) error {
+	s.secret = key
 	s.checked++
 	if s.revoked {
 		return errors.New("revoked")

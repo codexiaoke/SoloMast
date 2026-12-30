@@ -124,6 +124,50 @@ func pullAudit(p delivery.PullRequest) map[string]any {
 	return map[string]any{"pullRequestId": p.ID, "number": p.Number, "revisionId": v.ID, "headOid": v.HeadOID, "baseOid": v.BaseOID, "state": p.State}
 }
 
+// Snapshot creation is outside the transaction. Lock both repositories by stable ID
+// before rechecking grants, visibility and the policy versions used for the Git read.
+func lockContribution(ctx context.Context, q *dbgen.Queries, target delivery.Repository, p delivery.PullRequest, actor string, assigns bool) error {
+	if p.SourceRepositoryID == target.ID {
+		return nil
+	}
+	source := p.CurrentRevision.SourceSnapshot
+	var required []delivery.RepositoryAction
+	if actor != p.AuthorID || target.Visibility != "public" || assigns {
+		required = append(required, delivery.ActionRead)
+	}
+	if source == nil {
+		if p.CurrentRevision.CreatedAt.IsZero() {
+			return pullChanged()
+		}
+		// A withdrawn source may still be marked missing without importing any new history.
+		return lockAuthorized(ctx, q, target, actor, false, required...)
+	}
+	if source.ID != p.SourceRepositoryID || source.WorkspaceID != p.SourceWorkspaceID || !source.ForkOf(target) {
+		return pullChanged()
+	}
+	currentSource, currentTarget, err := lockRepositoryPair(ctx, q, *source, target)
+	if err != nil {
+		return err
+	}
+	if !currentSource.ForkOf(currentTarget) || currentSource.Visibility != source.Visibility || currentTarget.Visibility != target.Visibility ||
+		currentTarget.Visibility == "public" && !p.ConfirmPublicContribution {
+		return pullChanged()
+	}
+	if err := authorizeLocked(ctx, q, currentTarget, target, actor, false, required...); err != nil {
+		return err
+	}
+	if actor != p.AuthorID && currentTarget.Visibility != "public" {
+		if err := authorizeLocked(ctx, q, currentTarget, target, p.AuthorID, false, delivery.ActionRead); err != nil {
+			return err
+		}
+	}
+	var actions []delivery.RepositoryAction
+	if currentSource.Visibility != "public" {
+		actions = append(actions, delivery.ContributionAction(currentSource, currentTarget))
+	}
+	return authorizeLocked(ctx, q, currentSource, *source, p.AuthorID, false, actions...)
+}
+
 // CreatePullRequest rolls back number allocation together with any failed insert or audit.
 func (s *Store) CreatePullRequest(ctx context.Context, r delivery.Repository, p delivery.PullRequest) (delivery.PullRequest, error) {
 	var result delivery.PullRequest
@@ -133,6 +177,9 @@ func (s *Store) CreatePullRequest(ctx context.Context, r delivery.Repository, p 
 	details := pullAudit(p)
 	details["sourceWorkspaceId"], details["sourceRepositoryId"], details["confirmPublicContribution"] = p.SourceWorkspaceID, p.SourceRepositoryID, p.ConfirmPublicContribution
 	err := s.mutate(ctx, r, p.AuthorID, id.NewOperation().String(), "git.pr.create", details, func(q *dbgen.Queries) (int64, error) {
+		if err := lockContribution(ctx, q, r, p, p.AuthorID, len(p.ReviewerIDs) > 0); err != nil {
+			return 0, err
+		}
 		members, err := reviewers(ctx, q, r.WorkspaceID, p.ReviewerIDs, true)
 		if err != nil {
 			return 0, err
@@ -169,6 +216,9 @@ func (s *Store) UpdatePullRequest(ctx context.Context, r delivery.Repository, ac
 		details["reviewerIds"] = p.ReviewerIDs
 	}
 	err := s.mutate(ctx, r, actor, id.NewOperation().String(), action, details, func(q *dbgen.Queries) (int64, error) {
+		if err := lockContribution(ctx, q, r, p, actor, validateReviewers); err != nil {
+			return 0, err
+		}
 		members, err := reviewers(ctx, q, r.WorkspaceID, p.ReviewerIDs, validateReviewers)
 		if err != nil {
 			return 0, err

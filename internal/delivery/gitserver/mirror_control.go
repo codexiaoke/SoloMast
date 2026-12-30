@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"solomast/internal/delivery"
+	"solomast/internal/delivery/gitexec"
 	"solomast/internal/delivery/gitlocal"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/id"
@@ -146,7 +147,7 @@ func (s *Server) maintenance(w http.ResponseWriter, req *http.Request) {
 	_ = json.NewEncoder(w).Encode(result)
 }
 
-func (s *Server) checkAdmin(ctx context.Context, r delivery.Repository, actor string) error {
+func (s *Server) checkAdmin(ctx context.Context, r delivery.Repository, actor string, actions ...delivery.RepositoryAction) error {
 	denied := apperr.Forbidden("FORBIDDEN", "Repository administration required.")
 	if _, err := id.ParseUser(actor); err != nil {
 		return denied
@@ -159,6 +160,11 @@ func (s *Server) checkAdmin(ctx context.Context, r delivery.Repository, actor st
 	perms, err := delivery.RepositoryPermissions(ctx, s.store, r, actor)
 	if err != nil {
 		return err
+	}
+	for _, action := range actions {
+		if !perms[action] {
+			return denied
+		}
 	}
 	if !active || !perms[delivery.ActionRead] || !perms[delivery.ActionAdmin] {
 		return denied
@@ -180,7 +186,11 @@ func (s *Server) syncMirror(ctx context.Context, r delivery.Repository, in gitlo
 		m.RequiresSecret != (m.Remote.SecretID != "") || m.RequiresSecret != (in.Token != "" || len(in.PrivateKey) > 0) {
 		return result, delivery.MirrorChanged()
 	}
-	if err = s.checkAdmin(ctx, r, m.OperationActor); err != nil {
+	action, err := r.MirrorAction(m.Direction)
+	if err != nil {
+		return result, err
+	}
+	if err = s.checkAdmin(ctx, r, m.OperationActor, action); err != nil {
 		return result, err
 	}
 	if err = s.reconcilePush(ctx, r); err != nil {
@@ -194,15 +204,36 @@ func (s *Server) syncMirror(ctx context.Context, r delivery.Repository, in gitlo
 	if auth.Token != "" && auth.Username == "" {
 		auth.Username = "git"
 	}
+	guard := gitexec.MirrorGuard{Actor: m.OperationActor, Approvals: m.ApprovedForceActions, Recheck: func(ctx context.Context) ([]delivery.ProtectionRule, error) {
+		// The operation may have been disabled, or the actor revoked, during transfer.
+		current, e := s.store.ActiveMirror(ctx, task)
+		if e != nil {
+			return nil, e
+		}
+		if current.ID != m.ID || current.OperationActor != m.OperationActor {
+			return nil, delivery.MirrorChanged()
+		}
+		repo, e := s.store.ByID(ctx, r.WorkspaceID, r.ID)
+		if e != nil {
+			return nil, e
+		}
+		if e = s.checkAdmin(ctx, repo, m.OperationActor, action); e != nil {
+			return nil, e
+		}
+		if m.Direction == delivery.MirrorPull {
+			return s.store.ProtectionRules(ctx, repo)
+		}
+		return nil, nil
+	}}
 	switch {
 	case m.Direction == delivery.MirrorPull:
-		result, err = s.disk.SyncPullMirror(ctx, r, task.OperationID, loc, m.MirrorScope, m.LastBaseline, auth, s.policy, m.ApprovedForceRefs)
+		result, err = s.disk.SyncPullMirror(ctx, r, task.OperationID, loc, m.MirrorScope, m.LastBaseline, auth, s.policy, guard)
 		if err == nil {
 			result.MissingLFS, err = s.disk.MissingLFSObjects(ctx, r)
 			result.Partial = result.Partial || len(result.MissingLFS) > 0
 		}
 	case m.Direction == delivery.MirrorPush && m.ConfirmExternalPublish:
-		result, err = s.disk.SyncPushMirror(ctx, r, task.OperationID, loc, m.MirrorScope, m.LastBaseline, auth, s.policy, m.ApprovedForceRefs)
+		result, err = s.disk.SyncPushMirror(ctx, r, task.OperationID, loc, m.MirrorScope, m.LastBaseline, auth, s.policy, guard)
 	default:
 		return result, delivery.MirrorChanged()
 	}

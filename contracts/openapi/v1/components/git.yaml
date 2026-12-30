@@ -1,13 +1,14 @@
 schemas:
   GitRepository:
     type: object
-    required: [id, workspaceId, name, defaultBranch, visibility, state, createdAt, updatedAt, description, clonePath, setupHints]
+    required: [id, workspaceId, name, defaultBranch, visibility, allowPrivateFork, state, createdAt, updatedAt, description, clonePath, setupHints]
     properties:
       id: { type: string }
       workspaceId: { type: string }
       name: { type: string }
       defaultBranch: { type: string }
       visibility: { type: string }
+      allowPrivateFork: { type: boolean }
       forkParentWorkspaceId: { type: string }
       forkParentRepositoryId: { type: string }
       forkPrivateUpstream: { type: boolean }
@@ -73,6 +74,7 @@ schemas:
       description: { type: string, maxLength: 1000 }
       defaultBranch: { type: string, minLength: 1, maxLength: 127 }
       visibility: { type: string, enum: [private, public] }
+      allowPrivateFork: { type: boolean, description: Administrators can opt private repositories into forking. }
       confirmPublicHistory: { type: boolean }
   GitRef:
     type: object

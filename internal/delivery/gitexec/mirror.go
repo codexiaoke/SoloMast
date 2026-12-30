@@ -20,24 +20,31 @@ type mirrorRemote struct {
 	policy  delivery.OutboundPolicy
 }
 
+// MirrorGuard revalidates the active operation after potentially lengthy remote I/O.
+type MirrorGuard struct {
+	Actor     string
+	Approvals []delivery.MirrorForceAction
+	Recheck   func(context.Context) ([]delivery.ProtectionRule, error)
+}
+
 // SyncPullMirror publishes selected remote tips in a single local ref transaction.
-// The caller holds the repository writer lease and supplies approved old target IDs.
+// The caller holds the repository writer lease and supplies exact approvals.
 func (s *Storage) SyncPullMirror(ctx context.Context, repo delivery.Repository, opID string, locator delivery.RemoteLocator,
 	scope delivery.MirrorScope, baseline map[string]string, auth delivery.RemoteAuth, policy delivery.OutboundPolicy,
-	allowForceRefs map[string]string) (delivery.MirrorSyncResult, error) {
-	return s.syncMirror(ctx, repo, opID, delivery.MirrorPull, mirrorRemote{locator, auth, policy}, scope, baseline, allowForceRefs)
+	guard MirrorGuard) (delivery.MirrorSyncResult, error) {
+	return s.syncMirror(ctx, repo, opID, delivery.MirrorPull, mirrorRemote{locator, auth, policy}, scope, baseline, guard)
 }
 
 // SyncPushMirror sends only the inspected source objects under explicit per-ref leases.
 // The caller authorizes the destination and holds the writer lease through verification.
 func (s *Storage) SyncPushMirror(ctx context.Context, repo delivery.Repository, opID string, locator delivery.RemoteLocator,
 	scope delivery.MirrorScope, baseline map[string]string, auth delivery.RemoteAuth, policy delivery.OutboundPolicy,
-	allowForceRefs map[string]string) (delivery.MirrorSyncResult, error) {
-	return s.syncMirror(ctx, repo, opID, delivery.MirrorPush, mirrorRemote{locator, auth, policy}, scope, baseline, allowForceRefs)
+	guard MirrorGuard) (delivery.MirrorSyncResult, error) {
+	return s.syncMirror(ctx, repo, opID, delivery.MirrorPush, mirrorRemote{locator, auth, policy}, scope, baseline, guard)
 }
 
 func (s *Storage) syncMirror(ctx context.Context, repo delivery.Repository, opID string, direction delivery.MirrorDirection,
-	remote mirrorRemote, scope delivery.MirrorScope, baseline, approvals map[string]string) (delivery.MirrorSyncResult, error) {
+	remote mirrorRemote, scope delivery.MirrorScope, baseline map[string]string, guard MirrorGuard) (delivery.MirrorSyncResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
 	result := delivery.MirrorSyncResult{NewBaseline: make(map[string]string, len(baseline))}
@@ -97,12 +104,29 @@ func (s *Storage) syncMirror(ctx context.Context, repo delivery.Repository, opID
 		return result, err
 	}
 	plan.Locator = remote.locator
-	updates := mirrorUpdates(&result, plan, approvals)
 	if plan.HasBlockers {
 		if err = local.preserveMirrorTargets(ctx, repo.ID, dir, format, remote, plan); err != nil {
 			return result, fmt.Errorf("preserve mirror recovery point: %w", err)
 		}
 	}
+	if direction == delivery.MirrorPull {
+		// A source that moved while fetching must not substitute a tip or revive a deletion.
+		current, err := s.ProbeRemote(ctx, remote.locator, remote.auth, remote.policy)
+		if err != nil {
+			return result, err
+		}
+		if !slices.Equal(source, scopedRemoteRefs(current, scope)) {
+			return result, ErrRefChanged
+		}
+	}
+	var rules []delivery.ProtectionRule
+	if guard.Recheck != nil {
+		rules, err = guard.Recheck(ctx)
+		if err != nil {
+			return result, err
+		}
+	}
+	updates := mirrorUpdates(&result, plan, guard, rules, repo.DefaultBranch)
 	if len(updates) == 0 {
 		return result, nil
 	}
@@ -118,14 +142,6 @@ func (s *Storage) syncMirror(ctx context.Context, repo delivery.Repository, opID
 		}
 		err = local.pushMirrorRefs(ctx, remote, updates, &result)
 		return result, err
-	}
-	// A source that moved while fetching must not substitute a new tip or revive a deletion.
-	current, err := s.ProbeRemote(ctx, remote.locator, remote.auth, remote.policy)
-	if err != nil {
-		return result, err
-	}
-	if !slices.Equal(source, scopedRemoteRefs(current, scope)) {
-		return result, ErrRefChanged
 	}
 	if err = local.publishMirrorRefs(ctx, repo, history.dir, updates); err != nil {
 		return result, err
@@ -162,22 +178,40 @@ func scopedRemoteRefs(probe delivery.RemoteProbeResult, scope delivery.MirrorSco
 	return refs
 }
 
-func mirrorUpdates(result *delivery.MirrorSyncResult, plan delivery.MirrorSyncPlan, approvals map[string]string) []delivery.MirrorRefPlan {
+func mirrorUpdates(result *delivery.MirrorSyncResult, plan delivery.MirrorSyncPlan, guard MirrorGuard, rules []delivery.ProtectionRule, defaultBranch string) []delivery.MirrorRefPlan {
+	approved := make(map[string]delivery.MirrorForceAction, len(guard.Approvals))
+	for _, a := range guard.Approvals {
+		approved[a.Ref] = a
+	}
 	var updates []delivery.MirrorRefPlan
-	for _, ref := range plan.SafeChanges {
+	for _, ref := range slices.Concat(plan.SafeChanges, plan.BlockedChanges) {
 		if ref.Action == delivery.MirrorNoop {
 			confirmMirrorRef(result, ref)
-		} else {
-			updates = append(updates, ref)
+			continue
 		}
-	}
-	for _, ref := range plan.BlockedChanges {
-		if ref.TargetOID != "" && approvals[ref.Name] == ref.TargetOID {
+		approval, ok := approved[ref.Name]
+		if ok && approval != ref.ForceAction() {
+			ref.BlockedReason = "approval_changed"
+		}
+		if plan.Direction == delivery.MirrorPull && strings.HasPrefix(ref.Name, heads) {
+			decision := delivery.EvaluateDirectRefChange(rules, delivery.DirectRefChangeInput{
+				UserID: guard.Actor, Branch: ref.Name, DefaultBranch: defaultBranch, Delete: ref.SourceOID == "",
+				ForcePush: ref.SourceOID != "" && (ref.Action == delivery.MirrorNonFastForward || ref.Action == delivery.MirrorDiverged),
+			})
+			if !decision.Allowed {
+				ref.BlockedReason = "protection_rule"
+				result.Blocked = append(result.Blocked, ref)
+				continue
+			}
+		}
+		if ref.BlockedReason != "" {
+			if !ok || approval != ref.ForceAction() || ref.TargetOID == "" {
+				result.Blocked = append(result.Blocked, ref)
+				continue
+			}
 			ref.ApprovedForce = true
-			updates = append(updates, ref)
-		} else {
-			result.Blocked = append(result.Blocked, ref)
 		}
+		updates = append(updates, ref)
 	}
 	result.Partial = len(result.Blocked) != 0
 	return updates

@@ -175,6 +175,18 @@ func TestGitMirrors(t *testing.T) {
 	_, target := f.repo(t, "target")
 	mirrors := repo + "/mirrors"
 	verifyMirrorAccess(t, f, repo)
+	for _, kind := range []access.SecretKind{access.SecretKindLLMAPIKey, access.SecretKindGeneric} {
+		key, e := f.auth.CreateSecret(t.Context(), access.CreateSecretInput{WorkspaceID: id.WorkspaceID(f.ws), ActorID: f.user, Name: "shared-" + string(kind), Scope: access.SecretScopeWorkspace, Kind: kind, Value: "test-only-credential"})
+		if e != nil {
+			t.Fatal(e)
+		}
+		for _, direction := range []string{"pull", "push"} {
+			res := p.call(t, "POST", mirrors, map[string]any{"direction": direction, "remoteUrl": "https://example.org/repo.git", "confirmExternalPublish": true, "secretId": key.ID}, 403, nil)
+			if !strings.Contains(res.Body.String(), "SECRET_PURPOSE_FORBIDDEN") {
+				t.Fatal(res.Body.String())
+			}
+		}
+	}
 	p.call(t, "POST", mirrors, map[string]any{"direction": "pull", "remoteUrl": "https://token@example.org/repo.git"}, 400, nil)
 	p.call(t, "POST", mirrors, map[string]any{"direction": "pull", "remoteUrl": "https://example.org/repo.git", "syncIntervalMinutes": 4}, 400, nil)
 	p.call(t, "POST", mirrors, map[string]any{"direction": "pull", "remoteUrl": "https://example.org/repo.git", "secretId": id.NewSecret().String()}, 404, nil)
@@ -196,8 +208,22 @@ func TestGitMirrors(t *testing.T) {
 	if !strings.Contains(p.call(t, "POST", mirrors, config, 409, nil).Body.String(), "MIRROR_BIDIRECTIONAL_FORBIDDEN") {
 		t.Fatal("opposite direction allowed")
 	}
+	p.call(t, "POST", mirrors, map[string]any{"direction": "push", "remoteUrl": "https://different.example.org/repo.git", "confirmExternalPublish": true}, 409, nil)
+	for _, method := range []string{"DELETE", "PATCH"} {
+		rec := p.call(t, method, mirrors+"/"+pull.Id, map[string]bool{"enabled": false}, 409, nil)
+		if !strings.Contains(rec.Body.String(), "PULL_MIRROR_DETACH_REQUIRED") {
+			t.Fatal(rec.Body.String())
+		}
+	}
+	var rule generated.GitProtectionRule
+	p.call(t, "POST", repo+"/protection-rules", map[string]any{"pattern": "main", "requirePullRequest": true}, 201, &rule)
+	blocked := f.sync(t, mirrors, pull.Id, "paused", nil)
+	if len(blocked.LastResult.Blocked) != 1 || blocked.LastResult.Blocked[0].BlockedReason != "protection_rule" || strings.Contains(git("ls-remote", local), "refs/heads/main") {
+		t.Fatal("mirror bypassed protected creation")
+	}
+	p.call(t, "DELETE", repo+"/protection-rules/"+rule.Id, nil, 204, nil)
 	m := f.sync(t, mirrors, pull.Id, "idle", nil)
-	if m.LastBaseline["refs/heads/main"] != tip || m.LastSyncedAt == nil || m.NextSyncAt == nil || m.LastResult == nil || len(m.LastResult.Applied) != 2 {
+	if m.LastBaseline["refs/heads/main"] != tip || m.LastSyncedAt == nil || m.NextSyncAt == nil || m.LastResult == nil || len(m.LastResult.Applied) != 1 {
 		t.Fatalf("bad pull report %+v", m)
 	}
 	f.git(nil, true, "clone", local, "clone")
@@ -238,6 +264,7 @@ func TestGitMirrors(t *testing.T) {
 	var push generated.GitMirror
 	p.call(t, "POST", mirrors, config, 201, &push)
 	pushPath := mirrors + "/" + push.Id
+	p.call(t, "PATCH", mirrors+"/"+pull.Id, map[string]bool{"enabled": true}, 409, nil)
 	p.call(t, "PATCH", pushPath, map[string]any{"allowedBranches": []string{"main"}}, 400, nil)
 	p.call(t, "PATCH", pushPath, map[string]any{"allowedBranches": []string{"main"}, "confirmExternalPublish": true, "syncIntervalMinutes": 0}, 200, nil)
 	m = f.sync(t, mirrors, push.Id, "idle", nil)
@@ -250,6 +277,14 @@ func TestGitMirrors(t *testing.T) {
 	m = f.sync(t, mirrors, push.Id, "paused", nil)
 	if m.LastBaseline["refs/heads/main"] != tip || len(m.LastResult.Blocked) != 1 || m.LastResult.Blocked[0].Action != "diverged" || m.LastResult.Blocked[0].TargetOid != independent || !strings.Contains(git("ls-remote", target), independent) {
 		t.Fatal("remote history overwritten")
+	}
+	// The reviewed target stays fixed while the local source advances. The old approval cannot authorize the new tip.
+	git("reset", "--hard", tip)
+	git("commit", "--allow-empty", "-m", "new unreviewed source")
+	git("push", local, "main")
+	m = f.sync(t, mirrors, push.Id, "paused", map[string]string{"refs/heads/main": independent})
+	if len(m.LastResult.Blocked) != 1 || m.LastResult.Blocked[0].BlockedReason != "approval_changed" || !strings.Contains(git("ls-remote", target), independent) {
+		t.Fatal("stale approval published a different source")
 	}
 	verifyMirrorLFS(t, f, repo, local)
 	m = f.sync(t, mirrors, push.Id, "paused", nil)
@@ -299,6 +334,17 @@ func verifyMirrorAccess(t *testing.T, f mirrorFixture, repo string) {
 	p.call(t, "GET", repo+"/lfs/status", nil, 200, nil)
 	p.call(t, "GET", repo+"/mirrors", nil, 403, nil)
 	p.call(t, "POST", repo+"/lfs/gc", map[string]int{"graceHours": 0}, 403, nil)
+	f.panel.call(t, "POST", repo+"/grants", map[string]any{"userId": viewer, "role": "viewer", "extraActions": []string{"admin"}}, 201, nil)
+	for _, direction := range []string{"pull", "push"} {
+		p.call(t, "POST", repo+"/mirrors", map[string]any{"direction": direction, "remoteUrl": "https://example.org/repo", "confirmExternalPublish": true}, 403, nil)
+	}
+	f.panel.call(t, "PATCH", repo, map[string]bool{"allowPrivateFork": true}, 200, nil)
+	var fork generated.GitRepository
+	f.panel.call(t, "POST", repo+"/forks", map[string]string{"name": "private-upstream"}, 201, &fork)
+	res := f.panel.call(t, "POST", f.base+"/"+fork.Id+"/mirrors", map[string]any{"direction": "push", "remoteUrl": "https://example.org/repo", "confirmExternalPublish": true}, 403, nil)
+	if !strings.Contains(res.Body.String(), "FORK_PRIVATE_UPSTREAM_PUBLISH_FORBIDDEN") {
+		t.Fatal(res.Body.String())
+	}
 }
 
 func verifyMirrorLFS(t *testing.T, f mirrorFixture, repo, remote string) {

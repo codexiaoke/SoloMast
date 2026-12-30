@@ -3,6 +3,7 @@ package delivery
 import (
 	"context"
 	"io"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -246,7 +247,12 @@ func (s *Service) CreateRelease(ctx context.Context, a Scope, repo string, p Rel
 	return s.saveRelease(ctx, r, a, Release{ID: id.NewGitRelease(), Draft: true}, p)
 }
 
-// UpdateRelease refreshes the snapshot only on retargeting a draft or publishing it.
+// HasPublicAttachments identifies drafts requiring distribution permission.
+func (v Release) HasPublicAttachments() bool {
+	return slices.ContainsFunc(v.Attachments, func(file Attachment) bool { return file.Public })
+}
+
+// UpdateRelease preserves pinned drafts across publication.
 func (s *Service) UpdateRelease(ctx context.Context, a Scope, repo, key string, p ReleasePatch) (Release, error) {
 	r, err := s.releaseWrite(ctx, a, repo)
 	if err != nil {
@@ -273,7 +279,24 @@ func (s *Service) saveRelease(ctx context.Context, r Repository, a Scope, v Rele
 		return Release{}, apperr.Conflict("RELEASE_PUBLISHED", "A published snapshot cannot be retargeted or unpublished.")
 	}
 	publish := wasDraft && !v.Draft
-	if publish || tag != v.TagName || p.TargetRef != nil {
+	if publish && v.HasPublicAttachments() {
+		if _, err := s.authorizeRepo(ctx, a, r.ID, ActionPublish); err != nil {
+			return Release{}, err
+		}
+	}
+	if publish && v.TagOID != "" {
+		// A publish request must never silently repin a reviewed draft or recreate a missing tag.
+		tags, err := s.liveTags(ctx, r)
+		if err != nil {
+			return Release{}, err
+		}
+		if tags[v.TagName] == "" {
+			return Release{}, apperr.Conflict("RELEASE_TAG_MISSING", "The pinned release tag is missing.")
+		}
+		if tag != v.TagName || tags[v.TagName] != v.TagOID {
+			return Release{}, apperr.Conflict("RELEASE_TAG_DRIFTED", "Update the draft tag before publishing.")
+		}
+	} else if publish || tag != v.TagName || p.TargetRef != nil || p.TagName != nil && v.Draft {
 		v.TagName = tag
 		if err := s.pinTag(ctx, r, a, &v, ruleValue(p.TargetRef, "")); err != nil {
 			return Release{}, err
@@ -321,6 +344,11 @@ func (s *Service) UploadAttachment(ctx context.Context, a Scope, repo, key strin
 	r, err := s.releaseWrite(ctx, a, repo)
 	if err != nil {
 		return Attachment{}, err
+	}
+	if file.Public {
+		if _, err = s.authorizeRepo(ctx, a, repo, ActionPublish); err != nil {
+			return Attachment{}, err
+		}
 	}
 	if !file.Valid() || body == nil || !validPullText(file.Filename, 255) || strings.TrimSpace(file.Filename) == "" || file.Filename == "." || file.Filename == ".." ||
 		strings.ContainsAny(file.Filename, "/\\") || strings.IndexFunc(file.Filename, unicode.IsControl) >= 0 {

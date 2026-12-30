@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"solomast/internal/access"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/id"
 	"solomast/internal/system"
@@ -20,6 +21,7 @@ var ErrImportFailed = errors.New("repository import failed")
 
 // SecretResolver keeps vault authorization and decryption in the access domain.
 type SecretResolver interface {
+	ListSecrets(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, kind access.SecretKind) ([]access.SecretSummary, error)
 	CanUseSecret(context.Context, id.UserID, id.WorkspaceID, id.SecretID) error
 	ResolveSecretValue(context.Context, id.UserID, id.WorkspaceID, id.SecretID) (string, error)
 }
@@ -138,7 +140,25 @@ func (s *ImportService) checkSecret(ctx context.Context, a Scope, src ImportSour
 	if err != nil {
 		return invalidImport()
 	}
-	return s.secrets.CanUseSecret(ctx, a.User, a.Workspace, key)
+	return checkGitSecret(ctx, s.secrets, a.User, a.Workspace, key, true)
+}
+
+// Signing stays local, but a Git password or SSH key can be sent to an arbitrary host.
+func checkGitSecret(ctx context.Context, vault SecretResolver, actor id.UserID, ws id.WorkspaceID, key id.SecretID, outbound bool) error {
+	if err := vault.CanUseSecret(ctx, actor, ws, key); err != nil {
+		return err
+	}
+	items, err := vault.ListSecrets(ctx, actor, ws, access.SecretKindGeneric)
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if item.ID == key && item.WorkspaceID == ws && item.Kind == access.SecretKindGeneric &&
+			(!outbound || item.Scope == access.SecretScopePersonal && item.OwnerUserID == actor) {
+			return nil
+		}
+	}
+	return apperr.Forbidden("SECRET_PURPOSE_FORBIDDEN", "This secret cannot be used for this Git operation.")
 }
 
 func (s *ImportService) auth(ctx context.Context, a Scope, src ImportSource, required bool) (RemoteLocator, RemoteAuth, error) {

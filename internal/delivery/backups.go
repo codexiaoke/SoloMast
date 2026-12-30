@@ -281,6 +281,10 @@ func (s *Service) planRestore(ctx context.Context, a Scope, repo, key string, op
 			return r, target, plan, err
 		}
 		target = Repository{ID: id.NewRepository(), Name: opts.TargetName, WorkspaceID: r.WorkspaceID, OwnerID: a.User.String(), Visibility: "private", State: "provisioning"}
+		if r.ForkPrivateUpstream {
+			target.ForkParentWorkspaceID, target.ForkParentRepositoryID = r.ForkParentWorkspaceID, r.ForkParentRepositoryID
+			target.ForkPrivateUpstream = true
+		}
 	}
 	target.DefaultBranch = b.Manifest.DefaultBranch
 	plan.SourceUpdatedAt, plan.PolicyVersion = r.UpdatedAt, r.PolicyVersion

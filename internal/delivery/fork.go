@@ -55,6 +55,14 @@ func (s *Service) contributionRepo(ctx context.Context, a Scope, repo string) (R
 	return s.browseRepo(ctx, a, repo)
 }
 
+// CheckForkPermission keeps private upstream opt-in independent of read access.
+func (r Repository) CheckForkPermission() error {
+	if r.Visibility != "public" && !r.AllowPrivateFork {
+		return apperr.Forbidden("FORK_NOT_ALLOWED", "Private forks are disabled for this repository.")
+	}
+	return nil
+}
+
 // ForkRepository resumes only the original owner's matching reservation after interrupted Git I/O.
 func (s *Service) ForkRepository(ctx context.Context, a Scope, repo string, in ForkOptions) (Repository, error) {
 	ws, err := id.ParseWorkspace(cmp.Or(in.TargetWorkspaceID, a.Workspace.String()))
@@ -66,6 +74,9 @@ func (s *Service) ForkRepository(ctx context.Context, a Scope, repo string, in F
 	}
 	parent, err := s.contributionRepo(ctx, a, repo)
 	if err != nil {
+		return Repository{}, err
+	}
+	if err = parent.CheckForkPermission(); err != nil {
 		return Repository{}, err
 	}
 	fork, err := s.store.Reserve(ctx, Repository{
@@ -91,7 +102,10 @@ func (s *Service) ForkRepository(ctx context.Context, a Scope, repo string, in F
 		if err = s.access.CanWriteWorkspace(ctx, a.User, ws); err != nil {
 			return Repository{}, err
 		}
-		if _, err = s.contributionRepo(ctx, a, repo); err != nil {
+		if parent, err = s.contributionRepo(ctx, a, repo); err != nil {
+			return Repository{}, err
+		}
+		if err = parent.CheckForkPermission(); err != nil {
 			return Repository{}, err
 		}
 		if err = s.store.Publish(ctx, fork, a.User.String()); err != nil {
@@ -168,6 +182,17 @@ func (p PullRequest) crossRepo(target Repository) bool {
 	return p.SourceRepositoryID != "" && p.SourceRepositoryID != target.ID
 }
 
+// ContributionAction distinguishes publishing private history from an internal contribution.
+func ContributionAction(source, target Repository) RepositoryAction {
+	if source.Visibility == "public" {
+		return ActionRead
+	}
+	if target.Visibility == "public" {
+		return ActionPublish
+	}
+	return ActionWrite
+}
+
 func (s *Service) crossRevision(ctx context.Context, target Repository, p PullRequest) (PullRevision, error) {
 	if target.Visibility == "public" && !p.ConfirmPublicContribution {
 		return PullRevision{}, apperr.InvalidArgument("CONFIRM_PUBLIC_CONTRIBUTION", "Confirm publication of this branch contribution, refreshed revisions and discussion.")
@@ -182,9 +207,16 @@ func (s *Service) crossRevision(ctx context.Context, target Repository, p PullRe
 	if !source.ForkOf(target) {
 		return PullRevision{}, invalidPull()
 	}
+	if action := ContributionAction(source, target); action != ActionRead {
+		// Bind the checked registration to the snapshot for the post-Git transaction.
+		source, err = s.authorizeRepo(ctx, author, source.ID, action)
+		if err != nil {
+			return PullRevision{}, err
+		}
+	}
 	check, err := s.host.SyncCrossRepoPRSnapshot(ctx, target, p)
 	if err != nil {
 		return PullRevision{}, hostError(err)
 	}
-	return PullRevision{ID: id.NewPullRevision(), RevisionNumber: p.CurrentRevision.RevisionNumber + 1, HeadOID: check.HeadOID, BaseOID: check.BaseOID, MergeBaseOID: check.MergeBaseOID}, nil
+	return PullRevision{SourceSnapshot: &source, ID: id.NewPullRevision(), RevisionNumber: p.CurrentRevision.RevisionNumber + 1, HeadOID: check.HeadOID, BaseOID: check.BaseOID, MergeBaseOID: check.MergeBaseOID}, nil
 }

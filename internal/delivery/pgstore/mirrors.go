@@ -54,7 +54,7 @@ func mirror(row dbgen.DeliveryRepositoryMirror) (delivery.RepositoryMirror, erro
 	if err := json.Unmarshal(row.LastBaseline, &m.LastBaseline); err != nil {
 		return m, err
 	}
-	if err := json.Unmarshal(row.ApprovedForceRefs, &m.ApprovedForceRefs); err != nil {
+	if err := json.Unmarshal(row.ApprovedForceActions, &m.ApprovedForceActions); err != nil {
 		return m, err
 	}
 	if row.LastResult != nil {
@@ -65,9 +65,12 @@ func mirror(row dbgen.DeliveryRepositoryMirror) (delivery.RepositoryMirror, erro
 	return m, nil
 }
 
-// MirrorConflict tests all relationships, including disabled records that could be re-enabled.
-func (s *Store) MirrorConflict(ctx context.Context, r delivery.Repository, key string, direction delivery.MirrorDirection) (bool, error) {
-	return s.q.MirrorConflict(ctx, dbgen.MirrorConflictParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, Direction: string(direction), CanonicalKey: key})
+func lockMirror(ctx context.Context, q *dbgen.Queries, r delivery.Repository, actor string, direction delivery.MirrorDirection) error {
+	action, err := r.MirrorAction(direction)
+	if err != nil {
+		return err
+	}
+	return lockAuthorized(ctx, q, r, actor, false, delivery.ActionAdmin, action)
 }
 
 // Mirrors scopes reports to the authorized repository, including single-item lookups.
@@ -107,7 +110,7 @@ func (s *MirrorStore) auditMirror(ctx context.Context, tx pgx.Tx, m delivery.Rep
 		}
 	}
 	if action == "git.mirror.sync.requested" {
-		details["approvedForceRefs"] = m.ApprovedForceRefs
+		details["approvedForceActions"] = m.ApprovedForceActions
 	}
 	return s.audit(ctx, tx, access.AuditEntry{ID: id.NewAudit(), WorkspaceID: id.WorkspaceID(m.WorkspaceID), ActorID: id.UserID(actor),
 		OperationID: id.OperationID(op), Action: action, TargetType: "repository_mirror", TargetID: m.ID, Result: result, Details: details})
@@ -149,7 +152,11 @@ func (s *MirrorStore) SaveMirror(ctx context.Context, r delivery.Repository, act
 	err = pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		// A separate lookup after the row lock sees the previous administrator's committed changes.
-		if err := lockAuthorized(ctx, q, r, actor, false, delivery.ActionAdmin); err != nil {
+		if remove && action == "git.mirror.delete" {
+			if err := lockAuthorized(ctx, q, r, actor, false, delivery.ActionAdmin); err != nil {
+				return err
+			}
+		} else if err := lockMirror(ctx, q, r, actor, m.Direction); err != nil {
 			return err
 		}
 		if m.Direction == delivery.MirrorPull {
@@ -166,11 +173,11 @@ func (s *MirrorStore) SaveMirror(ctx context.Context, r delivery.Repository, act
 				return delivery.MirrorChanged()
 			}
 		} else {
-			conflict, err := (&Store{q: q}).MirrorConflict(ctx, r, loc.CanonicalKey(), m.Direction)
+			conflict, err := q.MirrorConflict(ctx, dbgen.MirrorConflictParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, Direction: string(m.Direction)})
 			if err != nil {
 				return err
 			}
-			if conflict {
+			if conflict && m.Enabled {
 				return delivery.BidirectionalMirror()
 			}
 			timer, next, err := s.schedule(ctx, tx, m)
@@ -202,19 +209,19 @@ func (s *MirrorStore) SaveMirror(ctx context.Context, r delivery.Repository, act
 
 // QueueMirror supersedes any old timer and atomically records single-use approvals.
 func (s *MirrorStore) QueueMirror(ctx context.Context, r delivery.Repository, m delivery.RepositoryMirror) (delivery.RepositoryMirror, error) {
-	if m.ApprovedForceRefs == nil {
-		m.ApprovedForceRefs = map[string]string{}
+	if m.ApprovedForceActions == nil {
+		m.ApprovedForceActions = []delivery.MirrorForceAction{}
 	}
-	approved, err := json.Marshal(m.ApprovedForceRefs)
+	approved, err := json.Marshal(m.ApprovedForceActions)
 	if err != nil {
 		return m, err
 	}
 	err = pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		if err := lockAuthorized(ctx, q, r, m.OperationActor, false, delivery.ActionAdmin); err != nil {
+		if err := lockMirror(ctx, q, r, m.OperationActor, m.Direction); err != nil {
 			return err
 		}
-		row, err := q.QueueMirror(ctx, dbgen.QueueMirrorParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: m.ID, ActiveOperationID: m.ActiveOperationID, OperationActor: &m.OperationActor, ApprovedForceRefs: approved, UpdatedAt: m.UpdatedAt})
+		row, err := q.QueueMirror(ctx, dbgen.QueueMirrorParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: m.ID, ActiveOperationID: m.ActiveOperationID, OperationActor: &m.OperationActor, ApprovedForceActions: approved, UpdatedAt: m.UpdatedAt})
 		if err != nil {
 			return mirrorMutationError(err)
 		}
@@ -246,6 +253,15 @@ func (s *Store) ActiveMirror(ctx context.Context, t delivery.MirrorTask) (delive
 func (s *MirrorStore) ClaimMirror(ctx context.Context, t delivery.MirrorTask) (delivery.RepositoryMirror, bool, error) {
 	row, err := s.q.ClaimMirror(ctx, dbgen.ClaimMirrorParams{WorkspaceID: t.WorkspaceID, ID: t.MirrorID, ActiveOperationID: t.OperationID})
 	if errors.Is(err, pgx.ErrNoRows) {
+		// A valid timer can become due between UPDATE and this check. Keep it retryable
+		// until claimed or superseded, even across the deadline boundary.
+		pending, e := s.q.PendingMirrorTimer(ctx, dbgen.PendingMirrorTimerParams{WorkspaceID: t.WorkspaceID, ID: t.MirrorID, ScheduledOperationID: t.OperationID})
+		if e != nil {
+			return delivery.RepositoryMirror{}, false, e
+		}
+		if pending {
+			return delivery.RepositoryMirror{}, false, errors.New("mirror timer not due")
+		}
 		m, err := s.ActiveMirror(ctx, t)
 		return m, false, err
 	}

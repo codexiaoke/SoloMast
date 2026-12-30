@@ -16,6 +16,14 @@ import (
 	"solomast/internal/platform/id"
 )
 
+func validRestoreLineage(source, target delivery.Repository) bool {
+	if !source.ForkPrivateUpstream {
+		return !target.ForkPrivateUpstream && target.ForkParentWorkspaceID == nil && target.ForkParentRepositoryID == nil
+	}
+	return target.ForkPrivateUpstream && source.ForkParentWorkspaceID != nil && source.ForkParentRepositoryID != nil &&
+		target.ForkOf(delivery.Repository{WorkspaceID: *source.ForkParentWorkspaceID, ID: *source.ForkParentRepositoryID})
+}
+
 type restoreReservations interface {
 	IsRestoreTarget(context.Context, delivery.Repository) (bool, error)
 }
@@ -262,7 +270,7 @@ func (s *Server) useBackup(ctx context.Context, r delivery.Repository, op, actor
 			}
 			reservations, ok := s.store.(restoreReservations)
 			if !ok || target.State != "provisioning" || target.Visibility != "private" || target.OwnerID != actor || target.Name != plan.TargetName ||
-				target.DefaultBranch != m.DefaultBranch || target.DeletedAt != nil || target.ArchivedAt != nil || target.ForkParentRepositoryID != nil {
+				target.DefaultBranch != m.DefaultBranch || target.DeletedAt != nil || target.ArchivedAt != nil || !validRestoreLineage(r, target) {
 				return nil, gitexec.ErrInvalidQuery
 			}
 			reserved, e := reservations.IsRestoreTarget(ctx, target)

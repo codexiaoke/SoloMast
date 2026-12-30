@@ -88,6 +88,7 @@ func TestGitMergeReceiptRecovery(t *testing.T) {
 	pending(p, false)
 
 	var fork generated.GitRepository
+	f.owner.call(t, "PATCH", f.path, map[string]bool{"allowPrivateFork": true}, 200, nil)
 	f.dev.call(t, "POST", f.path+"/forks", map[string]string{"name": "contribution"}, 201, &fork)
 	source := f
 	source.path = "/api/v1/workspaces/" + f.ws + "/repositories/" + fork.Id

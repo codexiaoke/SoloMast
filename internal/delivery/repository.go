@@ -29,6 +29,7 @@ type Repository struct {
 	ForkParentWorkspaceID, ForkParentRepositoryID                    *string
 	ForkPrivateUpstream                                              bool
 	PolicyVersion                                                    int64
+	AllowPrivateFork                                                 bool
 }
 
 // Credential stores only a token digest or a public key fingerprint.

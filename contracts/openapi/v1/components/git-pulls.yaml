@@ -176,11 +176,11 @@ schemas:
     allOf:
       - $ref: "#/schemas/PublicGitPRComment"
       - type: object
-        required: [id, threadId, authorId]
+        description: Internal identifiers are omitted for external contributors reading their discussions.
         properties:
-          id: { type: string }
-          threadId: { type: string }
-          authorId: { type: string }
+          id: { type: string, x-go-type-skip-optional-pointer: true }
+          threadId: { type: string, x-go-type-skip-optional-pointer: true }
+          authorId: { type: string, x-go-type-skip-optional-pointer: true }
   PublicGitPRThread:
     type: object
     required: [headOid, path, side, line, outdated, createdAt, updatedAt, comments]
@@ -196,10 +196,10 @@ schemas:
       comments: { type: array, items: { $ref: "#/schemas/PublicGitPRComment" } }
   GitPRThread:
     type: object
-    required: [id, revisionId, headOid, path, side, line, outdated, createdBy, createdAt, updatedAt, comments]
+    required: [id, headOid, path, side, line, outdated, createdAt, updatedAt, comments]
     properties:
       id: { type: string }
-      revisionId: { type: string }
+      revisionId: { type: string, x-go-type-skip-optional-pointer: true }
       headOid: { type: string }
       path: { type: string }
       side: { type: string }
@@ -207,7 +207,7 @@ schemas:
       outdated: { type: boolean }
       resolvedAt: *timestamp
       resolvedBy: { type: string }
-      createdBy: { type: string }
+      createdBy: { type: string, x-go-type-skip-optional-pointer: true }
       createdAt: *timestamp
       updatedAt: *timestamp
       comments: { type: array, items: { $ref: "#/schemas/GitPRComment" } }

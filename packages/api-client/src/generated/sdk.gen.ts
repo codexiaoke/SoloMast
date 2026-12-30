@@ -2012,6 +2012,8 @@ export const updateGitRelease = <ThrowOnError extends boolean = true>(options: O
 
 /**
  * Stream and verify a release attachment
+ *
+ * Attachments are private by default. Public uploads require both release and publish permissions.
  */
 export const uploadGitAttachment = <ThrowOnError extends boolean = true>(options: Options<UploadGitAttachmentData, ThrowOnError>): RequestResult<UploadGitAttachmentResponses, UploadGitAttachmentErrors, ThrowOnError, 'data'> => (options.client ?? client).post<UploadGitAttachmentResponses, UploadGitAttachmentErrors, ThrowOnError, 'data'>({
     bodySerializer: null,

@@ -94,14 +94,14 @@ func newMirrorFixture(t *testing.T) (remote, local *remoteFixture) {
 }
 
 func mirrorSync(t *testing.T, f *remoteFixture, direction delivery.MirrorDirection, scope delivery.MirrorScope,
-	baseline, approvals map[string]string) (delivery.MirrorSyncResult, string) {
+	baseline map[string]string, approvals []delivery.MirrorForceAction) (delivery.MirrorSyncResult, string) {
 	t.Helper()
 	op := id.NewOperation().String()
 	sync := f.SyncPullMirror
 	if direction == delivery.MirrorPush {
 		sync = f.SyncPushMirror
 	}
-	result, err := sync(t.Context(), f.repo, op, f.locator, scope, baseline, f.auth, f.policy, approvals)
+	result, err := sync(t.Context(), f.repo, op, f.locator, scope, baseline, f.auth, f.policy, MirrorGuard{Approvals: approvals})
 	if err != nil {
 		t.Fatalf("sync %s: %+v, %v", direction, result, err)
 	}
@@ -144,7 +144,8 @@ func TestPullMirror(t *testing.T) {
 	f.git(t, "", "tag", "-f", "-a", "v1", "-m", "reissued", first)
 	movedTag := f.git(t, "", "rev-parse", tag)
 	f.git(t, "", "update-ref", heads+"topic/new", next)
-	stale := map[string]string{main: next, tag: first, topic: next}
+	stale := []delivery.MirrorForceAction{{Ref: main, Action: delivery.MirrorDiverged, SourceOID: next, TargetOID: next},
+		{Ref: tag, Action: delivery.MirrorTagChanged, SourceOID: movedTag, TargetOID: first}, {Ref: topic, Action: delivery.MirrorDelete, TargetOID: next}}
 	partial, recovery := mirrorSync(t, f, delivery.MirrorPull, scope, ff.NewBaseline, stale)
 	checkMirrorActions(t, partial.Applied, map[string]delivery.MirrorRefAction{heads + "topic/new": delivery.MirrorCreate})
 	checkMirrorActions(t, partial.Blocked, map[string]delivery.MirrorRefAction{
@@ -159,7 +160,11 @@ func TestPullMirror(t *testing.T) {
 			t.Errorf("lost original %s", name)
 		}
 	}
-	forced, recovery := mirrorSync(t, f, delivery.MirrorPull, scope, partial.NewBaseline, approved)
+	var actions []delivery.MirrorForceAction
+	for _, ref := range partial.Blocked {
+		actions = append(actions, ref.ForceAction())
+	}
+	forced, recovery := mirrorSync(t, f, delivery.MirrorPull, scope, partial.NewBaseline, actions)
 	if forced.Partial || len(forced.Applied) != 3 || forced.NewBaseline[main] != next || forced.NewBaseline[tag] != movedTag ||
 		forced.NewBaseline[topic] != "" || f.git(t, "", "--git-dir="+recovery, "rev-parse", main) != independent {
 		t.Fatalf("approved changes %+v", forced)
@@ -178,6 +183,66 @@ func TestPullMirror(t *testing.T) {
 	checkMirrorActions(t, blocked.Blocked, map[string]delivery.MirrorRefAction{main: delivery.MirrorNonFastForward})
 	if local.git(t, "", "rev-parse", main) != next {
 		t.Error("rewritten history published")
+	}
+}
+
+func TestPullMirrorApprovalCannotDeleteSource(t *testing.T) {
+	t.Parallel()
+	remote, local := newMirrorFixture(t)
+	const ref = heads + "topic"
+	first := remote.commit(t, "", map[string]string{"a": "first"})
+	remote.git(t, "", "update-ref", ref, first)
+	initial, _ := mirrorSync(t, remote, delivery.MirrorPull, delivery.MirrorScope{}, nil, nil)
+	rewrite := remote.commit(t, "", map[string]string{"b": "rewrite"})
+	remote.git(t, "", "update-ref", ref, rewrite)
+	blocked, _ := mirrorSync(t, remote, delivery.MirrorPull, delivery.MirrorScope{}, initial.NewBaseline, nil)
+	if len(blocked.Blocked) != 1 || blocked.Blocked[0].Action != delivery.MirrorNonFastForward {
+		t.Fatal(blocked)
+	}
+	remote.git(t, "", "update-ref", "-d", ref)
+	result, _ := mirrorSync(t, remote, delivery.MirrorPull, delivery.MirrorScope{}, blocked.NewBaseline, []delivery.MirrorForceAction{blocked.Blocked[0].ForceAction()})
+	if !result.Partial || len(result.Blocked) != 1 || result.Blocked[0].Action != delivery.MirrorDelete || local.git(t, "", "rev-parse", ref) != first {
+		t.Fatal("an overwrite approval deleted the branch", result)
+	}
+}
+
+func TestMirrorApprovalAndBranchProtection(t *testing.T) {
+	t.Parallel()
+	const ref = heads + "protected"
+	reviewed := delivery.MirrorRefPlan{Name: ref, Action: delivery.MirrorNonFastForward, SourceOID: "old-source", TargetOID: "old-target", BlockedReason: "history rewrite"}
+	guard := MirrorGuard{Actor: "actor", Approvals: []delivery.MirrorForceAction{reviewed.ForceAction()}}
+	for _, tc := range []struct {
+		name   string
+		change delivery.MirrorRefPlan
+		rule   delivery.ProtectionRule
+		reason string
+	}{
+		{"source advanced", delivery.MirrorRefPlan{Name: ref, Action: delivery.MirrorNonFastForward, SourceOID: "new-source", TargetOID: "old-target", BlockedReason: "rewrite"}, delivery.ProtectionRule{}, "approval_changed"},
+		{"source deleted", delivery.MirrorRefPlan{Name: ref, Action: delivery.MirrorDelete, TargetOID: "old-target", BlockedReason: "delete"}, delivery.ProtectionRule{}, "approval_changed"},
+		{"action changed", delivery.MirrorRefPlan{Name: ref, Action: delivery.MirrorDiverged, SourceOID: "old-source", TargetOID: "old-target", BlockedReason: "diverged"}, delivery.ProtectionRule{}, "approval_changed"},
+		{"creation", delivery.MirrorRefPlan{Name: ref, Action: delivery.MirrorCreate, SourceOID: "new"}, delivery.ProtectionRule{RequirePullRequest: true}, "protection_rule"},
+		{"fast forward", delivery.MirrorRefPlan{Name: ref, Action: delivery.MirrorFastForward, SourceOID: "new", TargetOID: "old"}, delivery.ProtectionRule{RequirePullRequest: true}, "protection_rule"},
+		{"force", reviewed, delivery.ProtectionRule{DenyForcePush: true}, "protection_rule"},
+		{"deletion", delivery.MirrorRefPlan{Name: ref, Action: delivery.MirrorDelete, TargetOID: "old", BlockedReason: "delete"}, delivery.ProtectionRule{DenyDelete: true}, "protection_rule"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plan := delivery.MirrorSyncPlan{Direction: delivery.MirrorPull}
+			current := guard
+			if tc.change.BlockedReason == "" {
+				plan.SafeChanges = []delivery.MirrorRefPlan{tc.change}
+			} else {
+				plan.BlockedChanges = []delivery.MirrorRefPlan{tc.change}
+			}
+			if tc.reason == "protection_rule" {
+				current.Approvals = []delivery.MirrorForceAction{tc.change.ForceAction()}
+			}
+			tc.rule.Pattern = "protected"
+			var result delivery.MirrorSyncResult
+			updates := mirrorUpdates(&result, plan, current, []delivery.ProtectionRule{tc.rule}, "main")
+			if len(updates) != 0 || !result.Partial || len(result.Blocked) != 1 || result.Blocked[0].BlockedReason != tc.reason {
+				t.Fatal(updates, result)
+			}
+		})
 	}
 }
 
@@ -200,7 +265,7 @@ func TestPullMirrorAtomicRace(t *testing.T) {
 	}
 	f.onFetch.Store(&advance)
 	op := id.NewOperation().String()
-	result, err := f.SyncPullMirror(t.Context(), f.repo, op, f.locator, delivery.MirrorScope{}, initial.NewBaseline, f.auth, f.policy, nil)
+	result, err := f.SyncPullMirror(t.Context(), f.repo, op, f.locator, delivery.MirrorScope{}, initial.NewBaseline, f.auth, f.policy, MirrorGuard{})
 	if err == nil || len(result.Applied) != 0 || result.NewBaseline[main] != first ||
 		local.git(t, "", "for-each-ref", "--format=%(objectname)") != independent {
 		t.Fatalf("stale transaction changed refs %+v: %v", result, err)
@@ -219,7 +284,7 @@ func TestPushMirror(t *testing.T) {
 	local.git(t, "", "tag", "-a", "v1", "-m", "signed off")
 	tag := local.git(t, "", "rev-parse", tags+"v1")
 	_, err := f.SyncPushMirror(t.Context(), f.repo, id.NewOperation().String(), f.locator, delivery.MirrorScope{},
-		nil, f.auth, delivery.OutboundPolicy{}, nil)
+		nil, f.auth, delivery.OutboundPolicy{}, MirrorGuard{})
 	if err == nil || !strings.Contains(err.Error(), "outbound policy") || f.requests.Load() != 0 {
 		t.Fatalf("default policy allowed loopback: %v", err)
 	}
@@ -238,7 +303,7 @@ func TestPushMirror(t *testing.T) {
 
 	diverged := f.commit(t, next, map[string]string{"independent": "other team"})
 	f.git(t, "", "update-ref", main, diverged)
-	blocked, recovery := mirrorSync(t, f, delivery.MirrorPush, delivery.MirrorScope{}, ff.NewBaseline, map[string]string{main: next})
+	blocked, recovery := mirrorSync(t, f, delivery.MirrorPush, delivery.MirrorScope{}, ff.NewBaseline, []delivery.MirrorForceAction{{Ref: main, Action: delivery.MirrorDiverged, SourceOID: next, TargetOID: next}})
 	checkMirrorActions(t, blocked.Blocked, map[string]delivery.MirrorRefAction{main: delivery.MirrorDiverged})
 	if len(blocked.Applied) != 0 || blocked.NewBaseline[main] != next || f.git(t, "", "rev-parse", main) != diverged ||
 		f.git(t, "", "--git-dir="+recovery, "rev-parse", main) != diverged {
@@ -246,7 +311,7 @@ func TestPushMirror(t *testing.T) {
 	}
 	local.git(t, "", "tag", "-d", "v1")
 	forced, recovery := mirrorSync(t, f, delivery.MirrorPush, delivery.MirrorScope{}, blocked.NewBaseline,
-		map[string]string{main: diverged, tags + "v1": tag})
+		[]delivery.MirrorForceAction{blocked.Blocked[0].ForceAction(), {Ref: tags + "v1", Action: delivery.MirrorDelete, TargetOID: tag}})
 	if forced.Partial || len(forced.Applied) != 2 || !forced.Applied[0].ApprovedForce || !forced.Applied[1].ApprovedForce ||
 		f.git(t, "", "for-each-ref", "--format=%(objectname)") != next || f.git(t, "", "--git-dir="+recovery, "rev-parse", tags+"v1") != tag {
 		t.Fatalf("approved overwrite or tag deletion: %+v", forced)
@@ -292,7 +357,7 @@ func TestPushMirrorLeases(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := f.SyncPushMirror(t.Context(), f.repo, id.NewOperation().String(), locator, delivery.MirrorScope{},
-		map[string]string{main: old}, f.auth, f.policy, nil)
+		map[string]string{main: old}, f.auth, f.policy, MirrorGuard{})
 	if !advanced.Load() || !errors.Is(err, ErrRefChanged) || !result.Partial || result.NewBaseline[main] != old ||
 		result.NewBaseline[create] != "" || len(result.Blocked) != 2 || result.NewBaseline[safe] != next {
 		t.Fatalf("unreconciled lease rejection: %+v %v", result, err)
@@ -361,7 +426,7 @@ func TestPullMirrorStagingOwnershipAndSourceDrift(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, invalid := range []string{op, "../repositories"} {
-		_, err := f.SyncPullMirror(t.Context(), f.repo, invalid, f.locator, delivery.MirrorScope{}, nil, f.auth, f.policy, nil)
+		_, err := f.SyncPullMirror(t.Context(), f.repo, invalid, f.locator, delivery.MirrorScope{}, nil, f.auth, f.policy, MirrorGuard{})
 		if err == nil || f.requests.Load() != 0 {
 			t.Fatalf("unsafe operation accepted %q", invalid)
 		}
@@ -376,7 +441,7 @@ func TestPullMirrorStagingOwnershipAndSourceDrift(t *testing.T) {
 		}
 	}
 	f.onFetch.Store(&advance)
-	result, err := f.SyncPullMirror(t.Context(), f.repo, id.NewOperation().String(), f.locator, delivery.MirrorScope{}, nil, f.auth, f.policy, nil)
+	result, err := f.SyncPullMirror(t.Context(), f.repo, id.NewOperation().String(), f.locator, delivery.MirrorScope{}, nil, f.auth, f.policy, MirrorGuard{})
 	if !errors.Is(err, ErrRefChanged) || len(result.Applied) != 0 || local.git(t, "", "for-each-ref") != "" {
 		t.Fatalf("moving source was published: %+v %v", result, err)
 	}

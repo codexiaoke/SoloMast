@@ -30,7 +30,7 @@ func (q *Queries) ActiveCredentialCount(ctx context.Context, arg ActiveCredentia
 }
 
 const activeMirror = `-- name: ActiveMirror :one
-SELECT id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at FROM delivery.repository_mirrors
+SELECT id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at, approved_force_actions FROM delivery.repository_mirrors
 WHERE workspace_id = $1 AND id = $2 AND active_operation_id = $3 AND enabled AND status = 'syncing'
 `
 
@@ -74,6 +74,7 @@ func (q *Queries) ActiveMirror(ctx context.Context, arg ActiveMirrorParams) (Del
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ApprovedForceActions,
 	)
 	return i, err
 }
@@ -350,7 +351,7 @@ SET status = 'syncing', active_operation_id = $3, scheduled_operation_id = '', n
 WHERE workspace_id = $1 AND id = $2 AND enabled AND
     ((status = 'queued' AND active_operation_id = $3) OR
      (status = 'idle' AND scheduled_operation_id = $3 AND next_sync_at <= now()))
-RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at
+RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at, approved_force_actions
 `
 
 type ClaimMirrorParams struct {
@@ -393,6 +394,7 @@ func (q *Queries) ClaimMirror(ctx context.Context, arg ClaimMirrorParams) (Deliv
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ApprovedForceActions,
 	)
 	return i, err
 }
@@ -1069,7 +1071,7 @@ UPDATE delivery.repositories AS r SET deleted_at = now(), updated_at = clock_tim
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.name = $4 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork
 `
 
 type DeleteRepositoryParams struct {
@@ -1111,6 +1113,7 @@ func (q *Queries) DeleteRepository(ctx context.Context, arg DeleteRepositoryPara
 		&i.ForkParentRepositoryID,
 		&i.ForkPrivateUpstream,
 		&i.PolicyVersion,
+		&i.AllowPrivateFork,
 	)
 	return i, err
 }
@@ -1150,6 +1153,38 @@ func (q *Queries) DisableBackupSchedule(ctx context.Context, arg DisableBackupSc
 	return err
 }
 
+const disablePushMirrors = `-- name: DisablePushMirrors :exec
+UPDATE delivery.repository_mirrors
+SET enabled = false, scheduled_operation_id = '', next_sync_at = NULL, active_operation_id = '',
+    status = 'idle', operation_actor = NULL, approved_force_refs = '{}', approved_force_actions = '[]', updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND direction = 'push' AND enabled
+`
+
+type DisablePushMirrorsParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+func (q *Queries) DisablePushMirrors(ctx context.Context, arg DisablePushMirrorsParams) error {
+	_, err := q.db.Exec(ctx, disablePushMirrors, arg.WorkspaceID, arg.RepositoryID)
+	return err
+}
+
+const disableWebhooks = `-- name: DisableWebhooks :exec
+UPDATE delivery.webhooks SET active = false, config_version = config_version + 1, updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2
+`
+
+type DisableWebhooksParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+func (q *Queries) DisableWebhooks(ctx context.Context, arg DisableWebhooksParams) error {
+	_, err := q.db.Exec(ctx, disableWebhooks, arg.WorkspaceID, arg.RepositoryID)
+	return err
+}
+
 const dismissPRReview = `-- name: DismissPRReview :execrows
 UPDATE delivery.pr_reviews SET dismissed_at = now(), dismissed_by = $5::text
 WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND id = $4
@@ -1182,22 +1217,23 @@ func (q *Queries) DismissPRReview(ctx context.Context, arg DismissPRReviewParams
 
 const editRepository = `-- name: EditRepository :one
 UPDATE delivery.repositories AS r
-SET name = $4, description = $5, visibility = $6, updated_at = clock_timestamp()
+SET name = $4, description = $5, visibility = $6, allow_private_fork = $8, updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $7
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $8::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $9::text)
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork
 `
 
 type EditRepositoryParams struct {
-	WorkspaceID string
-	ID          string
-	OwnerID     string
-	Name        string
-	Description string
-	Visibility  string
-	UpdatedAt   time.Time
-	ActorID     string
+	WorkspaceID      string
+	ID               string
+	OwnerID          string
+	Name             string
+	Description      string
+	Visibility       string
+	UpdatedAt        time.Time
+	AllowPrivateFork bool
+	ActorID          string
 }
 
 func (q *Queries) EditRepository(ctx context.Context, arg EditRepositoryParams) (DeliveryRepository, error) {
@@ -1209,6 +1245,7 @@ func (q *Queries) EditRepository(ctx context.Context, arg EditRepositoryParams) 
 		arg.Description,
 		arg.Visibility,
 		arg.UpdatedAt,
+		arg.AllowPrivateFork,
 		arg.ActorID,
 	)
 	var i DeliveryRepository
@@ -1232,6 +1269,7 @@ func (q *Queries) EditRepository(ctx context.Context, arg EditRepositoryParams) 
 		&i.ForkParentRepositoryID,
 		&i.ForkPrivateUpstream,
 		&i.PolicyVersion,
+		&i.AllowPrivateFork,
 	)
 	return i, err
 }
@@ -1417,7 +1455,7 @@ UPDATE delivery.repository_mirrors
 SET status = $4, last_baseline = $5, last_result = $6, last_error_code = $7, last_error_message = $8,
     last_synced_at = CASE WHEN $4 = 'idle' THEN now() ELSE last_synced_at END,
     scheduled_operation_id = $9, next_sync_at = $10, updated_at = clock_timestamp(),
-    active_operation_id = '', operation_actor = NULL, approved_force_refs = '{}'
+    active_operation_id = '', operation_actor = NULL, approved_force_refs = '{}', approved_force_actions = '[]'
 WHERE workspace_id = $1 AND id = $2 AND active_operation_id = $3 AND status = 'syncing'
 `
 
@@ -1486,7 +1524,7 @@ WITH result AS (
     SET status = $4, attempts = attempts + 1, last_status_code = $5, last_response_summary = $6,
         last_error = $7, duration_ms = $8, updated_at = now(), delivered_at = CASE WHEN $4 = 'succeeded' THEN now() END
     WHERE delivery.webhook_deliveries.workspace_id = $1 AND delivery.webhook_deliveries.id = $2 AND job_id = $3 AND status <> 'succeeded'
-    RETURNING id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, attempts, last_status_code, last_response_summary, last_error, duration_ms, created_at, updated_at, delivered_at
+    RETURNING id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, attempts, last_status_code, last_response_summary, last_error, duration_ms, created_at, updated_at, delivered_at, webhook_config_version
 )
 INSERT INTO delivery.webhook_attempts (workspace_id, repository_id, delivery_id, attempt, status_code, response_summary, error_code, duration_ms)
 SELECT workspace_id, repository_id, id, attempts, last_status_code, last_response_summary, last_error, duration_ms FROM result
@@ -1829,7 +1867,7 @@ INSERT INTO delivery.repository_mirrors
      auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled,
      sync_interval_minutes, confirm_external_publish, created_by, scheduled_operation_id, next_sync_at)
 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
-RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at
+RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at, approved_force_actions
 `
 
 type InsertMirrorParams struct {
@@ -1908,6 +1946,7 @@ func (q *Queries) InsertMirror(ctx context.Context, arg InsertMirrorParams) (Del
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ApprovedForceActions,
 	)
 	return i, err
 }
@@ -2019,7 +2058,7 @@ func (q *Queries) InsertReleaseAttachment(ctx context.Context, arg InsertRelease
 
 const insertWebhook = `-- name: InsertWebhook :one
 INSERT INTO delivery.webhooks (id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at, config_version
 `
 
 type InsertWebhookParams struct {
@@ -2059,24 +2098,26 @@ func (q *Queries) InsertWebhook(ctx context.Context, arg InsertWebhookParams) (D
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ConfigVersion,
 	)
 	return i, err
 }
 
 const insertWebhookDelivery = `-- name: InsertWebhookDelivery :one
-INSERT INTO delivery.webhook_deliveries (id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id)
-VALUES ($1,$2,$3,$4,$5,$6,$7,'queued',0)
-ON CONFLICT (workspace_id, webhook_id, event_id) DO NOTHING RETURNING id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, attempts, last_status_code, last_response_summary, last_error, duration_ms, created_at, updated_at, delivered_at
+INSERT INTO delivery.webhook_deliveries (id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, webhook_config_version)
+VALUES ($1,$2,$3,$4,$5,$6,$7,'queued',0,$8)
+ON CONFLICT (workspace_id, webhook_id, event_id) DO NOTHING RETURNING id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, attempts, last_status_code, last_response_summary, last_error, duration_ms, created_at, updated_at, delivered_at, webhook_config_version
 `
 
 type InsertWebhookDeliveryParams struct {
-	ID           string
-	WorkspaceID  string
-	RepositoryID string
-	WebhookID    string
-	EventID      string
-	EventType    string
-	Payload      []byte
+	ID                   string
+	WorkspaceID          string
+	RepositoryID         string
+	WebhookID            string
+	EventID              string
+	EventType            string
+	Payload              []byte
+	WebhookConfigVersion int64
 }
 
 func (q *Queries) InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDeliveryParams) (DeliveryWebhookDelivery, error) {
@@ -2088,6 +2129,7 @@ func (q *Queries) InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDe
 		arg.EventID,
 		arg.EventType,
 		arg.Payload,
+		arg.WebhookConfigVersion,
 	)
 	var i DeliveryWebhookDelivery
 	err := row.Scan(
@@ -2108,6 +2150,7 @@ func (q *Queries) InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDe
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeliveredAt,
+		&i.WebhookConfigVersion,
 	)
 	return i, err
 }
@@ -2201,7 +2244,7 @@ func (q *Queries) ListBackups(ctx context.Context, arg ListBackupsParams) ([]Del
 }
 
 const listForks = `-- name: ListForks :many
-SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version FROM delivery.repositories r
+SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version, r.allow_private_fork FROM delivery.repositories r
 WHERE r.fork_parent_workspace_id = $1 AND r.fork_parent_repository_id = $2
 AND delivery.can_read_repository(r.workspace_id, r.id, $3::text)
 ORDER BY r.created_at DESC, r.id DESC LIMIT $4 OFFSET $5
@@ -2250,6 +2293,7 @@ func (q *Queries) ListForks(ctx context.Context, arg ListForksParams) ([]Deliver
 			&i.ForkParentRepositoryID,
 			&i.ForkPrivateUpstream,
 			&i.PolicyVersion,
+			&i.AllowPrivateFork,
 		); err != nil {
 			return nil, err
 		}
@@ -2326,7 +2370,7 @@ func (q *Queries) ListImports(ctx context.Context, arg ListImportsParams) ([]Del
 }
 
 const listMirrors = `-- name: ListMirrors :many
-SELECT id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at FROM delivery.repository_mirrors
+SELECT id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at, approved_force_actions FROM delivery.repository_mirrors
 WHERE workspace_id = $1 AND repository_id = $2 AND ($3::text = '' OR id = $3)
 ORDER BY id
 `
@@ -2377,6 +2421,7 @@ func (q *Queries) ListMirrors(ctx context.Context, arg ListMirrorsParams) ([]Del
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ApprovedForceActions,
 		); err != nil {
 			return nil, err
 		}
@@ -2685,7 +2730,7 @@ func (q *Queries) ListReleases(ctx context.Context, arg ListReleasesParams) ([]D
 }
 
 const listWebhookDeliveries = `-- name: ListWebhookDeliveries :many
-SELECT id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, attempts, last_status_code, last_response_summary, last_error, duration_ms, created_at, updated_at, delivered_at FROM delivery.webhook_deliveries
+SELECT id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, attempts, last_status_code, last_response_summary, last_error, duration_ms, created_at, updated_at, delivered_at, webhook_config_version FROM delivery.webhook_deliveries
 WHERE workspace_id = $1 AND repository_id = $2 AND webhook_id = $3
 ORDER BY id DESC LIMIT $4 OFFSET $5
 `
@@ -2731,6 +2776,7 @@ func (q *Queries) ListWebhookDeliveries(ctx context.Context, arg ListWebhookDeli
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeliveredAt,
+			&i.WebhookConfigVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -2743,7 +2789,7 @@ func (q *Queries) ListWebhookDeliveries(ctx context.Context, arg ListWebhookDeli
 }
 
 const listWebhooks = `-- name: ListWebhooks :many
-SELECT id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at FROM delivery.webhooks WHERE workspace_id = $1 AND repository_id = $2
+SELECT id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at, config_version FROM delivery.webhooks WHERE workspace_id = $1 AND repository_id = $2
   AND ($3::text = '' OR id = $3)
 ORDER BY id DESC
 `
@@ -2775,6 +2821,7 @@ func (q *Queries) ListWebhooks(ctx context.Context, arg ListWebhooksParams) ([]D
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ConfigVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -2787,7 +2834,7 @@ func (q *Queries) ListWebhooks(ctx context.Context, arg ListWebhooksParams) ([]D
 }
 
 const lockRepository = `-- name: LockRepository :one
-SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version FROM delivery.repositories WHERE workspace_id = $1 AND id = $2 FOR UPDATE
+SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork FROM delivery.repositories WHERE workspace_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockRepositoryParams struct {
@@ -2818,12 +2865,13 @@ func (q *Queries) LockRepository(ctx context.Context, arg LockRepositoryParams) 
 		&i.ForkParentRepositoryID,
 		&i.ForkPrivateUpstream,
 		&i.PolicyVersion,
+		&i.AllowPrivateFork,
 	)
 	return i, err
 }
 
 const lockWebhookDelivery = `-- name: LockWebhookDelivery :one
-SELECT id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, attempts, last_status_code, last_response_summary, last_error, duration_ms, created_at, updated_at, delivered_at FROM delivery.webhook_deliveries
+SELECT id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, attempts, last_status_code, last_response_summary, last_error, duration_ms, created_at, updated_at, delivered_at, webhook_config_version FROM delivery.webhook_deliveries
 WHERE workspace_id = $1 AND repository_id = $2 AND webhook_id = $3 AND id = $4 FOR UPDATE
 `
 
@@ -2860,29 +2908,24 @@ func (q *Queries) LockWebhookDelivery(ctx context.Context, arg LockWebhookDelive
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeliveredAt,
+		&i.WebhookConfigVersion,
 	)
 	return i, err
 }
 
 const mirrorConflict = `-- name: MirrorConflict :one
 SELECT EXISTS (SELECT 1 FROM delivery.repository_mirrors
-    WHERE workspace_id = $1 AND repository_id = $2 AND canonical_key = $3 AND direction <> $4)
+    WHERE workspace_id = $1 AND repository_id = $2 AND enabled AND direction <> $3)
 `
 
 type MirrorConflictParams struct {
 	WorkspaceID  string
 	RepositoryID string
-	CanonicalKey string
 	Direction    string
 }
 
 func (q *Queries) MirrorConflict(ctx context.Context, arg MirrorConflictParams) (bool, error) {
-	row := q.db.QueryRow(ctx, mirrorConflict,
-		arg.WorkspaceID,
-		arg.RepositoryID,
-		arg.CanonicalKey,
-		arg.Direction,
-	)
+	row := q.db.QueryRow(ctx, mirrorConflict, arg.WorkspaceID, arg.RepositoryID, arg.Direction)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -2905,6 +2948,25 @@ func (q *Queries) NextPRNumber(ctx context.Context, arg NextPRNumberParams) (int
 	var number int32
 	err := row.Scan(&number)
 	return number, err
+}
+
+const pendingMirrorTimer = `-- name: PendingMirrorTimer :one
+SELECT EXISTS (SELECT 1 FROM delivery.repository_mirrors
+    WHERE workspace_id = $1 AND id = $2 AND scheduled_operation_id = $3
+    AND enabled AND status = 'idle' AND next_sync_at IS NOT NULL)
+`
+
+type PendingMirrorTimerParams struct {
+	WorkspaceID          string
+	ID                   string
+	ScheduledOperationID string
+}
+
+func (q *Queries) PendingMirrorTimer(ctx context.Context, arg PendingMirrorTimerParams) (bool, error) {
+	row := q.db.QueryRow(ctx, pendingMirrorTimer, arg.WorkspaceID, arg.ID, arg.ScheduledOperationID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const pendingPush = `-- name: PendingPush :one
@@ -3183,20 +3245,20 @@ func (q *Queries) PutBackupSchedule(ctx context.Context, arg PutBackupSchedulePa
 
 const queueMirror = `-- name: QueueMirror :one
 UPDATE delivery.repository_mirrors
-SET active_operation_id = $4, operation_actor = $5, approved_force_refs = $6, status = 'queued',
+SET active_operation_id = $4, operation_actor = $5, approved_force_refs = '{}', approved_force_actions = $6, status = 'queued',
     scheduled_operation_id = '', next_sync_at = NULL, updated_at = clock_timestamp()
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND enabled AND active_operation_id = '' AND updated_at = $7
-RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at
+RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at, approved_force_actions
 `
 
 type QueueMirrorParams struct {
-	WorkspaceID       string
-	RepositoryID      string
-	ID                string
-	ActiveOperationID string
-	OperationActor    *string
-	ApprovedForceRefs []byte
-	UpdatedAt         time.Time
+	WorkspaceID          string
+	RepositoryID         string
+	ID                   string
+	ActiveOperationID    string
+	OperationActor       *string
+	ApprovedForceActions []byte
+	UpdatedAt            time.Time
 }
 
 func (q *Queries) QueueMirror(ctx context.Context, arg QueueMirrorParams) (DeliveryRepositoryMirror, error) {
@@ -3206,7 +3268,7 @@ func (q *Queries) QueueMirror(ctx context.Context, arg QueueMirrorParams) (Deliv
 		arg.ID,
 		arg.ActiveOperationID,
 		arg.OperationActor,
-		arg.ApprovedForceRefs,
+		arg.ApprovedForceActions,
 		arg.UpdatedAt,
 	)
 	var i DeliveryRepositoryMirror
@@ -3241,13 +3303,14 @@ func (q *Queries) QueueMirror(ctx context.Context, arg QueueMirrorParams) (Deliv
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ApprovedForceActions,
 	)
 	return i, err
 }
 
 const queueWebhookDelivery = `-- name: QueueWebhookDelivery :one
 UPDATE delivery.webhook_deliveries SET job_id = $5, status = 'queued', updated_at = now(), delivered_at = NULL
-WHERE workspace_id = $1 AND repository_id = $2 AND webhook_id = $3 AND id = $4 RETURNING id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, attempts, last_status_code, last_response_summary, last_error, duration_ms, created_at, updated_at, delivered_at
+WHERE workspace_id = $1 AND repository_id = $2 AND webhook_id = $3 AND id = $4 RETURNING id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, attempts, last_status_code, last_response_summary, last_error, duration_ms, created_at, updated_at, delivered_at, webhook_config_version
 `
 
 type QueueWebhookDeliveryParams struct {
@@ -3285,6 +3348,7 @@ func (q *Queries) QueueWebhookDelivery(ctx context.Context, arg QueueWebhookDeli
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeliveredAt,
+		&i.WebhookConfigVersion,
 	)
 	return i, err
 }
@@ -3447,7 +3511,7 @@ func (q *Queries) ReleaseRestoreTarget(ctx context.Context, arg ReleaseRestoreTa
 }
 
 const repositoryByID = `-- name: RepositoryByID :one
-SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version FROM delivery.repositories WHERE workspace_id = $1 AND id = $2
+SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork FROM delivery.repositories WHERE workspace_id = $1 AND id = $2
 `
 
 type RepositoryByIDParams struct {
@@ -3478,12 +3542,13 @@ func (q *Queries) RepositoryByID(ctx context.Context, arg RepositoryByIDParams) 
 		&i.ForkParentRepositoryID,
 		&i.ForkPrivateUpstream,
 		&i.PolicyVersion,
+		&i.AllowPrivateFork,
 	)
 	return i, err
 }
 
 const repositoryByName = `-- name: RepositoryByName :one
-SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version FROM delivery.repositories r
+SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version, r.allow_private_fork FROM delivery.repositories r
 JOIN delivery.repository_paths p ON p.workspace_id = r.workspace_id AND p.repository_id = r.id AND p.name = r.name
 WHERE p.workspace_id = $1 AND p.name = $2 AND p.retired_at IS NULL AND r.deleted_at IS NULL
 AND (r.state = 'ready' OR ($3::boolean AND NOT EXISTS (
@@ -3520,6 +3585,7 @@ func (q *Queries) RepositoryByName(ctx context.Context, arg RepositoryByNamePara
 		&i.ForkParentRepositoryID,
 		&i.ForkPrivateUpstream,
 		&i.PolicyVersion,
+		&i.AllowPrivateFork,
 	)
 	return i, err
 }
@@ -3639,7 +3705,7 @@ UPDATE delivery.repositories AS r SET deleted_at = NULL, name = $4, visibility =
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NOT NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork
 `
 
 type RestoreRepositoryParams struct {
@@ -3681,6 +3747,7 @@ func (q *Queries) RestoreRepository(ctx context.Context, arg RestoreRepositoryPa
 		&i.ForkParentRepositoryID,
 		&i.ForkPrivateUpstream,
 		&i.PolicyVersion,
+		&i.AllowPrivateFork,
 	)
 	return i, err
 }
@@ -3827,7 +3894,7 @@ SET archived_at = CASE WHEN $5::boolean THEN now() ELSE NULL END, updated_at = c
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $4
 AND r.state = 'ready' AND r.deleted_at IS NULL AND (r.archived_at IS NULL) = $5::boolean
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork
 `
 
 type SetArchivedParams struct {
@@ -3869,6 +3936,7 @@ func (q *Queries) SetArchived(ctx context.Context, arg SetArchivedParams) (Deliv
 		&i.ForkParentRepositoryID,
 		&i.ForkPrivateUpstream,
 		&i.PolicyVersion,
+		&i.AllowPrivateFork,
 	)
 	return i, err
 }
@@ -3878,7 +3946,7 @@ UPDATE delivery.repositories AS r SET default_branch = $4, updated_at = clock_ti
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork
 `
 
 type SetDefaultBranchParams struct {
@@ -3920,6 +3988,7 @@ func (q *Queries) SetDefaultBranch(ctx context.Context, arg SetDefaultBranchPara
 		&i.ForkParentRepositoryID,
 		&i.ForkPrivateUpstream,
 		&i.PolicyVersion,
+		&i.AllowPrivateFork,
 	)
 	return i, err
 }
@@ -3951,13 +4020,29 @@ func (q *Queries) TouchPullRequest(ctx context.Context, arg TouchPullRequestPara
 	return result.RowsAffected(), nil
 }
 
+const touchRelease = `-- name: TouchRelease :exec
+UPDATE delivery.releases SET updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3
+`
+
+type TouchReleaseParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ID           string
+}
+
+func (q *Queries) TouchRelease(ctx context.Context, arg TouchReleaseParams) error {
+	_, err := q.db.Exec(ctx, touchRelease, arg.WorkspaceID, arg.RepositoryID, arg.ID)
+	return err
+}
+
 const updateMirror = `-- name: UpdateMirror :one
 UPDATE delivery.repository_mirrors
 SET secret_id = $4, requires_secret = $5, auth_username = $6, ssh_known_host = $7, ssh_host_fingerprint = $8,
     allowed_branches = $9, allowed_tags = $10, enabled = $11, sync_interval_minutes = $12,
     scheduled_operation_id = $13, next_sync_at = $14, updated_at = clock_timestamp()
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $15 AND active_operation_id = ''
-RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at
+RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at, approved_force_actions
 `
 
 type UpdateMirrorParams struct {
@@ -4028,6 +4113,7 @@ func (q *Queries) UpdateMirror(ctx context.Context, arg UpdateMirrorParams) (Del
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ApprovedForceActions,
 	)
 	return i, err
 }
@@ -4275,8 +4361,9 @@ func (q *Queries) UpdateRelease(ctx context.Context, arg UpdateReleaseParams) (D
 }
 
 const updateWebhook = `-- name: UpdateWebhook :one
-UPDATE delivery.webhooks SET target_url = $4, secret_id = $5, requires_secret = $6, events = $7, active = $8, updated_at = clock_timestamp()
-WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $9 RETURNING id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at
+UPDATE delivery.webhooks SET target_url = $4, secret_id = $5, requires_secret = $6, events = $7, active = $8,
+    config_version = config_version + CASE WHEN target_url <> $4 OR events <> $7 THEN 1 ELSE 0 END, updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $9 RETURNING id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at, config_version
 `
 
 type UpdateWebhookParams struct {
@@ -4316,6 +4403,7 @@ func (q *Queries) UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) (D
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ConfigVersion,
 	)
 	return i, err
 }
@@ -4406,7 +4494,7 @@ func (q *Queries) VerifyBackup(ctx context.Context, arg VerifyBackupParams) (int
 }
 
 const visibleRepositories = `-- name: VisibleRepositories :many
-SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version FROM delivery.repositories r WHERE r.workspace_id = $1
+SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version, r.allow_private_fork FROM delivery.repositories r WHERE r.workspace_id = $1
 AND (NOT r.fork_private_upstream OR delivery.can_read_repository(r.fork_parent_workspace_id, r.fork_parent_repository_id, $2::text))
 AND ($3::boolean OR r.archived_at IS NULL)
 AND ($4::boolean OR r.deleted_at IS NULL)
@@ -4467,6 +4555,7 @@ func (q *Queries) VisibleRepositories(ctx context.Context, arg VisibleRepositori
 			&i.ForkParentRepositoryID,
 			&i.ForkPrivateUpstream,
 			&i.PolicyVersion,
+			&i.AllowPrivateFork,
 		); err != nil {
 			return nil, err
 		}
@@ -4484,7 +4573,7 @@ FROM delivery.webhooks w, delivery.repositories r
 WHERE d.workspace_id = $1 AND d.id = $2 AND d.job_id = $3 AND d.status <> 'succeeded'
   AND w.workspace_id = d.workspace_id AND w.repository_id = d.repository_id AND w.id = d.webhook_id
   AND r.workspace_id = d.workspace_id AND r.id = d.repository_id AND r.deleted_at IS NULL AND r.state = 'ready'
-RETURNING d.id, d.workspace_id, d.repository_id, d.webhook_id, d.event_id, d.event_type, d.payload, d.status, d.job_id, d.attempts, d.last_status_code, d.last_response_summary, d.last_error, d.duration_ms, d.created_at, d.updated_at, d.delivered_at, w.id, w.workspace_id, w.repository_id, w.target_url, w.secret_id, w.requires_secret, w.events, w.active, w.created_by, w.created_at, w.updated_at
+RETURNING d.id, d.workspace_id, d.repository_id, d.webhook_id, d.event_id, d.event_type, d.payload, d.status, d.job_id, d.attempts, d.last_status_code, d.last_response_summary, d.last_error, d.duration_ms, d.created_at, d.updated_at, d.delivered_at, d.webhook_config_version, w.id, w.workspace_id, w.repository_id, w.target_url, w.secret_id, w.requires_secret, w.events, w.active, w.created_by, w.created_at, w.updated_at, w.config_version
 `
 
 type WebhookJobParams struct {
@@ -4521,6 +4610,7 @@ func (q *Queries) WebhookJob(ctx context.Context, arg WebhookJobParams) (Webhook
 		&i.DeliveryWebhookDelivery.CreatedAt,
 		&i.DeliveryWebhookDelivery.UpdatedAt,
 		&i.DeliveryWebhookDelivery.DeliveredAt,
+		&i.DeliveryWebhookDelivery.WebhookConfigVersion,
 		&i.DeliveryWebhook.ID,
 		&i.DeliveryWebhook.WorkspaceID,
 		&i.DeliveryWebhook.RepositoryID,
@@ -4532,12 +4622,13 @@ func (q *Queries) WebhookJob(ctx context.Context, arg WebhookJobParams) (Webhook
 		&i.DeliveryWebhook.CreatedBy,
 		&i.DeliveryWebhook.CreatedAt,
 		&i.DeliveryWebhook.UpdatedAt,
+		&i.DeliveryWebhook.ConfigVersion,
 	)
 	return i, err
 }
 
 const webhookSubscribers = `-- name: WebhookSubscribers :many
-SELECT w.id FROM delivery.webhooks w JOIN delivery.repositories r ON r.workspace_id = w.workspace_id AND r.id = w.repository_id
+SELECT w.id, w.config_version FROM delivery.webhooks w JOIN delivery.repositories r ON r.workspace_id = w.workspace_id AND r.id = w.repository_id
 WHERE w.workspace_id = $1 AND w.repository_id = $2 AND w.active AND r.deleted_at IS NULL AND r.state = 'ready'
   AND w.events ? $3::text ORDER BY w.id FOR SHARE OF w
 `
@@ -4548,19 +4639,24 @@ type WebhookSubscribersParams struct {
 	EventType    string
 }
 
-func (q *Queries) WebhookSubscribers(ctx context.Context, arg WebhookSubscribersParams) ([]string, error) {
+type WebhookSubscribersRow struct {
+	ID            string
+	ConfigVersion int64
+}
+
+func (q *Queries) WebhookSubscribers(ctx context.Context, arg WebhookSubscribersParams) ([]WebhookSubscribersRow, error) {
 	rows, err := q.db.Query(ctx, webhookSubscribers, arg.WorkspaceID, arg.RepositoryID, arg.EventType)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []WebhookSubscribersRow
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var i WebhookSubscribersRow
+		if err := rows.Scan(&i.ID, &i.ConfigVersion); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

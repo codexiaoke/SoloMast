@@ -26,7 +26,8 @@ type RepositoryMirror struct {
 	Enabled, ConfirmExternalPublish, RequiresSecret bool
 	SyncIntervalMinutes                             int32
 	Status, ActiveOperationID, OperationActor       string
-	ApprovedForceRefs, LastBaseline                 map[string]string
+	ApprovedForceActions                            []MirrorForceAction
+	LastBaseline                                    map[string]string
 	LastResult                                      *MirrorSyncResult
 	LastErrorCode, LastErrorMessage                 string
 	LastSyncedAt, NextSyncAt                        *time.Time
@@ -43,7 +44,6 @@ type MirrorPatch struct {
 
 // MirrorStore owns transactional configuration, operation claims and durable receipts.
 type MirrorStore interface {
-	MirrorConflict(context.Context, Repository, string, MirrorDirection) (bool, error)
 	Mirrors(context.Context, Repository, string) ([]RepositoryMirror, error)
 	SaveMirror(context.Context, Repository, string, RepositoryMirror, string, bool) (RepositoryMirror, error)
 	QueueMirror(context.Context, Repository, RepositoryMirror) (RepositoryMirror, error)
@@ -74,9 +74,28 @@ func MirrorChanged() error {
 	return apperr.Conflict("MIRROR_CHANGED", "Mirror changed or synchronization is in progress.")
 }
 
-// BidirectionalMirror rejects opposing relationships even if one is temporarily disabled.
+// MirrorAction returns the capability required in addition to administration.
+func (r Repository) MirrorAction(direction MirrorDirection) (RepositoryAction, error) {
+	switch direction {
+	case MirrorPull:
+		return ActionWrite, nil
+	case MirrorPush:
+		if r.ForkPrivateUpstream {
+			return "", apperr.Forbidden("FORK_PRIVATE_UPSTREAM_PUBLISH_FORBIDDEN", "A private upstream fork cannot be mirrored externally.")
+		}
+		return ActionPublish, nil
+	default:
+		return "", invalidMirror()
+	}
+}
+
+func detachRequired() error {
+	return apperr.Conflict("PULL_MIRROR_DETACH_REQUIRED", "Detach the enabled pull mirror first.")
+}
+
+// BidirectionalMirror rejects simultaneous inbound and outbound synchronization.
 func BidirectionalMirror() error {
-	return apperr.Conflict("MIRROR_BIDIRECTIONAL_FORBIDDEN", "Remove the opposite mirror before changing direction.")
+	return apperr.Conflict("MIRROR_BIDIRECTIONAL_FORBIDDEN", "Disable the opposite mirror before changing direction.")
 }
 
 // PullMirrorReadOnly protects the replica until its administrator releases it.
@@ -140,7 +159,19 @@ func validMirrorScope(names []string, prefix string) bool {
 	return true
 }
 
+func (s *MirrorService) authorizeDirection(ctx context.Context, a Scope, r Repository, direction MirrorDirection) error {
+	action, err := r.MirrorAction(direction)
+	if err != nil {
+		return err
+	}
+	_, err = s.git.authorizeRepo(ctx, a, r.ID, action)
+	return err
+}
+
 func (s *MirrorService) configure(ctx context.Context, a Scope, r Repository, m *RepositoryMirror, p MirrorPatch) error {
+	if err := s.authorizeDirection(ctx, a, r, m.Direction); err != nil {
+		return err
+	}
 	src := &m.Remote
 	if p.SecretID != nil {
 		src.SecretID = *p.SecretID
@@ -184,26 +215,17 @@ func (s *MirrorService) configure(ctx context.Context, a Scope, r Repository, m 
 		return invalidMirror()
 	}
 	src.URL = loc.RedactedURL()
-	if m.CreatedAt.IsZero() {
-		conflict, err := s.store.MirrorConflict(ctx, r, loc.CanonicalKey(), m.Direction)
-		if err != nil {
-			return err
-		}
-		if conflict {
-			return BidirectionalMirror()
-		}
-	}
 	if src.SecretID != "" {
 		key, err := id.ParseSecret(src.SecretID)
 		if err != nil {
 			return invalidMirror()
 		}
-		if err := s.secrets.CanUseSecret(ctx, a.User, a.Workspace, key); err != nil {
+		if err := checkGitSecret(ctx, s.secrets, a.User, a.Workspace, key, true); err != nil {
 			return err
 		}
 		// Recurring jobs run as the creator and must never borrow another administrator's personal credential.
 		if m.Enabled && m.SyncIntervalMinutes > 0 && m.CreatedBy != a.User.String() {
-			return s.secrets.CanUseSecret(ctx, id.UserID(m.CreatedBy), a.Workspace, key)
+			return checkGitSecret(ctx, s.secrets, id.UserID(m.CreatedBy), a.Workspace, key, true)
 		}
 	}
 	return nil
@@ -235,6 +257,9 @@ func (s *MirrorService) UpdateMirror(ctx context.Context, a Scope, repo, key str
 	if err = r.writable(); err != nil {
 		return RepositoryMirror{}, err
 	}
+	if m.Direction == MirrorPull && m.Enabled && p.Enabled != nil && !*p.Enabled {
+		return RepositoryMirror{}, detachRequired()
+	}
 	if p == (MirrorPatch{}) {
 		return RepositoryMirror{}, invalidMirror()
 	}
@@ -249,6 +274,9 @@ func (s *MirrorService) DeleteMirror(ctx context.Context, a Scope, repo, key str
 	r, m, err := s.load(ctx, a, repo, key)
 	if err != nil {
 		return err
+	}
+	if m.Direction == MirrorPull && m.Enabled {
+		return detachRequired()
 	}
 	_, err = s.store.SaveMirror(ctx, r, a.User.String(), m, "git.mirror.delete", true)
 	return err
@@ -280,22 +308,25 @@ func (s *MirrorService) TriggerMirrorSync(ctx context.Context, a Scope, repo, ke
 	if !m.Enabled {
 		return RepositoryMirror{}, MirrorChanged()
 	}
+	if err = s.authorizeDirection(ctx, a, r, m.Direction); err != nil {
+		return RepositoryMirror{}, err
+	}
+	m.ApprovedForceActions = make([]MirrorForceAction, 0, len(approved))
 	if len(approved) > 0 {
 		stale := apperr.Conflict("MIRROR_APPROVAL_CHANGED", "Review the blocked target before approving an overwrite.")
 		if m.Status != "paused" || m.LastResult == nil || len(approved) > len(m.LastResult.Blocked) {
 			return RepositoryMirror{}, stale
 		}
-		blocked := make(map[string]string, len(m.LastResult.Blocked))
 		for _, ref := range m.LastResult.Blocked {
-			blocked[ref.Name] = ref.TargetOID
-		}
-		for ref, oid := range approved {
-			if oid == "" || blocked[ref] != oid || !m.Matches(ref) {
-				return RepositoryMirror{}, stale
+			if oid := approved[ref.Name]; oid != "" && oid == ref.TargetOID && m.Matches(ref.Name) && ref.BlockedReason != "protection_rule" {
+				m.ApprovedForceActions = append(m.ApprovedForceActions, ref.ForceAction())
 			}
 		}
+		if len(m.ApprovedForceActions) != len(approved) {
+			return RepositoryMirror{}, stale
+		}
 	}
-	m.ActiveOperationID, m.OperationActor, m.ApprovedForceRefs = id.NewOperation().String(), a.User.String(), approved
+	m.ActiveOperationID, m.OperationActor = id.NewOperation().String(), a.User.String()
 	return s.store.QueueMirror(ctx, r, m)
 }
 
@@ -306,6 +337,9 @@ func (s *MirrorService) sync(ctx context.Context, m RepositoryMirror, t MirrorTa
 		return MirrorSyncResult{}, err
 	}
 	if err = r.writable(); err != nil {
+		return MirrorSyncResult{}, err
+	}
+	if err = s.authorizeDirection(ctx, a, r, m.Direction); err != nil {
 		return MirrorSyncResult{}, err
 	}
 	if m.RequiresSecret && m.Remote.SecretID == "" {
@@ -342,6 +376,9 @@ func (s *MirrorService) ExecuteMirrorSync(ctx context.Context, t MirrorTask) err
 	case err != nil:
 		m.Status = "failed"
 		m.LastErrorCode, m.LastErrorMessage = "GIT_MIRROR_SYNC_FAILED", "Cannot synchronize the mirror. Check access, remote state and outbound policy."
+		if app, ok := apperr.As(err); ok && app.Kind == apperr.KindForbidden {
+			m.LastErrorCode = app.Code
+		}
 		if app, ok := apperr.As(err); ok && app.Code == "SECRET_NOT_FOUND" {
 			m.LastErrorCode, m.LastErrorMessage = "SECRET_NOT_FOUND", "Mirror credential is unavailable."
 		}

@@ -42,6 +42,7 @@ type PullRequestStore interface {
 
 // PullRevision pins both inputs independently of moving branches.
 type PullRevision struct {
+	SourceSnapshot                     *Repository `json:"-"`
 	ID, HeadOID, BaseOID, MergeBaseOID string
 	RevisionNumber                     int32
 	CreatedAt                          time.Time
@@ -215,8 +216,8 @@ func (s *Service) proposalAccess(ctx context.Context, a Scope, repo string, numb
 	target, lookup := s.contributionRepo(ctx, a, repo)
 	if lookup == nil && target.Visibility == "public" {
 		proposal, lookup := s.store.PullRequest(ctx, target, number)
-		if lookup == nil && proposal.crossRepo(target) && proposal.AuthorID == a.User.String() {
-			return target, proposal, EffectivePermissions{ActionRead: true}, nil
+		if lookup == nil && proposal.crossRepo(target) && proposal.ConfirmPublicContribution && proposal.AuthorID == a.User.String() {
+			return target, proposal, EffectivePermissions{}, nil
 		}
 	}
 	return r, p, perms, err
@@ -251,6 +252,12 @@ func (s *Service) CreatePullRequest(ctx context.Context, a Scope, repo string, i
 	var err error
 	if sourceID != repo {
 		r, err = s.contributionRepo(ctx, a, repo)
+		if err == nil && in.ReviewerIDs != nil {
+			// Reject even empty reviewer lists before validating individual member IDs.
+			if _, e := s.authorizeRepo(ctx, a, repo, ActionRead); e != nil {
+				return PullRequest{}, forbidden()
+			}
+		}
 	} else {
 		r, err = s.authorizeRepo(ctx, a, repo, ActionContribute)
 	}
@@ -338,6 +345,7 @@ func (s *Service) observe(ctx context.Context, r Repository, p *PullRequest) (bo
 		}
 		p.SourceMissing = false
 		if next.HeadOID == p.CurrentRevision.HeadOID && next.BaseOID == p.CurrentRevision.BaseOID {
+			p.CurrentRevision.SourceSnapshot = next.SourceSnapshot
 			return missing, nil
 		}
 		p.CurrentRevision = next
@@ -373,6 +381,9 @@ func (s *Service) UpdatePullRequest(ctx context.Context, a Scope, repo string, n
 	if p.AuthorID != a.User.String() && !perms[ActionMerge] && !perms[ActionAdmin] {
 		return PullRequest{}, forbidden()
 	}
+	if patch.ReviewerIDs != nil && !perms[ActionRead] {
+		return PullRequest{}, forbidden()
+	}
 	if patch == (PullPatch{}) {
 		return PullRequest{}, invalidPull()
 	}
@@ -405,7 +416,15 @@ func (s *Service) UpdatePullRequest(ctx context.Context, a Scope, repo string, n
 		}
 		s.pullEvent(ctx, r, saved, action)
 	}
-	return saved, err
+	return visibleProposal(saved, perms), err
+}
+
+func visibleProposal(p PullRequest, perms EffectivePermissions) PullRequest {
+	// Filter the response only. An external edit must preserve the target's assignments.
+	if !perms[ActionRead] {
+		p.ReviewerIDs = []string{}
+	}
+	return p
 }
 
 func (s *Service) refresh(ctx context.Context, r Repository, actor string, p PullRequest) (PullRequest, error) {
@@ -421,7 +440,7 @@ func (s *Service) refresh(ctx context.Context, r Repository, actor string, p Pul
 
 // RefreshPullRequest appends a revision only when one of the live OIDs changes.
 func (s *Service) RefreshPullRequest(ctx context.Context, a Scope, repo string, number int32) (PullRequest, error) {
-	r, p, _, err := s.proposalAccess(ctx, a, repo, number)
+	r, p, perms, err := s.proposalAccess(ctx, a, repo, number)
 	if err != nil {
 		return PullRequest{}, err
 	}
@@ -431,10 +450,11 @@ func (s *Service) RefreshPullRequest(ctx context.Context, a Scope, repo string, 
 	if p.MergeOperationID != "" {
 		p, err = s.reconcilePRMerge(ctx, r, p)
 		if err != nil || p.State == "merged" {
-			return p, err
+			return visibleProposal(p, perms), err
 		}
 	}
-	return s.refresh(ctx, r, a.User.String(), p)
+	p, err = s.refresh(ctx, r, a.User.String(), p)
+	return visibleProposal(p, perms), err
 }
 
 func (s *Service) pullDiff(ctx context.Context, r Repository, p PullRequest, version *int32, file string) (CompareResult, error) {
@@ -470,11 +490,23 @@ func (s *Service) GetPullRequestDiff(ctx context.Context, a Scope, repo string, 
 
 // ListPRThreads includes all messages even when a thread is outdated.
 func (s *Service) ListPRThreads(ctx context.Context, a Scope, repo string, number int32) ([]PRThread, error) {
-	r, p, _, err := s.pullAccess(ctx, a, repo, number, ActionRead)
+	r, p, perms, err := s.proposalAccess(ctx, a, repo, number)
 	if err != nil {
 		return nil, err
 	}
-	return s.store.ListPRThreads(ctx, r, p)
+	threads, err := s.store.ListPRThreads(ctx, r, p)
+	if err != nil || perms[ActionRead] {
+		return threads, err
+	}
+	// External replies need the thread key but no internal member, revision or comment IDs.
+	for i, t := range threads {
+		comments := make([]PRComment, len(t.Comments))
+		for j, c := range t.Comments {
+			comments[j] = PRComment{Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+		}
+		threads[i] = PRThread{ID: t.ID, HeadOID: t.HeadOID, Path: t.Path, Side: t.Side, Line: t.Line, Outdated: t.Outdated, ResolvedAt: t.ResolvedAt, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Comments: comments}
+	}
+	return threads, nil
 }
 
 func (s *Service) discuss(ctx context.Context, a Scope, repo string, number int32) (Repository, PullRequest, error) {

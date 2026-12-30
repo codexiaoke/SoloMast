@@ -45,6 +45,19 @@ type MirrorRefPlan struct {
 	ApprovedForce                               bool
 }
 
+// MirrorForceAction binds a single-use approval to the complete reviewed operation.
+type MirrorForceAction struct {
+	Ref       string          `json:"ref"`
+	Action    MirrorRefAction `json:"action"`
+	SourceOID string          `json:"sourceOid"`
+	TargetOID string          `json:"targetOid"`
+}
+
+// ForceAction excludes mutable reporting fields from the approval identity.
+func (p MirrorRefPlan) ForceAction() MirrorForceAction {
+	return MirrorForceAction{Ref: p.Name, Action: p.Action, SourceOID: p.SourceOID, TargetOID: p.TargetOID}
+}
+
 // MirrorSyncPlan separates agreements and safe updates from changes requiring approval.
 type MirrorSyncPlan struct {
 	Direction                   MirrorDirection

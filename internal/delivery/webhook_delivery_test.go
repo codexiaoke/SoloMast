@@ -190,13 +190,15 @@ func TestWebhookRejectionSummaries(t *testing.T) {
 		{"rejected shared-key", "[REDACTED]"},
 		{"Bearer abc", "[REDACTED]"},
 		{"invalid opaque+key", "[REDACTED]"},
+		{"invalid opaque%2Bkey", "[REDACTED]"},
+		{"invalid /opaque-path", "[REDACTED]"},
 		{payload, "[REDACTED]"},
 	} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = io.WriteString(w, tc.body)
 		}))
-		r := WebhookDeliveryRequest{EventType: "push", DeliveryID: "d", TargetURL: server.URL + "?k=opaque%2Bkey",
+		r := WebhookDeliveryRequest{EventType: "push", DeliveryID: "d", TargetURL: server.URL + "/opaque-path?k=opaque%2Bkey",
 			Secret: "shared-key", Payload: []byte(payload), Policy: OutboundPolicy{AllowLoopbackForTest: true}}
 		out, err := (WebhookDeliverer{}).Deliver(t.Context(), r)
 		server.Close()

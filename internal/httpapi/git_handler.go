@@ -34,10 +34,10 @@ func gitDTO(r delivery.Repository) generated.GitRepository {
 		WorkspaceId:   r.WorkspaceID,
 		Name:          r.Name,
 		DefaultBranch: r.DefaultBranch,
-		Visibility:    r.Visibility,
-		State:         r.State,
-		CreatedAt:     r.CreatedAt,
-		UpdatedAt:     r.UpdatedAt, ArchivedAt: r.ArchivedAt, DeletedAt: r.DeletedAt,
+		Visibility:    r.Visibility, AllowPrivateFork: r.AllowPrivateFork,
+		State:     r.State,
+		CreatedAt: r.CreatedAt,
+		UpdatedAt: r.UpdatedAt, ArchivedAt: r.ArchivedAt, DeletedAt: r.DeletedAt,
 		Description: r.Description,
 		ClonePath:   clonePath,
 		SetupHints:  generated.GitSetupHints{ClonePath: clonePath, FirstPush: "git push -u origin HEAD:refs/heads/" + r.DefaultBranch},
@@ -146,7 +146,7 @@ func (h *apiHandler) SetGitVisibility(
 	}
 	r, err := h.git.Edit(ctx, a, req.RepositoryId, delivery.RepositoryPatch{
 		Name: req.Body.Name, Description: req.Body.Description, DefaultBranch: req.Body.DefaultBranch,
-		Visibility: (*string)(req.Body.Visibility), ConfirmPublicHistory: derefBool(req.Body.ConfirmPublicHistory),
+		Visibility: (*string)(req.Body.Visibility), AllowPrivateFork: req.Body.AllowPrivateFork, ConfirmPublicHistory: derefBool(req.Body.ConfirmPublicHistory),
 	})
 	if err != nil {
 		return nil, err

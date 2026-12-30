@@ -133,7 +133,7 @@ func (h *apiHandler) UploadGitAttachment(ctx context.Context, req generated.Uplo
 		return nil, err
 	}
 	p := req.Params
-	f, err := h.git.UploadAttachment(ctx, a, req.RepositoryId, req.ReleaseId, delivery.Attachment{Filename: p.Filename, Public: p.Public == nil || *p.Public, AttachmentDigest: delivery.AttachmentDigest{SizeBytes: p.SizeBytes, SHA256: p.Sha256}}, req.Body)
+	f, err := h.git.UploadAttachment(ctx, a, req.RepositoryId, req.ReleaseId, delivery.Attachment{Filename: p.Filename, Public: derefBool(p.Public), AttachmentDigest: delivery.AttachmentDigest{SizeBytes: p.SizeBytes, SHA256: p.Sha256}}, req.Body)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +188,7 @@ func (h *apiHandler) DownloadPublicGitAttachment(ctx context.Context, req genera
 }
 
 func webhookDTO(w delivery.Webhook) generated.GitWebhook {
-	return generated.GitWebhook{Id: w.ID, TargetUrl: w.TargetURL, SecretId: w.SecretID, RequiresSecret: w.RequiresSecret, Events: pullItems(w.Events, func(v string) generated.GitWebhookEvent { return generated.GitWebhookEvent(v) }), Active: w.Active, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
+	return generated.GitWebhook{Id: w.ID, TargetUrl: delivery.RedactedWebhookURL(w.TargetURL), SecretId: w.SecretID, RequiresSecret: w.RequiresSecret, Events: pullItems(w.Events, func(v string) generated.GitWebhookEvent { return generated.GitWebhookEvent(v) }), Active: w.Active, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
 }
 
 func deliveryDTO(v delivery.WebhookDelivery) generated.GitWebhookDelivery {

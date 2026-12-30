@@ -72,7 +72,7 @@ AND NOT EXISTS (SELECT 1 FROM delivery.repository_imports i WHERE i.workspace_id
 
 -- name: EditRepository :one
 UPDATE delivery.repositories AS r
-SET name = $4, description = $5, visibility = $6, updated_at = clock_timestamp()
+SET name = $4, description = $5, visibility = $6, allow_private_fork = sqlc.arg(allow_private_fork), updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $7
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = sqlc.arg(actor_id)::text)
@@ -106,6 +106,16 @@ WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $
 AND r.state = 'ready' AND r.deleted_at IS NOT NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = sqlc.arg(actor_id)::text)
 RETURNING *;
+
+-- name: DisableWebhooks :exec
+UPDATE delivery.webhooks SET active = false, config_version = config_version + 1, updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2;
+
+-- name: DisablePushMirrors :exec
+UPDATE delivery.repository_mirrors
+SET enabled = false, scheduled_operation_id = '', next_sync_at = NULL, active_operation_id = '',
+    status = 'idle', operation_actor = NULL, approved_force_refs = '{}', approved_force_actions = '[]', updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND direction = 'push' AND enabled;
 
 -- name: RevokeAll :execrows
 UPDATE delivery.repository_credentials SET revoked_at = now()
@@ -478,6 +488,10 @@ FROM delivery.releases r WHERE r.workspace_id = sqlc.arg(workspace_id) AND r.rep
   AND r.id = sqlc.arg(release_id) AND r.updated_at = sqlc.arg(release_updated_at)
 RETURNING *;
 
+-- name: TouchRelease :exec
+UPDATE delivery.releases SET updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3;
+
 -- name: DeleteReleaseAttachment :one
 DELETE FROM delivery.release_attachments
 WHERE workspace_id = $1 AND repository_id = $2 AND release_id = $3 AND id = $4 RETURNING id;
@@ -492,20 +506,21 @@ INSERT INTO delivery.webhooks (id, workspace_id, repository_id, target_url, secr
 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *;
 
 -- name: UpdateWebhook :one
-UPDATE delivery.webhooks SET target_url = $4, secret_id = $5, requires_secret = $6, events = $7, active = $8, updated_at = clock_timestamp()
+UPDATE delivery.webhooks SET target_url = $4, secret_id = $5, requires_secret = $6, events = $7, active = $8,
+    config_version = config_version + CASE WHEN target_url <> $4 OR events <> $7 THEN 1 ELSE 0 END, updated_at = clock_timestamp()
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $9 RETURNING *;
 
 -- name: DeleteWebhook :one
 DELETE FROM delivery.webhooks WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 RETURNING id;
 
 -- name: WebhookSubscribers :many
-SELECT w.id FROM delivery.webhooks w JOIN delivery.repositories r ON r.workspace_id = w.workspace_id AND r.id = w.repository_id
+SELECT w.id, w.config_version FROM delivery.webhooks w JOIN delivery.repositories r ON r.workspace_id = w.workspace_id AND r.id = w.repository_id
 WHERE w.workspace_id = $1 AND w.repository_id = $2 AND w.active AND r.deleted_at IS NULL AND r.state = 'ready'
   AND w.events ? sqlc.arg(event_type)::text ORDER BY w.id FOR SHARE OF w;
 
 -- name: InsertWebhookDelivery :one
-INSERT INTO delivery.webhook_deliveries (id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id)
-VALUES ($1,$2,$3,$4,$5,$6,$7,'queued',0)
+INSERT INTO delivery.webhook_deliveries (id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, webhook_config_version)
+VALUES ($1,$2,$3,$4,$5,$6,$7,'queued',0,$8)
 ON CONFLICT (workspace_id, webhook_id, event_id) DO NOTHING RETURNING *;
 
 -- name: QueueWebhookDelivery :one
@@ -553,7 +568,7 @@ ORDER BY id;
 
 -- name: MirrorConflict :one
 SELECT EXISTS (SELECT 1 FROM delivery.repository_mirrors
-    WHERE workspace_id = $1 AND repository_id = $2 AND canonical_key = $3 AND direction <> $4);
+    WHERE workspace_id = $1 AND repository_id = $2 AND enabled AND direction <> $3);
 
 -- name: InsertMirror :one
 INSERT INTO delivery.repository_mirrors
@@ -577,7 +592,7 @@ WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4 A
 
 -- name: QueueMirror :one
 UPDATE delivery.repository_mirrors
-SET active_operation_id = $4, operation_actor = $5, approved_force_refs = $6, status = 'queued',
+SET active_operation_id = $4, operation_actor = $5, approved_force_refs = '{}', approved_force_actions = $6, status = 'queued',
     scheduled_operation_id = '', next_sync_at = NULL, updated_at = clock_timestamp()
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND enabled AND active_operation_id = '' AND updated_at = $7
 RETURNING *;
@@ -591,6 +606,11 @@ WHERE workspace_id = $1 AND id = $2 AND enabled AND
      (status = 'idle' AND scheduled_operation_id = $3 AND next_sync_at <= now()))
 RETURNING *;
 
+-- name: PendingMirrorTimer :one
+SELECT EXISTS (SELECT 1 FROM delivery.repository_mirrors
+    WHERE workspace_id = $1 AND id = $2 AND scheduled_operation_id = $3
+    AND enabled AND status = 'idle' AND next_sync_at IS NOT NULL);
+
 -- name: ActiveMirror :one
 SELECT * FROM delivery.repository_mirrors
 WHERE workspace_id = $1 AND id = $2 AND active_operation_id = $3 AND enabled AND status = 'syncing';
@@ -600,7 +620,7 @@ UPDATE delivery.repository_mirrors
 SET status = $4, last_baseline = $5, last_result = $6, last_error_code = $7, last_error_message = $8,
     last_synced_at = CASE WHEN $4 = 'idle' THEN now() ELSE last_synced_at END,
     scheduled_operation_id = $9, next_sync_at = $10, updated_at = clock_timestamp(),
-    active_operation_id = '', operation_actor = NULL, approved_force_refs = '{}'
+    active_operation_id = '', operation_actor = NULL, approved_force_refs = '{}', approved_force_actions = '[]'
 WHERE workspace_id = $1 AND id = $2 AND active_operation_id = $3 AND status = 'syncing';
 
 -- name: BackupMetadata :one

@@ -1072,6 +1072,7 @@ export type GitRepository = {
     name: string;
     defaultBranch: string;
     visibility: string;
+    allowPrivateFork: boolean;
     forkParentWorkspaceId?: string;
     forkParentRepositoryId?: string;
     forkPrivateUpstream?: boolean;
@@ -1110,6 +1111,10 @@ export type SetGitVisibilityRequest = {
     description?: string;
     defaultBranch?: string;
     visibility?: 'private' | 'public';
+    /**
+     * Administrators can opt private repositories into forking.
+     */
+    allowPrivateFork?: boolean;
     confirmPublicHistory?: boolean;
 };
 
@@ -1729,7 +1734,7 @@ export type GitMirrorPatch = {
 
 export type GitMirrorSync = {
     /**
-     * Full blocked ref names mapped to the exact reviewed target object IDs for this operation only.
+     * Map blocked refs to reviewed target object IDs. Approval binds the recorded action and both object IDs for one operation.
      */
     approvedForceRefs?: {
         [key: string]: string;
@@ -1865,6 +1870,9 @@ export type GitWebhookEvent = 'push' | 'pull_request' | 'release';
 
 export type GitWebhook = {
     id: string;
+    /**
+     * HTTPS endpoint without query credentials.
+     */
     targetUrl: string;
     secretId?: string;
     requiresSecret: boolean;
@@ -2093,14 +2101,14 @@ export type PublicGitPrComment = {
 };
 
 export type GitPrComment = PublicGitPrComment & {
-    id: string;
-    threadId: string;
-    authorId: string;
+    id?: string;
+    threadId?: string;
+    authorId?: string;
 };
 
 export type GitPrThread = {
     id: string;
-    revisionId: string;
+    revisionId?: string;
     headOid: string;
     path: string;
     side: string;
@@ -2108,7 +2116,7 @@ export type GitPrThread = {
     outdated: boolean;
     resolvedAt?: string;
     resolvedBy?: string;
-    createdBy: string;
+    createdBy?: string;
     createdAt: string;
     updatedAt: string;
     comments: Array<GitPrComment>;

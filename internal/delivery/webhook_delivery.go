@@ -61,6 +61,12 @@ func parseWebhookURL(raw string, allowTestHTTP bool) (*url.URL, error) {
 	return u, nil
 }
 
+// RedactedWebhookURL keeps receiver query credentials out of management responses.
+func RedactedWebhookURL(raw string) string {
+	endpoint, _, _ := strings.Cut(raw, "?")
+	return endpoint
+}
+
 // SignWebhookPayload signs the exact request bytes, including whitespace.
 func SignWebhookPayload(secret string, payload []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
@@ -214,12 +220,21 @@ func webhookSummary(body []byte, u *url.URL, r WebhookDeliveryRequest) string {
 		len(r.Payload) > 0 && (bytes.Contains(body, r.Payload) || len(body) > webhookResponseLimit && bytes.HasPrefix(r.Payload, body)) {
 		return "[REDACTED]"
 	}
-	// Receivers may echo just the decoded value of an endpoint credential.
-	for _, values := range u.Query() {
-		for _, value := range values {
-			if value != "" && strings.Contains(summary, value) {
-				return "[REDACTED]"
-			}
+	// Receivers may echo a single raw or decoded credential from the request URI.
+	for part := range strings.SplitSeq(u.EscapedPath(), "/") {
+		decoded, _ := url.PathUnescape(part)
+		if part != "" && (strings.Contains(summary, part) || strings.Contains(summary, decoded)) {
+			return "[REDACTED]"
+		}
+	}
+	for pair := range strings.SplitSeq(u.RawQuery, "&") {
+		value := pair
+		if _, v, ok := strings.Cut(pair, "="); ok {
+			value = v
+		}
+		decoded, _ := url.QueryUnescape(value)
+		if value != "" && (strings.Contains(summary, value) || strings.Contains(summary, decoded)) {
+			return "[REDACTED]"
 		}
 	}
 	return strings.Map(func(r rune) rune {

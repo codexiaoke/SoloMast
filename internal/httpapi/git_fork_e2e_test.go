@@ -3,13 +3,29 @@
 package httpapi_test
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
 
+	"solomast/internal/delivery"
+	"solomast/internal/delivery/gitlocal"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/platform/id"
 )
+
+type afterContributionSnapshot struct {
+	*gitlocal.Client
+	change func()
+}
+
+func (h afterContributionSnapshot) SyncCrossRepoPRSnapshot(ctx context.Context, r delivery.Repository, p delivery.PullRequest) (delivery.MergeCheckResult, error) {
+	result, err := h.Client.SyncCrossRepoPRSnapshot(ctx, r, p)
+	if err == nil {
+		h.change()
+	}
+	return result, err
+}
 
 func TestGitCrossWorkspaceFork(t *testing.T) {
 	f := startPullFixture(t)
@@ -67,6 +83,17 @@ func TestGitCrossWorkspaceFork(t *testing.T) {
 		t.Fatal(rec.Body.String())
 	}
 	input["confirmPublicContribution"] = true
+	f.dev.call(t, "POST", f.path+"/grants", map[string]string{"userId": f.reviewerID, "role": "viewer"}, 201, nil)
+	f.reviewer.call(t, "POST", f.pulls, input, 403, nil)
+	for _, reviewers := range [][]string{{f.ownerID}, {id.NewUser().String()}, {}} {
+		input["reviewerIds"] = reviewers
+		f.dev.call(t, "POST", f.pulls, input, 403, nil)
+	}
+	delete(input, "reviewerIds")
+	race := &browsePanel{cookies: f.dev.cookies, handler: f.panelWithHost(afterContributionSnapshot{f.client, func() {
+		f.dev.call(t, "POST", f.path+"/protection-rules", map[string]any{"pattern": "unused", "denyDelete": true}, 201, nil)
+	}})}
+	pullConflict(t, race, f.pulls, input, "POLICY_CHANGED")
 	var p generated.GitPullRequest
 	f.dev.call(t, "POST", f.pulls, input, 201, &p)
 	if p.BaseOid != base || p.HeadOid != head || p.SourceRepositoryId == nil || *p.SourceRepositoryId != fork.Id || p.SourceWorkspaceId == nil || *p.SourceWorkspaceId != f.ws {
@@ -74,9 +101,32 @@ func TestGitCrossWorkspaceFork(t *testing.T) {
 	}
 	url := f.url(p)
 	pub := fmt.Sprintf("%s/pull-requests/%d", public, p.Number)
+	f.owner.call(t, "PATCH", url, map[string]any{"reviewerIds": []string{f.ownerID}}, 200, nil)
+	f.dev.call(t, "PATCH", url, map[string]any{"reviewerIds": []string{}}, 403, nil)
+	var edited generated.GitPullRequest
+	f.dev.call(t, "PATCH", url, map[string]string{"title": "Updated"}, 200, &edited)
+	if edited.ReviewerIds == nil || len(edited.ReviewerIds) != 0 {
+		t.Fatal("reviewer assignments leaked")
+	}
+	f.dev.call(t, "POST", url+"/refresh", nil, 200, &edited)
+	if len(edited.ReviewerIds) != 0 {
+		t.Fatal("refresh leaked assignments")
+	}
+	f.owner.call(t, "GET", url, nil, 200, &edited)
+	if len(edited.ReviewerIds) != 1 {
+		t.Fatal("external edit removed reviewer")
+	}
 	var thread generated.GitPRThread
 	f.owner.call(t, "POST", url+"/threads", map[string]any{"body": "please revise", "path": "README.md", "line": 1, "side": "right"}, 201, &thread)
-	f.dev.call(t, "POST", url+"/threads/"+thread.Id+"/comments", map[string]string{"body": "updated proposal"}, 201, nil)
+	var discussions generated.GitPRThreadList
+	reply := f.dev.call(t, "GET", url+"/threads", nil, 200, &discussions)
+	if len(discussions.Items) != 1 || discussions.Items[0].Id != thread.Id || len(discussions.Items[0].Comments) != 1 ||
+		discussions.Items[0].Comments[0].Body != "please revise" || strings.Contains(reply.Body.String(), f.ownerID) ||
+		strings.Contains(reply.Body.String(), thread.RevisionId) || strings.Contains(reply.Body.String(), thread.Comments[0].Id) {
+		t.Fatal("unsafe discussion projection", reply.Body.String())
+	}
+	f.reviewer.call(t, "GET", url+"/threads", nil, 403, nil)
+	f.dev.call(t, "POST", url+"/threads/"+discussions.Items[0].Id+"/comments", map[string]string{"body": "updated proposal"}, 201, nil)
 	publicRead := func(suffix, contains string) {
 		t.Helper()
 		rec := doJSON(t, f.owner.handler, "GET", pub+suffix, nil, nil)
@@ -95,6 +145,14 @@ func TestGitCrossWorkspaceFork(t *testing.T) {
 	}
 	approve(p)
 	head2 := f.edit(t, "topic", head, "contribution v2")
+	race.handler = f.panelWithHost(afterContributionSnapshot{f.client, func() {
+		f.owner.call(t, "POST", target+"/protection-rules", map[string]any{"pattern": "unused", "denyDelete": true}, 201, nil)
+	}})
+	pullConflict(t, race, url+"/refresh", nil, "POLICY_CHANGED")
+	f.owner.call(t, "GET", url, nil, 200, &edited)
+	if edited.HeadOid != head {
+		t.Fatal("stale refresh changed revision")
+	}
 	var refreshed generated.GitPullRequest
 	f.owner.call(t, "POST", url+"/refresh", nil, 200, &refreshed)
 	if refreshed.HeadOid != head2 || refreshed.CurrentRevisionId == p.CurrentRevisionId {
@@ -177,17 +235,38 @@ func TestGitPrivateForkRevocation(t *testing.T) {
 	}
 	base := "/api/v1/workspaces/" + f.ws + "/repositories"
 	var fork, child generated.GitRepository
+	if rec := f.dev.call(t, "POST", f.path+"/forks", map[string]string{"name": "restricted"}, 403, nil); !strings.Contains(rec.Body.String(), "FORK_NOT_ALLOWED") {
+		t.Fatal(rec.Body.String())
+	}
+	f.dev.call(t, "PATCH", f.path, map[string]bool{"allowPrivateFork": true}, 403, nil)
+	f.owner.call(t, "PATCH", f.path, map[string]bool{"allowPrivateFork": true}, 200, &fork)
+	if !fork.AllowPrivateFork {
+		t.Fatal("fork opt-in not saved")
+	}
 	f.dev.call(t, "POST", f.path+"/forks", map[string]string{"name": "restricted"}, 201, &fork)
 	path := base + "/" + fork.Id
 	if fork.Visibility != "private" || fork.ForkPrivateUpstream == nil || !*fork.ForkPrivateUpstream {
 		t.Fatal(fork)
 	}
+	f.dev.call(t, "PATCH", path, map[string]bool{"allowPrivateFork": true}, 200, nil)
 	f.dev.call(t, "POST", path+"/forks", map[string]string{"name": "nested"}, 201, &child)
+	var backup generated.GitBackup
+	f.dev.call(t, "POST", path+"/backups", nil, 201, &backup)
+	item := path + "/backups/" + backup.Id
+	f.dev.call(t, "POST", item+"/verify", nil, 200, nil)
+	var restored generated.GitRepository
+	f.dev.call(t, "POST", item+"/restore", map[string]string{"targetName": "restored-fork"}, 200, &restored)
+	if restored.ForkPrivateUpstream == nil || !*restored.ForkPrivateUpstream || restored.ForkParentRepositoryId == nil || *restored.ForkParentRepositoryId != f.repo || restored.ForkParentWorkspaceId == nil || *restored.ForkParentWorkspaceId != f.ws {
+		t.Fatal(restored)
+	}
+	f.dev.call(t, "PATCH", base+"/"+restored.Id, map[string]any{"visibility": "public", "confirmPublicHistory": true}, 403, nil)
 	copyRepo := f
 	copyRepo.path = path
 	tip := copyRepo.readme(t).CommitOid
 	f.dev.call(t, "POST", path+"/branches", map[string]string{"name": "private-change", "startRef": "main"}, 204, nil)
 	proposalHead := copyRepo.edit(t, "private-change", tip, "review only")
+	f.dev.call(t, "POST", path+"/grants", map[string]string{"userId": f.reviewerID, "role": "viewer"}, 201, nil)
+	f.reviewer.call(t, "POST", f.pulls, map[string]string{"sourceRepositoryId": fork.Id, "sourceBranch": "private-change", "targetBranch": "main", "title": "viewer"}, 403, nil)
 	var proposal generated.GitPullRequest
 	f.dev.call(t, "POST", f.pulls, map[string]string{"sourceRepositoryId": fork.Id, "sourceBranch": "private-change", "targetBranch": "main", "title": "private proposal"}, 201, &proposal)
 	public := map[string]any{"visibility": "public", "confirmPublicHistory": true}
@@ -225,7 +304,7 @@ func TestGitPrivateForkRevocation(t *testing.T) {
 		t.Fatal(diff)
 	}
 	pullConflict(t, f.owner, f.url(proposal)+"/merge", mergeBody(proposal, "merge"), "REF_CHANGED")
-	for _, url := range []string{path, path + "/refs", path + "/credentials", base + "/" + child.Id} {
+	for _, url := range []string{path, path + "/refs", path + "/credentials", base + "/" + child.Id, base + "/" + restored.Id} {
 		f.dev.call(t, "GET", url, nil, 404, nil)
 	}
 	f.dev.call(t, "POST", path+"/branches", map[string]string{"name": "blocked"}, 404, nil)
@@ -248,6 +327,7 @@ func TestGitCrossRepoRebaseAndAuthorizedCleanup(t *testing.T) {
 	f := startPullFixture(t)
 	defer f.stop()
 	var fork generated.GitRepository
+	f.owner.call(t, "PATCH", f.path, map[string]bool{"allowPrivateFork": true}, 200, nil)
 	f.dev.call(t, "POST", f.path+"/forks", map[string]string{"name": "cleanup"}, 201, &fork)
 	source := f
 	source.path = "/api/v1/workspaces/" + f.ws + "/repositories/" + fork.Id

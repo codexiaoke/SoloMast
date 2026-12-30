@@ -28,14 +28,14 @@ func NewWebhookStore(store *Store, enqueue func(context.Context, pgx.Tx, string,
 }
 
 func webhook(row dbgen.DeliveryWebhook) (delivery.Webhook, error) {
-	w := delivery.Webhook{ID: row.ID, CreatedBy: row.CreatedBy, TargetURL: row.TargetUrl, SecretID: row.SecretID, RequiresSecret: row.RequiresSecret, Active: row.Active, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+	w := delivery.Webhook{ID: row.ID, ConfigVersion: row.ConfigVersion, CreatedBy: row.CreatedBy, TargetURL: row.TargetUrl, SecretID: row.SecretID, RequiresSecret: row.RequiresSecret, Active: row.Active, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 	err := json.Unmarshal(row.Events, &w.Events)
 	return w, err
 }
 
 func deliveryRecord(row dbgen.DeliveryWebhookDelivery) delivery.WebhookDelivery {
 	return delivery.WebhookDelivery{ID: row.ID, WorkspaceID: row.WorkspaceID, RepositoryID: row.RepositoryID, WebhookID: row.WebhookID, EventID: row.EventID, EventType: row.EventType,
-		Payload: row.Payload, Status: row.Status, JobID: row.JobID, Attempts: row.Attempts, LastStatusCode: row.LastStatusCode, LastResponseSummary: row.LastResponseSummary,
+		WebhookConfigVersion: row.WebhookConfigVersion, Payload: row.Payload, Status: row.Status, JobID: row.JobID, Attempts: row.Attempts, LastStatusCode: row.LastStatusCode, LastResponseSummary: row.LastResponseSummary,
 		LastError: row.LastError, DurationMS: row.DurationMs, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, DeliveredAt: row.DeliveredAt}
 }
 
@@ -108,12 +108,12 @@ func (s *WebhookStore) queue(ctx context.Context, tx pgx.Tx, v dbgen.DeliveryWeb
 	return s.q.WithTx(tx).QueueWebhookDelivery(ctx, dbgen.QueueWebhookDeliveryParams{WorkspaceID: v.WorkspaceID, RepositoryID: v.RepositoryID, WebhookID: v.WebhookID, ID: v.ID, JobID: job})
 }
 
-func insertEvent(ctx context.Context, q *dbgen.Queries, r delivery.Repository, hook string, event delivery.WebhookEvent) (dbgen.DeliveryWebhookDelivery, error) {
+func insertEvent(ctx context.Context, q *dbgen.Queries, r delivery.Repository, hook string, version int64, event delivery.WebhookEvent) (dbgen.DeliveryWebhookDelivery, error) {
 	payload, err := json.Marshal(event)
 	if err != nil {
 		return dbgen.DeliveryWebhookDelivery{}, err
 	}
-	return q.InsertWebhookDelivery(ctx, dbgen.InsertWebhookDeliveryParams{ID: id.NewGitWebhookDelivery(), WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, WebhookID: hook, EventID: event.ID, EventType: event.Type, Payload: payload})
+	return q.InsertWebhookDelivery(ctx, dbgen.InsertWebhookDeliveryParams{ID: id.NewGitWebhookDelivery(), WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, WebhookID: hook, WebhookConfigVersion: version, EventID: event.ID, EventType: event.Type, Payload: payload})
 }
 
 // Dispatch queues only newly inserted event/subscription pairs.
@@ -125,7 +125,7 @@ func (s *WebhookStore) Dispatch(ctx context.Context, r delivery.Repository, even
 			return err
 		}
 		for _, hook := range hooks {
-			v, err := insertEvent(ctx, q, r, hook, event)
+			v, err := insertEvent(ctx, q, r, hook.ID, hook.ConfigVersion, event)
 			if errors.Is(err, pgx.ErrNoRows) {
 				continue
 			}
@@ -155,24 +155,31 @@ func (s *WebhookStore) QueueWebhook(ctx context.Context, r delivery.Repository, 
 		if len(hooks) == 0 {
 			return delivery.Missing()
 		}
+		action := "git.webhook.ping"
+		if key != "" {
+			action = "git.webhook.retry"
+			row, err = q.LockWebhookDelivery(ctx, dbgen.LockWebhookDeliveryParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, WebhookID: hook, ID: key})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return delivery.Missing()
+			}
+			if err != nil {
+				return err
+			}
+			if row.WebhookConfigVersion != hooks[0].ConfigVersion {
+				return apperr.Conflict("WEBHOOK_CONFIG_CHANGED", "The webhook configuration has changed since this event.")
+			}
+		}
 		if !hooks[0].Active {
 			return apperr.Conflict("WEBHOOK_INACTIVE", "Enable the subscription before sending.")
 		}
-		action := "git.webhook.ping"
+		if row.Status == "queued" {
+			return nil
+		}
 		if key == "" {
-			row, err = insertEvent(ctx, q, r, hook, delivery.WebhookEvent{ID: id.NewEvent().String(), Type: "ping", RepositoryID: r.ID, Action: "ping"})
-		} else {
-			action = "git.webhook.retry"
-			row, err = q.LockWebhookDelivery(ctx, dbgen.LockWebhookDeliveryParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, WebhookID: hook, ID: key})
-			if err == nil && row.Status == "queued" {
-				return nil
+			row, err = insertEvent(ctx, q, r, hook, hooks[0].ConfigVersion, delivery.WebhookEvent{ID: id.NewEvent().String(), Type: "ping", RepositoryID: r.ID, Action: "ping"})
+			if err != nil {
+				return err
 			}
-		}
-		if errors.Is(err, pgx.ErrNoRows) {
-			return delivery.Missing()
-		}
-		if err != nil {
-			return err
 		}
 		row, err = s.queue(ctx, tx, row)
 		if err != nil {

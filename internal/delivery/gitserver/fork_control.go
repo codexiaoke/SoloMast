@@ -176,6 +176,9 @@ func (s *Server) forkOperation(ctx context.Context, op string, r, peer delivery.
 		return nil, err
 	}
 	if op == "create" {
+		if err := upstream.CheckForkPermission(); err != nil {
+			return nil, err
+		}
 		if _, err := id.ParseOperation(in.OperationID); err != nil || fork.State != "provisioning" || fork.OwnerID != in.ActorID || fork.Visibility != "private" {
 			return nil, gitexec.ErrInvalidQuery
 		}
@@ -213,6 +216,15 @@ func (s *Server) crossWrite(ctx context.Context, op, pr string, target, source d
 	// but cannot substitute their own access for a revoked author's grant.
 	if err := s.requireRead(ctx, source, in.AuthorID); err != nil {
 		return nil, err
+	}
+	if action := delivery.ContributionAction(source, target); action != delivery.ActionRead {
+		perms, err := delivery.RepositoryPermissions(ctx, s.store, source, in.AuthorID)
+		if err != nil {
+			return nil, err
+		}
+		if !perms[action] {
+			return nil, delivery.Missing()
+		}
 	}
 	if err := s.requireRead(ctx, target, in.AuthorID); err != nil {
 		return nil, err

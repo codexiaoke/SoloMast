@@ -37,7 +37,7 @@ schemas:
     properties:
       approvedForceRefs:
         type: object
-        description: Full blocked ref names mapped to the exact reviewed target object IDs for this operation only.
+        description: Map blocked refs to reviewed target object IDs. Approval binds the recorded action and both object IDs for one operation.
         additionalProperties: { type: string }
   GitMirrorDetach:
     type: object

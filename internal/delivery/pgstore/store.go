@@ -46,6 +46,22 @@ func (s *Store) IsGitPrincipal(ctx context.Context, workspace, actor string) (bo
 	return s.q.IsGitPrincipal(ctx, dbgen.IsGitPrincipalParams{WorkspaceID: workspace, UserID: actor})
 }
 
+// All two-repository mutations take the same ID order, independent of workspace and direction.
+func lockRepositoryPair(ctx context.Context, q *dbgen.Queries, a, b delivery.Repository) (delivery.Repository, delivery.Repository, error) {
+	first, second := &a, &b
+	if first.ID > second.ID {
+		first, second = second, first
+	}
+	for _, r := range []*delivery.Repository{first, second} {
+		locked, err := repository(q.LockRepository(ctx, dbgen.LockRepositoryParams{WorkspaceID: r.WorkspaceID, ID: r.ID}))
+		if err != nil {
+			return delivery.Repository{}, delivery.Repository{}, err
+		}
+		*r = locked
+	}
+	return a, b, nil
+}
+
 // Lock the repository before reading grants. At READ COMMITTED a separate statement
 // after the wait sees revocations committed by the previous lock holder.
 func lockAuthorized(ctx context.Context, q *dbgen.Queries, expected delivery.Repository, actor string, restore bool, actions ...delivery.RepositoryAction) error {
@@ -53,6 +69,10 @@ func lockAuthorized(ctx context.Context, q *dbgen.Queries, expected delivery.Rep
 	if err != nil {
 		return err
 	}
+	return authorizeLocked(ctx, q, r, expected, actor, restore, actions...)
+}
+
+func authorizeLocked(ctx context.Context, q *dbgen.Queries, r, expected delivery.Repository, actor string, restore bool, actions ...delivery.RepositoryAction) error {
 	if !r.UpdatedAt.Equal(expected.UpdatedAt) || r.OwnerID != expected.OwnerID || r.State != "ready" || (r.DeletedAt != nil) != restore {
 		return apperr.Conflict("REPOSITORY_CHANGED", "Repository changed. Reload and retry.")
 	}
@@ -179,6 +199,19 @@ func (s *Store) Publish(ctx context.Context, r delivery.Repository, actor string
 		details = map[string]any{"parentRepositoryId": *r.ForkParentRepositoryID, "parentWorkspaceId": *r.ForkParentWorkspaceID}
 	}
 	return s.mutate(ctx, r, actor, id.NewOperation().String(), action, details, func(q *dbgen.Queries) (int64, error) {
+		if r.ForkParentRepositoryID != nil {
+			// A long copy can outlive the upstream opt-in. Ordinary restore uses its own transaction.
+			parent, fork, err := lockRepositoryPair(ctx, q, delivery.Repository{WorkspaceID: *r.ForkParentWorkspaceID, ID: *r.ForkParentRepositoryID}, r)
+			if err != nil {
+				return 0, err
+			}
+			if !fork.ForkOf(parent) || parent.Visibility != "public" && !fork.ForkPrivateUpstream {
+				return 0, delivery.Missing()
+			}
+			if err = parent.CheckForkPermission(); err != nil {
+				return 0, err
+			}
+		}
 		return q.Publish(ctx, dbgen.PublishParams{WorkspaceID: r.WorkspaceID, ID: r.ID, OwnerID: actor})
 	})
 }

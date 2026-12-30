@@ -143,6 +143,7 @@ attachments:
   post:
     operationId: uploadGitAttachment
     summary: Stream and verify a release attachment
+    description: Attachments are private by default. Public uploads require both release and publish permissions.
     tags: [git]
     parameters:
       - $ref: "../components/common.yaml#/parameters/WorkspaceId"

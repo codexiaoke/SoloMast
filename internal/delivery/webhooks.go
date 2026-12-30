@@ -13,6 +13,7 @@ import (
 // Webhook stores a vault reference, never the signing key.
 type Webhook struct {
 	ID, CreatedBy          string
+	ConfigVersion          int64
 	TargetURL              string `json:"-"`
 	SecretID               *string
 	RequiresSecret, Active bool
@@ -32,7 +33,7 @@ type WebhookDelivery struct {
 	ID, WorkspaceID, RepositoryID, WebhookID, EventID, EventType string
 	Payload                                                      []byte `json:"-"`
 	Status                                                       string
-	JobID                                                        int64
+	JobID, WebhookConfigVersion                                  int64
 	Attempts, LastStatusCode                                     int32
 	LastResponseSummary, LastError                               string
 	DurationMS                                                   int32
@@ -151,11 +152,11 @@ func (h *WebhookService) save(ctx context.Context, r Repository, a Scope, v Webh
 		if err != nil {
 			return Webhook{}, invalidWebhook()
 		}
-		if err = h.secrets.CanUseSecret(ctx, a.User, a.Workspace, key); err != nil {
+		if err = checkGitSecret(ctx, h.secrets, a.User, a.Workspace, key, false); err != nil {
 			return Webhook{}, err
 		}
 		if v.CreatedBy != a.User.String() {
-			if err = h.secrets.CanUseSecret(ctx, id.UserID(v.CreatedBy), a.Workspace, key); err != nil {
+			if err = checkGitSecret(ctx, h.secrets, id.UserID(v.CreatedBy), a.Workspace, key, false); err != nil {
 				return Webhook{}, err
 			}
 		}
@@ -251,15 +252,34 @@ func (h *WebhookService) PingWebhook(ctx context.Context, a Scope, repo, hook st
 }
 
 func (h *WebhookService) attempt(ctx context.Context, v WebhookDelivery, w Webhook) (WebhookDeliveryOutcome, string, bool) {
+	// Jobs outlive grants and endpoint edits. Never authorize the send as the retrying administrator.
+	if v.WebhookConfigVersion != w.ConfigVersion {
+		return WebhookDeliveryOutcome{}, "WEBHOOK_CONFIG_CHANGED", false
+	}
 	if !w.Active {
 		return WebhookDeliveryOutcome{}, "WEBHOOK_INACTIVE", false
+	}
+	actor := Scope{User: id.UserID(w.CreatedBy), Workspace: id.WorkspaceID(v.WorkspaceID)}
+	if _, err := h.admin(ctx, actor, v.RepositoryID); err != nil {
+		if app, ok := apperr.As(err); ok && (app.Kind == apperr.KindForbidden || app.Kind == apperr.KindNotFound) {
+			return WebhookDeliveryOutcome{}, "WEBHOOK_ACTOR_REVOKED", false
+		}
+		return WebhookDeliveryOutcome{}, "WEBHOOK_AUTH_UNAVAILABLE", true
 	}
 	req := WebhookDeliveryRequest{DeliveryID: v.ID, TargetURL: w.TargetURL, EventType: v.EventType, Payload: v.Payload, Policy: h.Policy}
 	if w.RequiresSecret {
 		if w.SecretID == nil {
 			return WebhookDeliveryOutcome{}, "SECRET_NOT_FOUND", false
 		}
-		value, err := h.secrets.ResolveSecretValue(ctx, id.UserID(w.CreatedBy), id.WorkspaceID(v.WorkspaceID), id.SecretID(*w.SecretID))
+		key := id.SecretID(*w.SecretID)
+		var value string
+		err := checkGitSecret(ctx, h.secrets, actor.User, actor.Workspace, key, false)
+		if err == nil {
+			value, err = h.secrets.ResolveSecretValue(ctx, actor.User, actor.Workspace, key)
+		}
+		if app, ok := apperr.As(err); ok && app.Kind == apperr.KindForbidden {
+			return WebhookDeliveryOutcome{}, "SECRET_PURPOSE_FORBIDDEN", false
+		}
 		if err != nil {
 			if app, ok := apperr.As(err); ok && app.Kind == apperr.KindNotFound {
 				return WebhookDeliveryOutcome{}, "SECRET_NOT_FOUND", false

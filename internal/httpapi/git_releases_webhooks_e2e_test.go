@@ -127,7 +127,10 @@ func uploadReleaseFile(t *testing.T, p *browsePanel, path, name, data, digest st
 	if digest == "" {
 		digest = fmt.Sprintf("%x", sha256.Sum256([]byte(data)))
 	}
-	path += fmt.Sprintf("/attachments?filename=%s&sizeBytes=%d&sha256=%s&public=%t", url.QueryEscape(name), len(data), digest, public)
+	path += fmt.Sprintf("/attachments?filename=%s&sizeBytes=%d&sha256=%s", url.QueryEscape(name), len(data), digest)
+	if public {
+		path += "&public=true"
+	}
 	req := httptest.NewRequestWithContext(t.Context(), "POST", path, strings.NewReader(data))
 	req.Header.Set("Content-Type", "application/octet-stream")
 	for _, c := range p.cookies {
@@ -168,6 +171,39 @@ func waitWebhook(t *testing.T, p *browsePanel, path, kind, key, status string, a
 	}
 }
 
+func TestGitReleaseDraftPin(t *testing.T) {
+	f := startPullFixture(t)
+	defer f.stop()
+	owner := f.owner
+	var draft generated.GitRelease
+	owner.call(t, "POST", f.path+"/releases", map[string]string{"tagName": "stable", "title": "Draft", "targetRef": "main"}, 201, &draft)
+	path := f.path + "/releases/" + draft.Id
+	// Binary uploads bypass the JSON limit and remain private when public is omitted.
+	uploadReleaseFile(t, owner, path, "large.bin", strings.Repeat("a", (2<<20)+1), "", false, 201)
+	owner.call(t, "DELETE", f.path+"/tags", map[string]string{"name": "stable", "expectedOid": draft.TagOid}, 204, nil)
+	publish := func(code string) {
+		t.Helper()
+		rec := owner.call(t, "PATCH", path, map[string]any{"draft": false, "targetRef": "main"}, 409, nil)
+		if !strings.Contains(rec.Body.String(), code) {
+			t.Fatal(rec.Body.String())
+		}
+		var current generated.GitRelease
+		owner.call(t, "GET", path, nil, 200, &current)
+		if !current.Draft || current.TagOid != draft.TagOid {
+			t.Fatal("publication silently repinned the tag")
+		}
+	}
+	publish("RELEASE_TAG_MISSING")
+	newHead := f.edit(t, "main", draft.CommitOid, "updated")
+	owner.call(t, "POST", f.path+"/tags", map[string]string{"name": "stable", "targetRef": "main"}, 204, nil)
+	publish("RELEASE_TAG_DRIFTED")
+	owner.call(t, "PATCH", path, map[string]string{"tagName": "stable"}, 200, nil)
+	owner.call(t, "PATCH", path, map[string]bool{"draft": false}, 200, &draft)
+	if draft.TagOid != newHead || draft.Draft {
+		t.Fatal("explicitly updated draft was not published")
+	}
+}
+
 func TestGitReleasesAndWebhooks(t *testing.T) {
 	f := startPullFixture(t)
 	defer f.stop()
@@ -184,15 +220,22 @@ func TestGitReleasesAndWebhooks(t *testing.T) {
 	} {
 		owner.call(t, "POST", hooks, bad, 400, nil)
 	}
+	modelKey, err := auth.CreateSecret(t.Context(), access.CreateSecretInput{WorkspaceID: id.WorkspaceID(f.ws), ActorID: id.UserID(f.ownerID), Name: "model", Scope: access.SecretScopeWorkspace, Kind: access.SecretKindLLMAPIKey, Value: webhookSigningKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec := owner.call(t, "POST", hooks, map[string]any{"targetUrl": server.URL, "events": []string{"push"}, "secretId": modelKey.ID}, 403, nil); !strings.Contains(rec.Body.String(), "SECRET_PURPOSE_FORBIDDEN") {
+		t.Fatal(rec.Body.String())
+	}
 	var hook generated.GitWebhook
-	owner.call(t, "POST", hooks, map[string]any{"targetUrl": server.URL, "events": []string{"release", "pull_request", "push"}, "secretId": secret}, 201, &hook)
-	if !id.ValidGitWebhook(hook.Id) || !hook.RequiresSecret || !hook.Active {
+	owner.call(t, "POST", hooks, map[string]any{"targetUrl": server.URL + "?token=hidden-token", "events": []string{"release", "pull_request", "push"}, "secretId": secret}, 201, &hook)
+	if hook.TargetUrl != server.URL || !id.ValidGitWebhook(hook.Id) || !hook.RequiresSecret || !hook.Active {
 		t.Fatal("missing subscription")
 	}
 	hookPath := hooks + "/" + hook.Id
 	var subscriptions generated.GitWebhookList
 	owner.call(t, "GET", hooks, nil, 200, &subscriptions)
-	if len(subscriptions.Items) != 1 || subscriptions.Items[0].Id != hook.Id {
+	if len(subscriptions.Items) != 1 || subscriptions.Items[0].Id != hook.Id || subscriptions.Items[0].TargetUrl != server.URL {
 		t.Fatal("missing webhook in list")
 	}
 	owner.call(t, "PATCH", hookPath, map[string]any{"secretId": id.NewSecret().String()}, 404, nil)
@@ -212,7 +255,10 @@ func TestGitReleasesAndWebhooks(t *testing.T) {
 	uploadReleaseFile(t, owner, path, "../x", data, "", true, 400)
 	file := uploadReleaseFile(t, owner, path, "demo.html", data, "", true, 201)
 	uploadReleaseFile(t, owner, path, "demo.html", data, "", true, 409)
-	internal := uploadReleaseFile(t, owner, path, "internal.svg", "<svg/>", "", false, 201)
+	owner.call(t, "POST", f.path+"/grants", map[string]any{"userId": f.devID, "role": "maintainer"}, 201, nil)
+	uploadReleaseFile(t, f.dev, path, "public.bin", data, "", true, 403)
+	f.dev.call(t, "PATCH", path, map[string]bool{"draft": false}, 403, nil)
+	internal := uploadReleaseFile(t, f.dev, path, "internal.svg", "<svg/>", "", false, 201)
 	download := "/attachments/" + file.Id
 	privateFile := "/attachments/" + internal.Id
 	checkFile := func(panel *browsePanel, base string) {
@@ -289,7 +335,15 @@ func TestGitReleasesAndWebhooks(t *testing.T) {
 	checkState("missing")
 	owner.call(t, "POST", f.path+"/tags", map[string]any{"name": "v1", "targetRef": "main", "annotated": true, "message": "new annotation"}, 204, nil)
 	checkState("drifted")
+	// The privacy transition intentionally invalidates all work still queued.
+	var beforePrivacy generated.GitWebhookDeliveryList
+	owner.call(t, "GET", hookPath+"/deliveries", nil, 200, &beforePrivacy)
+	for _, v := range beforePrivacy.Items {
+		waitWebhook(t, owner, hookPath, v.EventType, v.Id, "succeeded", 1)
+	}
 	owner.call(t, "PATCH", f.path, map[string]string{"visibility": "private"}, 200, nil)
+	owner.call(t, "POST", hookPath+"/ping", nil, 409, nil)
+	owner.call(t, "PATCH", hookPath, map[string]bool{"active": true}, 200, nil)
 	for _, endpoint := range []string{public, anon, anon + download} {
 		owner.call(t, "GET", endpoint, nil, 404, nil)
 	}

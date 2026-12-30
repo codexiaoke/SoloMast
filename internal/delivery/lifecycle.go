@@ -48,6 +48,7 @@ type ListFilter struct {
 // RepositoryPatch distinguishes an omitted description from an explicit clear.
 type RepositoryPatch struct {
 	Name, Description, Visibility, DefaultBranch *string
+	AllowPrivateFork                             *bool
 	ConfirmPublicHistory                         bool
 }
 
@@ -55,6 +56,7 @@ type RepositoryPatch struct {
 type Metadata struct {
 	Name, Description, Visibility string
 	EditDetails, EditVisibility   bool
+	AllowPrivateFork              bool
 }
 
 // RepositoryStats reflects the live bare repository, including packed objects.
@@ -111,13 +113,14 @@ func (s *Service) Edit(ctx context.Context, a Scope, repo string, patch Reposito
 	if err != nil {
 		return Repository{}, err
 	}
-	if (patch.Name != nil || patch.Description != nil || patch.DefaultBranch != nil) && !perms[ActionAdmin] {
+	details := patch.Name != nil || patch.Description != nil || patch.AllowPrivateFork != nil
+	if (details || patch.DefaultBranch != nil) && !perms[ActionAdmin] {
 		return Repository{}, forbidden()
 	}
 	if err := r.writable(); err != nil {
 		return Repository{}, err
 	}
-	metadata := patch.Name != nil || patch.Description != nil || patch.Visibility != nil
+	metadata := details || patch.Visibility != nil
 	if patch.DefaultBranch != nil {
 		if metadata || !ValidBranch(*patch.DefaultBranch) {
 			return Repository{}, apperr.InvalidArgument("INVALID_DEFAULT_BRANCH", "Specify an existing branch in a separate request.")
@@ -135,7 +138,7 @@ func (s *Service) Edit(ctx context.Context, a Scope, repo string, patch Reposito
 		return Repository{}, apperr.InvalidArgument("INVALID_REPOSITORY", "Specify valid repository metadata.")
 	}
 	next := Metadata{Name: r.Name, Description: r.Description, Visibility: r.Visibility,
-		EditDetails: patch.Name != nil || patch.Description != nil, EditVisibility: patch.Visibility != nil}
+		AllowPrivateFork: ruleValue(patch.AllowPrivateFork, r.AllowPrivateFork), EditDetails: details, EditVisibility: patch.Visibility != nil}
 	if patch.Name != nil {
 		next.Name = *patch.Name
 	}

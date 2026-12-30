@@ -3895,6 +3895,7 @@ paths:
     post:
       operationId: uploadGitAttachment
       summary: Stream and verify a release attachment
+      description: Attachments are private by default. Public uploads require both release and publish permissions.
       tags:
         - git
       parameters:
@@ -8472,6 +8473,7 @@ components:
         - name
         - defaultBranch
         - visibility
+        - allowPrivateFork
         - state
         - createdAt
         - updatedAt
@@ -8489,6 +8491,8 @@ components:
           type: string
         visibility:
           type: string
+        allowPrivateFork:
+          type: boolean
         forkParentWorkspaceId:
           type: string
         forkParentRepositoryId:
@@ -8589,6 +8593,9 @@ components:
           enum:
             - private
             - public
+        allowPrivateFork:
+          type: boolean
+          description: Administrators can opt private repositories into forking.
         confirmPublicHistory:
           type: boolean
     GitRepositoryStats:
@@ -10016,7 +10023,7 @@ components:
       properties:
         approvedForceRefs:
           type: object
-          description: Full blocked ref names mapped to the exact reviewed target object IDs for this operation only.
+          description: Map blocked refs to reviewed target object IDs. Approval binds the recorded action and both object IDs for one operation.
           additionalProperties:
             type: string
     GitMirrorDetach:
@@ -10381,6 +10388,7 @@ components:
         targetUrl:
           type: string
           maxLength: 4096
+          description: HTTPS endpoint without query credentials.
         secretId:
           type: string
         requiresSecret:
@@ -10941,28 +10949,26 @@ components:
       allOf:
         - $ref: '#/components/schemas/PublicGitPRComment'
         - type: object
-          required:
-            - id
-            - threadId
-            - authorId
+          description: Internal identifiers are omitted for external contributors reading their discussions.
           properties:
             id:
               type: string
+              x-go-type-skip-optional-pointer: true
             threadId:
               type: string
+              x-go-type-skip-optional-pointer: true
             authorId:
               type: string
+              x-go-type-skip-optional-pointer: true
     GitPRThread:
       type: object
       required:
         - id
-        - revisionId
         - headOid
         - path
         - side
         - line
         - outdated
-        - createdBy
         - createdAt
         - updatedAt
         - comments
@@ -10971,6 +10977,7 @@ components:
           type: string
         revisionId:
           type: string
+          x-go-type-skip-optional-pointer: true
         headOid:
           type: string
         path:
@@ -10989,6 +10996,7 @@ components:
           type: string
         createdBy:
           type: string
+          x-go-type-skip-optional-pointer: true
         createdAt:
           type: string
           format: date-time
@@ -11593,7 +11601,7 @@ components:
       description: Allow anonymous downloads only while both repository and release are public.
       schema:
         type: boolean
-        default: true
+        default: false
     AttachmentId:
       name: attachmentId
       in: path

@@ -273,7 +273,8 @@ func (s *Store) ReserveRestore(ctx context.Context, r, target delivery.Repositor
 		if err := lockAuthorized(ctx, q, r, actor, false, delivery.ActionAdmin); err != nil {
 			return err
 		}
-		n, err := q.Reserve(ctx, dbgen.ReserveParams{WorkspaceID: r.WorkspaceID, ID: target.ID, Name: target.Name, OwnerID: actor, DefaultBranch: target.DefaultBranch})
+		n, err := q.Reserve(ctx, dbgen.ReserveParams{WorkspaceID: r.WorkspaceID, ID: target.ID, Name: target.Name, OwnerID: actor, DefaultBranch: target.DefaultBranch,
+			ForkParentWorkspaceID: target.ForkParentWorkspaceID, ForkParentRepositoryID: target.ForkParentRepositoryID, ForkPrivateUpstream: target.ForkPrivateUpstream})
 		if err != nil {
 			return err
 		}

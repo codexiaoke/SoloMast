@@ -132,7 +132,8 @@ func (h *apiHandler) CreateGitPullRequest(ctx context.Context, req generated.Cre
 	in := delivery.CreatePullInput{SourceWorkspaceID: derefString(b.SourceWorkspaceId), SourceRepositoryID: derefString(b.SourceRepositoryId), ConfirmPublicContribution: derefBool(b.ConfirmPublicContribution),
 		SourceBranch: b.SourceBranch, TargetBranch: b.TargetBranch, Title: b.Title, Description: derefString(b.Description), Draft: derefBool(b.Draft)}
 	if b.ReviewerIds != nil {
-		in.ReviewerIDs = *b.ReviewerIds
+		// Preserve explicit empty assignments for the external-author permission check.
+		in.ReviewerIDs = append([]string{}, (*b.ReviewerIds)...)
 	}
 	out, err := h.git.CreatePullRequest(ctx, a, req.RepositoryId, in)
 	if err != nil {
