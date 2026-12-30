@@ -9,6 +9,88 @@ servers:
 security:
   - sessionCookie: []
 paths:
+  /api/v1/workspaces/{workspaceId}/devices:
+    get:
+      operationId: listDevices
+      summary: List paired devices and their last samples
+      tags:
+        - devices
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: List paired devices and their last samples
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceInventory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/devices/invitations:
+    post:
+      operationId: inviteDevice
+      summary: Issue a ten minute pairing invitation
+      tags:
+        - devices
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Issue a ten minute pairing invitation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceInvitation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/devices/{deviceId}/actions:
+    post:
+      operationId: operateDevice
+      summary: Inspect or manage a paired device
+      tags:
+        - devices
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: deviceId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceAction'
+      responses:
+        '200':
+          description: Inspect or manage a paired device
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/health:
     get:
       operationId: getHealth
@@ -44,6 +126,7 @@ paths:
   /api/v1/auth/bootstrap:
     post:
       operationId: bootstrapAdmin
+      description: On installed panels, open the installer-provided HTTPS entry link before creating the initial administrator.
       summary: Initialize the first super administrator, secure entry path, and default personal workspace
       tags:
         - auth
@@ -63,6 +146,8 @@ paths:
                 $ref: '#/components/schemas/BootstrapResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
   /api/v1/auth/login:
@@ -650,6 +735,132 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/environments:
+    get:
+      operationId: listProjectEnvironments
+      summary: Read environment services and their reported deployment history
+      tags:
+        - projects
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+        - name: serviceId
+          in: query
+          description: Restrict history to one service. The full service list is retained.
+          schema:
+            type: string
+        - name: offset
+          in: query
+          description: Number of matching deployment reports to skip.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 1000000
+            default: 0
+      responses:
+        '200':
+          description: Services and up to 25 deployment reports for the authorized project
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectEnvironments'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/iterations:
+    get:
+      operationId: listProjectIterations
+      summary: Read parallel project iterations, releases and milestone progress
+      tags:
+        - projects
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Agent-maintained plan for the authorized project
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectPlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/documents:
+    get:
+      operationId: listProjectDocuments
+      summary: Search current project document revisions
+      tags:
+        - projects
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: Search current project document revisions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/documents/{documentId}:
+    get:
+      operationId: getProjectDocument
+      summary: Read a project document revision with history and versioned reviews
+      tags:
+        - projects
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: version
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        '200':
+          description: Read a project document revision with history and versioned reviews
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/workspaces/{workspaceId}/projects/{projectId}/sources:
     get:
       operationId: listProjectSources
@@ -1565,6 +1776,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectMemory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/agent-activity:
+    get:
+      operationId: getProjectAgentActivity
+      summary: List external agents and their most recent 50 reports per agent in this project
+      tags:
+        - agents
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Workspace credentials for project grants and project-scoped activity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectAgentActivity'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -5615,7 +5850,632 @@ components:
       in: cookie
       name: solomast_session
       description: HttpOnly session cookie issued after password (and optional TOTP) authentication.
+  parameters:
+    WorkspaceId:
+      name: workspaceId
+      in: path
+      required: true
+      description: Workspace TypeID (wks_...)
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum number of records to return (1-100)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: Number of records to skip for offset pagination
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    IdeaId:
+      name: ideaId
+      in: path
+      required: true
+      description: Idea TypeID (idea_...)
+      schema:
+        type: string
+    CategoryId:
+      name: categoryId
+      in: path
+      required: true
+      description: Idea category TypeID (icat_...)
+      schema:
+        type: string
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      description: Project TypeID (prj_...)
+      schema:
+        type: string
+    WorkItemId:
+      name: workItemId
+      in: path
+      required: true
+      description: Work item TypeID (wit_...)
+      schema:
+        type: string
+    SecretId:
+      name: secretId
+      in: path
+      required: true
+      description: Secret TypeID (sec_...)
+      schema:
+        type: string
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      description: Background task TypeID (tsk_...)
+      schema:
+        type: string
+    ModelId:
+      name: modelId
+      in: path
+      required: true
+      description: AI model profile TypeID (mdl_...)
+      schema:
+        type: string
+    ReportId:
+      name: reportId
+      in: path
+      required: true
+      description: Idea research report TypeID (rpt_...)
+      schema:
+        type: string
+    ConversationId:
+      name: sessionId
+      in: path
+      required: true
+      description: Harness conversation session TypeID (cnv_...)
+      schema:
+        type: string
+    AgentId:
+      name: agentId
+      in: path
+      required: true
+      description: External agent TypeID (agt_...)
+      schema:
+        type: string
+    ImportId:
+      name: importId
+      in: path
+      required: true
+      schema:
+        type: string
+    RepositoryId:
+      name: repositoryId
+      in: path
+      required: true
+      schema:
+        type: string
+    GitRefQuery:
+      name: ref
+      in: query
+      description: Branch, tag or reachable commit. Defaults to HEAD.
+      schema:
+        type: string
+    GitPath:
+      name: path
+      in: query
+      description: Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+      schema:
+        type: string
+    GitFile:
+      name: path
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    GitMaxBytes:
+      name: maxBytes
+      in: query
+      description: Maximum preview size in bytes, capped at 4 MiB.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+        default: 1048576
+    GitAuthor:
+      name: author
+      in: query
+      schema:
+        type: string
+    GitCursor:
+      name: cursor
+      in: query
+      description: Pass nextCursor unchanged with the same filters. The original tip overrides ref.
+      schema:
+        type: string
+    GitCommitLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 30
+    GitCommitRef:
+      name: ref
+      in: path
+      required: true
+      description: Branch, tag or reachable commit. Percent-encode slashes in ref names.
+      schema:
+        type: string
+    GitBase:
+      name: base
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    GitHead:
+      name: head
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    GitMode:
+      name: mode
+      in: query
+      schema:
+        $ref: '#/components/schemas/GitCompareMode'
+    GitQuery:
+      name: q
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    GitIgnoreCase:
+      name: ignoreCase
+      in: query
+      schema:
+        type: boolean
+        default: false
+    GitSearchLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+    GitFormat:
+      name: format
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/GitArchiveFormat'
+    PublicGitName:
+      name: name
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 63
+    PullLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 30
+    PullOffset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 1000000
+        default: 0
+    Limit-2:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 30
+    Offset-2:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 1000000
+        default: 0
+    ReleaseId:
+      name: releaseId
+      in: path
+      required: true
+      schema:
+        type: string
+    Filename:
+      name: filename
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    SizeBytes:
+      name: sizeBytes
+      in: query
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+        maximum: 268435456
+    Sha256:
+      name: sha256
+      in: query
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9a-f]{64}$
+    Public:
+      name: public
+      in: query
+      description: Allow anonymous downloads only while both repository and release are public.
+      schema:
+        type: boolean
+        default: false
+    AttachmentId:
+      name: attachmentId
+      in: path
+      required: true
+      schema:
+        type: string
+    MirrorId:
+      name: mirrorId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^mir_[0-9a-z]{26}$
+    BackupId:
+      name: backupId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^bkp_[0-9a-z]{26}$
+    WebhookId:
+      name: webhookId
+      in: path
+      required: true
+      schema:
+        type: string
+    DeliveryId:
+      name: deliveryId
+      in: path
+      required: true
+      schema:
+        type: string
+    PullState:
+      name: state
+      in: query
+      schema:
+        $ref: '#/components/schemas/GitPullState'
+    SourceBranch:
+      name: sourceBranch
+      in: query
+      schema:
+        type: string
+    TargetBranch:
+      name: targetBranch
+      in: query
+      schema:
+        type: string
+    PullNumber:
+      name: number
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+    RevisionNumber:
+      name: revisionNumber
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
   schemas:
+    DeviceSample:
+      type: object
+      required:
+        - at
+        - cpu
+        - memory
+        - rx
+        - tx
+      properties:
+        at:
+          type: integer
+          format: int64
+        cpu:
+          type: number
+          format: double
+        memory:
+          type: number
+          format: double
+        rx:
+          type: integer
+          format: int64
+        tx:
+          type: integer
+          format: int64
+    DeviceHost:
+      type: object
+      required:
+        - id
+        - local
+        - online
+        - lastSeen
+        - host
+        - system
+        - arch
+        - cores
+        - uptime
+        - cpu
+        - memory
+        - available
+        - disk
+        - free
+        - rx
+        - tx
+        - addresses
+        - paused
+        - terminal
+        - hostingMode
+        - rootAccess
+        - samples
+      properties:
+        id:
+          type: string
+        local:
+          type: boolean
+        online:
+          type: boolean
+        lastSeen:
+          type: string
+        host:
+          type: string
+        system:
+          type: string
+        arch:
+          type: string
+        cores:
+          type: integer
+        uptime:
+          type: integer
+        cpu:
+          type: number
+          format: double
+        memory:
+          type: integer
+          format: int64
+        available:
+          type: integer
+          format: int64
+        disk:
+          type: integer
+          format: int64
+        free:
+          type: integer
+          format: int64
+        rx:
+          type: integer
+          format: int64
+        tx:
+          type: integer
+          format: int64
+        addresses:
+          type: array
+          items:
+            type: string
+        paused:
+          type: boolean
+        terminal:
+          type: boolean
+        hostingMode:
+          type: string
+          enum:
+            - restricted
+            - full
+        rootAccess:
+          type: boolean
+          description: Administrator access explicitly granted on this host.
+        samples:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceSample'
+    DeviceInventory:
+      type: object
+      required:
+        - items
+        - secure
+        - enrollment
+      properties:
+        secure:
+          type: boolean
+        enrollment:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceHost'
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - requestId
+        - retryable
+      properties:
+        code:
+          type: string
+          example: INTERNAL_ERROR
+        message:
+          type: string
+          example: An unexpected error occurred.
+        requestId:
+          type: string
+          example: req_01h42ve5p67asdfghjklqwerty
+        retryable:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true
+    DeviceInvitation:
+      type: object
+      required:
+        - code
+        - expiresAt
+      properties:
+        code:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    DeviceAction:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - services
+            - processes
+            - ports
+            - files
+            - read
+            - save
+            - mkdir
+            - remove
+            - copy
+            - move
+            - fileRevision
+            - upload
+            - download
+            - terminals
+            - terminalNew
+            - terminalRename
+            - terminalEnd
+            - start
+            - stop
+            - restart
+            - revoke
+        rootAccess:
+          type: boolean
+          description: Expected host privilege. Must match local policy and cannot grant access.
+        target:
+          type: string
+          maxLength: 1024
+          description: File paths are absolute for full hosting and relative to the grant for restricted hosting.
+        destination:
+          type: string
+          maxLength: 1024
+        payload:
+          type: string
+          maxLength: 1398104
+          description: Standard Base64 for a file of up to one MiB.
+        title:
+          type: string
+          maxLength: 48
+        content:
+          type: string
+          maxLength: 262144
+        revision:
+          type: string
+    DeviceTerminal:
+      type: object
+      required:
+        - id
+        - title
+        - attached
+        - expiresAt
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        attached:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+    DeviceRow:
+      type: object
+      required:
+        - name
+        - value
+        - detail
+        - extra
+        - allowed
+      properties:
+        name:
+          type: string
+        value:
+          type: string
+        detail:
+          type: string
+        extra:
+          type: string
+        allowed:
+          type: boolean
+        readOnly:
+          type: boolean
+        permissions:
+          type: string
+    DeviceResponse:
+      type: object
+      required:
+        - rows
+        - content
+        - revision
+      properties:
+        writable:
+          type: boolean
+          description: Whether the current directory accepts writes.
+        payload:
+          type: string
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceTerminal'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceRow'
+        content:
+          type: string
+        revision:
+          type: string
     HealthResponse:
       type: object
       additionalProperties: false
@@ -5642,29 +6502,6 @@ components:
         timestamp:
           type: string
           format: date-time
-    ErrorResponse:
-      type: object
-      additionalProperties: false
-      required:
-        - code
-        - message
-        - requestId
-        - retryable
-      properties:
-        code:
-          type: string
-          example: INTERNAL_ERROR
-        message:
-          type: string
-          example: An unexpected error occurred.
-        requestId:
-          type: string
-          example: req_01h42ve5p67asdfghjklqwerty
-        retryable:
-          type: boolean
-        details:
-          type: object
-          additionalProperties: true
     BootstrapStatusResponse:
       type: object
       additionalProperties: false
@@ -6373,6 +7210,539 @@ components:
         metadata:
           type: object
           additionalProperties: true
+    ReportedHealth:
+      type: string
+      enum:
+        - unknown
+        - healthy
+        - degraded
+        - unavailable
+    EnvironmentService:
+      type: object
+      required:
+        - id
+        - revision
+        - environment
+        - service
+        - device
+        - url
+        - port
+        - method
+        - repository
+        - branch
+        - currentVersion
+        - commit
+        - health
+        - checkedAt
+        - checkedBy
+        - lastAction
+        - lastResult
+        - lastTarget
+        - lastAttemptAt
+        - agentId
+        - agentName
+        - updatedAt
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+          format: int32
+        environment:
+          type: string
+        service:
+          type: string
+        device:
+          type: string
+        url:
+          type: string
+        port:
+          type: integer
+          format: int32
+        method:
+          type: string
+        repository:
+          type: string
+        branch:
+          type: string
+        currentVersion:
+          type: string
+        commit:
+          type: string
+        health:
+          $ref: '#/components/schemas/ReportedHealth'
+        checkedAt:
+          type: string
+          format: date-time
+          nullable: true
+        checkedBy:
+          type: string
+        lastAction:
+          type: string
+        lastResult:
+          type: string
+        lastTarget:
+          type: string
+        lastAttemptAt:
+          type: string
+          format: date-time
+          nullable: true
+        agentId:
+          type: string
+        agentName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    ReleasedWorkItem:
+      type: object
+      required:
+        - id
+        - title
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+    DeploymentSnapshot:
+      type: object
+      required:
+        - environment
+        - service
+        - device
+        - url
+        - port
+        - method
+        - repository
+        - branch
+        - health
+        - checkedAt
+        - iterationId
+        - iterationTitle
+        - milestoneId
+        - milestoneTitle
+        - items
+      properties:
+        environment:
+          type: string
+        service:
+          type: string
+        device:
+          type: string
+        url:
+          type: string
+        port:
+          type: integer
+          format: int32
+        method:
+          type: string
+        repository:
+          type: string
+        branch:
+          type: string
+        health:
+          $ref: '#/components/schemas/ReportedHealth'
+        checkedAt:
+          type: string
+          format: date-time
+          nullable: true
+        iterationId:
+          type: string
+        iterationTitle:
+          type: string
+        milestoneId:
+          type: string
+        milestoneTitle:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReleasedWorkItem'
+    DeploymentRecord:
+      type: object
+      required:
+        - id
+        - serviceId
+        - revision
+        - action
+        - result
+        - source
+        - occurredAt
+        - fromVersion
+        - targetVersion
+        - commit
+        - notes
+        - failureReason
+        - agentId
+        - agentName
+        - snapshot
+      properties:
+        id:
+          type: string
+        serviceId:
+          type: string
+        revision:
+          type: integer
+          format: int32
+        action:
+          type: string
+          enum:
+            - deploy
+            - rollback
+        result:
+          type: string
+          enum:
+            - succeeded
+            - failed
+        source:
+          type: string
+          enum:
+            - agent
+            - solomast
+        occurredAt:
+          type: string
+          format: date-time
+        fromVersion:
+          type: string
+        targetVersion:
+          type: string
+        commit:
+          type: string
+        notes:
+          type: string
+        failureReason:
+          type: string
+        agentId:
+          type: string
+        agentName:
+          type: string
+        snapshot:
+          $ref: '#/components/schemas/DeploymentSnapshot'
+    ProjectEnvironments:
+      type: object
+      required:
+        - services
+        - deployments
+        - hasMore
+      properties:
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnvironmentService'
+        deployments:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeploymentRecord'
+        hasMore:
+          type: boolean
+    IterationRelease:
+      type: object
+      required:
+        - version
+        - channel
+        - publishedOn
+        - notes
+        - items
+        - agentId
+        - agentName
+      properties:
+        version:
+          type: string
+        channel:
+          type: string
+        publishedOn:
+          type: string
+        notes:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReleasedWorkItem'
+        agentId:
+          type: string
+        agentName:
+          type: string
+    ProjectIteration:
+      type: object
+      required:
+        - id
+        - version
+        - title
+        - goal
+        - status
+        - startDate
+        - targetDate
+        - blocker
+        - delivery
+        - acceptance
+        - workItemIds
+        - releases
+        - agentId
+        - agentName
+        - updatedAt
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          format: int32
+        title:
+          type: string
+        goal:
+          type: string
+        status:
+          type: string
+          enum:
+            - planned
+            - active
+            - completed
+            - canceled
+        startDate:
+          type: string
+        targetDate:
+          type: string
+        blocker:
+          type: string
+        delivery:
+          type: string
+        acceptance:
+          type: string
+        workItemIds:
+          type: array
+          items:
+            type: string
+        releases:
+          type: array
+          items:
+            $ref: '#/components/schemas/IterationRelease'
+        agentId:
+          type: string
+        agentName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    ProjectMilestone:
+      type: object
+      required:
+        - id
+        - version
+        - iterationId
+        - title
+        - targetDate
+        - status
+        - reachedOn
+        - result
+        - agentId
+        - agentName
+        - updatedAt
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          format: int32
+        iterationId:
+          type: string
+        title:
+          type: string
+        targetDate:
+          type: string
+        status:
+          type: string
+          enum:
+            - planned
+            - active
+            - reached
+            - canceled
+        reachedOn:
+          type: string
+        result:
+          type: string
+        agentId:
+          type: string
+        agentName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    ProjectPlan:
+      type: object
+      required:
+        - iterations
+        - milestones
+      properties:
+        iterations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectIteration'
+        milestones:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectMilestone'
+    DocumentHeader:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - version
+        - path
+        - repository
+        - commit
+        - title
+        - category
+        - status
+        - summary
+        - decision
+        - agentId
+        - agentName
+        - createdAt
+        - workItemIds
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          format: int32
+        path:
+          type: string
+        repository:
+          type: string
+        commit:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+        status:
+          type: string
+          enum:
+            - draft
+            - discussion
+            - review
+            - confirmed
+            - archived
+        summary:
+          type: string
+        decision:
+          type: string
+        agentId:
+          type: string
+        agentName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        workItemIds:
+          type: array
+          items:
+            type: string
+    DocumentList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentHeader'
+    DocumentSection:
+      type: object
+      additionalProperties: false
+      required:
+        - line
+        - status
+        - decision
+        - workItemIds
+      properties:
+        line:
+          type: integer
+          format: int32
+          minimum: 1
+        status:
+          type: string
+          enum:
+            - draft
+            - discussion
+            - review
+            - confirmed
+            - archived
+        decision:
+          type: string
+        workItemIds:
+          type: array
+          items:
+            type: string
+    DocumentReview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - version
+        - line
+        - body
+        - agentId
+        - agentName
+        - createdAt
+        - status
+        - resolution
+        - resolvedBy
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          format: int32
+        line:
+          type: integer
+          format: int32
+          minimum: 0
+        body:
+          type: string
+        agentId:
+          type: string
+        agentName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+            - open
+            - accepted
+            - declined
+            - deferred
+        resolution:
+          type: string
+        resolvedBy:
+          type: string
+    DocumentDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - info
+        - markdown
+        - sections
+        - history
+        - reviews
+      properties:
+        info:
+          $ref: '#/components/schemas/DocumentHeader'
+        markdown:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentSection'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentHeader'
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentReview'
     ProjectSourceKind:
       type: string
       enum:
@@ -6650,6 +8020,46 @@ components:
         - my
         - inbox
         - all
+    WorkItemChecklistEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - done
+      properties:
+        title:
+          type: string
+        done:
+          type: boolean
+    WorkItemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - agentId
+        - agentName
+      properties:
+        agentId:
+          type: string
+        agentName:
+          type: string
+        kind:
+          type: string
+          enum:
+            - epic
+            - requirement
+            - task
+            - bug
+        parentId:
+          type: string
+          description: An empty string means top level. Omitted for legacy items without a shared hierarchy.
+        criteria:
+          type: string
+        branch:
+          type: string
+        checklist:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkItemChecklistEntry'
     WorkItem:
       type: object
       additionalProperties: false
@@ -6704,6 +8114,8 @@ components:
           type: array
           items:
             type: string
+        details:
+          $ref: '#/components/schemas/WorkItemDetails'
         createdBy:
           type: string
         completedAt:
@@ -7877,6 +9289,18 @@ components:
           type: string
         branch:
           type: string
+        workItemId:
+          type: string
+        dependsOn:
+          type: array
+          items:
+            type: string
+        files:
+          type: array
+          items:
+            type: string
+        artifacts:
+          type: string
         syncState:
           $ref: '#/components/schemas/ProjectSourceSyncState'
         createdAt:
@@ -7948,6 +9372,20 @@ components:
         updatedAt:
           type: string
           format: date-time
+    ProjectAgentActivity:
+      type: object
+      required:
+        - agents
+        - reports
+      properties:
+        agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExternalAgent'
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentReport'
     ExternalAgentListResponse:
       type: object
       additionalProperties: false
@@ -8042,11 +9480,18 @@ components:
       properties:
         permissionMode:
           $ref: '#/components/schemas/AgentPermissionMode'
+        grantId:
+          type: string
+          description: Edit only this existing grant. A revoked or replaced grant returns 404.
+        keepExpiry:
+          type: boolean
+          description: Preserve the saved expiry when editing permissions. Requires grantId and excludes a numeric expiresInHours.
         expiresInHours:
           type: integer
           minimum: 1
           maximum: 8760
           nullable: true
+          description: Hours from now. Null or omitted means no separate expiry unless keepExpiry is true.
     GitServiceStatus:
       type: object
       required:
@@ -11268,26 +12713,8 @@ components:
           items:
             $ref: '#/components/schemas/PublicGitPRReview'
   responses:
-    ServiceUnavailable:
-      description: Panel dependency degraded or temporarily unavailable
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    InternalError:
-      description: Unexpected server error
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
     BadRequest:
       description: Invalid request input
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Conflict:
-      description: State or uniqueness conflict
       content:
         application/json:
           schema:
@@ -11304,14 +12731,32 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
-    TooManyRequests:
-      description: Request rate limit or brute-force throttle exceeded
+    NotFound:
+      description: Target resource does not exist or is not visible in the workspace
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
-    NotFound:
-      description: Target resource does not exist or is not visible in the workspace
+    Conflict:
+      description: State or uniqueness conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailable:
+      description: Panel dependency degraded or temporarily unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: Request rate limit or brute-force throttle exceeded
       content:
         application/json:
           schema:
@@ -11334,355 +12779,3 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
-  parameters:
-    WorkspaceId:
-      name: workspaceId
-      in: path
-      required: true
-      description: Workspace TypeID (wks_...)
-      schema:
-        type: string
-    Limit:
-      name: limit
-      in: query
-      required: false
-      description: Maximum number of records to return (1-100)
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 100
-        default: 20
-    Offset:
-      name: offset
-      in: query
-      required: false
-      description: Number of records to skip for offset pagination
-      schema:
-        type: integer
-        minimum: 0
-        default: 0
-    IdeaId:
-      name: ideaId
-      in: path
-      required: true
-      description: Idea TypeID (idea_...)
-      schema:
-        type: string
-    CategoryId:
-      name: categoryId
-      in: path
-      required: true
-      description: Idea category TypeID (icat_...)
-      schema:
-        type: string
-    ProjectId:
-      name: projectId
-      in: path
-      required: true
-      description: Project TypeID (prj_...)
-      schema:
-        type: string
-    WorkItemId:
-      name: workItemId
-      in: path
-      required: true
-      description: Work item TypeID (wit_...)
-      schema:
-        type: string
-    SecretId:
-      name: secretId
-      in: path
-      required: true
-      description: Secret TypeID (sec_...)
-      schema:
-        type: string
-    TaskId:
-      name: taskId
-      in: path
-      required: true
-      description: Background task TypeID (tsk_...)
-      schema:
-        type: string
-    ModelId:
-      name: modelId
-      in: path
-      required: true
-      description: AI model profile TypeID (mdl_...)
-      schema:
-        type: string
-    ReportId:
-      name: reportId
-      in: path
-      required: true
-      description: Idea research report TypeID (rpt_...)
-      schema:
-        type: string
-    ConversationId:
-      name: sessionId
-      in: path
-      required: true
-      description: Harness conversation session TypeID (cnv_...)
-      schema:
-        type: string
-    AgentId:
-      name: agentId
-      in: path
-      required: true
-      description: External agent TypeID (agt_...)
-      schema:
-        type: string
-    ImportId:
-      name: importId
-      in: path
-      required: true
-      schema:
-        type: string
-    RepositoryId:
-      name: repositoryId
-      in: path
-      required: true
-      schema:
-        type: string
-    GitRefQuery:
-      name: ref
-      in: query
-      description: Branch, tag or reachable commit. Defaults to HEAD.
-      schema:
-        type: string
-    GitPath:
-      name: path
-      in: query
-      description: Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
-      schema:
-        type: string
-    GitFile:
-      name: path
-      in: query
-      required: true
-      schema:
-        type: string
-        minLength: 1
-    GitMaxBytes:
-      name: maxBytes
-      in: query
-      description: Maximum preview size in bytes, capped at 4 MiB.
-      schema:
-        type: integer
-        format: int64
-        minimum: 1
-        default: 1048576
-    GitAuthor:
-      name: author
-      in: query
-      schema:
-        type: string
-    GitCursor:
-      name: cursor
-      in: query
-      description: Pass nextCursor unchanged with the same filters. The original tip overrides ref.
-      schema:
-        type: string
-    GitCommitLimit:
-      name: limit
-      in: query
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 100
-        default: 30
-    GitCommitRef:
-      name: ref
-      in: path
-      required: true
-      description: Branch, tag or reachable commit. Percent-encode slashes in ref names.
-      schema:
-        type: string
-    GitBase:
-      name: base
-      in: query
-      required: true
-      schema:
-        type: string
-        minLength: 1
-    GitHead:
-      name: head
-      in: query
-      required: true
-      schema:
-        type: string
-        minLength: 1
-    GitMode:
-      name: mode
-      in: query
-      schema:
-        $ref: '#/components/schemas/GitCompareMode'
-    GitQuery:
-      name: q
-      in: query
-      required: true
-      schema:
-        type: string
-        minLength: 1
-    GitIgnoreCase:
-      name: ignoreCase
-      in: query
-      schema:
-        type: boolean
-        default: false
-    GitSearchLimit:
-      name: limit
-      in: query
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 500
-        default: 100
-    GitFormat:
-      name: format
-      in: query
-      required: true
-      schema:
-        $ref: '#/components/schemas/GitArchiveFormat'
-    PublicGitName:
-      name: name
-      in: path
-      required: true
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 63
-    PullLimit:
-      name: limit
-      in: query
-      schema:
-        type: integer
-        format: int32
-        minimum: 1
-        maximum: 100
-        default: 30
-    PullOffset:
-      name: offset
-      in: query
-      schema:
-        type: integer
-        format: int32
-        minimum: 0
-        maximum: 1000000
-        default: 0
-    Limit-2:
-      name: limit
-      in: query
-      schema:
-        type: integer
-        format: int32
-        minimum: 1
-        maximum: 100
-        default: 30
-    Offset-2:
-      name: offset
-      in: query
-      schema:
-        type: integer
-        format: int32
-        minimum: 0
-        maximum: 1000000
-        default: 0
-    ReleaseId:
-      name: releaseId
-      in: path
-      required: true
-      schema:
-        type: string
-    Filename:
-      name: filename
-      in: query
-      required: true
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 255
-    SizeBytes:
-      name: sizeBytes
-      in: query
-      required: true
-      schema:
-        type: integer
-        format: int64
-        minimum: 0
-        maximum: 268435456
-    Sha256:
-      name: sha256
-      in: query
-      required: true
-      schema:
-        type: string
-        pattern: ^[0-9a-f]{64}$
-    Public:
-      name: public
-      in: query
-      description: Allow anonymous downloads only while both repository and release are public.
-      schema:
-        type: boolean
-        default: false
-    AttachmentId:
-      name: attachmentId
-      in: path
-      required: true
-      schema:
-        type: string
-    MirrorId:
-      name: mirrorId
-      in: path
-      required: true
-      schema:
-        type: string
-        pattern: ^mir_[0-9a-z]{26}$
-    BackupId:
-      name: backupId
-      in: path
-      required: true
-      schema:
-        type: string
-        pattern: ^bkp_[0-9a-z]{26}$
-    WebhookId:
-      name: webhookId
-      in: path
-      required: true
-      schema:
-        type: string
-    DeliveryId:
-      name: deliveryId
-      in: path
-      required: true
-      schema:
-        type: string
-    PullState:
-      name: state
-      in: query
-      schema:
-        $ref: '#/components/schemas/GitPullState'
-    SourceBranch:
-      name: sourceBranch
-      in: query
-      schema:
-        type: string
-    TargetBranch:
-      name: targetBranch
-      in: query
-      schema:
-        type: string
-    PullNumber:
-      name: number
-      in: path
-      required: true
-      schema:
-        type: integer
-        format: int32
-        minimum: 1
-    RevisionNumber:
-      name: revisionNumber
-      in: query
-      schema:
-        type: integer
-        format: int32
-        minimum: 1

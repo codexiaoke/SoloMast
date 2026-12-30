@@ -182,7 +182,7 @@ func TestRepositoryPathsAndRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := provider.DownTo(ctx, 100); err != nil {
+	if _, err := provider.DownTo(ctx, 16); err != nil {
 		t.Fatal(err)
 	}
 	exec := func(query string, args ...any) {
@@ -552,7 +552,7 @@ func TestForkMigrationBackfillsSameRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = provider.DownTo(ctx, 104); err != nil {
+	if _, err = provider.DownTo(ctx, 20); err != nil {
 		t.Fatal(err)
 	}
 	ws, owner, repo := id.NewWorkspace().String(), id.NewUser().String(), id.NewRepository()
@@ -927,7 +927,7 @@ func TestAccessHardeningUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = provider.DownTo(ctx, 109); err != nil {
+	if _, err = provider.DownTo(ctx, 25); err != nil {
 		t.Fatal(err)
 	}
 	exec := func(sql string, args ...any) {
@@ -984,7 +984,7 @@ func TestAccessHardeningUpgrade(t *testing.T) {
 			t.Fatal(m)
 		}
 	}
-	if _, err = provider.DownTo(ctx, 109); err != nil {
+	if _, err = provider.DownTo(ctx, 25); err != nil {
 		t.Fatal(err)
 	}
 	if err = migrations.Up(ctx, db); err != nil {

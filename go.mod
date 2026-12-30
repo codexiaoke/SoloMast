@@ -3,14 +3,21 @@ module solomast
 go 1.26.3
 
 require (
+	github.com/coder/websocket v1.8.15
+	github.com/creack/pty v1.1.24
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/go-cmp v0.7.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.14.1
 	github.com/oapi-codegen/runtime v1.10.1
+	github.com/pquerna/otp v1.5.0
 	github.com/pressly/goose/v3 v3.30.2
+	github.com/riverqueue/river v0.51.3
+	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.51.3
 	golang.org/x/crypto v0.62.0
+	golang.org/x/sync v0.25.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
@@ -24,10 +31,7 @@ require (
 	github.com/oapi-codegen/oapi-codegen/v2 v2.9.0 // indirect
 	github.com/oasdiff/yaml v0.1.3 // indirect
 	github.com/oasdiff/yaml3 v0.0.16 // indirect
-	github.com/pquerna/otp v1.5.0 // indirect
-	github.com/riverqueue/river v0.51.3 // indirect
 	github.com/riverqueue/river/riverdriver v0.51.3 // indirect
-	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.51.3 // indirect
 	github.com/riverqueue/river/rivershared v0.51.3 // indirect
 	github.com/riverqueue/river/rivertype v0.51.3 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
@@ -39,8 +43,6 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect
 )

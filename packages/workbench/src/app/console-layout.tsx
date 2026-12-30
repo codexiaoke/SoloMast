@@ -1,9 +1,12 @@
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
+import { buildProjectModulePath, normalizeProjectTab } from '../core/project-space-types';
 import { useWorkspaceEvents } from '../core/use-workspace-events';
 import { useWorkspaceSummary } from '../core/use-workspace-summary';
+import type { DeviceNode } from '../core/workbench-store';
 import { useWorkspace } from '../core/workspace-context';
+import { useDeviceInventory } from '../features/devices';
 import { AppShell } from '../shared/components/layout/app-shell';
 import {
   buildPrimaryPillars,
@@ -15,7 +18,7 @@ import { buildCommandItems, resolveRouteContext } from './console-navigation';
 
 /** Root layout synchronizing real auth gating, SSE updates, L1 pillars, and L2 sidebar. */
 export function ConsoleLayout() {
-  const { authStatus, workspace, signOut } = useWorkspace();
+  const { authStatus, workspace, workspaces, user, signOut } = useWorkspace();
   const location = useLocation();
   const navigate = useNavigate();
   const toggleTheme = useThemeModeStore((s) => s.toggleTheme);
@@ -31,7 +34,27 @@ export function ConsoleLayout() {
   const summary = useWorkspaceSummary(isReadyAuthed ? workspace.id : '');
 
   const projects = summary.data?.projects ?? [];
-  const devices = summary.data?.devices ?? [];
+  const inventory = useDeviceInventory(
+    isReadyAuthed &&
+      user?.role === 'super_admin' &&
+      workspaces.some((w) => w.id === workspace.id && w.role === 'owner')
+      ? workspace.id
+      : '',
+  );
+  const devices: DeviceNode[] = (inventory.data?.items ?? []).map((d) => ({
+    id: d.id,
+    name: d.host || d.id,
+    status: !d.online ? 'offline' : d.paused ? 'warn' : 'online',
+    role: d.system,
+    note: d.arch,
+    cpuLabel: !d.online
+      ? '离线'
+      : d.paused
+        ? '已暂停'
+        : d.cpu < 0
+          ? '采集中'
+          : `CPU ${d.cpu.toFixed(0)}%`,
+  }));
   const approvals = summary.data?.approvals ?? [];
   const tasks = summary.data?.tasks ?? [];
 
@@ -64,6 +87,24 @@ export function ConsoleLayout() {
       const tab = searchParams.get('tab') ?? undefined;
       const selectedId = searchParams.get('selectedId') ?? undefined;
 
+      if (pathPart === '/devices') {
+        void navigate({
+          to: '/devices',
+          search: {
+            host: searchParams.get('host') ?? undefined,
+            tab:
+              tab === 'services' ||
+              tab === 'processes' ||
+              tab === 'ports' ||
+              tab === 'terminal' ||
+              tab === 'settings' ||
+              tab === 'files'
+                ? tab
+                : undefined,
+          },
+        });
+        return;
+      }
       if (pathPart === '/operations') {
         void navigate({
           to: '/operations',
@@ -72,7 +113,7 @@ export function ConsoleLayout() {
         return;
       }
       if (pathPart === '/agents') {
-        const validTab = tab === 'agents' || tab === 'sessions' || tab === 'mcp' ? tab : 'models';
+        const validTab = tab === 'sessions' ? tab : 'models';
         void navigate({ to: '/agents', search: { tab: validTab } });
         return;
       }
@@ -94,7 +135,10 @@ export function ConsoleLayout() {
         return;
       }
       if (pathPart === '/settings') {
-        const validTab = tab === 'connections' || tab === 'configs' ? tab : 'secrets';
+        const validTab =
+          tab === 'connections' || tab === 'configs' || tab === 'agent-credentials'
+            ? tab
+            : 'secrets';
         void navigate({ to: '/settings', search: { tab: validTab } });
         return;
       }
@@ -123,12 +167,15 @@ export function ConsoleLayout() {
         return;
       }
       if (pathPart?.startsWith('/projects/')) {
-        const projectId = pathPart.replace('/projects/', '');
-        void navigate({
-          to: '/projects/$projectId',
-          params: { projectId },
-          search: { tab: 'handover' },
-        });
+        const parts = pathPart.split('/').filter(Boolean);
+        const projectId = parts[1] ?? '';
+        const subSegment = parts[2];
+        const targetPath = subSegment
+          ? `/projects/${projectId}/${subSegment}`
+          : tab
+            ? buildProjectModulePath(projectId, normalizeProjectTab(tab))
+            : `/projects/${projectId}`;
+        void navigate({ to: targetPath });
         return;
       }
       void navigate({ to: '/' });
@@ -171,6 +218,8 @@ export function ConsoleLayout() {
       workspaceVersion={workspace.version}
       activeDomain={ctx.domain}
       activeKey={ctx.activeKey}
+      activeProjectId={ctx.activeProjectId}
+      activeProjectTab={ctx.activeProjectTab}
       topbarTitle={ctx.title}
       topbarSubtitle={ctx.subtitle}
       pendingApprovalCount={summary.data?.pendingApprovalCount ?? 0}

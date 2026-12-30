@@ -62,3 +62,7 @@ build-web:
 	pnpm build
 
 build: build-go build-web
+
+.PHONY: package-linux
+package-linux:
+	bash deploy/debian/package.sh

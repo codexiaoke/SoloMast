@@ -177,7 +177,7 @@ RETURNING id, workspace_id, project_id, kind, title, content, source_type, sourc
 SELECT id, workspace_id, project_id, kind, title, content, source_type, source_id, confirmed, metadata, created_by, created_at, updated_at
 FROM projects.project_memories
 WHERE workspace_id = $1 AND project_id = $2
-ORDER BY created_at ASC, id ASC;
+ORDER BY created_at DESC, id DESC;
 
 -- Idea category queries (strictly scoped by workspace_id = $1).
 
@@ -271,14 +271,42 @@ INSERT INTO projects.work_items (
     personal_only,
     tags,
     created_by,
-    completed_at
-) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at;
+    completed_at,
+    parent_id,
+    agent_details
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at, parent_id, agent_details;
 
 -- name: GetWorkItem :one
-SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at, parent_id, agent_details
 FROM projects.work_items
 WHERE workspace_id = $1 AND id = $2;
+
+-- name: LockWorkItem :one
+SELECT * FROM projects.work_items
+WHERE workspace_id = $1 AND id = $2
+FOR NO KEY UPDATE;
+
+-- name: LockWorkItemTree :one
+SELECT id FROM projects.projects
+WHERE workspace_id = $1 AND id = $2
+FOR NO KEY UPDATE;
+
+-- name: CanParentWorkItem :one
+WITH RECURSIVE ancestors AS (
+    SELECT root.id, root.parent_id FROM projects.work_items root
+    WHERE root.workspace_id = $1 AND root.project_id = $2 AND root.id = $3 AND NOT root.personal_only
+    UNION
+    SELECT w.id, w.parent_id FROM projects.work_items w
+    JOIN ancestors a ON w.id = a.parent_id
+    WHERE w.workspace_id = $1 AND w.project_id = $2
+)
+SELECT EXISTS(SELECT 1 FROM ancestors)
+   AND NOT EXISTS(SELECT 1 FROM ancestors WHERE id = sqlc.arg(child_id)::text) AS allowed;
+
+-- name: DetachWorkItemChildren :exec
+UPDATE projects.work_items SET parent_id = NULL, updated_at = NOW()
+WHERE workspace_id = $1 AND project_id = $2 AND parent_id = $3;
 
 -- name: UpdateWorkItem :one
 UPDATE projects.work_items
@@ -294,16 +322,18 @@ SET
     personal_only = $11,
     tags = $12,
     completed_at = $13,
+    parent_id = $14,
+    agent_details = $15,
     updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
-RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at;
+RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at, parent_id, agent_details;
 
 -- name: DeleteWorkItem :execrows
 DELETE FROM projects.work_items
 WHERE workspace_id = $1 AND id = $2;
 
 -- name: ListWorkItems :many
-SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at, parent_id, agent_details
 FROM projects.work_items
 WHERE workspace_id = $1
   AND (NOT personal_only OR created_by = sqlc.arg('actor_id')::text)
@@ -385,3 +415,125 @@ SELECT id, workspace_id, project_id, kind, label, locator, normalized_locator, b
 FROM projects.project_sources
 WHERE workspace_id = $1
 ORDER BY created_at ASC, id ASC;
+
+-- name: DocumentHeaders :many
+SELECT d.document_id, d.version, d.path, d.repository, d.commit_hash, d.title, d.category,
+       d.status, d.summary, d.decision, d.agent_id, d.agent_name, d.created_at, d.work_item_ids
+FROM projects.document_versions d
+WHERE d.workspace_id = $1 AND d.project_id = $2
+  AND (d.document_id = sqlc.arg(filter_id)::text OR (sqlc.arg(filter_id)::text = '' AND NOT EXISTS (
+    SELECT 1 FROM projects.document_versions newer
+    WHERE newer.workspace_id = $1 AND newer.project_id = $2
+      AND newer.document_id = d.document_id AND newer.version > d.version
+  )))
+  AND (sqlc.arg(term)::text = '' OR strpos(lower(d.title || ' ' || d.category || ' ' || d.path || ' ' || d.markdown), lower(sqlc.arg(term)::text)) > 0)
+ORDER BY d.version DESC, d.created_at DESC, d.document_id;
+
+-- name: DocumentVersion :one
+SELECT * FROM projects.document_versions
+WHERE workspace_id = $1 AND project_id = $2 AND document_id = $3 AND (version = $4 OR $4 = 0)
+ORDER BY version DESC LIMIT 1;
+
+-- name: InsertDocumentVersion :one
+INSERT INTO projects.document_versions (
+  workspace_id, project_id, id, document_id, version, path, repository, commit_hash, title, category,
+  status, summary, decision, markdown, sections, work_item_ids, agent_id, agent_name
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+ON CONFLICT DO NOTHING RETURNING *;
+
+-- name: DocumentReviews :many
+SELECT * FROM projects.document_reviews
+WHERE workspace_id = $1 AND project_id = $2 AND document_id = $3
+ORDER BY created_at DESC, id DESC;
+
+-- name: InsertDocumentReview :one
+INSERT INTO projects.document_reviews (
+    workspace_id, project_id, document_id, version, id, heading_line, body, agent_id, agent_name
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+RETURNING *;
+
+-- name: ResolveDocumentReview :one
+UPDATE projects.document_reviews SET status = $6, resolution = $7, resolved_by = $8
+WHERE workspace_id = $1 AND project_id = $2 AND document_id = $3 AND version = $4 AND id = $5
+  AND status IN ('open','deferred')
+RETURNING *;
+
+-- name: ListProjectIterations :many
+SELECT * FROM projects.iterations
+WHERE workspace_id = $1 AND project_id = $2
+ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, target_date NULLS LAST, id;
+
+-- name: GetProjectIteration :one
+SELECT * FROM projects.iterations WHERE workspace_id = $1 AND project_id = $2 AND id = $3;
+
+-- name: SaveProjectIteration :one
+INSERT INTO projects.iterations (
+  workspace_id, project_id, id, version, title, goal, status, start_date, target_date,
+  blocker, delivery, acceptance, work_item_ids, releases, agent_id, agent_name
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+ON CONFLICT (id) DO UPDATE SET
+  version = EXCLUDED.version, title = EXCLUDED.title, goal = EXCLUDED.goal, status = EXCLUDED.status,
+  start_date = EXCLUDED.start_date, target_date = EXCLUDED.target_date, blocker = EXCLUDED.blocker,
+  delivery = EXCLUDED.delivery, acceptance = EXCLUDED.acceptance, work_item_ids = EXCLUDED.work_item_ids,
+  releases = EXCLUDED.releases, agent_id = EXCLUDED.agent_id, agent_name = EXCLUDED.agent_name, updated_at = NOW()
+WHERE projects.iterations.workspace_id = $1 AND projects.iterations.project_id = $2
+  AND projects.iterations.version = EXCLUDED.version - 1
+RETURNING *;
+
+-- name: ListProjectMilestones :many
+SELECT * FROM projects.milestones WHERE workspace_id = $1 AND project_id = $2
+ORDER BY target_date NULLS LAST, id;
+
+-- name: GetProjectMilestone :one
+SELECT * FROM projects.milestones WHERE workspace_id = $1 AND project_id = $2 AND id = $3;
+
+-- name: SaveProjectMilestone :one
+INSERT INTO projects.milestones (
+  workspace_id, project_id, id, version, iteration_id, title, status, target_date, reached_on, result, agent_id, agent_name
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+ON CONFLICT (id) DO UPDATE SET
+  version = EXCLUDED.version, iteration_id = EXCLUDED.iteration_id, title = EXCLUDED.title,
+  status = EXCLUDED.status, target_date = EXCLUDED.target_date, reached_on = EXCLUDED.reached_on,
+  result = EXCLUDED.result, agent_id = EXCLUDED.agent_id, agent_name = EXCLUDED.agent_name, updated_at = NOW()
+WHERE projects.milestones.workspace_id = $1 AND projects.milestones.project_id = $2
+  AND projects.milestones.version = EXCLUDED.version - 1
+RETURNING *;
+
+-- name: ListEnvironmentServices :many
+SELECT * FROM projects.environment_services
+WHERE workspace_id = $1 AND project_id = $2
+ORDER BY environment, service, id;
+
+-- name: GetEnvironmentService :one
+SELECT * FROM projects.environment_services
+WHERE workspace_id = $1 AND project_id = $2 AND id = $3;
+
+-- name: SaveEnvironmentService :one
+INSERT INTO projects.environment_services (
+    workspace_id, project_id, id, revision, environment, service, device, url, port, method,
+    repository, branch, current_version, git_commit, health, checked_at, checked_by,
+    last_action, last_result, last_target, last_attempt_at, agent_id, agent_name
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+ON CONFLICT (id) DO UPDATE SET
+    revision = EXCLUDED.revision, environment = EXCLUDED.environment, service = EXCLUDED.service,
+    device = EXCLUDED.device, url = EXCLUDED.url, port = EXCLUDED.port, method = EXCLUDED.method,
+    repository = EXCLUDED.repository, branch = EXCLUDED.branch, current_version = EXCLUDED.current_version,
+    git_commit = EXCLUDED.git_commit, health = EXCLUDED.health, checked_at = EXCLUDED.checked_at,
+    checked_by = EXCLUDED.checked_by, last_action = EXCLUDED.last_action, last_result = EXCLUDED.last_result,
+    last_target = EXCLUDED.last_target, last_attempt_at = EXCLUDED.last_attempt_at,
+    agent_id = EXCLUDED.agent_id, agent_name = EXCLUDED.agent_name, updated_at = NOW()
+WHERE projects.environment_services.workspace_id = $1 AND projects.environment_services.project_id = $2
+    AND projects.environment_services.revision = EXCLUDED.revision - 1
+RETURNING *;
+
+-- name: InsertDeployment :exec
+INSERT INTO projects.deployments (
+    workspace_id, project_id, id, service_id, revision, action, result, source, occurred_at,
+    from_version, target_version, git_commit, notes, failure_reason, agent_id, agent_name, snapshot
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17);
+
+-- name: ListDeployments :many
+SELECT * FROM projects.deployments
+WHERE workspace_id = $1 AND project_id = $2 AND (sqlc.arg(service_id)::text = '' OR service_id = sqlc.arg(service_id))
+ORDER BY occurred_at DESC, id DESC
+LIMIT sqlc.arg(limit_rows)::int OFFSET sqlc.arg(offset_rows)::int;

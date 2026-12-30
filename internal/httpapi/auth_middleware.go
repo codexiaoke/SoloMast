@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"crypto/subtle"
 	"log/slog"
 	"net"
 	"net/http"
@@ -109,6 +110,7 @@ func requiresAdminEntryCheck(operationID string) bool {
 }
 
 type authMiddlewareConfig struct {
+	setupEntry        string
 	access            *access.Service
 	cookieSecure      bool
 	requireAdminEntry bool
@@ -128,6 +130,12 @@ func strictAuthMiddleware(cfg authMiddlewareConfig) generated.StrictMiddlewareFu
 				secure: isSecureRequest(r, cfg.cookieSecure, cfg.trustProxyHeaders),
 			})
 
+			// A publicly reachable fresh installation must not grant ownership to the first visitor.
+			if operationID == "BootstrapAdmin" && cfg.setupEntry != "" {
+				if r.TLS == nil || subtle.ConstantTimeCompare([]byte(extractAdminEntryCandidate(r)), []byte(cfg.setupEntry)) != 1 {
+					return nil, apperr.Forbidden("SETUP_ENTRY_REQUIRED", "Open the setup link shown by the installer.")
+				}
+			}
 			if cfg.requireAdminEntry && cfg.access != nil && requiresAdminEntryCheck(operationID) {
 				candidate := extractAdminEntryCandidate(r)
 				ok, err := cfg.access.VerifyAdminEntry(ctx, candidate)
@@ -193,7 +201,17 @@ func handleAdminEntry(cfg authMiddlewareConfig, logger *slog.Logger) http.Handle
 			return
 		}
 		candidate := chi.URLParam(r, "entryPath")
-		ok, err := cfg.access.VerifyAdminEntry(r.Context(), candidate)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		var ok bool
+		var err error
+		if cfg.setupEntry != "" && subtle.ConstantTimeCompare([]byte(candidate), []byte(cfg.setupEntry)) == 1 {
+			// The installer link grants only initial setup and expires once the owner exists.
+			status, statusErr := cfg.access.GetBootstrapStatus(r.Context())
+			ok, err = r.TLS != nil && !status.Bootstrapped, statusErr
+		} else {
+			ok, err = cfg.access.VerifyAdminEntry(r.Context(), candidate)
+		}
 		if err != nil {
 			writeError(w, r, logger, err)
 			return

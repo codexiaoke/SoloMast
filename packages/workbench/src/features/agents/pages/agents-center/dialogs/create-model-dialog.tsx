@@ -34,7 +34,7 @@ const ACCESS_MODE_OPTIONS: readonly {
 ];
 
 const INPUT_CLASS =
-  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]';
+  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]';
 
 export interface CreateModelDialogProps {
   open: boolean;
@@ -128,6 +128,7 @@ export function CreateModelDialog({
               </label>
               <input
                 id="mdl-name"
+                aria-invalid={Boolean(errors.name)}
                 type="text"
                 value={name}
                 onChange={(event) => {
@@ -151,6 +152,7 @@ export function CreateModelDialog({
               </label>
               <input
                 id="mdl-id"
+                aria-invalid={Boolean(errors.modelName)}
                 type="text"
                 value={modelName}
                 onChange={(event) => {

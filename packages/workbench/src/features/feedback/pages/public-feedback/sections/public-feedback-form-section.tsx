@@ -82,7 +82,7 @@ export function PublicFeedbackFormSection({
               value={reporter}
               onChange={(event) => setReporter(event.target.value)}
               placeholder="留空即保持完全匿名"
-              className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-1.5 text-[12.5px] text-[var(--sm-text)] focus:border-[var(--sm-focus-ring)]"
+              className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-1.5 text-[12.5px] text-[var(--sm-text)]"
             />
           </div>
         </div>
@@ -96,6 +96,7 @@ export function PublicFeedbackFormSection({
           </label>
           <input
             id="pub-title"
+            aria-invalid={Boolean(errors.title)}
             type="text"
             value={title}
             onChange={(event) => {
@@ -103,7 +104,7 @@ export function PublicFeedbackFormSection({
               if (errors.title) setErrors((prev) => ({ ...prev, title: undefined }));
             }}
             placeholder="例如：导出月度统计报表时日期筛选器偶发重置"
-            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[12.5px] text-[var(--sm-text)] focus:border-[var(--sm-focus-ring)]"
+            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[12.5px] text-[var(--sm-text)]"
           />
           {errors.title ? (
             <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.title}</p>
@@ -119,6 +120,7 @@ export function PublicFeedbackFormSection({
           </label>
           <textarea
             id="pub-detail"
+            aria-invalid={Boolean(errors.detail)}
             rows={3}
             value={detail}
             onChange={(event) => {
@@ -126,7 +128,7 @@ export function PublicFeedbackFormSection({
               if (errors.detail) setErrors((prev) => ({ ...prev, detail: undefined }));
             }}
             placeholder="补充操作步骤、预期结果或期望改进点…"
-            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[12.5px] text-[var(--sm-text)] focus:border-[var(--sm-focus-ring)]"
+            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[12.5px] text-[var(--sm-text)]"
           />
           {errors.detail ? (
             <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.detail}</p>

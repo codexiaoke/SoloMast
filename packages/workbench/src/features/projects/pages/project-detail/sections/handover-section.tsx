@@ -1,149 +1,149 @@
-import type { ProjectMemory } from '@solomast/api-client';
+import type { ExternalAgent, Project, ProjectMemory } from '@solomast/api-client';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-
-import type { ProjectRecord } from '../../../../../core/workbench-store';
-import { Badge } from '../../../../../shared/components/ui/badge';
+import { buildProjectModulePath } from '../../../../../core/project-space-types';
+import { useWorkspace } from '../../../../../core/workspace-context';
+import { PageShell } from '../../../../../shared/components/layout/page-shell';
 import { Button } from '../../../../../shared/components/ui/button';
-import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
 import { ListRowsSkeleton } from '../../../../../shared/components/ui/skeleton';
-import { SurfaceCard } from '../../../../../shared/components/ui/surface-card';
+import { EmptyState } from '../../../../../shared/components/ui/surface-card';
+import { cn } from '../../../../../shared/lib/cn';
+import { HandoffContext } from '../components/handoff-context';
+import { BriefBody, MemoryByline, MemoryDetail, MemoryRows } from '../components/memory-record';
+import { MemoryToolbar } from '../components/memory-toolbar';
+import { filterMemories, type MemorySearch, type MemoryView, memoryTitle } from '../project-memory';
 
-const MEMORY_KIND_LABELS: Record<ProjectMemory['kind'], string> = {
-  idea_origin: '立项来源',
-  research_report: '调研参考',
-  decision: '架构决策',
-  handoff: '交接说明',
-  note: '项目笔记',
-};
-
-const CREATE_KIND_OPTIONS = [
-  { id: 'handoff', label: '交接说明' },
-  { id: 'decision', label: '架构决策' },
-  { id: 'note', label: '项目笔记' },
-] as const;
-
-export interface HandoverSectionProps {
-  project: ProjectRecord;
-  memories: readonly ProjectMemory[];
-  loadingMemories: boolean;
-  savingMemory: boolean;
-  onAddMemory: (input: {
-    kind: 'handoff' | 'decision' | 'note';
-    title: string;
-    content: string;
-  }) => void;
+interface Props {
+  project: Project;
+  agents: ExternalAgent[];
+  query: UseQueryResult<ProjectMemory[]>;
+  search?: MemorySearch;
 }
 
-/** Focused project memory timeline paired with a compact inline note composer. */
-export function HandoverSection({
-  memories,
-  loadingMemories,
-  savingMemory,
-  onAddMemory,
-}: HandoverSectionProps) {
-  const [kind, setKind] = useState<'handoff' | 'decision' | 'note'>('handoff');
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
+const empty = {
+  archive: ['暂无立项与调研资料', '从想法池立项时，原始想法和调研报告会随项目保留。'],
+  decision: ['暂无决策记录', 'Agent 记录的方案取舍和理由会显示在这里。'],
+  note: ['暂无项目笔记', '这里汇集 Agent 留下的排查过程、关键链接和待验证的想法。'],
+} as const;
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    const cleanedContent = content.trim();
-    if (!cleanedContent || savingMemory) return;
-    const cleanedTitle =
-      title.trim() ||
-      (kind === 'handoff' ? '交接说明' : kind === 'decision' ? '架构决策' : '项目笔记');
-    onAddMemory({ kind, title: cleanedTitle, content: cleanedContent });
-    setTitle('');
-    setContent('');
-  };
+export function HandoverSection({ project, agents, query, search = {} }: Props) {
+  const navigate = useNavigate();
+  const { user } = useWorkspace();
+  const [term, setTerm] = useState('');
+  const view = search.view ?? 'handoff';
+  const all = query.data ?? [];
+  const searching = Boolean(term.trim());
+  const rows = filterMemories(all, view, term, user?.id);
+  const active = all.find((row) => row.id === search.record);
+  const landing = view === 'handoff' && !searching;
+  const current = landing ? rows[0] : undefined;
+  const to = buildProjectModulePath(project.id, 'memory');
+  function switchView(next: MemoryView) {
+    setTerm('');
+    void navigate({ to, search: { view: next } });
+  }
+  function openRecord(record?: string) {
+    void navigate({ to, search: { view, record }, replace: !record });
+  }
+  const [title, description]: readonly [string, string] = searching
+    ? ['没有匹配的记忆', '试试其他关键词。']
+    : view === 'handoff'
+      ? ['暂无交接简报', 'Agent 提交的交接会自动出现在这里。']
+      : empty[view];
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,0.9fr)]">
-      <div className="space-y-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-[14px] font-semibold text-[var(--sm-text)]">项目记忆</h2>
-          <span className="text-[12px] text-[var(--sm-text-muted)]">共 {memories.length} 条</span>
-        </div>
-
-        {loadingMemories ? (
-          <ListRowsSkeleton rows={3} />
-        ) : memories.length === 0 ? (
-          <SurfaceCard>
-            <p className="py-6 text-center text-[12.5px] text-[var(--sm-text-muted)]">
-              暂无项目记忆，可在右侧记录交接说明或关键架构决策。
-            </p>
-          </SurfaceCard>
-        ) : (
-          <div className="divide-y divide-[var(--sm-hairline)] rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-elevated)]">
-            {memories.map((mem) => (
-              <article key={mem.id} className="space-y-1.5 px-4 py-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-[13.5px] font-semibold text-[var(--sm-text)]">
-                      {mem.title}
-                    </h3>
-                    <span className="text-[11.5px] text-[var(--sm-text-muted)]">
-                      {MEMORY_KIND_LABELS[mem.kind]}
-                    </span>
-                    {!mem.confirmed ? <Badge tone="warn">待确认参考</Badge> : null}
-                  </div>
-                  <span className="sm-mono text-[11px] text-[var(--sm-text-muted)]">
-                    {new Date(mem.createdAt).toLocaleString('zh-CN', {
-                      month: '2-digit',
-                      day: '2-digit',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </span>
-                </div>
-                <p className="whitespace-pre-wrap break-words text-[13px] leading-[1.6] text-[var(--sm-text-muted)]">
-                  {mem.content}
-                </p>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <SurfaceCard className="h-fit space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[13.5px] font-semibold text-[var(--sm-text)]">记录新记忆</h2>
-          <PopoverSelect
-            ariaLabel="选择记忆类型"
-            compact
-            value={kind}
-            options={CREATE_KIND_OPTIONS}
-            onChange={(next) => setKind(next as 'handoff' | 'decision' | 'note')}
-          />
-        </div>
-
-        <form noValidate onSubmit={handleSubmit} className="space-y-3">
-          <input
-            type="text"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="简短标题（可选）"
-            className="h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
-          />
-          <textarea
-            rows={4}
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-            placeholder="写下最新进展、下一步交接动作或技术决策…"
-            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] leading-[1.6] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
-          />
-          <div className="flex justify-end">
-            <Button
-              variant="primary"
-              size="sm"
-              type="submit"
-              disabled={!content.trim() || savingMemory}
-            >
-              {savingMemory ? '保存中…' : '写入项目记忆'}
+    <PageShell title="记忆与交接" maxWidthClass="max-w-[1180px]">
+      <MemoryToolbar view={view} term={term} setTerm={setTerm} switchView={switchView} />
+      {query.isLoading ? (
+        <ListRowsSkeleton rows={5} />
+      ) : query.isError ? (
+        <EmptyState
+          title="记忆加载失败"
+          description="请检查网络或项目访问权限。"
+          action={
+            <Button variant="secondary" onClick={() => void query.refetch()}>
+              重试
             </Button>
+          }
+        />
+      ) : (
+        <div className={cn('min-w-0', landing && 'grid gap-7 lg:grid-cols-[minmax(0,1fr)_276px]')}>
+          <div className="min-w-0">
+            {current && (
+              <article className="space-y-5 py-2">
+                <header className="space-y-2">
+                  <MemoryByline row={current} />
+                  <h2 className="text-[20px] font-semibold tracking-tight [overflow-wrap:anywhere]">
+                    {memoryTitle(current)}
+                  </h2>
+                </header>
+                <BriefBody row={current} />
+              </article>
+            )}
+            {landing && !current && (
+              <div className="space-y-3 py-4">
+                {project.summary && (
+                  <>
+                    <h2 className="text-[13px] font-medium text-[var(--sm-text-muted)]">
+                      项目目标
+                    </h2>
+                    <p className="whitespace-pre-wrap text-[15px] leading-relaxed [overflow-wrap:anywhere]">
+                      {project.summary}
+                    </p>
+                  </>
+                )}
+                <div className="py-6">
+                  <h2 className="text-[15px] font-medium">{title}</h2>
+                  <p className="mt-1 text-[13px] text-[var(--sm-text-muted)]">{description}</p>
+                </div>
+              </div>
+            )}
+            {landing && rows.length > 1 && (
+              <h2 className="mt-7 border-t border-[var(--sm-hairline)] pt-5 text-[14px] font-semibold">
+                历史交接{' '}
+                <span className="ml-1 text-[12px] font-normal text-[var(--sm-text-muted)]">
+                  {rows.length - 1}
+                </span>
+              </h2>
+            )}
+            {searching && (
+              <p className="mb-2 text-[12px] text-[var(--sm-text-muted)]">
+                全部记忆 · {rows.length} 条结果
+              </p>
+            )}
+            {!landing && !rows.length ? (
+              <EmptyState
+                title={title}
+                description={description}
+                action={
+                  searching ? (
+                    <Button variant="secondary" onClick={() => setTerm('')}>
+                      清除搜索
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <MemoryRows
+                rows={landing ? rows.slice(1) : rows}
+                mixed={searching}
+                onOpen={openRecord}
+              />
+            )}
           </div>
-        </form>
-      </SurfaceCard>
-    </div>
+          {landing && (
+            <HandoffContext
+              project={project}
+              agents={agents}
+              latest={current}
+              memories={all}
+              onOpen={openRecord}
+            />
+          )}
+        </div>
+      )}
+      {active && <MemoryDetail row={active} onClose={() => openRecord()} />}
+    </PageShell>
   );
 }

@@ -56,7 +56,7 @@ export function buildPrimaryPillars(alertTotal: number): {
         id: 'ops',
         label: '运维',
         title: '运维',
-        defaultPath: '/infrastructure?tab=apps',
+        defaultPath: '/devices',
         icon: ServerIcon,
       },
     ],

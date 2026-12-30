@@ -18,13 +18,18 @@ export function projectsListQueryOptions(client: SoloMastApiClient, workspaceId:
     queryKey: projectKeys.list(workspaceId),
     enabled: Boolean(workspaceId),
     queryFn: async ({ signal }) => {
-      const res = await listProjects({
-        client,
-        path: { workspaceId },
-        query: { limit: 100 },
-        signal,
-      });
-      return res.items;
+      // A credential can reference any project, including those beyond the first page.
+      const items: Project[] = [];
+      for (;;) {
+        const page = await listProjects({
+          client,
+          path: { workspaceId },
+          query: { limit: 100, offset: items.length },
+          signal,
+        });
+        items.push(...page.items);
+        if (!page.items.length || items.length >= page.total) return items;
+      }
     },
   });
 }
@@ -55,6 +60,9 @@ export function projectMemoriesQueryOptions(
 ) {
   return queryOptions<ProjectMemory[]>({
     queryKey: projectKeys.memories(workspaceId, projectId),
+    // An Agent can hand off outside this client without emitting a task event.
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     enabled: Boolean(workspaceId) && Boolean(projectId),
     queryFn: async ({ signal }) => {
       const res = await listProjectMemories({

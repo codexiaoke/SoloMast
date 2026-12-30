@@ -58,6 +58,17 @@ schemas:
         type: string
         format: date-time
 
+  ProjectAgentActivity:
+    type: object
+    required: [agents, reports]
+    properties:
+      agents:
+        type: array
+        items: { $ref: "#/schemas/ExternalAgent" }
+      reports:
+        type: array
+        items: { $ref: "#/schemas/AgentReport" }
+
   AgentReport:
     type: object
     additionalProperties: false
@@ -89,6 +100,16 @@ schemas:
       handoverNote:
         type: string
       branch:
+        type: string
+      workItemId:
+        type: string
+      dependsOn:
+        type: array
+        items: { type: string }
+      files:
+        type: array
+        items: { type: string }
+      artifacts:
         type: string
       syncState:
         $ref: "./projects.yaml#/schemas/ProjectSourceSyncState"
@@ -227,11 +248,18 @@ schemas:
     properties:
       permissionMode:
         $ref: "#/schemas/AgentPermissionMode"
+      grantId:
+        type: string
+        description: Edit only this existing grant. A revoked or replaced grant returns 404.
+      keepExpiry:
+        type: boolean
+        description: Preserve the saved expiry when editing permissions. Requires grantId and excludes a numeric expiresInHours.
       expiresInHours:
         type: integer
         minimum: 1
         maximum: 8760
         nullable: true
+        description: Hours from now. Null or omitted means no separate expiry unless keepExpiry is true.
 
   CreateAgentReportRequest:
     type: object

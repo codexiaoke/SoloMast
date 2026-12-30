@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"solomast/internal/agents"
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitlocal"
+	"solomast/internal/devices"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/mcp"
@@ -29,6 +31,9 @@ type Deps struct {
 	GitMirrors        *delivery.MirrorService
 	GitImports        *delivery.ImportService
 	GitHost           *gitlocal.Client
+	SetupEntry        string
+	Devices           *devices.Service
+	Web               fs.FS
 	Version           string
 	Logger            *slog.Logger
 	DB                DatabasePinger
@@ -63,11 +68,13 @@ func NewServer(deps Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(withRequestID)
 	r.Use(withGitBrowseResponse)
+	r.Use(deviceRequestGuard(deps.TrustProxyHeaders))
 	r.Use(recoverPanic(logger))
 	r.Use(requestLogger(logger))
 	r.Use(limitGitRequests)
 
 	authCfg := authMiddlewareConfig{
+		setupEntry:        deps.SetupEntry,
 		access:            deps.Access,
 		cookieSecure:      deps.CookieSecure,
 		requireAdminEntry: deps.RequireAdminEntry,
@@ -81,6 +88,7 @@ func NewServer(deps Deps) http.Handler {
 		gitMirrors:  deps.GitMirrors,
 		gitImports:  deps.GitImports,
 		gitHost:     deps.GitHost,
+		devices:     deps.Devices,
 		version:     version,
 		db:          deps.DB,
 		clock:       clk,
@@ -141,6 +149,13 @@ func NewServer(deps Deps) http.Handler {
 		mcpGateway = mcp.NewGateway()
 	}
 	r.Handle("/mcp", mcpGateway)
+
+	if deps.Access != nil && deps.Devices != nil {
+		r.Get("/api/v1/workspaces/{workspaceId}/devices/{deviceId}/terminal", strictImpl.deviceTerminal)
+	}
+	if deps.Web != nil {
+		r.NotFound(serveWorkbench(deps.Web))
+	}
 
 	return r
 }

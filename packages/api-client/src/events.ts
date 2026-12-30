@@ -19,6 +19,11 @@ export interface HarnessDeltaPayload {
 /** Discriminated union of workspace-scoped SSE events emitted by the SoloMast panel. */
 export type WorkspaceSseEvent =
   | { type: 'ready'; payload: { workspaceId?: string } }
+  | { type: 'environment.changed'; payload: Record<string, never> }
+  | { type: 'iteration.changed'; payload: Record<string, never> }
+  | { type: 'agent.reported'; payload: Record<string, never> }
+  | { type: 'document.changed'; payload: Record<string, never> }
+  | { type: 'work_item.changed'; payload: Record<string, never> }
   | { type: 'task.progress'; payload: TaskEventPayload }
   | { type: 'task.completed'; payload: TaskEventPayload }
   | { type: 'task.failed'; payload: TaskEventPayload }
@@ -35,6 +40,11 @@ export interface SubscribeWorkspaceEventsOptions {
 
 const KNOWN_EVENT_TYPES: readonly WorkspaceSseEvent['type'][] = [
   'ready',
+  'environment.changed',
+  'iteration.changed',
+  'agent.reported',
+  'document.changed',
+  'work_item.changed',
   'task.progress',
   'task.completed',
   'task.failed',

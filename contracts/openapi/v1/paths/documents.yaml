@@ -1,0 +1,57 @@
+documents:
+  get:
+    operationId: listProjectDocuments
+    summary: Search current project document revisions
+    tags: [projects]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+      - name: q
+        in: query
+        schema: { type: string, maxLength: 200 }
+    responses:
+      "200":
+        description: Search current project document revisions
+        content:
+          application/json:
+            schema:
+              $ref: "../components/documents.yaml#/schemas/DocumentList"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+document:
+  get:
+    operationId: getProjectDocument
+    summary: Read a project document revision with history and versioned reviews
+    tags: [projects]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+      - name: documentId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: version
+        in: query
+        schema: { type: integer, format: int32, minimum: 1 }
+    responses:
+      "200":
+        description: Read a project document revision with history and versioned reviews
+        content:
+          application/json:
+            schema:
+              $ref: "../components/documents.yaml#/schemas/DocumentDetail"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"

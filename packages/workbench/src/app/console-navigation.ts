@@ -1,3 +1,8 @@
+import {
+  PROJECT_MODULES_META,
+  type ProjectModuleKey,
+  resolveProjectModuleFromSegment,
+} from '../core/project-space-types';
 import type { ApprovalRecord, BackgroundTaskRecord, ProjectRecord } from '../core/workbench-store';
 import type { CommandItem } from '../shared/components/layout/command-palette';
 import type { PrimaryDomainId } from '../shared/components/layout/navigation-rails';
@@ -5,6 +10,8 @@ import type { PrimaryDomainId } from '../shared/components/layout/navigation-rai
 export interface RouteNavigationContext {
   domain: PrimaryDomainId;
   activeKey: string;
+  activeProjectId?: string;
+  activeProjectTab?: ProjectModuleKey;
   title: string;
   subtitle: string;
 }
@@ -49,13 +56,19 @@ export function resolveRouteContext(
     };
   }
   if (pathname.startsWith('/projects/')) {
-    const projectId = pathname.split('/')[2] ?? '';
+    const parts = pathname.split('/').filter(Boolean);
+    const projectId = parts[1] ?? '';
+    const subSegment = parts[2] ?? '';
     const matched = projects.find((p) => p.id === projectId);
+    const projectTab = resolveProjectModuleFromSegment(subSegment || tab);
+    const moduleLabel = PROJECT_MODULES_META.find((m) => m.key === projectTab)?.label ?? '概览';
     return {
       domain: 'projects',
       activeKey: `project:${projectId}`,
+      activeProjectId: projectId,
+      activeProjectTab: projectTab,
       title: matched?.name ?? '项目详情',
-      subtitle: '项目',
+      subtitle: moduleLabel,
     };
   }
   if (pathname.startsWith('/ideas')) {
@@ -67,14 +80,14 @@ export function resolveRouteContext(
 
   if (pathname.startsWith('/agents')) {
     const aiMap: Record<string, { key: string; title: string }> = {
-      agents: { key: 'ai-agents', title: 'Agent 中心' },
       sessions: { key: 'ai-sessions', title: '云端会话' },
-      mcp: { key: 'ai-mcp', title: 'MCP 接入' },
     };
     const hit = aiMap[tab] ?? { key: 'ai-models', title: '模型管理' };
     return { domain: 'ai', activeKey: hit.key, title: hit.title, subtitle: 'AI' };
   }
 
+  if (pathname === '/devices')
+    return { domain: 'ops', activeKey: 'ops-devices', title: '服务器与设备', subtitle: '运维' };
   if (pathname.startsWith('/infrastructure')) {
     const infraMap: Record<string, { key: string; title: string }> = {
       frp: { key: 'ops-network', title: '网站与 frp' },
@@ -96,6 +109,7 @@ export function resolveRouteContext(
 
   if (pathname.startsWith('/settings')) {
     const setMap: Record<string, { key: string; title: string }> = {
+      'agent-credentials': { key: 'settings-agent-credentials', title: 'Agent 凭证' },
       connections: { key: 'settings-connections', title: '服务连接' },
       configs: { key: 'settings-configs', title: '配置中心' },
     };
@@ -196,6 +210,13 @@ export function buildCommandItems({
       title: '密钥管理',
       subtitle: '安全存储 API Key 与敏感凭据引用',
       onSelect: () => onNavigateTarget('/settings?tab=secrets'),
+    },
+    {
+      id: 'nav-agent-credentials',
+      group: '设置',
+      title: 'Agent 凭证',
+      subtitle: '本机 Agent 的 MCP 接入、令牌和授权范围',
+      onSelect: () => onNavigateTarget('/settings?tab=agent-credentials'),
     },
     {
       id: 'act-theme',

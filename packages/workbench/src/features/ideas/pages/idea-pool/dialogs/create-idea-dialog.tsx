@@ -25,7 +25,7 @@ export interface CreateIdeaDialogProps {
 }
 
 const INPUT_CLASS =
-  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]';
+  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]';
 
 /** Lightweight modal for capturing an idea with DB-backed custom categories and interactive tag chips. */
 export function CreateIdeaDialog({
@@ -103,6 +103,7 @@ export function CreateIdeaDialog({
             </label>
             <input
               id="idea-title"
+              aria-invalid={Boolean(errors.title)}
               type="text"
               value={title}
               onChange={(event) => {
@@ -133,7 +134,7 @@ export function CreateIdeaDialog({
               value={summary}
               onChange={(event) => setSummary(event.target.value)}
               placeholder="补充想解决的痛点、目标用户或实现灵感…"
-              className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2.5 text-[13px] leading-[1.6] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+              className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2.5 text-[13px] leading-[1.6] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
             />
           </div>
         </div>
@@ -164,6 +165,7 @@ export function CreateIdeaDialog({
             </div>
             <ComboboxInput
               id="idea-category"
+              invalid={Boolean(errors.category)}
               ariaLabel="选择或新建想法分类"
               value={categoryName}
               onChange={(next) => {

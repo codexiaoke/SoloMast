@@ -22,7 +22,7 @@ const SOURCE_MODES = [
 ];
 
 const INPUT_CLASS =
-  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]';
+  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]';
 
 export interface ManualRegisterSectionProps {
   onSubmit: (input: ManualProjectInput) => void;
@@ -69,6 +69,7 @@ export function ManualRegisterSection({ onSubmit }: ManualRegisterSectionProps) 
             </label>
             <input
               id="manual-prj-name"
+              aria-invalid={Boolean(errors.name)}
               type="text"
               value={name}
               onChange={(event) => {
@@ -127,6 +128,7 @@ export function ManualRegisterSection({ onSubmit }: ManualRegisterSectionProps) 
           </label>
           <input
             id="manual-prj-goal"
+            aria-invalid={Boolean(errors.goal)}
             type="text"
             value={goal}
             onChange={(event) => {

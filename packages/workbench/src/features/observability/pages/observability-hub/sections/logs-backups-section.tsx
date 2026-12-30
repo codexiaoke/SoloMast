@@ -86,7 +86,7 @@ export function LogsPanel({
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="过滤来源、节点或关键字…"
             aria-label="搜索脱敏日志"
-            className="sm-bare-input min-h-[26px] w-full border-0 bg-transparent text-[12px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
+            className="min-h-[26px] w-full text-[12px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
           />
         </div>
       </div>

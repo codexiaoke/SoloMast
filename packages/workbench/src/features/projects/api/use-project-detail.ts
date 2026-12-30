@@ -1,6 +1,4 @@
 import {
-  type CreateProjectMemoryRequest,
-  createProjectMemory,
   type Project,
   type ProjectStage,
   type UpdateProjectRequest,
@@ -62,26 +60,6 @@ export function useUpdateProject(workspaceId: string, projectId: string) {
       void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
       void queryClient.invalidateQueries({ queryKey: [workspaceId, 'shell'] });
       void queryClient.invalidateQueries({ queryKey: [workspaceId, 'overview'] });
-    },
-  });
-}
-
-/** Appends a persisted manual handover note, architectural decision, or note to project_memories. */
-export function useCreateProjectMemory(workspaceId: string, projectId: string) {
-  const client = useApiClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (body: CreateProjectMemoryRequest) =>
-      createProjectMemory({
-        client,
-        path: { workspaceId, projectId },
-        body,
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: projectKeys.memories(workspaceId, projectId),
-      });
-      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
     },
   });
 }

@@ -64,7 +64,6 @@ export function useHomePage() {
     void navigate({
       to: '/projects/$projectId',
       params: { projectId },
-      search: { tab: 'handover' },
     });
   };
 
@@ -83,6 +82,12 @@ export function useHomePage() {
     projectNameMap,
     todayItems,
     handleToggleTodayItem,
+    openItem: (projectId: string, item: string) =>
+      void navigate({
+        to: '/projects/$projectId/work-items',
+        params: { projectId },
+        search: { item },
+      }),
     openTask,
     openProject,
     openTimelineDay,

@@ -1,0 +1,98 @@
+schemas:
+  ProjectPlan:
+    type: object
+    required: [iterations, milestones]
+    properties:
+      iterations:
+        type: array
+        items: { $ref: "#/schemas/ProjectIteration" }
+      milestones:
+        type: array
+        items: { $ref: "#/schemas/ProjectMilestone" }
+  ProjectIteration:
+    type: object
+    required:
+      [
+        id,
+        version,
+        title,
+        goal,
+        status,
+        startDate,
+        targetDate,
+        blocker,
+        delivery,
+        acceptance,
+        workItemIds,
+        releases,
+        agentId,
+        agentName,
+        updatedAt,
+      ]
+    properties:
+      id: { type: string }
+      version: { type: integer, format: int32 }
+      title: { type: string }
+      goal: { type: string }
+      status: { type: string, enum: [planned, active, completed, canceled] }
+      startDate: { type: string }
+      targetDate: { type: string }
+      blocker: { type: string }
+      delivery: { type: string }
+      acceptance: { type: string }
+      workItemIds:
+        type: array
+        items: { type: string }
+      releases:
+        type: array
+        items: { $ref: "#/schemas/IterationRelease" }
+      agentId: { type: string }
+      agentName: { type: string }
+      updatedAt: { type: string, format: date-time }
+  IterationRelease:
+    type: object
+    required: [version, channel, publishedOn, notes, items, agentId, agentName]
+    properties:
+      version: { type: string }
+      channel: { type: string }
+      publishedOn: { type: string }
+      notes: { type: string }
+      items:
+        type: array
+        items: { $ref: "#/schemas/ReleasedWorkItem" }
+      agentId: { type: string }
+      agentName: { type: string }
+  ReleasedWorkItem:
+    type: object
+    required: [id, title]
+    properties:
+      id: { type: string }
+      title: { type: string }
+  ProjectMilestone:
+    type: object
+    required:
+      [
+        id,
+        version,
+        iterationId,
+        title,
+        targetDate,
+        status,
+        reachedOn,
+        result,
+        agentId,
+        agentName,
+        updatedAt,
+      ]
+    properties:
+      id: { type: string }
+      version: { type: integer, format: int32 }
+      iterationId: { type: string }
+      title: { type: string }
+      targetDate: { type: string }
+      status: { type: string, enum: [planned, active, reached, canceled] }
+      reachedOn: { type: string }
+      result: { type: string }
+      agentId: { type: string }
+      agentName: { type: string }
+      updatedAt: { type: string, format: date-time }

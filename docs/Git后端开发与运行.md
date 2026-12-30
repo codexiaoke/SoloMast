@@ -40,13 +40,13 @@ GRANT SELECT (workspace_id, repository_id, event_id) ON delivery.webhook_outbox 
 GRANT UPDATE (applied, finished_at) ON delivery.git_pushes TO solomast_git;
 ```
 
-升级到 `000112` 后，面板账户需能读取 `access.workspaces.id` 并读写 `delivery.webhooks.effective_at`。该迁移按原更新时间回填订阅生效时间，并将历史非空响应摘要统一脱敏。回退只恢复表结构和索引，无法还原已清理的摘要。托管账户无需读取订阅。
+升级到 `000028` 后，面板账户需能读取 `access.workspaces.id` 并读写 `delivery.webhooks.effective_at`。该迁移按原更新时间回填订阅生效时间，并将历史非空响应摘要统一脱敏。回退只恢复表结构和索引，无法还原已清理的摘要。托管账户无需读取订阅。
 
-面板账户需要读写 `delivery.webhook_outbox`、`delivery.repositories.restore_operation_id` 和 `delivery.repository_backups.restore_source_id`。托管账户只向发件箱插入事件，并读取去重键，不读取事件正文或管理队列。回退 `000111` 前先暂停所有写入，确认发件箱已派发完毕且无待核实的恢复，否则降级会删除未派发记录和恢复占用信息。
+面板账户需要读写 `delivery.webhook_outbox`、`delivery.repositories.restore_operation_id` 和 `delivery.repository_backups.restore_source_id`。托管账户只向发件箱插入事件，并读取去重键，不读取事件正文或管理队列。回退 `000027` 前先暂停所有写入，确认发件箱已派发完毕且无待核实的恢复，否则降级会删除未派发记录和恢复占用信息。
 
 以上授权已包含凭证的 `user_id` 和推送的 `actor_id`。托管进程通过 `access.git_principals` 复核凭证所属账户及其空间成员身份，无需直接读取用户表。补记推送回执时沿用推送登记的操作者。
 
-升级前暂停队列并执行迁移至 `000112`，补齐上述列权限。仓库、保护规则和镜像已有整表读取授权，无需为新列增加写权限。升级前的投递未绑定配置版本，升级后不能重发，需重新触发事件。已有双向配置会停用推送方向，私有上游副本的推送镜像也会停用。升级前已删除的仓库会停用订阅和推送镜像。回滚表结构不会重新启用这些外发配置。旧的强制覆盖批准失效，需重新核对。面板和托管进程须同时升级。迁移按仓库和指纹保留最新有效 SSH 登记，其余重复记录标记为已撤销。同一仓库的 SSH 指纹只能有一条未撤销登记，重复登记返回 409 `SSH_KEY_ALREADY_REGISTERED`。过期后仍须先撤销才能重新登记。不同仓库可以使用同一把公钥。
+升级前暂停队列并执行迁移至 `000028`，补齐上述列权限。仓库、保护规则和镜像已有整表读取授权，无需为新列增加写权限。升级前的投递未绑定配置版本，升级后不能重发，需重新触发事件。已有双向配置会停用推送方向，私有上游副本的推送镜像也会停用。升级前已删除的仓库会停用订阅和推送镜像。回滚表结构不会重新启用这些外发配置。旧的强制覆盖批准失效，需重新核对。面板和托管进程须同时升级。迁移按仓库和指纹保留最新有效 SSH 登记，其余重复记录标记为已撤销。同一仓库的 SSH 指纹只能有一条未撤销登记，重复登记返回 409 `SSH_KEY_ALREADY_REGISTERED`。过期后仍须先撤销才能重新登记。不同仓库可以使用同一把公钥。
 
 首次设置时选择一个尚不存在的新目录。面板和托管进程当前在同一普通系统账户下分进程运行，本机通道同时校验私有目录和对端 UID。Git 数据和 SSH 主机私钥放在持久存储，控制套接字的父目录权限用 `0700`。以下仅为本地示例，先通过进程管理器或安全的环境文件提供数据库连接。
 
@@ -141,7 +141,7 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 ### 4.7 Fork、同步与跨仓 PR
 
-先执行迁移 `000105`，再升级面板和托管进程。旧 PR 的来源回填为本仓。已有 Fork 或跨仓 PR 时，降级会被拒绝，以免丢失来源和权限限制。
+先执行迁移 `000021`，再升级面板和托管进程。旧 PR 的来源回填为本仓。已有 Fork 或跨仓 PR 时，降级会被拒绝，以免丢失来源和权限限制。
 
 - 在上游调用 `POST R/forks`，传 `{"name":"my-copy"}`。可选 `targetWorkspaceId` 指定另一个有建仓权的空间。公开上游允许已登录用户跨空间复制，私有上游默认拒绝 Fork，需要管理员用 `PATCH R` 开启 `{"allowPrivateFork":true}` 且申请者有当前读权。`GET R/forks` 只列出当前用户可见的直接 Fork，支持 `limit` 和 `offset`。
 - 新副本默认私有，仓库响应含 `forkParentWorkspaceId`、`forkParentRepositoryId` 和 `forkPrivateUpstream`。私有来源标记会保留，上游后来公开也不能公开该副本。面板和 Git 都会复核每层私有上游的读权。上游删除或撤权后，旧凭证也不能继续使用。原本公开的上游转为私有后，已有普通 Fork 不再同步新的私有历史。
@@ -197,7 +197,7 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 ## 6. 第三方仓库一次性迁入
 
-升级时先执行迁移 `000102`，按第 2 节给托管角色补授导入表的五列读取权限，再升级 Git 服务和面板。托管角色无需读取密钥库。面板配置密钥库加密主密钥，并保持原有密钥可解密。一次迁入只创建一个私有仓库，不关联项目，也不定时同步。
+升级时先执行迁移 `000018`，按第 2 节给托管角色补授导入表的五列读取权限，再升级 Git 服务和面板。托管角色无需读取密钥库。面板配置密钥库加密主密钥，并保持原有密钥可解密。一次迁入只创建一个私有仓库，不关联项目，也不定时同步。
 
 ### 6.1 来源与凭据
 
@@ -223,7 +223,7 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 ## 7. 版本发布和附件
 
-升级到迁移 `000107` 后一起升级面板和托管进程。面板账户需要读写 `delivery.releases`、`delivery.release_attachments`、`delivery.webhooks`、`delivery.webhook_deliveries` 和 `delivery.webhook_attempts`。托管进程沿用第 2 节授权，无需访问密钥库或上述五张表。详见[发布与订阅契约](../contracts/openapi/v1/paths/git-releases-webhooks.yaml)。
+升级到迁移 `000023` 后一起升级面板和托管进程。面板账户需要读写 `delivery.releases`、`delivery.release_attachments`、`delivery.webhooks`、`delivery.webhook_deliveries` 和 `delivery.webhook_attempts`。托管进程沿用第 2 节授权，无需访问密钥库或上述五张表。详见[发布与订阅契约](../contracts/openapi/v1/paths/git-releases-webhooks.yaml)。
 
 - `POST R/releases` 提交 `{"tagName":"v1.0","targetRef":"main","title":"首版","body":"发布说明","prerelease":false}`，默认创建草稿。需要仓库的 `release` 权限。标签存在时使用实际标签，缺少标签时可用 `targetRef` 指定可见的分支或提交，由具备 `write` 权限的调用者创建轻量标签。创建标签是独立的 Git 写入，删除版本会保留标签。
 - 使用 `PATCH R/releases/{releaseId}` 编辑。创建时传 `draft: false` 或把草稿改为 `draft: false` 即正式发布。草稿已固定标签时，发布必须与原 `tagOid` 一致。标签删除或移动返回 409 `RELEASE_TAG_MISSING` 或 `RELEASE_TAG_DRIFTED`，先单独更新草稿标签再发布。增删附件会使并发的旧发布请求失效。发布后固定标签和实际提交 `commitOid`，之后可以改说明，不能改目标或退回草稿。用 `DELETE R/releases/{releaseId}` 同时删除版本和附件。
@@ -261,7 +261,7 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 ## 仓库备份与恢复
 
-升级至迁移 `000111` 后，面板账户需要读写 `delivery.repository_backups` 和 `delivery.repository_backup_schedules`，面板和托管账户都需要读取 `delivery.repository_backup_metadata` 视图。托管账户只读脱敏后的协作摘要，沿用第 2 节的其他授权。下面所有 `R` 接口均要求本仓库的管理权限。完整请求和响应见[备份与运维契约](../contracts/openapi/v1/paths/git-backups-ops.yaml)。
+升级至迁移 `000027` 后，面板账户需要读写 `delivery.repository_backups` 和 `delivery.repository_backup_schedules`，面板和托管账户都需要读取 `delivery.repository_backup_metadata` 视图。托管账户只读脱敏后的协作摘要，沿用第 2 节的其他授权。下面所有 `R` 接口均要求本仓库的管理权限。完整请求和响应见[备份与运维契约](../contracts/openapi/v1/paths/git-backups-ops.yaml)。
 
 - `POST R/backups` 同步创建手动备份，成功返回 201。用 `GET R/backups?limit=30&offset=0` 从新到旧查询，用 `GET R/backups/{backupId}` 查询单条记录、清单和最近的校验报告。列表每页最多 100 条。`sizeBytes` 统计 Git 包、LFS 和附件的有效载荷。
 - 面板用一条查询取得保护规则、开放和历史 PR、评审状态、讨论数量、发布与附件摘要。托管端排除并发写入，核实待定推送并复核协作摘要。期间若摘要已变，重新请求。备份和迁出均不打包凭证、密钥库引用、外发配置、PR 评论正文或发布正文。仓库历史和附件本身可能含敏感内容，下载后仍需妥善保管。

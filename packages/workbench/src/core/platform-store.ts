@@ -18,22 +18,6 @@ export interface ModelProviderRecord {
   isDefault: boolean;
 }
 
-export interface AgentHubRecord {
-  id: string;
-  name: string;
-  kind: 'external_mcp' | 'external_cli' | 'cloud_harness';
-  device: string;
-  projectId: string;
-  projectName: string;
-  scope: string;
-  state: 'active' | 'stale' | 'idle' | 'revoked';
-  lastReportAt: string;
-  summary: string;
-  handoverNote: string;
-  tokensTodayK: number;
-  expiry: string;
-}
-
 export interface FrpTunnelRecord {
   id: string;
   name: string;
@@ -183,7 +167,6 @@ export interface ImportCandidateRecord {
 
 export interface PlatformV1Dataset {
   modelProviders: ModelProviderRecord[];
-  agentHub: AgentHubRecord[];
   frpTunnels: FrpTunnelRecord[];
   domains: DomainCertRecord[];
   appStore: AppStoreItem[];
@@ -250,53 +233,6 @@ const INITIAL_PLATFORM_DATA: PlatformV1Dataset = {
       latencyMs: 185,
       monthTokensK: 95,
       isDefault: false,
-    },
-  ],
-  agentHub: [
-    {
-      id: 'agh_1',
-      name: 'Claude Code',
-      kind: 'external_mcp',
-      device: 'MacBook Pro',
-      projectId: 'prj_01j8m2p',
-      projectName: 'MailPulse',
-      scope: '开发 + Dev 测试部署',
-      state: 'active',
-      lastReportAt: '3 分钟前',
-      summary: '完成死信表迁移 000018 与 38 项单测，已提交 v1.4.2 生产发布预演等待审批。',
-      handoverNote: 'MacBook Pro 尚有 2 个未推提交，切机前请核对。',
-      tokensTodayK: 148,
-      expiry: '临时授权 · 剩余 42 分钟',
-    },
-    {
-      id: 'agh_2',
-      name: 'Codex',
-      kind: 'external_cli',
-      device: 'Mac Studio',
-      projectId: 'prj_01j8s9b',
-      projectName: 'SnapBilling',
-      scope: '开发 · 分支提交',
-      state: 'stale',
-      lastReportAt: '3 小时前（状态待核实）',
-      summary: '提交 fix/csv-utf8-bom 并在 Dev 环境重建，后续未收到新心跳。',
-      handoverNote: '待在 Windows Excel 实机验收 CSV 导出中文编码。',
-      tokensTodayK: 94,
-      expiry: '按任务授权',
-    },
-    {
-      id: 'agh_3',
-      name: '内置 Go Harness',
-      kind: 'cloud_harness',
-      device: 'hk-vps-01',
-      projectId: 'prj_01j8d4s',
-      projectName: '想法池 · 云端调研',
-      scope: '仅读取单个想法资料与公网检索',
-      state: 'active',
-      lastReportAt: '1 分钟前',
-      summary: '正在检索嵌入式更新日志开源替代品，已采集 9 条一手来源（65%）。',
-      handoverNote: '关闭浏览器后仍在云端安全执行，手动模型策略：Gemini 2.5 Pro。',
-      tokensTodayK: 62,
-      expiry: '内置受限沙箱',
     },
   ],
   frpTunnels: [

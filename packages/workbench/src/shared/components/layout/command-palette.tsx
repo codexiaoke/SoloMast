@@ -95,7 +95,7 @@ export function CommandPalette({ open, onClose, items }: CommandPaletteProps) {
       className="sm-dialog-modal"
     >
       <div className="flex max-h-[min(520px,80dvh)] flex-col">
-        <div className="flex items-center gap-2.5 border-b border-[var(--sm-hairline)] px-4 py-3">
+        <div className="sm-input-shell flex items-center gap-2.5 border-b border-[var(--sm-hairline)] px-4 py-3">
           <SearchIcon size={15} className="shrink-0 text-[var(--sm-text-muted)]" />
           <input
             ref={inputRef}
@@ -107,7 +107,7 @@ export function CommandPalette({ open, onClose, items }: CommandPaletteProps) {
             }}
             placeholder="跳转项目、想法、审批单、时间线或切换主题…"
             aria-label="搜索命令与对象"
-            className="sm-bare-input min-h-[26px] w-full border-0 bg-transparent text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
+            className="min-h-[26px] w-full text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
           />
           <KbdKey>ESC</KbdKey>
         </div>

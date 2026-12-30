@@ -48,9 +48,49 @@ textarea {
   background: var(--sm-scrollbar-hover);
 }
 
-:where(button, a, [tabindex], input, textarea):focus-visible {
+:where(button, a, [tabindex], input):focus-visible {
   outline: 2px solid var(--sm-focus-ring);
   outline-offset: 1px;
+}
+
+/* Reuse the field border. The inset outline stays visible in forced colors. */
+:where(
+  input:not([type]),
+  input[type="text"],
+  input[type="search"],
+  input[type="password"],
+  input[type="url"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="number"],
+  textarea,
+  .sm-field-trigger
+):focus,
+.sm-field-trigger[aria-expanded="true"],
+.sm-input-shell:focus-within {
+  border-color: var(--sm-focus-ring);
+  box-shadow: none;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+
+.sm-input-shell:focus-within {
+  background: var(--sm-bg-stage);
+}
+
+.sm-input-shell :where(input, textarea) {
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+:where(input, textarea)[aria-invalid="true"],
+.sm-input-shell:has([aria-invalid="true"]) {
+  border-color: var(--sm-tint-coral-border);
+
+  &:focus-within {
+    border-color: var(--sm-danger-solid);
+  }
 }
 
 .sm-mono {
@@ -180,7 +220,7 @@ dialog.sm-dialog-drawer:not([open]) {
 
 dialog.sm-dialog-drawer[open] {
   opacity: 1;
-  transform: translateX(0);
+  transform: none;
   transition:
     opacity var(--sm-duration-overlay) var(--sm-ease-enter),
     transform var(--sm-duration-overlay) var(--sm-ease-enter),
@@ -222,7 +262,7 @@ dialog.sm-dialog-nav:not([open]) {
 
 dialog.sm-dialog-nav[open] {
   opacity: 1;
-  transform: translateX(0);
+  transform: none;
 }
 
 @starting-style {
@@ -234,7 +274,7 @@ dialog.sm-dialog-nav[open] {
 
 dialog.sm-dialog-modal {
   margin: auto;
-  width: min(540px, calc(100vw - 24px));
+  width: min(var(--sm-modal-width, 540px), calc(100vw - 24px));
   max-height: calc(100dvh - 48px);
   padding: 0;
   border: 1px solid var(--sm-hairline-strong);
@@ -298,24 +338,6 @@ dialog[open]::backdrop {
   }
 }
 
-/* Single-layer composite focus input helper */
-.sm-input-shell:focus-within {
-  border-color: var(--sm-focus-ring);
-  background: var(--sm-bg-stage);
-  box-shadow: 0 0 0 2px var(--sm-focus-halo);
-}
-
-.sm-bare-input:focus-visible {
-  outline: 2px solid transparent;
-  outline-offset: 0;
-}
-
-.sm-input-invalid:focus-visible {
-  outline: none;
-  border-color: var(--sm-danger-solid);
-  box-shadow: 0 0 0 2px var(--sm-danger-halo);
-}
-
 .sm-pressable {
   transition:
     color var(--sm-duration-state) var(--sm-ease-standard),
@@ -377,7 +399,7 @@ dialog[open]::backdrop {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -417,7 +439,7 @@ dialog[open]::backdrop {
 }
 
 .sm-content-enter {
-  animation: sm-content-enter 180ms var(--sm-ease-enter) both;
+  animation: sm-content-enter 180ms var(--sm-ease-enter) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

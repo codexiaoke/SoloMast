@@ -75,7 +75,7 @@ export function IdeaListSection({
               onChange={(event) => onQueryChange(event.target.value)}
               placeholder="搜索想法或标签…"
               aria-label="筛选想法池"
-              className="sm-bare-input h-8 w-full border-0 bg-transparent text-[12.5px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
+              className="h-8 w-full text-[12.5px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
             />
           </div>
 

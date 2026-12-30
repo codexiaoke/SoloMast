@@ -89,7 +89,7 @@ export function AppStorePanel({ apps, onInstall, onAppAction }: AppStorePanelPro
             onChange={(event) => setQuery(event.target.value)}
             placeholder="搜索应用名称…"
             aria-label="搜索应用商店"
-            className="sm-bare-input min-h-[26px] w-full border-0 bg-transparent text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
+            className="min-h-[26px] w-full text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
           />
         </div>
       </div>

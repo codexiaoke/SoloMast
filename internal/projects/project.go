@@ -325,7 +325,7 @@ func (s *Service) ListProjectMemories(ctx context.Context, actorID id.UserID, wo
 	return items, nil
 }
 
-// CreateProjectMemory appends a manual handover note, architecture decision, or note
+// CreateProjectMemory appends a handover note, architecture decision, or note
 // to project memory and records a corresponding timeline and audit entry atomically.
 func (s *Service) CreateProjectMemory(ctx context.Context, in CreateProjectMemoryInput) (ProjectMemory, error) {
 	if in.WorkspaceID.IsZero() || in.ProjectID.IsZero() {
@@ -352,6 +352,20 @@ func (s *Service) CreateProjectMemory(ctx context.Context, in CreateProjectMemor
 		confirmed = *in.Confirmed
 	}
 
+	// Only an originating record is a deduplication key. An author can write many memories.
+	sourceType := "manual"
+	metadata := cloneMetadata(in.Metadata)
+	if !in.AgentID.IsZero() {
+		sourceType = "agent"
+		metadata["agentId"] = in.AgentID.String()
+		// Reporting a decision must not confer the developer's independent confirmation.
+		confirmed = false
+	}
+	if !in.AgentReportID.IsZero() {
+		sourceType = "agent_report"
+		metadata["reportId"] = in.AgentReportID.String()
+	}
+
 	now := s.clock.Now().UTC()
 	opID := id.NewOperation()
 	var created ProjectMemory
@@ -372,10 +386,10 @@ func (s *Service) CreateProjectMemory(ctx context.Context, in CreateProjectMemor
 			Kind:        in.Kind,
 			Title:       title,
 			Content:     content,
-			SourceType:  "manual",
-			SourceID:    in.ActorID.String(),
+			SourceType:  sourceType,
+			SourceID:    in.AgentReportID.String(),
 			Confirmed:   confirmed,
-			Metadata:    cloneMetadata(in.Metadata),
+			Metadata:    metadata,
 			CreatedBy:   in.ActorID,
 		})
 		if txErr != nil {
@@ -414,6 +428,7 @@ func (s *Service) CreateProjectMemory(ctx context.Context, in CreateProjectMemor
 			Details: map[string]any{
 				"projectId": prj.ID.String(),
 				"kind":      string(created.Kind),
+				"agentId":   in.AgentID.String(),
 			},
 		}); txErr != nil {
 			return fmt.Errorf("record project memory audit: %w", txErr)

@@ -1,45 +1,18 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { cn } from '../../lib/cn';
-import { CalendarIcon, ChevronIcon } from '../icons/glyphs';
+import { CalendarIcon, ChevronIcon, CloseIcon } from '../icons/glyphs';
+import {
+  DatePickerCalendar,
+  getTodayIsoDate,
+  getTomorrowIsoDate,
+  parseIsoDate,
+} from './date-picker-calendar';
 
-const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'] as const;
+export { getTodayIsoDate, getTomorrowIsoDate } from './date-picker-calendar';
 
-function formatLocalIsoDate(date: Date): string {
-  return `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-/** Returns today's local ISO calendar date string (YYYY-MM-DD). */
-export function getTodayIsoDate(): string {
-  return formatLocalIsoDate(new Date());
-}
-
-/** Returns tomorrow's local ISO calendar date string (YYYY-MM-DD). */
-export function getTomorrowIsoDate(): string {
-  const next = new Date();
-  next.setDate(next.getDate() + 1);
-  return formatLocalIsoDate(next);
-}
-
-function parseIsoDate(iso: string): { year: number; month: number; day: number } {
-  const fallback = new Date();
-  if (!iso) {
-    return {
-      year: fallback.getFullYear(),
-      month: fallback.getMonth() + 1,
-      day: fallback.getDate(),
-    };
-  }
-  const parts = iso.split('-').map((n) => Number.parseInt(n, 10));
-  const year = parts[0] && !Number.isNaN(parts[0]) ? parts[0] : fallback.getFullYear();
-  const month = parts[1] && !Number.isNaN(parts[1]) ? parts[1] : fallback.getMonth() + 1;
-  const day = parts[2] && !Number.isNaN(parts[2]) ? parts[2] : fallback.getDate();
-  return { year, month, day };
-}
-
-function formatIsoDate(year: number, month: number, day: number): string {
-  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
+const PANEL_WIDTH = 256;
 
 export interface DatePickerProps {
   /** ISO calendar date string (YYYY-MM-DD), or empty string when unset. */
@@ -49,27 +22,40 @@ export interface DatePickerProps {
   placeholder?: string;
   ariaLabel?: string;
   align?: 'left' | 'right';
+  /** Render as a standard 36px full-width form input matching text inputs and PopoverSelect. */
+  fullWidth?: boolean;
+  /** Highlight past dates in amber warning tone (defaults to true in compact mode, false in form field mode). */
+  highlightOverdue?: boolean;
   className?: string;
 }
 
-/** Custom viewport-positioned calendar popover supporting empty dates and quick Today/Tomorrow selection. */
+/**
+ * Custom viewport-positioned calendar popover supporting both compact toolbar/row pills
+ * and full-width form inputs, with quick shortcuts and dialog-safe Escape handling.
+ */
 export function DatePicker({
   value,
   onChange,
   onClear,
   placeholder = '设日期',
   ariaLabel = '选择日期',
-  align = 'right',
+  align = 'left',
+  fullWidth = false,
+  highlightOverdue,
   className,
 }: DatePickerProps) {
   const parsed = parseIsoDate(value);
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(parsed.year);
   const [viewMonth, setViewMonth] = useState(parsed.month);
-  const [menuStyle, setMenuStyle] = useState<CSSProperties | undefined>(undefined);
+  // Keep the first measurement out of flow so a centered dialog cannot move its own trigger.
+  const [menuStyle, setMenuStyle] = useState<CSSProperties>({ position: 'fixed' });
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+
+  const isField = fullWidth || Boolean(className?.includes('w-full'));
+  const showOverdue = highlightOverdue ?? !isField;
 
   useEffect(() => {
     const next = parseIsoDate(value);
@@ -77,70 +63,64 @@ export function DatePicker({
     setViewMonth(next.month);
   }, [value]);
 
-  // Anchor calendar popup in viewport coordinates so scroll containers never clip it.
+  // Measure the rendered calendar panel and anchor it cleanly in viewport coordinates.
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    const width = 236;
+    const panelHeight = panelRef.current?.offsetHeight || 268;
     const spaceBelow = window.innerHeight - rect.bottom - 12;
     const spaceAbove = rect.top - 12;
-    const openUp = spaceBelow < 280 && spaceAbove > spaceBelow;
-    const left =
-      align === 'right'
-        ? Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12))
-        : Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
-    setMenuStyle({
-      position: 'fixed',
-      left,
-      width,
-      ...(openUp ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
-    });
+    const openUp = spaceBelow < panelHeight && spaceAbove > spaceBelow;
+
+    const rawLeft = align === 'right' ? rect.right - PANEL_WIDTH : rect.left;
+    const left = Math.max(12, Math.min(rawLeft, window.innerWidth - PANEL_WIDTH - 12));
+    const rawTop = openUp ? rect.top - panelHeight - 6 : rect.bottom + 6;
+    const top = Math.max(12, Math.min(rawTop, window.innerHeight - panelHeight - 12));
+
+    setMenuStyle({ position: 'fixed', left, top, width: PANEL_WIDTH });
   }, [align, open]);
 
+  // Close calendar on outside click, Escape (captured before parent <dialog> closes), or resize/scroll.
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target)) {
         setOpen(false);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+      }
     };
     const onViewportChange = (event: Event) => {
       if (event.type === 'scroll' && panelRef.current?.contains(event.target as Node)) return;
       setOpen(false);
     };
     document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('resize', onViewportChange);
     window.addEventListener('scroll', onViewportChange, true);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('resize', onViewportChange);
       window.removeEventListener('scroll', onViewportChange, true);
     };
   }, [open]);
 
-  const firstWeekday = (new Date(viewYear, viewMonth - 1, 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
-  const cells: Array<{ key: string; day: number | null }> = [];
-  for (let i = 0; i < firstWeekday; i += 1) {
-    cells.push({ key: `pad-${viewYear}-${viewMonth}-${i}`, day: null });
-  }
-  for (let d = 1; d <= daysInMonth; d += 1) {
-    cells.push({ key: formatIsoDate(viewYear, viewMonth, d), day: d });
-  }
-
   const stepMonth = (delta: number) => {
     let nextMonth = viewMonth + delta;
     let nextYear = viewYear;
-    if (nextMonth < 1) {
-      nextMonth = 12;
+    while (nextMonth < 1) {
+      nextMonth += 12;
       nextYear -= 1;
-    } else if (nextMonth > 12) {
-      nextMonth = 1;
+    }
+    while (nextMonth > 12) {
+      nextMonth -= 12;
       nextYear += 1;
     }
     setViewYear(nextYear);
@@ -149,138 +129,123 @@ export function DatePicker({
 
   const todayIso = getTodayIsoDate();
   const tomorrowIso = getTomorrowIsoDate();
-  const displayLabel = !value
-    ? placeholder
-    : value === todayIso
-      ? '今天'
-      : value === tomorrowIso
-        ? '明天'
-        : value.slice(5);
+  const currentYear = todayIso.slice(0, 4);
+  function displayLabel() {
+    if (!value) return placeholder;
+    if (isField) return value;
+    if (value === todayIso) return '今天';
+    if (value === tomorrowIso) return '明天';
+    const thisYear = value.startsWith(currentYear);
+    return thisYear ? value.slice(5) : value;
+  }
+  const isOverdue = showOverdue && Boolean(value) && value < todayIso;
+
+  // Portal into the nearest open <dialog> (to stay in its top layer) or document.body.
+  const portalTarget =
+    typeof document !== 'undefined'
+      ? (rootRef.current?.closest('dialog[open]') ?? document.body)
+      : null;
 
   return (
-    <div ref={rootRef} className={cn('relative inline-block', className)}>
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label={value ? `${ariaLabel}（当前 ${value}）` : ariaLabel}
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-        className={cn(
-          'sm-mono sm-pressable inline-flex min-h-[26px] cursor-pointer items-center gap-1 rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-2 text-[11px] hover:border-[var(--sm-border-hover)] hover:text-[var(--sm-text)]',
-          value && value < todayIso
-            ? 'border-[var(--sm-tint-amber-border)] text-[var(--sm-tint-amber-fg)]'
-            : 'text-[var(--sm-text-muted)]',
-        )}
-      >
-        <CalendarIcon size={12} />
-        <span>{displayLabel}</span>
-      </button>
-
-      {open ? (
-        <div
-          ref={panelRef}
-          role="dialog"
-          aria-label={ariaLabel}
-          style={menuStyle}
-          className="z-[70] rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-elevated)] p-2.5 shadow-[var(--sm-shadow-dialog)]"
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <button
-              type="button"
-              aria-label="上个月"
-              onClick={() => stepMonth(-1)}
-              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[5px] text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]"
-            >
-              <ChevronIcon direction="left" size={13} />
-            </button>
-            <span className="sm-mono text-[12px] font-semibold text-[var(--sm-text)]">
-              {viewYear} 年 {viewMonth} 月
-            </span>
-            <button
-              type="button"
-              aria-label="下个月"
-              onClick={() => stepMonth(1)}
-              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[5px] text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]"
-            >
-              <ChevronIcon direction="right" size={13} />
-            </button>
-          </div>
-
-          <div className="mb-1 grid grid-cols-7 gap-0.5 text-center text-[10.5px] text-[var(--sm-text-muted)]">
-            {WEEKDAYS.map((day) => (
-              <span key={day} className="py-0.5">
-                {day}
+    <div
+      ref={rootRef}
+      className={cn('relative', isField ? 'block w-full' : 'inline-block', className)}
+    >
+      {isField ? (
+        <div className="relative flex w-full items-center">
+          <button
+            ref={triggerRef}
+            type="button"
+            aria-label={value ? `${ariaLabel}（当前 ${value}）` : ariaLabel}
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className={cn(
+              'sm-field-trigger sm-pressable flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] transition-colors hover:border-[var(--sm-border-hover)]',
+              value && onClear && 'pr-8',
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <CalendarIcon size={14} className="shrink-0 text-[var(--sm-text-muted)]" />
+              <span
+                className={cn(
+                  'truncate',
+                  value ? 'sm-mono text-[var(--sm-text)]' : 'text-[var(--sm-text-muted)]',
+                )}
+              >
+                {displayLabel()}
               </span>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-7 gap-0.5">
-            {cells.map((cell) => {
-              if (cell.day === null) return <span key={cell.key} />;
-              const iso = formatIsoDate(viewYear, viewMonth, cell.day);
-              const selected = iso === value;
-              const isToday = iso === todayIso;
-              return (
-                <button
-                  key={cell.key}
-                  type="button"
-                  onClick={() => {
-                    onChange(iso);
-                    setOpen(false);
-                  }}
-                  className={cn(
-                    'sm-mono flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[11.5px] transition-colors',
-                    selected
-                      ? 'bg-[var(--sm-cta-bg)] font-semibold text-[var(--sm-cta-fg)]'
-                      : isToday
-                        ? 'border border-[var(--sm-tint-indigo-border)] text-[var(--sm-tint-indigo-fg)] hover:bg-[var(--sm-bg-hover)]'
-                        : 'text-[var(--sm-text)] hover:bg-[var(--sm-bg-hover)]',
-                  )}
-                >
-                  {cell.day}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-2 flex items-center justify-between gap-1 border-t border-[var(--sm-hairline)] pt-2">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  onChange(todayIso);
-                  setOpen(false);
-                }}
-                className="cursor-pointer rounded-[5px] px-2 py-0.5 text-[11px] text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]"
-              >
-                今天
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onChange(tomorrowIso);
-                  setOpen(false);
-                }}
-                className="cursor-pointer rounded-[5px] px-2 py-0.5 text-[11px] text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]"
-              >
-                明天
-              </button>
-            </div>
-            {value && onClear ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onClear();
-                  setOpen(false);
-                }}
-                className="cursor-pointer rounded-[5px] px-2 py-0.5 text-[11px] text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]"
-              >
-                清除
-              </button>
+            </span>
+            {!value || !onClear ? (
+              <ChevronIcon
+                direction="down"
+                size={13}
+                className={cn(
+                  'shrink-0 text-[var(--sm-text-muted)] transition-transform',
+                  open && 'rotate-180',
+                )}
+              />
             ) : null}
-          </div>
+          </button>
+          {value && onClear ? (
+            <button
+              type="button"
+              aria-label="清除日期"
+              onClick={onClear}
+              className="absolute right-2 inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-[4px] text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]"
+            >
+              <CloseIcon size={11} />
+            </button>
+          ) : null}
         </div>
-      ) : null}
+      ) : (
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label={value ? `${ariaLabel}（当前 ${value}）` : ariaLabel}
+          aria-expanded={open}
+          onClick={() => setOpen((prev) => !prev)}
+          className={cn(
+            'sm-pressable inline-flex cursor-pointer items-center rounded-[var(--sm-radius-md)] px-2 hover:text-[var(--sm-text)]',
+            'sm-field-trigger sm-mono min-h-[26px] gap-1 border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] text-[11px] hover:border-[var(--sm-border-hover)]',
+            isOverdue
+              ? 'border-[var(--sm-tint-amber-border)] text-[var(--sm-tint-amber-fg)]'
+              : 'text-[var(--sm-text-muted)]',
+          )}
+        >
+          <CalendarIcon size={12} className="shrink-0" />
+          <span>{displayLabel()}</span>
+        </button>
+      )}
+
+      {open && portalTarget
+        ? createPortal(
+            <DatePickerCalendar
+              panelRef={panelRef}
+              ariaLabel={ariaLabel}
+              style={menuStyle}
+              value={value}
+              viewYear={viewYear}
+              viewMonth={viewMonth}
+              todayIso={todayIso}
+              tomorrowIso={tomorrowIso}
+              onStepYear={(delta) => setViewYear((y) => y + delta)}
+              onStepMonth={stepMonth}
+              onSelect={(iso) => {
+                onChange(iso);
+                setOpen(false);
+              }}
+              onClear={
+                onClear
+                  ? () => {
+                      onClear();
+                      setOpen(false);
+                    }
+                  : undefined
+              }
+            />,
+            portalTarget,
+          )
+        : null}
     </div>
   );
 }

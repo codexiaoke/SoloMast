@@ -10,6 +10,7 @@ import { StatusDot } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
 import { CardGridSkeleton } from '../../../../shared/components/ui/skeleton';
 import { EmptyState, SurfaceCard } from '../../../../shared/components/ui/surface-card';
+import { statuses } from '../../../../shared/components/ui/work-item-meta';
 import { healthTone } from '../../model/status';
 import { ProjectMatrixSection } from './sections/project-matrix-section';
 import { useHomePage } from './use-home-page';
@@ -25,6 +26,7 @@ export function OverviewHomePage() {
     projectNameMap,
     todayItems,
     handleToggleTodayItem,
+    openItem,
     openTask,
     openProject,
     openTimelineDay,
@@ -104,17 +106,34 @@ export function OverviewHomePage() {
                 className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--sm-bg-hover)]"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <button
-                    type="button"
-                    aria-label={`完成「${item.title}」`}
-                    onClick={() => handleToggleTodayItem(item)}
-                    className="inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--sm-hairline-strong)] text-transparent hover:border-[var(--sm-focus-ring)] hover:text-[var(--sm-tint-emerald-fg)]"
-                  >
-                    <CheckCircleIcon size={11} />
-                  </button>
-                  <span className="truncate text-[13px] font-medium text-[var(--sm-text)]">
-                    {item.title}
-                  </span>
+                  {item.projectId ? (
+                    <button
+                      type="button"
+                      onClick={() => openItem(item.projectId ?? '', item.id)}
+                      className="flex min-w-0 cursor-pointer items-center gap-2.5 text-left text-[13px] font-medium hover:underline"
+                    >
+                      <StatusDot
+                        tone={
+                          statuses.find((option) => option.id === item.status)?.tone ?? 'neutral'
+                        }
+                      />
+                      <span className="truncate">{item.title}</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={`完成「${item.title}」`}
+                        onClick={() => handleToggleTodayItem(item)}
+                        className="inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--sm-hairline-strong)] text-transparent hover:border-[var(--sm-focus-ring)] hover:text-[var(--sm-tint-emerald-fg)]"
+                      >
+                        <CheckCircleIcon size={11} />
+                      </button>
+                      <span className="truncate text-[13px] font-medium text-[var(--sm-text)]">
+                        {item.title}
+                      </span>
+                    </>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2.5 text-[11.5px] text-[var(--sm-text-muted)]">
                   {item.projectId && projectNameMap.get(item.projectId) ? (

@@ -429,7 +429,26 @@ func toWorkItemDTO(item projects.WorkItem) generated.WorkItem {
 		s := item.PlannedDate
 		plannedDate = &s
 	}
+	var details *generated.WorkItemDetails
+	if d := item.Details; d != nil {
+		details = &generated.WorkItemDetails{
+			AgentId: d.AgentID.String(), AgentName: d.AgentName, Kind: (*generated.WorkItemDetailsKind)(d.Kind),
+			Criteria: d.Criteria, Branch: d.Branch,
+		}
+		if d.ManagedParent {
+			parent := item.ParentID.String()
+			details.ParentId = &parent
+		}
+		if d.Checklist != nil {
+			entries := make([]generated.WorkItemChecklistEntry, 0, len(*d.Checklist))
+			for _, entry := range *d.Checklist {
+				entries = append(entries, generated.WorkItemChecklistEntry{Title: entry.Title, Done: entry.Done})
+			}
+			details.Checklist = &entries
+		}
+	}
 	return generated.WorkItem{
+		Details:      details,
 		Id:           item.ID.String(),
 		WorkspaceId:  item.WorkspaceID.String(),
 		ProjectId:    prjID,

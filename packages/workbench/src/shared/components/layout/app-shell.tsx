@@ -1,6 +1,7 @@
 import { useIsFetching } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 
+import type { ProjectModuleKey } from '../../../core/project-space-types';
 import type { DeviceNode, ProjectRecord } from '../../../core/workbench-store';
 import { REFRESH_MODE_OPTIONS, useRefreshModeStore } from '../../hooks/use-refresh-mode';
 import { useThemeModeStore } from '../../hooks/use-theme-mode';
@@ -20,6 +21,8 @@ export interface AppShellProps {
   workspaceVersion: string;
   activeDomain: PrimaryDomainId;
   activeKey: string;
+  activeProjectId?: string;
+  activeProjectTab?: ProjectModuleKey;
   topbarTitle: string;
   topbarSubtitle?: string;
   pendingApprovalCount: number;
@@ -39,6 +42,8 @@ export function AppShell({
   workspaceVersion,
   activeDomain,
   activeKey,
+  activeProjectId,
+  activeProjectTab,
   topbarTitle,
   topbarSubtitle,
   pendingApprovalCount,
@@ -105,6 +110,8 @@ export function AppShell({
             workspaceName={workspaceName}
             activeDomain={activeDomain}
             activeKey={activeKey}
+            activeProjectId={activeProjectId}
+            activeProjectTab={activeProjectTab}
             pendingApprovalCount={pendingApprovalCount}
             pausedTaskCount={pausedTaskCount}
             projects={projects}
@@ -209,6 +216,8 @@ export function AppShell({
             workspaceName={workspaceName}
             activeDomain={activeDomain}
             activeKey={activeKey}
+            activeProjectId={activeProjectId}
+            activeProjectTab={activeProjectTab}
             pendingApprovalCount={pendingApprovalCount}
             pausedTaskCount={pausedTaskCount}
             projects={projects}

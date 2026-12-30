@@ -107,7 +107,7 @@ export function CloudSessionsSection({
               value={newTitle}
               onChange={(event) => setNewTitle(event.target.value)}
               placeholder="会话标题（可选）"
-              className="h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-stage)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+              className="h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-stage)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
             />
             {enabledModels.length > 0 ? (
               <PopoverSelect
@@ -237,7 +237,7 @@ export function CloudSessionsSection({
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 placeholder="输入问题，按下方按钮发送…"
-                className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+                className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="flex cursor-pointer items-center gap-1.5 text-[11.5px] text-[var(--sm-text-muted)]">

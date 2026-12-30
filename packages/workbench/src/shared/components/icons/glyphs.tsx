@@ -306,3 +306,59 @@ export function PlusIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** Back arrow glyph for exiting a project context sidebar. */
+export function ArrowLeftIcon(props: IconProps) {
+  return (
+    <svg aria-hidden="true" {...baseProps(props.size ?? 14, props)}>
+      <path d="M12.5 8H3.5M7 4.5L3.5 8 7 11.5" />
+    </svg>
+  );
+}
+
+/** Document / specification page glyph. */
+export function FileTextIcon(props: IconProps) {
+  return (
+    <svg aria-hidden="true" {...baseProps(props.size ?? 14, props)}>
+      <path d="M4 2.5h5.5L12.5 5.5v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" />
+      <path d="M9 2.5V6h3.5M5.5 8.5h5M5.5 11h3.5" />
+    </svg>
+  );
+}
+
+/** Milestone flag glyph for iterations and release checkpoints. */
+export function FlagIcon(props: IconProps) {
+  return (
+    <svg aria-hidden="true" {...baseProps(props.size ?? 14, props)}>
+      <path d="M3.5 14V2.5h7.5l-1.5 3 1.5 3H3.5" />
+    </svg>
+  );
+}
+
+/** Bookmark / memory handover glyph. */
+export function BookmarkIcon(props: IconProps) {
+  return (
+    <svg aria-hidden="true" {...baseProps(props.size ?? 14, props)}>
+      <path d="M4 2.5h8a1 1 0 0 1 1 1v10.5l-5-3-5 3V3.5a1 1 0 0 1 1-1z" />
+    </svg>
+  );
+}
+
+/** Local folder glyph for bound project directories. */
+export function FolderIcon(props: IconProps) {
+  return (
+    <svg aria-hidden="true" {...baseProps(props.size ?? 14, props)}>
+      <path d="M2.2 4.5a1 1 0 0 1 1-1h3.2l1.3 1.5h5.1a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H3.2a1 1 0 0 1-1-1v-8z" />
+    </svg>
+  );
+}
+
+/** Check-square glyph for unified work items (requirements, tasks, bugs). */
+export function CheckSquareIcon(props: IconProps) {
+  return (
+    <svg aria-hidden="true" {...baseProps(props.size ?? 14, props)}>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+      <path d="M5.2 8.2l1.8 1.8 3.8-4" />
+    </svg>
+  );
+}

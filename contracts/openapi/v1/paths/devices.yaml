@@ -1,0 +1,78 @@
+listDevices:
+  get:
+    operationId: listDevices
+    summary: List paired devices and their last samples
+    tags: [devices]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: List paired devices and their last samples
+        content:
+          application/json:
+            schema:
+              $ref: "../components/devices.yaml#/schemas/DeviceInventory"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+inviteDevice:
+  post:
+    operationId: inviteDevice
+    summary: Issue a ten minute pairing invitation
+    tags: [devices]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Issue a ten minute pairing invitation
+        content:
+          application/json:
+            schema:
+              $ref: "../components/devices.yaml#/schemas/DeviceInvitation"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+operateDevice:
+  post:
+    operationId: operateDevice
+    summary: Inspect or manage a paired device
+    tags: [devices]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: deviceId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/devices.yaml#/schemas/DeviceAction"
+    responses:
+      "200":
+        description: Inspect or manage a paired device
+        content:
+          application/json:
+            schema:
+              $ref: "../components/devices.yaml#/schemas/DeviceResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"

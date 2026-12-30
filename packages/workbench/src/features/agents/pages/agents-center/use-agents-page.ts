@@ -1,23 +1,11 @@
 import {
   type AiModel,
   type CreateAiModelRequest,
-  type CreateExternalAgentRequest,
-  type ExternalAgent,
   formatApiError,
   type ProbeAiModelResponse,
 } from '@solomast/api-client';
-import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import {
-  useCreateExternalAgent,
-  useDeleteExternalAgent,
-  useExternalAgents,
-  useRestoreExternalAgent,
-  useRevokeExternalAgent,
-  useRotateExternalAgentToken,
-  useWorkspaceProjectOptions,
-} from '../../../../core/agents-api';
 import { useWorkspace } from '../../../../core/workspace-context';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
 import {
@@ -35,26 +23,14 @@ import {
   useSwitchHarnessModel,
   useUpdateAIModel,
 } from '../../api/use-agents-center';
-import type { IssuedTokenBanner } from './sections/agent-work-section';
 
-export type AgentsCenterTab = 'agents' | 'sessions' | 'models' | 'mcp';
+export type AgentsCenterTab = 'sessions' | 'models';
 
-/** Orchestrates real AI Models, Cloud Sessions, External Agent credentials, and MCP Setup views. */
 export function useAgentsPage(initialTab: AgentsCenterTab = 'models') {
   const { workspace } = useWorkspace();
-  const navigate = useNavigate();
   const showToast = useToastStore((s) => s.show);
 
-  const [tab, setTabState] = useState<AgentsCenterTab>(initialTab);
   const [createModelOpen, setCreateModelOpen] = useState(false);
-  const [createAgentOpen, setCreateAgentOpen] = useState(false);
-  const [rawIssuedToken, setRawIssuedToken] = useState<
-    (IssuedTokenBanner & { workspaceId: string }) | null
-  >(null);
-  const issuedToken = rawIssuedToken?.workspaceId === workspace.id ? rawIssuedToken : null;
-  const setIssuedToken = (next: IssuedTokenBanner | null) =>
-    setRawIssuedToken(next ? { ...next, workspaceId: workspace.id } : null);
-  const [busyAgentId, setBusyAgentId] = useState<string | null>(null);
   const [probingModelId, setProbingModelId] = useState<string | null>(null);
   const [probeResults, setProbeResults] = useState<Record<string, ProbeAiModelResponse>>({});
   const [selectedSessionId, setSelectedSessionId] = useState('');
@@ -74,32 +50,6 @@ export function useAgentsPage(initialTab: AgentsCenterTab = 'models') {
   const sendMessage = useSendHarnessMessage(workspace.id);
   const switchModel = useSwitchHarnessModel(workspace.id);
   const compactSession = useCompactHarnessSession(workspace.id);
-
-  const externalAgentsQuery = useExternalAgents(workspace.id);
-  const projectsQuery = useWorkspaceProjectOptions(workspace.id);
-  const createAgent = useCreateExternalAgent(workspace.id);
-  const revokeAgent = useRevokeExternalAgent(workspace.id);
-  const restoreAgent = useRestoreExternalAgent(workspace.id);
-  const rotateToken = useRotateExternalAgentToken(workspace.id);
-  const deleteAgent = useDeleteExternalAgent(workspace.id);
-
-  // Sync active tab whenever the contextual L2 sidebar navigates to a different AI sub-view.
-  useEffect(() => {
-    setTabState(initialTab);
-  }, [initialTab]);
-
-  const setTab = (next: AgentsCenterTab) => {
-    setTabState(next);
-    void navigate({ to: '/agents', search: { tab: next }, replace: true });
-  };
-
-  const handleCopyText = (label: string, text: string) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      void navigator.clipboard.writeText(text).then(() => showToast(`已复制${label}`));
-      return;
-    }
-    showToast(`请手动复制${label}`);
-  };
 
   const handleCreateModel = (body: CreateAiModelRequest) => {
     createModel.mutate(body, {
@@ -192,59 +142,8 @@ export function useAgentsPage(initialTab: AgentsCenterTab = 'models') {
     );
   };
 
-  const handleCreateAgent = (body: CreateExternalAgentRequest) => {
-    createAgent.mutate(body, {
-      onSuccess: (res) => {
-        setCreateAgentOpen(false);
-        setIssuedToken({ agentId: res.agent.id, agentName: res.agent.name, token: res.token });
-        showToast(`已为「${res.agent.name}」签发一次性令牌`);
-      },
-      onError: (err) => showToast(formatApiError(err, '签发凭证失败')),
-    });
-  };
-
-  const handleToggleRevokeAgent = (agent: ExternalAgent) => {
-    setBusyAgentId(agent.id);
-    const mut = agent.revokedAt ? restoreAgent : revokeAgent;
-    mut.mutate(agent.id, {
-      onSuccess: () =>
-        showToast(agent.revokedAt ? `已恢复「${agent.name}」` : `已停用「${agent.name}」`),
-      onError: (err) => showToast(formatApiError(err, '更新凭证状态失败')),
-      onSettled: () => setBusyAgentId(null),
-    });
-  };
-
-  const handleRotateAgentToken = (agent: ExternalAgent) => {
-    setBusyAgentId(agent.id);
-    rotateToken.mutate(agent.id, {
-      onSuccess: (res) => {
-        setIssuedToken({ agentId: res.agent.id, agentName: res.agent.name, token: res.token });
-        showToast(`已轮换「${res.agent.name}」的令牌，旧令牌立即失效`);
-      },
-      onError: (err) => showToast(formatApiError(err, '轮换令牌失败')),
-      onSettled: () => setBusyAgentId(null),
-    });
-  };
-
-  const handleDeleteAgent = (agent: ExternalAgent) => {
-    setBusyAgentId(agent.id);
-    deleteAgent.mutate(agent.id, {
-      onSuccess: () => {
-        if (issuedToken?.agentId === agent.id) setIssuedToken(null);
-        showToast(`已删除「${agent.name}」`);
-      },
-      onError: (err) => showToast(formatApiError(err, '删除 Agent 失败')),
-      onSettled: () => setBusyAgentId(null),
-    });
-  };
-
-  const handleOpenProject = (projectId: string) => {
-    void navigate({ to: '/projects/$projectId', params: { projectId } });
-  };
-
   return {
-    tab,
-    setTab,
+    tab: initialTab,
     models: modelsQuery.data ?? [],
     loadingModels: modelsQuery.isLoading,
     usage: usageQuery.data,
@@ -263,16 +162,6 @@ export function useAgentsPage(initialTab: AgentsCenterTab = 'models') {
     creatingSession: createSession.isPending,
     sendingMessage: sendMessage.isPending,
     compactingSession: compactSession.isPending,
-    externalAgents: externalAgentsQuery.data ?? [],
-    loadingAgents: externalAgentsQuery.isLoading,
-    projects: projectsQuery.data ?? [],
-    createAgentOpen,
-    setCreateAgentOpen,
-    creatingAgent: createAgent.isPending,
-    issuedToken,
-    setIssuedToken,
-    busyAgentId,
-    handleCopyText,
     handleCreateModel,
     handleToggleModelEnabled,
     handleProbeModel,
@@ -281,10 +170,5 @@ export function useAgentsPage(initialTab: AgentsCenterTab = 'models') {
     handleSendMessage,
     handleSwitchSessionModel,
     handleCompactSession,
-    handleCreateAgent,
-    handleToggleRevokeAgent,
-    handleRotateAgentToken,
-    handleDeleteAgent,
-    handleOpenProject,
   };
 }

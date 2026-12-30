@@ -151,7 +151,7 @@ export function StartResearchDialog({
             rows={4}
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
-            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2.5 text-[13px] leading-[1.6] text-[var(--sm-text)] focus:border-[var(--sm-focus-ring)]"
+            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2.5 text-[13px] leading-[1.6] text-[var(--sm-text)]"
           />
         </div>
 

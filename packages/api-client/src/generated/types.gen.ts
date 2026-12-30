@@ -4,11 +4,46 @@ export type ClientOptions = {
     baseUrl: 'http://127.0.0.1:8080' | (string & {});
 };
 
-export type HealthResponse = {
-    status: 'ok' | 'degraded';
-    version: string;
-    database: 'ok' | 'unavailable' | 'unconfigured';
-    timestamp: string;
+export type DeviceSample = {
+    at: number;
+    cpu: number;
+    memory: number;
+    rx: number;
+    tx: number;
+};
+
+export type DeviceHost = {
+    id: string;
+    local: boolean;
+    online: boolean;
+    lastSeen: string;
+    host: string;
+    system: string;
+    arch: string;
+    cores: number;
+    uptime: number;
+    cpu: number;
+    memory: number;
+    available: number;
+    disk: number;
+    free: number;
+    rx: number;
+    tx: number;
+    addresses: Array<string>;
+    paused: boolean;
+    terminal: boolean;
+    hostingMode: 'restricted' | 'full';
+    /**
+     * Administrator access explicitly granted on this host.
+     */
+    rootAccess: boolean;
+    samples: Array<DeviceSample>;
+};
+
+export type DeviceInventory = {
+    secure: boolean;
+    enrollment: boolean;
+    items: Array<DeviceHost>;
 };
 
 export type ErrorResponse = {
@@ -19,6 +54,67 @@ export type ErrorResponse = {
     details?: {
         [key: string]: unknown;
     };
+};
+
+export type DeviceInvitation = {
+    code: string;
+    expiresAt: string;
+};
+
+export type DeviceAction = {
+    action: 'services' | 'processes' | 'ports' | 'files' | 'read' | 'save' | 'mkdir' | 'remove' | 'copy' | 'move' | 'fileRevision' | 'upload' | 'download' | 'terminals' | 'terminalNew' | 'terminalRename' | 'terminalEnd' | 'start' | 'stop' | 'restart' | 'revoke';
+    /**
+     * Expected host privilege. Must match local policy and cannot grant access.
+     */
+    rootAccess?: boolean;
+    /**
+     * File paths are absolute for full hosting and relative to the grant for restricted hosting.
+     */
+    target?: string;
+    destination?: string;
+    /**
+     * Standard Base64 for a file of up to one MiB.
+     */
+    payload?: string;
+    title?: string;
+    content?: string;
+    revision?: string;
+};
+
+export type DeviceTerminal = {
+    id: string;
+    title: string;
+    attached: boolean;
+    expiresAt: string;
+};
+
+export type DeviceRow = {
+    name: string;
+    value: string;
+    detail: string;
+    extra: string;
+    allowed: boolean;
+    readOnly?: boolean;
+    permissions?: string;
+};
+
+export type DeviceResponse = {
+    /**
+     * Whether the current directory accepts writes.
+     */
+    writable?: boolean;
+    payload?: string;
+    sessions?: Array<DeviceTerminal>;
+    rows: Array<DeviceRow>;
+    content: string;
+    revision: string;
+};
+
+export type HealthResponse = {
+    status: 'ok' | 'degraded';
+    version: string;
+    database: 'ok' | 'unavailable' | 'unconfigured';
+    timestamp: string;
 };
 
 export type BootstrapStatusResponse = {
@@ -297,6 +393,176 @@ export type UpdateProjectRequest = {
     };
 };
 
+export type ReportedHealth = 'unknown' | 'healthy' | 'degraded' | 'unavailable';
+
+export type EnvironmentService = {
+    id: string;
+    revision: number;
+    environment: string;
+    service: string;
+    device: string;
+    url: string;
+    port: number;
+    method: string;
+    repository: string;
+    branch: string;
+    currentVersion: string;
+    commit: string;
+    health: ReportedHealth;
+    checkedAt: string | null;
+    checkedBy: string;
+    lastAction: string;
+    lastResult: string;
+    lastTarget: string;
+    lastAttemptAt: string | null;
+    agentId: string;
+    agentName: string;
+    updatedAt: string;
+};
+
+export type ReleasedWorkItem = {
+    id: string;
+    title: string;
+};
+
+export type DeploymentSnapshot = {
+    environment: string;
+    service: string;
+    device: string;
+    url: string;
+    port: number;
+    method: string;
+    repository: string;
+    branch: string;
+    health: ReportedHealth;
+    checkedAt: string | null;
+    iterationId: string;
+    iterationTitle: string;
+    milestoneId: string;
+    milestoneTitle: string;
+    items: Array<ReleasedWorkItem>;
+};
+
+export type DeploymentRecord = {
+    id: string;
+    serviceId: string;
+    revision: number;
+    action: 'deploy' | 'rollback';
+    result: 'succeeded' | 'failed';
+    source: 'agent' | 'solomast';
+    occurredAt: string;
+    fromVersion: string;
+    targetVersion: string;
+    commit: string;
+    notes: string;
+    failureReason: string;
+    agentId: string;
+    agentName: string;
+    snapshot: DeploymentSnapshot;
+};
+
+export type ProjectEnvironments = {
+    services: Array<EnvironmentService>;
+    deployments: Array<DeploymentRecord>;
+    hasMore: boolean;
+};
+
+export type IterationRelease = {
+    version: string;
+    channel: string;
+    publishedOn: string;
+    notes: string;
+    items: Array<ReleasedWorkItem>;
+    agentId: string;
+    agentName: string;
+};
+
+export type ProjectIteration = {
+    id: string;
+    version: number;
+    title: string;
+    goal: string;
+    status: 'planned' | 'active' | 'completed' | 'canceled';
+    startDate: string;
+    targetDate: string;
+    blocker: string;
+    delivery: string;
+    acceptance: string;
+    workItemIds: Array<string>;
+    releases: Array<IterationRelease>;
+    agentId: string;
+    agentName: string;
+    updatedAt: string;
+};
+
+export type ProjectMilestone = {
+    id: string;
+    version: number;
+    iterationId: string;
+    title: string;
+    targetDate: string;
+    status: 'planned' | 'active' | 'reached' | 'canceled';
+    reachedOn: string;
+    result: string;
+    agentId: string;
+    agentName: string;
+    updatedAt: string;
+};
+
+export type ProjectPlan = {
+    iterations: Array<ProjectIteration>;
+    milestones: Array<ProjectMilestone>;
+};
+
+export type DocumentHeader = {
+    id: string;
+    version: number;
+    path: string;
+    repository: string;
+    commit: string;
+    title: string;
+    category: string;
+    status: 'draft' | 'discussion' | 'review' | 'confirmed' | 'archived';
+    summary: string;
+    decision: string;
+    agentId: string;
+    agentName: string;
+    createdAt: string;
+    workItemIds: Array<string>;
+};
+
+export type DocumentList = {
+    items: Array<DocumentHeader>;
+};
+
+export type DocumentSection = {
+    line: number;
+    status: 'draft' | 'discussion' | 'review' | 'confirmed' | 'archived';
+    decision: string;
+    workItemIds: Array<string>;
+};
+
+export type DocumentReview = {
+    id: string;
+    version: number;
+    line: number;
+    body: string;
+    agentId: string;
+    agentName: string;
+    createdAt: string;
+    status: 'open' | 'accepted' | 'declined' | 'deferred';
+    resolution: string;
+    resolvedBy: string;
+};
+
+export type DocumentDetail = {
+    info: DocumentHeader;
+    markdown: string;
+    sections: Array<DocumentSection>;
+    history: Array<DocumentHeader>;
+    reviews: Array<DocumentReview>;
+};
+
 export type ProjectSourceKind = 'git_repo' | 'local_dir' | 'service';
 
 export type ProjectSourceSyncState = 'clean' | 'dirty' | 'ahead' | 'behind' | 'unknown';
@@ -389,6 +655,24 @@ export type WorkItemPriority = 'low' | 'medium' | 'high' | 'urgent';
 
 export type WorkItemScope = 'my' | 'inbox' | 'all';
 
+export type WorkItemChecklistEntry = {
+    title: string;
+    done: boolean;
+};
+
+export type WorkItemDetails = {
+    agentId: string;
+    agentName: string;
+    kind?: 'epic' | 'requirement' | 'task' | 'bug';
+    /**
+     * An empty string means top level. Omitted for legacy items without a shared hierarchy.
+     */
+    parentId?: string;
+    criteria?: string;
+    branch?: string;
+    checklist?: Array<WorkItemChecklistEntry>;
+};
+
 export type WorkItem = {
     id: string;
     workspaceId: string;
@@ -408,6 +692,7 @@ export type WorkItem = {
     plannedDate: string | null;
     personalOnly: boolean;
     tags: Array<string>;
+    details?: WorkItemDetails;
     createdBy: string;
     completedAt: string | null;
     createdAt: string;
@@ -833,6 +1118,10 @@ export type AgentReport = {
     summary: string;
     handoverNote: string;
     branch: string;
+    workItemId?: string;
+    dependsOn?: Array<string>;
+    files?: Array<string>;
+    artifacts?: string;
     syncState: ProjectSourceSyncState;
     createdAt: string;
 };
@@ -855,6 +1144,11 @@ export type ExternalAgent = {
     createdBy: string;
     createdAt: string;
     updatedAt: string;
+};
+
+export type ProjectAgentActivity = {
+    agents: Array<ExternalAgent>;
+    reports: Array<AgentReport>;
 };
 
 export type ExternalAgentListResponse = {
@@ -895,6 +1189,17 @@ export type CreateAgentReportRequest = {
 
 export type UpsertAgentProjectGrantRequest = {
     permissionMode: AgentPermissionMode;
+    /**
+     * Edit only this existing grant. A revoked or replaced grant returns 404.
+     */
+    grantId?: string;
+    /**
+     * Preserve the saved expiry when editing permissions. Requires grantId and excludes a numeric expiresInHours.
+     */
+    keepExpiry?: boolean;
+    /**
+     * Hours from now. Null or omitted means no separate expiry unless keepExpiry is true.
+     */
     expiresInHours?: number | null;
 };
 
@@ -2396,6 +2701,137 @@ export type PullNumber = number;
 
 export type RevisionNumber = number;
 
+export type ListDevicesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/devices';
+};
+
+export type ListDevicesErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type ListDevicesError = ListDevicesErrors[keyof ListDevicesErrors];
+
+export type ListDevicesResponses = {
+    /**
+     * List paired devices and their last samples
+     */
+    200: DeviceInventory;
+};
+
+export type ListDevicesResponse = ListDevicesResponses[keyof ListDevicesResponses];
+
+export type InviteDeviceData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/devices/invitations';
+};
+
+export type InviteDeviceErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type InviteDeviceError = InviteDeviceErrors[keyof InviteDeviceErrors];
+
+export type InviteDeviceResponses = {
+    /**
+     * Issue a ten minute pairing invitation
+     */
+    200: DeviceInvitation;
+};
+
+export type InviteDeviceResponse = InviteDeviceResponses[keyof InviteDeviceResponses];
+
+export type OperateDeviceData = {
+    body: DeviceAction;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        deviceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/devices/{deviceId}/actions';
+};
+
+export type OperateDeviceErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type OperateDeviceError = OperateDeviceErrors[keyof OperateDeviceErrors];
+
+export type OperateDeviceResponses = {
+    /**
+     * Inspect or manage a paired device
+     */
+    200: DeviceResponse;
+};
+
+export type OperateDeviceResponse = OperateDeviceResponses[keyof OperateDeviceResponses];
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -2458,6 +2894,10 @@ export type BootstrapAdminErrors = {
      * Invalid request input
      */
     400: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
     /**
      * State or uniqueness conflict
      */
@@ -3387,6 +3827,204 @@ export type UpdateProjectResponses = {
 };
 
 export type UpdateProjectResponse = UpdateProjectResponses[keyof UpdateProjectResponses];
+
+export type ListProjectEnvironmentsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: {
+        /**
+         * Restrict history to one service. The full service list is retained.
+         */
+        serviceId?: string;
+        /**
+         * Number of matching deployment reports to skip.
+         */
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/environments';
+};
+
+export type ListProjectEnvironmentsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type ListProjectEnvironmentsError = ListProjectEnvironmentsErrors[keyof ListProjectEnvironmentsErrors];
+
+export type ListProjectEnvironmentsResponses = {
+    /**
+     * Services and up to 25 deployment reports for the authorized project
+     */
+    200: ProjectEnvironments;
+};
+
+export type ListProjectEnvironmentsResponse = ListProjectEnvironmentsResponses[keyof ListProjectEnvironmentsResponses];
+
+export type ListProjectIterationsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/iterations';
+};
+
+export type ListProjectIterationsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type ListProjectIterationsError = ListProjectIterationsErrors[keyof ListProjectIterationsErrors];
+
+export type ListProjectIterationsResponses = {
+    /**
+     * Agent-maintained plan for the authorized project
+     */
+    200: ProjectPlan;
+};
+
+export type ListProjectIterationsResponse = ListProjectIterationsResponses[keyof ListProjectIterationsResponses];
+
+export type ListProjectDocumentsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: {
+        q?: string;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/documents';
+};
+
+export type ListProjectDocumentsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type ListProjectDocumentsError = ListProjectDocumentsErrors[keyof ListProjectDocumentsErrors];
+
+export type ListProjectDocumentsResponses = {
+    /**
+     * Search current project document revisions
+     */
+    200: DocumentList;
+};
+
+export type ListProjectDocumentsResponse = ListProjectDocumentsResponses[keyof ListProjectDocumentsResponses];
+
+export type GetProjectDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+        documentId: string;
+    };
+    query?: {
+        version?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/documents/{documentId}';
+};
+
+export type GetProjectDocumentErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetProjectDocumentError = GetProjectDocumentErrors[keyof GetProjectDocumentErrors];
+
+export type GetProjectDocumentResponses = {
+    /**
+     * Read a project document revision with history and versioned reviews
+     */
+    200: DocumentDetail;
+};
+
+export type GetProjectDocumentResponse = GetProjectDocumentResponses[keyof GetProjectDocumentResponses];
 
 export type ListProjectSourcesData = {
     body?: never;
@@ -4863,6 +5501,52 @@ export type CreateProjectMemoryResponses = {
 };
 
 export type CreateProjectMemoryResponse = CreateProjectMemoryResponses[keyof CreateProjectMemoryResponses];
+
+export type GetProjectAgentActivityData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/agent-activity';
+};
+
+export type GetProjectAgentActivityErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetProjectAgentActivityError = GetProjectAgentActivityErrors[keyof GetProjectAgentActivityErrors];
+
+export type GetProjectAgentActivityResponses = {
+    /**
+     * Workspace credentials for project grants and project-scoped activity
+     */
+    200: ProjectAgentActivity;
+};
+
+export type GetProjectAgentActivityResponse = GetProjectAgentActivityResponses[keyof GetProjectAgentActivityResponses];
 
 export type ListExternalAgentsData = {
     body?: never;

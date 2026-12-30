@@ -57,7 +57,7 @@ export function TimelineAnalyticsSection({
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="搜索操作记录…"
             aria-label="搜索操作时间线"
-            className="sm-bare-input h-8 w-full border-0 bg-transparent text-[12.5px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
+            className="h-8 w-full text-[12.5px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
           />
         </div>
       </div>

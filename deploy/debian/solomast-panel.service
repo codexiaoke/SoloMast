@@ -1,0 +1,28 @@
+[Unit]
+Description=SoloMast panel
+Wants=postgresql@17-solomast.service
+After=postgresql@17-solomast.service
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=solomast
+Group=solomast
+WorkingDirectory=/opt/solomast
+Environment="SOLOMAST_DATABASE_URL=host=/var/run/postgresql port=55432 user=solomast dbname=solomast sslmode=disable"
+Environment=SOLOMAST_LISTEN_ADDR=127.0.0.1:18080
+LoadCredential=master.key:/etc/solomast/master.key
+Environment=SOLOMAST_MASTER_KEY_FILE=%d/master.key
+ExecStartPre=/opt/solomast/solomast migrate up
+ExecStart=/opt/solomast/panel
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

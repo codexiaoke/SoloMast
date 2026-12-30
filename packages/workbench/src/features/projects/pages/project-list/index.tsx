@@ -79,7 +79,7 @@ export function ProjectListPage() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="搜索项目名、Slug 或目标…"
             aria-label="筛选全部项目"
-            className="sm-bare-input min-h-[26px] w-full border-0 bg-transparent text-[12px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
+            className="min-h-[26px] w-full text-[12px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
           />
         </div>
       </div>
@@ -98,7 +98,6 @@ export function ProjectListPage() {
             void navigate({
               to: '/projects/$projectId',
               params: { projectId },
-              search: { tab: 'handover' },
             })
           }
         />

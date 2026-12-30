@@ -54,6 +54,9 @@ func (f *fakeAccess) check(actorID id.UserID, workspaceID id.WorkspaceID) error 
 }
 
 type memoryStore struct {
+	projects.DocumentQueries
+	projects.PlanQueries
+	projects.EnvironmentQueries
 	mu              sync.Mutex
 	ideas           map[id.IdeaID]projects.Idea
 	categories      map[id.CategoryID]projects.IdeaCategory
@@ -162,7 +165,11 @@ func (m *memoryStore) UpdateIdea(ctx context.Context, idea projects.Idea) (proje
 
 func (m *memoryStore) LinkIdeaToProject(ctx context.Context, wsID id.WorkspaceID, ideaID id.IdeaID, prjID id.ProjectID) (projects.Idea, error) {
 	var out projects.Idea
-	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.LinkIdeaToProject(ctx, wsID, ideaID, prjID); return e })
+	err := m.view(func(tx *memoryTx) error {
+		var e error
+		out, e = tx.LinkIdeaToProject(ctx, wsID, ideaID, prjID)
+		return e
+	})
 	return out, err
 }
 
@@ -256,8 +263,47 @@ func (m *memoryStore) ListProjectMemories(ctx context.Context, wsID id.Workspace
 
 func (m *memoryStore) LoadIdeaResearchCarryOvers(ctx context.Context, wsID id.WorkspaceID, ideaID id.IdeaID) ([]projects.ResearchCarryOver, error) {
 	var out []projects.ResearchCarryOver
-	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.LoadIdeaResearchCarryOvers(ctx, wsID, ideaID); return e })
+	err := m.view(func(tx *memoryTx) error {
+		var e error
+		out, e = tx.LoadIdeaResearchCarryOvers(ctx, wsID, ideaID)
+		return e
+	})
 	return out, err
+}
+
+func (m *memoryStore) CanParentWorkItem(ctx context.Context, ws id.WorkspaceID, project id.ProjectID, child, parent id.WorkItemID) (bool, error) {
+	var ok bool
+	err := m.view(func(tx *memoryTx) error {
+		var err error
+		ok, err = tx.CanParentWorkItem(ctx, ws, project, child, parent)
+		return err
+	})
+	return ok, err
+}
+
+func (m *memoryStore) DetachWorkItemChildren(ctx context.Context, ws id.WorkspaceID, project id.ProjectID, parent id.WorkItemID) error {
+	return m.view(func(tx *memoryTx) error { return tx.DetachWorkItemChildren(ctx, ws, project, parent) })
+}
+
+func (t *memoryTx) CanParentWorkItem(_ context.Context, ws id.WorkspaceID, project id.ProjectID, child, parent id.WorkItemID) (bool, error) {
+	for !parent.IsZero() {
+		row, ok := t.workItems[parent]
+		if !ok || row.WorkspaceID != ws || row.ProjectID != project || row.PersonalOnly || child == parent {
+			return false, nil
+		}
+		parent = row.ParentID
+	}
+	return true, nil
+}
+
+func (t *memoryTx) DetachWorkItemChildren(_ context.Context, ws id.WorkspaceID, project id.ProjectID, parent id.WorkItemID) error {
+	for key, row := range t.workItems {
+		if row.WorkspaceID == ws && row.ProjectID == project && row.ParentID == parent {
+			row.ParentID = ""
+			t.workItems[key] = row
+		}
+	}
+	return nil
 }
 
 func (m *memoryStore) CreateWorkItem(ctx context.Context, item projects.WorkItem) (projects.WorkItem, error) {
@@ -318,6 +364,9 @@ func (m *memoryStore) RecordAudit(ctx context.Context, rec projects.AuditRecord)
 }
 
 type memoryTx struct {
+	projects.DocumentQueries
+	projects.PlanQueries
+	projects.EnvironmentQueries
 	ideas           map[id.IdeaID]projects.Idea
 	categories      map[id.CategoryID]projects.IdeaCategory
 	projects        map[id.ProjectID]projects.Project
@@ -568,10 +617,13 @@ func (t *memoryTx) UpdateWorkItem(_ context.Context, item projects.WorkItem) (pr
 	return item, nil
 }
 
-func (t *memoryTx) DeleteWorkItem(_ context.Context, wsID id.WorkspaceID, itemID id.WorkItemID) (int64, error) {
+func (t *memoryTx) DeleteWorkItem(ctx context.Context, wsID id.WorkspaceID, itemID id.WorkItemID) (int64, error) {
 	item, ok := t.workItems[itemID]
 	if !ok || item.WorkspaceID != wsID {
 		return 0, nil
+	}
+	if err := t.DetachWorkItemChildren(ctx, wsID, item.ProjectID, itemID); err != nil {
+		return 0, err
 	}
 	delete(t.workItems, itemID)
 	return 1, nil

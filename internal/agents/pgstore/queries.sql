@@ -77,6 +77,15 @@ DO UPDATE SET
     updated_at = NOW()
 RETURNING id, workspace_id, agent_id, project_id, permission_mode, expires_at, created_by, created_at, updated_at;
 
+-- name: UpdateAgentProjectGrant :one
+-- An edit from a stale dialog must not recreate a revoked grant or modify its replacement.
+UPDATE agents.agent_project_grants
+SET permission_mode = $5,
+    expires_at = CASE WHEN sqlc.arg(keep_expiry)::boolean THEN expires_at ELSE sqlc.narg(expires_at)::timestamptz END,
+    updated_at = NOW()
+WHERE workspace_id = $1 AND agent_id = $2 AND project_id = $3 AND id = $4
+RETURNING id, workspace_id, agent_id, project_id, permission_mode, expires_at, created_by, created_at, updated_at;
+
 -- name: ListWorkspaceAgentGrants :many
 SELECT id, workspace_id, agent_id, project_id, permission_mode, expires_at, created_by, created_at, updated_at
 FROM agents.agent_project_grants
@@ -103,12 +112,12 @@ INSERT INTO agents.agent_reports (
     summary,
     handover_note,
     branch,
-    sync_state
-) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at;
+    sync_state, work_item_id, depends_on, files, artifacts
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+RETURNING id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at, work_item_id, depends_on, files, artifacts;
 
 -- name: ListAgentReportsByAgent :many
-SELECT id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at
+SELECT id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at, work_item_id, depends_on, files, artifacts
 FROM agents.agent_reports
 WHERE workspace_id = $1 AND agent_id = $2
 ORDER BY created_at DESC, id DESC
@@ -116,7 +125,21 @@ LIMIT 50;
 
 -- name: ListLatestReportsPerWorkspace :many
 SELECT DISTINCT ON (agent_id)
-    id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at
+    id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at, work_item_id, depends_on, files, artifacts
 FROM agents.agent_reports
 WHERE workspace_id = $1
 ORDER BY agent_id, created_at DESC, id DESC;
+
+-- name: ListProjectAgentReports :many
+SELECT sqlc.embed(r), a.name AS agent_name, a.device_label
+FROM agents.external_agents a
+CROSS JOIN LATERAL (
+    SELECT ar.id FROM agents.agent_reports ar
+    WHERE ar.workspace_id = $1 AND ar.project_id = $2 AND ar.agent_id = a.id
+    ORDER BY ar.created_at DESC, ar.id DESC
+    LIMIT sqlc.arg(per_agent)::integer
+) latest
+JOIN agents.agent_reports r ON r.workspace_id = $1 AND r.project_id = $2 AND r.id = latest.id
+WHERE a.workspace_id = $1
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT NULLIF(sqlc.arg(total_limit)::integer, 0);

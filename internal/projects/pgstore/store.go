@@ -546,6 +546,39 @@ func (s *txStore) LoadIdeaResearchCarryOvers(ctx context.Context, workspaceID id
 	return s.hooks.LoadIdeaResearch(ctx, s.tx, workspaceID, ideaID)
 }
 
+func (s *txStore) CanParentWorkItem(ctx context.Context, wsID id.WorkspaceID, projectID id.ProjectID, childID, parentID id.WorkItemID) (bool, error) {
+	// Serialize reparenting per project before reading the path. Concurrent opposite moves
+	// must not both validate against the old tree. Key-share locks for FKs stay compatible.
+	if _, err := s.q.LockWorkItemTree(ctx, dbgen.LockWorkItemTreeParams{WorkspaceID: wsID.String(), ID: projectID.String()}); err != nil {
+		return false, err
+	}
+	ok, err := s.q.CanParentWorkItem(ctx, dbgen.CanParentWorkItemParams{
+		WorkspaceID: wsID.String(), ProjectID: optProjectID(projectID), ID: parentID.String(), ChildID: childID.String(),
+	})
+	return ok.Valid && ok.Bool, err
+}
+
+func (s *txStore) DetachWorkItemChildren(ctx context.Context, wsID id.WorkspaceID, projectID id.ProjectID, parentID id.WorkItemID) error {
+	return s.q.DetachWorkItemChildren(ctx, dbgen.DetachWorkItemChildrenParams{
+		WorkspaceID: wsID.String(), ProjectID: optProjectID(projectID), ParentID: optWorkItemID(parentID),
+	})
+}
+
+func optWorkItemID(v id.WorkItemID) *string {
+	if v.IsZero() {
+		return nil
+	}
+	raw := v.String()
+	return &raw
+}
+
+func encodeTaskDetails(details *projects.WorkItemDetails) ([]byte, error) {
+	if details == nil {
+		return nil, nil
+	}
+	return json.Marshal(details)
+}
+
 func (s *txStore) CreateWorkItem(ctx context.Context, item projects.WorkItem) (projects.WorkItem, error) {
 	due, err := toPgDate(item.DueDate)
 	if err != nil {
@@ -555,7 +588,13 @@ func (s *txStore) CreateWorkItem(ctx context.Context, item projects.WorkItem) (p
 	if err != nil {
 		return projects.WorkItem{}, fmt.Errorf("parse work item planned date: %w", err)
 	}
+	details, err := encodeTaskDetails(item.Details)
+	if err != nil {
+		return projects.WorkItem{}, fmt.Errorf("encode work item details: %w", err)
+	}
 	row, err := s.q.CreateWorkItem(ctx, dbgen.CreateWorkItemParams{
+		ParentID:     optWorkItemID(item.ParentID),
+		AgentDetails: details,
 		WorkspaceID:  item.WorkspaceID.String(),
 		ID:           item.ID.String(),
 		ProjectID:    optProjectID(item.ProjectID),
@@ -574,21 +613,26 @@ func (s *txStore) CreateWorkItem(ctx context.Context, item projects.WorkItem) (p
 	if err != nil {
 		return projects.WorkItem{}, err
 	}
-	return toWorkItem(row), nil
+	return toWorkItem(row)
 }
 
 func (s *txStore) GetWorkItem(ctx context.Context, workspaceID id.WorkspaceID, workItemID id.WorkItemID) (projects.WorkItem, error) {
-	row, err := s.q.GetWorkItem(ctx, dbgen.GetWorkItemParams{
-		WorkspaceID: workspaceID.String(),
-		ID:          workItemID.String(),
-	})
+	var row dbgen.ProjectsWorkItem
+	var err error
+	params := dbgen.GetWorkItemParams{WorkspaceID: workspaceID.String(), ID: workItemID.String()}
+	// Only transactional reads precede a full-row write; lock to preserve concurrent patches.
+	if s.tx != nil {
+		row, err = s.q.LockWorkItem(ctx, dbgen.LockWorkItemParams(params))
+	} else {
+		row, err = s.q.GetWorkItem(ctx, params)
+	}
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return projects.WorkItem{}, projects.ErrNotFound
 		}
 		return projects.WorkItem{}, err
 	}
-	return toWorkItem(row), nil
+	return toWorkItem(row)
 }
 
 func (s *txStore) UpdateWorkItem(ctx context.Context, item projects.WorkItem) (projects.WorkItem, error) {
@@ -600,7 +644,13 @@ func (s *txStore) UpdateWorkItem(ctx context.Context, item projects.WorkItem) (p
 	if err != nil {
 		return projects.WorkItem{}, fmt.Errorf("parse work item planned date: %w", err)
 	}
+	details, err := encodeTaskDetails(item.Details)
+	if err != nil {
+		return projects.WorkItem{}, fmt.Errorf("encode work item details: %w", err)
+	}
 	row, err := s.q.UpdateWorkItem(ctx, dbgen.UpdateWorkItemParams{
+		ParentID:     optWorkItemID(item.ParentID),
+		AgentDetails: details,
 		WorkspaceID:  item.WorkspaceID.String(),
 		ID:           item.ID.String(),
 		ProjectID:    optProjectID(item.ProjectID),
@@ -621,7 +671,7 @@ func (s *txStore) UpdateWorkItem(ctx context.Context, item projects.WorkItem) (p
 		}
 		return projects.WorkItem{}, err
 	}
-	return toWorkItem(row), nil
+	return toWorkItem(row)
 }
 
 func (s *txStore) DeleteWorkItem(ctx context.Context, workspaceID id.WorkspaceID, workItemID id.WorkItemID) (int64, error) {
@@ -684,7 +734,11 @@ func (s *txStore) ListWorkItems(ctx context.Context, filter projects.ListWorkIte
 	}
 	out := make([]projects.WorkItem, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, toWorkItem(row))
+		item, decodeErr := toWorkItem(row)
+		if decodeErr != nil {
+			return nil, 0, decodeErr
+		}
+		out = append(out, item)
 	}
 	return out, total, nil
 }
@@ -881,7 +935,17 @@ func fromPgDate(d pgtype.Date) string {
 	return d.Time.Format("2006-01-02")
 }
 
-func toWorkItem(row dbgen.ProjectsWorkItem) projects.WorkItem {
+func toWorkItem(row dbgen.ProjectsWorkItem) (projects.WorkItem, error) {
+	var parentID id.WorkItemID
+	if row.ParentID != nil {
+		parentID = id.WorkItemID(*row.ParentID)
+	}
+	var details *projects.WorkItemDetails
+	if len(row.AgentDetails) > 0 {
+		if err := json.Unmarshal(row.AgentDetails, &details); err != nil {
+			return projects.WorkItem{}, fmt.Errorf("decode work item details: %w", err)
+		}
+	}
 	var prjID id.ProjectID
 	if row.ProjectID != nil {
 		prjID = id.ProjectID(*row.ProjectID)
@@ -895,6 +959,7 @@ func toWorkItem(row dbgen.ProjectsWorkItem) projects.WorkItem {
 		tags = []string{}
 	}
 	return projects.WorkItem{
+		Details: details, ParentID: parentID,
 		ID:           id.WorkItemID(row.ID),
 		WorkspaceID:  id.WorkspaceID(row.WorkspaceID),
 		ProjectID:    prjID,
@@ -911,7 +976,7 @@ func toWorkItem(row dbgen.ProjectsWorkItem) projects.WorkItem {
 		CompletedAt:  row.CompletedAt,
 		CreatedAt:    row.CreatedAt,
 		UpdatedAt:    row.UpdatedAt,
-	}
+	}, nil
 }
 
 func toProjectSource(row dbgen.ProjectsProjectSource) projects.ProjectSource {

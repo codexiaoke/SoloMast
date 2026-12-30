@@ -63,18 +63,6 @@ export interface ProjectAgentRecord {
   remainingPct: number;
 }
 
-export interface ProjectEnvRecord {
-  name: string;
-  envType: 'prod' | 'dev';
-  host: string;
-  domain: string;
-  tls: string;
-  version: string;
-  accessPolicy: 'public' | 'token' | 'member' | 'owner';
-  frpEnabled: boolean;
-  paused: boolean;
-}
-
 export interface ProjectRecord {
   id: string;
   name: string;
@@ -107,7 +95,6 @@ export interface ProjectRecord {
   decisions: ProjectDecision[];
   tasks: ProjectTaskItem[];
   agents: ProjectAgentRecord[];
-  envs: ProjectEnvRecord[];
 }
 
 export interface ScheduleItem {
@@ -412,30 +399,6 @@ const INITIAL_DATASET: WorkbenchDataset = {
           remainingPct: 35,
         },
       ],
-      envs: [
-        {
-          name: '生产环境',
-          envType: 'prod',
-          host: 'hk-vps-01',
-          domain: 'mailpulse.xiaoke.dev',
-          tls: 'HTTPS 自动续签 · 剩余 76 天',
-          version: 'v1.4.1',
-          accessPolicy: 'public',
-          frpEnabled: false,
-          paused: false,
-        },
-        {
-          name: 'Dev 共用预览',
-          envType: 'dev',
-          host: 'home-mac-mini',
-          domain: 'dev-mailpulse.xiaoke.dev',
-          tls: 'frp 长期中转 · HTTPS',
-          version: 'v1.4.2-rc3',
-          accessPolicy: 'token',
-          frpEnabled: true,
-          paused: false,
-        },
-      ],
     },
     {
       id: 'prj_01j8d4s',
@@ -506,30 +469,6 @@ const INITIAL_DATASET: WorkbenchDataset = {
           remainingPct: 100,
         },
       ],
-      envs: [
-        {
-          name: '生产环境',
-          envType: 'prod',
-          host: 'hk-vps-01',
-          domain: 'docusnap.xiaoke.dev',
-          tls: '等待 DNS 生效以申请证书',
-          version: 'v1.0.0-rc2',
-          accessPolicy: 'public',
-          frpEnabled: false,
-          paused: false,
-        },
-        {
-          name: '家庭主机长期中转',
-          envType: 'dev',
-          host: 'home-mac-mini',
-          domain: 'home-docs.xiaoke.dev',
-          tls: 'frp 长期中转 · 重连 2 次',
-          version: 'v1.0.0-rc2',
-          accessPolicy: 'member',
-          frpEnabled: true,
-          paused: false,
-        },
-      ],
     },
     {
       id: 'prj_01j8s9b',
@@ -597,19 +536,6 @@ const INITIAL_DATASET: WorkbenchDataset = {
           remainingPct: 80,
         },
       ],
-      envs: [
-        {
-          name: 'Dev 共用预览',
-          envType: 'dev',
-          host: 'hk-vps-01',
-          domain: 'dev-billing.xiaoke.dev',
-          tls: 'HTTPS 正常',
-          version: 'v0.8.4',
-          accessPolicy: 'owner',
-          frpEnabled: false,
-          paused: false,
-        },
-      ],
     },
     {
       id: 'prj_01j8p1k',
@@ -650,19 +576,6 @@ const INITIAL_DATASET: WorkbenchDataset = {
         },
       ],
       agents: [],
-      envs: [
-        {
-          name: '生产环境',
-          envType: 'prod',
-          host: 'hk-vps-01',
-          domain: 'status.xiaoke.dev',
-          tls: 'HTTPS 正常 · 剩余 81 天',
-          version: 'v1.0.3',
-          accessPolicy: 'public',
-          frpEnabled: false,
-          paused: false,
-        },
-      ],
     },
   ],
   schedule: [

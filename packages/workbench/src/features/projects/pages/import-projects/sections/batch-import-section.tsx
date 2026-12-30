@@ -118,7 +118,7 @@ export function BatchImportSection({
               value={deviceLabel}
               onChange={(event) => setDeviceLabel(event.target.value)}
               placeholder="例如：MacBook Pro / 办公室台式机"
-              className="h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+              className="h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
             />
           </div>
         </div>
@@ -140,7 +140,7 @@ export function BatchImportSection({
                 ? 'git@github.com:xiaoke/clipnote.git\nhttps://github.com/xiaoke/new-cli-tool'
                 : '~/code/projects/clipnote\n~/code/projects/billing-worker'
             }
-            className="sm-mono w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[12.5px] leading-[1.6] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+            className="sm-mono w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[12.5px] leading-[1.6] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
           />
         </div>
 

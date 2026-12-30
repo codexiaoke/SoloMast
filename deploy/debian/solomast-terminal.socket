@@ -1,0 +1,10 @@
+[Socket]
+ListenStream=/run/solomast-terminal.sock
+SocketUser=root
+SocketGroup=solomast-device
+SocketMode=0660
+Accept=true
+MaxConnections=4
+RemoveOnStop=true
+[Install]
+WantedBy=sockets.target

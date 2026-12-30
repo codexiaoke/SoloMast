@@ -9,6 +9,13 @@ servers:
 security:
   - sessionCookie: []
 paths:
+  /api/v1/workspaces/{workspaceId}/devices:
+    $ref: "./paths/devices.yaml#/listDevices"
+  /api/v1/workspaces/{workspaceId}/devices/invitations:
+    $ref: "./paths/devices.yaml#/inviteDevice"
+  /api/v1/workspaces/{workspaceId}/devices/{deviceId}/actions:
+    $ref: "./paths/devices.yaml#/operateDevice"
+
   /api/v1/health:
     $ref: "./paths/health.yaml#/health"
 
@@ -52,6 +59,14 @@ paths:
     $ref: "./paths/projects.yaml#/projects"
   /api/v1/workspaces/{workspaceId}/projects/{projectId}:
     $ref: "./paths/projects.yaml#/projectById"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/environments:
+    $ref: "./paths/environments.yaml#/environments"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/iterations:
+    $ref: "./paths/iterations.yaml#/iterations"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/documents:
+    $ref: "./paths/documents.yaml#/documents"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/documents/{documentId}:
+    $ref: "./paths/documents.yaml#/document"
   /api/v1/workspaces/{workspaceId}/projects/{projectId}/sources:
     $ref: "./paths/projects.yaml#/projectSources"
   /api/v1/workspaces/{workspaceId}/projects/import/preview:
@@ -109,6 +124,8 @@ paths:
   /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories:
     $ref: "./paths/harness.yaml#/projectMemories"
 
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/agent-activity:
+    $ref: "./paths/agents.yaml#/projectAgentActivity"
   /api/v1/workspaces/{workspaceId}/agents:
     $ref: "./paths/agents.yaml#/agents"
   /api/v1/workspaces/{workspaceId}/agents/{agentId}:

@@ -158,7 +158,7 @@ export function ReposListsSection({
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="搜索仓库、分支或 PR…"
             aria-label="搜索代码仓库"
-            className="sm-bare-input min-h-[26px] w-full border-0 bg-transparent text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
+            className="min-h-[26px] w-full text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
           />
         </div>
       </div>

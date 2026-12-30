@@ -99,12 +99,13 @@ export function AuthCardSection({
                 </label>
                 <input
                   id="auth-username"
+                  aria-invalid={Boolean(errors.username)}
                   type="text"
                   autoComplete="username"
                   placeholder="例如：xiaoke"
                   value={username}
                   onChange={(event) => onUsernameChange(event.target.value)}
-                  className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+                  className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
                 />
                 {errors.username ? (
                   <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.username}</p>
@@ -120,12 +121,13 @@ export function AuthCardSection({
                 </label>
                 <input
                   id="auth-password"
+                  aria-invalid={Boolean(errors.password)}
                   type="password"
                   autoComplete={isBootstrap ? 'new-password' : 'current-password'}
                   placeholder={isBootstrap ? '请设置至少 8 位口令' : '输入管理员主口令'}
                   value={password}
                   onChange={(event) => onPasswordChange(event.target.value)}
-                  className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+                  className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
                 />
                 {errors.password ? (
                   <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.password}</p>
@@ -147,7 +149,7 @@ export function AuthCardSection({
                       placeholder="例如：小克"
                       value={displayName}
                       onChange={(event) => onDisplayNameChange(event.target.value)}
-                      className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+                      className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
                     />
                   </div>
 
@@ -164,7 +166,7 @@ export function AuthCardSection({
                       placeholder="例如：小克的个人工作台"
                       value={workspaceName}
                       onChange={(event) => onWorkspaceNameChange(event.target.value)}
-                      className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+                      className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
                     />
                   </div>
                 </>

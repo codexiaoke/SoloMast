@@ -1,7 +1,6 @@
-/** Query key factory for workspace-scoped AI Models, Usage, Cloud Harness, and Agents. */
+/** Query key factory for workspace-scoped AI Models, Usage, and Cloud Harness. */
 export const agentsKeys = {
   all: (workspaceId: string) => [workspaceId, 'agents'] as const,
-  center: (workspaceId: string) => [workspaceId, 'agents', 'center'] as const,
   models: (workspaceId: string) => [workspaceId, 'agents', 'models'] as const,
   usage: (workspaceId: string) => [workspaceId, 'agents', 'usage'] as const,
   secrets: (workspaceId: string) => [workspaceId, 'agents', 'secrets'] as const,

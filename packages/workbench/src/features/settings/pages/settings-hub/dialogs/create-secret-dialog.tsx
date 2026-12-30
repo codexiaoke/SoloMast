@@ -27,7 +27,7 @@ const KIND_OPTIONS: readonly { id: SecretKind; label: string; description: strin
 ];
 
 const INPUT_CLASS =
-  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]';
+  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]';
 
 export interface CreateSecretDialogProps {
   open: boolean;
@@ -105,6 +105,7 @@ export function CreateSecretDialog({
             </label>
             <input
               id="secret-name"
+              aria-invalid={Boolean(errors.name)}
               type="text"
               value={name}
               onChange={(event) => {
@@ -133,6 +134,7 @@ export function CreateSecretDialog({
             </div>
             <input
               id="secret-value"
+              aria-invalid={Boolean(errors.value)}
               type="password"
               autoComplete="off"
               value={value}

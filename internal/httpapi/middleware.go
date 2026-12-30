@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"solomast/internal/httpapi/generated"
@@ -63,10 +64,14 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			start := time.Now()
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 			next.ServeHTTP(rec, r)
+			path := r.URL.Path
+			if strings.HasPrefix(path, "/entry/") {
+				path = "/entry/[redacted]"
+			}
 			logger.Info("http request",
 				"request_id", requestIDFromContext(r.Context()).String(),
 				"method", r.Method,
-				"path", r.URL.Path,
+				"path", path,
 				"status", rec.status,
 				"duration_ms", time.Since(start).Milliseconds(),
 			)

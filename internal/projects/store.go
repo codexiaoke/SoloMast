@@ -284,18 +284,20 @@ type ProjectMemory struct {
 	UpdatedAt   time.Time
 }
 
-// CreateProjectMemoryInput holds parameters for manually appending a handover note,
+// CreateProjectMemoryInput holds parameters for appending a handover note,
 // architectural decision (ADR), or general note to a project's memory log.
 type CreateProjectMemoryInput struct {
-	ActorID     id.UserID
-	WorkspaceID id.WorkspaceID
-	ProjectID   id.ProjectID
-	Kind        ProjectMemoryKind
-	Title       string
-	Content     string
-	Confirmed   *bool
-	Metadata    map[string]any
-	IPAddr      string
+	ActorID       id.UserID
+	WorkspaceID   id.WorkspaceID
+	ProjectID     id.ProjectID
+	AgentID       id.AgentID
+	AgentReportID id.AgentReportID
+	Kind          ProjectMemoryKind
+	Title         string
+	Content       string
+	Confirmed     *bool
+	Metadata      map[string]any
+	IPAddr        string
 }
 
 // WorkItemStatus tracks a task or inbox item's lifecycle state.
@@ -344,6 +346,8 @@ const (
 
 // WorkItem represents a project task, personal task, or quick inbox capture.
 type WorkItem struct {
+	ParentID     id.WorkItemID
+	Details      *WorkItemDetails
 	ID           id.WorkItemID
 	WorkspaceID  id.WorkspaceID
 	ProjectID    id.ProjectID
@@ -383,6 +387,7 @@ type WorkItemPage struct {
 
 // CreateWorkItemInput holds validated parameters for creating a work item.
 type CreateWorkItemInput struct {
+	Agent        *AgentWorkItemPatch
 	ActorID      id.UserID
 	WorkspaceID  id.WorkspaceID
 	ProjectID    id.ProjectID
@@ -399,6 +404,7 @@ type CreateWorkItemInput struct {
 
 // UpdateWorkItemInput holds partial patch fields for updating a work item.
 type UpdateWorkItemInput struct {
+	Agent            *AgentWorkItemPatch
 	ActorID          id.UserID
 	WorkspaceID      id.WorkspaceID
 	WorkItemID       id.WorkItemID
@@ -570,6 +576,9 @@ type Store interface {
 
 // Tx defines transactional operations for ideas, projects, and atomic side-effect hooks.
 type Tx interface {
+	DocumentQueries
+	PlanQueries
+	EnvironmentQueries
 	CreateIdea(ctx context.Context, idea Idea) (Idea, error)
 	GetIdea(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID) (Idea, error)
 	LockIdeaForConversion(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID) (Idea, error)
@@ -595,6 +604,8 @@ type Tx interface {
 	ListProjectMemories(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID) ([]ProjectMemory, error)
 	LoadIdeaResearchCarryOvers(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID) ([]ResearchCarryOver, error)
 
+	CanParentWorkItem(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID, childID, parentID id.WorkItemID) (bool, error)
+	DetachWorkItemChildren(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID, parentID id.WorkItemID) error
 	CreateWorkItem(ctx context.Context, item WorkItem) (WorkItem, error)
 	GetWorkItem(ctx context.Context, workspaceID id.WorkspaceID, workItemID id.WorkItemID) (WorkItem, error)
 	UpdateWorkItem(ctx context.Context, item WorkItem) (WorkItem, error)

@@ -80,29 +80,30 @@ export function mapApiProjectToRecord(
     branch: 'main',
     syncWarning: '',
     handover: {
-      updatedBy: latestHandoff ? '手动交接记录' : '项目档案',
+      updatedBy: latestHandoff
+        ? typeof latestHandoff.metadata.agentName === 'string'
+          ? latestHandoff.metadata.agentName
+          : '交接记录'
+        : '项目档案',
       updatedAt: latestHandoff
         ? formatDateTime(latestHandoff.createdAt)
         : formatDateTime(project.updatedAt),
       goal: project.summary || '尚未填写阶段目标。',
       acceptanceItems:
-        researchCount > 0
-          ? [`已随立项承接 ${researchCount} 份想法调研报告（待人工确认参考）`]
-          : ['可在下方直接追加最新交接说明与关键架构决策（ADR）'],
+        researchCount > 0 ? [`已随立项承接 ${researchCount} 份想法调研报告（待人工确认参考）`] : [],
       done: project.sourceIdeaId
         ? `由想法 ${project.sourceIdeaId} 幂等立项，当前处于「${meta.label}」阶段。`
         : `已登记至工作区，当前处于「${meta.label}」阶段。`,
-      next: latestHandoff?.content ?? '可在下方输入框记录下一步交接说明与关键决策。',
+      next: latestHandoff?.content ?? '暂无交接记录。',
       openIssues: '任务清单、外部 Agent 权限与部署环境将在后续版本逐步开放。',
     },
     decisions: decisions.map((d) => ({
       date: formatDateTime(d.createdAt),
       title: d.title,
-      status: d.confirmed ? '已确认' : '待确认',
+      status: d.confirmed ? '已确认' : d.sourceType === 'agent' ? 'Agent 记录' : '待确认',
       reason: d.content,
     })),
     tasks: [],
     agents: [],
-    envs: [],
   };
 }

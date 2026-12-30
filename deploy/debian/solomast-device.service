@@ -1,0 +1,25 @@
+[Unit]
+Description=SoloMast host connection
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=solomast-device
+Group=solomast-device
+StateDirectory=solomast-device
+StateDirectoryMode=0700
+LoadCredential=pair:/etc/solomast-device/pair
+Environment=SOLOMAST_DEVICE_PAIR=%d/pair
+EnvironmentFile=/etc/solomast-device/config
+ExecStart=/opt/solomast/device
+Restart=on-failure
+RestartSec=5
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/solomast
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
