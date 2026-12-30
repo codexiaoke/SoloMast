@@ -1,44 +1,84 @@
-import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 
-import { useDesktopBridge } from '../../../../core/desktop-context';
+import { useWorkspace } from '../../../../core/workspace-context';
+import { useToastStore } from '../../../../shared/hooks/use-toast';
 import { usePanelHealth } from '../../api/use-health';
+import {
+  useOverviewDashboard,
+  useRescheduleItem,
+  useToggleScheduleItem,
+} from '../../api/use-overview-data';
 
-/** Coordinates data queries and desktop-only actions for the Overview home page. */
+export type TelemetryChartTab = 'latency' | 'activity' | 'resources';
+export type ProjectStageFilter = 'all' | 'active' | 'live';
+
+/** Orchestrates cross-project overview queries, chart tabs, filters, and navigation actions. */
 export function useHomePage() {
-  const desktop = useDesktopBridge();
-  const healthQuery = usePanelHealth();
-  const [selectedDir, setSelectedDir] = useState<string | null>(null);
+  const { workspace } = useWorkspace();
+  const navigate = useNavigate();
+  const showToast = useToastStore((s) => s.show);
 
-  const daemonQuery = useQuery({
-    queryKey: ['desktop', 'daemon-status'],
-    enabled: desktop !== null,
-    queryFn: async () => {
-      if (!desktop) {
-        throw new Error('Desktop bridge unavailable.');
-      }
-      return desktop.getDaemonStatus();
-    },
-  });
+  const [chartTab, setChartTab] = useState<TelemetryChartTab>('latency');
+  const [stageFilter, setStageFilter] = useState<ProjectStageFilter>('all');
 
-  const handlePickProjectDir = async () => {
-    if (!desktop) return;
-    const res = await desktop.pickProjectDirectory();
-    if (!res.canceled && res.directoryPath) {
-      setSelectedDir(res.directoryPath);
-    }
+  const dashboard = useOverviewDashboard(workspace.id);
+  const health = usePanelHealth(workspace.id);
+  const toggleSchedule = useToggleScheduleItem(workspace.id);
+  const reschedule = useRescheduleItem(workspace.id);
+
+  const projects = dashboard.data?.projects ?? [];
+  const filteredProjects =
+    stageFilter === 'all' ? projects : projects.filter((p) => p.stageGroup === stageFilter);
+
+  const openApproval = (approvalId: string) => {
+    void navigate({ to: '/operations', search: { tab: 'approvals', selectedId: approvalId } });
+  };
+
+  const openTaskRecovery = (taskId: string) => {
+    void navigate({ to: '/operations', search: { tab: 'tasks', selectedId: taskId } });
+  };
+
+  const openProject = (projectId: string) => {
+    void navigate({
+      to: '/projects/$projectId',
+      params: { projectId },
+      search: { tab: 'handover' },
+    });
+  };
+
+  const openTimelineEvent = (eventId: string) => {
+    void navigate({ to: '/timeline', search: { focusEventId: eventId } });
+  };
+
+  const openTimelineDay = (day: string | null) => {
+    if (!day) return;
+    void navigate({ to: '/timeline', search: { day } });
+  };
+
+  const handleToggleSchedule = (itemId: string) => {
+    toggleSchedule.mutate(itemId);
+  };
+
+  const handleReschedule = (itemId: string, due: string) => {
+    reschedule.mutate({ itemId, due }, { onSuccess: () => showToast(`已将截止日期调整为 ${due}`) });
   };
 
   return {
-    health: healthQuery.data,
-    isLoading: healthQuery.isLoading,
-    errorMessage: healthQuery.error instanceof Error ? healthQuery.error.message : null,
-    refetchHealth: () => {
-      void healthQuery.refetch();
-    },
-    isDesktop: desktop !== null,
-    daemonStatus: daemonQuery.data,
-    selectedDir,
-    handlePickProjectDir,
+    workspace,
+    dashboard,
+    health,
+    chartTab,
+    setChartTab,
+    stageFilter,
+    setStageFilter,
+    filteredProjects,
+    openApproval,
+    openTaskRecovery,
+    openProject,
+    openTimelineEvent,
+    openTimelineDay,
+    handleToggleSchedule,
+    handleReschedule,
   };
 }

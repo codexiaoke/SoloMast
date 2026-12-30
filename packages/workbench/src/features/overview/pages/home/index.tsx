@@ -1,39 +1,76 @@
 import { PageShell } from '../../../../shared/components/layout/page-shell';
-import { Button } from '../../../../shared/components/ui/button';
-import { SystemStatusSection } from './sections/system-status-section';
+import { ClusterTelemetrySection } from './sections/cluster-telemetry-section';
+import { DecisionSpotlightSection } from './sections/decision-spotlight-section';
+import { ProjectMatrixSection } from './sections/project-matrix-section';
+import { TriageScheduleSection } from './sections/triage-schedule-section';
 import { useHomePage } from './use-home-page';
 
-/** Thin page composition shell for the M0 SoloMast workbench overview. */
+/** Clean cross-project overview focusing on spotlight decisions, charts, and active projects. */
 export function OverviewHomePage() {
-  const page = useHomePage();
+  const {
+    dashboard,
+    health,
+    chartTab,
+    setChartTab,
+    stageFilter,
+    setStageFilter,
+    filteredProjects,
+    openApproval,
+    openTaskRecovery,
+    openProject,
+    openTimelineEvent,
+    openTimelineDay,
+    handleToggleSchedule,
+    handleReschedule,
+  } = useHomePage();
+
+  const data = dashboard.data;
+  const allProjects = data?.projects ?? [];
+  const primaryApproval = data?.pendingApprovals[0];
+  const pausedTask = data?.pausedTasks[0];
 
   return (
-    <PageShell
-      title="SoloMast Workbench"
-      description="Self-hosted project, agent, and device control plane (M0 scaffold)."
-      actions={
-        <>
-          {page.isDesktop ? (
-            <Button variant="secondary" onClick={() => void page.handlePickProjectDir()}>
-              Import Local Folder
-            </Button>
-          ) : null}
-          <Button onClick={page.refetchHealth}>Refresh Status</Button>
-        </>
-      }
-    >
-      <SystemStatusSection
-        health={page.health}
-        isLoading={page.isLoading}
-        errorMessage={page.errorMessage}
-        isDesktop={page.isDesktop}
-        daemonStatus={page.daemonStatus}
+    <PageShell title="概览">
+      <DecisionSpotlightSection
+        primaryApproval={primaryApproval}
+        pendingCount={data?.pendingApprovals.length ?? 0}
+        pausedTask={pausedTask}
+        onInspectApproval={openApproval}
+        onInspectPausedTask={openTaskRecovery}
       />
-      {page.selectedDir ? (
-        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-4 py-3 text-sm text-[var(--ink-secondary)]">
-          Selected local folder: <span className="font-mono">{page.selectedDir}</span>
-        </div>
-      ) : null}
+
+      <ClusterTelemetrySection
+        chartTab={chartTab}
+        onChartTabChange={setChartTab}
+        devices={data?.devices ?? []}
+        latencySeries={data?.latencySeries ?? []}
+        dailyActivity={data?.dailyActivity ?? []}
+        hostResources={data?.hostResources ?? []}
+        panelHealth={health.data}
+        healthLoading={health.isPending}
+        onSelectAlertEvent={openTimelineEvent}
+        onSelectActivityDay={openTimelineDay}
+      />
+
+      <ProjectMatrixSection
+        projects={filteredProjects}
+        totalCount={allProjects.length}
+        activeCount={allProjects.filter((p) => p.stageGroup === 'active').length}
+        liveCount={allProjects.filter((p) => p.stageGroup === 'live').length}
+        stageFilter={stageFilter}
+        onStageFilterChange={setStageFilter}
+        onSelectProject={openProject}
+      />
+
+      <TriageScheduleSection
+        pendingApprovals={data?.pendingApprovals ?? []}
+        activeTasks={data?.activeTasks ?? []}
+        schedule={data?.schedule ?? []}
+        onInspectApproval={openApproval}
+        onInspectTask={openTaskRecovery}
+        onToggleSchedule={handleToggleSchedule}
+        onReschedule={handleReschedule}
+      />
     </PageShell>
   );
 }

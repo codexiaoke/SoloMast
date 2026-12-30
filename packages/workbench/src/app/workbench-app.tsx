@@ -8,10 +8,44 @@ import { useMemo } from 'react';
 import { ApiClientProvider, makeWorkbenchApiClient } from '../core/api-context';
 import { DesktopBridgeProvider } from '../core/desktop-context';
 import { createWorkbenchQueryClient } from '../core/query-client';
+import { WorkspaceProvider } from '../core/workspace-context';
+import { OverviewHomePage } from '../features/overview';
 import { rootRoute } from '../routes/__root';
+import { agentsRoute } from '../routes/agents';
+import { feedbackRoute } from '../routes/feedback';
+import { ideasRoute } from '../routes/ideas';
 import { indexRoute } from '../routes/index';
+import { infrastructureRoute } from '../routes/infrastructure';
+import { loginRoute } from '../routes/login';
+import { myWorkRoute } from '../routes/my-work';
+import { observabilityRoute } from '../routes/observability';
+import { operationsRoute } from '../routes/operations';
+import { projectDetailRoute } from '../routes/project-detail';
+import { projectsRoute } from '../routes/projects';
+import { projectsImportRoute } from '../routes/projects-import';
+import { publicFeedbackRoute } from '../routes/public-feedback';
+import { reposRoute } from '../routes/repos';
+import { settingsRoute } from '../routes/settings';
+import { timelineRoute } from '../routes/timeline';
 
-const routeTree = rootRoute.addChildren([indexRoute]);
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  myWorkRoute,
+  ideasRoute,
+  agentsRoute,
+  infrastructureRoute,
+  observabilityRoute,
+  feedbackRoute,
+  publicFeedbackRoute,
+  settingsRoute,
+  projectsRoute,
+  projectsImportRoute,
+  reposRoute,
+  projectDetailRoute,
+  operationsRoute,
+  timelineRoute,
+  loginRoute,
+]);
 
 export interface WorkbenchAppProps {
   /** Base URL of the SoloMast Go panel API (empty string uses same origin). */
@@ -35,6 +69,7 @@ export function WorkbenchApp({
       createRouter({
         routeTree,
         history: useHashRouting ? createHashHistory() : undefined,
+        defaultNotFoundComponent: OverviewHomePage,
       }),
     [useHashRouting],
   );
@@ -43,7 +78,9 @@ export function WorkbenchApp({
     <DesktopBridgeProvider value={desktopBridge}>
       <ApiClientProvider value={apiClient}>
         <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
+          <WorkspaceProvider>
+            <RouterProvider router={router} />
+          </WorkspaceProvider>
         </QueryClientProvider>
       </ApiClientProvider>
     </DesktopBridgeProvider>

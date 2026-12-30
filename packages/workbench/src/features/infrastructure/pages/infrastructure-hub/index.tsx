@@ -1,0 +1,119 @@
+import { useState } from 'react';
+
+import { TopologyGraph } from '../../../../shared/components/charts/topology-graph';
+import { PageShell } from '../../../../shared/components/layout/page-shell';
+import { Badge } from '../../../../shared/components/ui/badge';
+import { Button } from '../../../../shared/components/ui/button';
+import { DiffViewer } from '../../../../shared/components/ui/diff-viewer';
+import {
+  SectionHeader,
+  SegmentedControl,
+  SurfaceCard,
+} from '../../../../shared/components/ui/surface-card';
+import { AppStorePanel, DomainsPanel } from './sections/domains-apps-section';
+import { FrpTunnelsSection } from './sections/frp-tunnels-section';
+import { type InfrastructureTab, useInfrastructurePage } from './use-infrastructure-page';
+
+const VIEW_TITLES: Record<InfrastructureTab, string> = {
+  apps: '应用商店',
+  frp: '网站与 frp',
+  domains: '网站与 frp',
+  topology: '资源拓扑',
+  drift: '配置漂移',
+};
+
+export interface InfrastructureHubPageProps {
+  initialTab?: InfrastructureTab;
+}
+
+/** Focused infrastructure views driven directly by L2 sidebar with zero duplicate tabs. */
+export function InfrastructureHubPage({ initialTab = 'apps' }: InfrastructureHubPageProps) {
+  const state = useInfrastructurePage(initialTab);
+  const [netSubTab, setNetSubTab] = useState<'frp' | 'domains'>(
+    initialTab === 'domains' ? 'domains' : 'frp',
+  );
+
+  return (
+    <PageShell
+      title={VIEW_TITLES[state.tab]}
+      actions={
+        state.tab === 'frp' || state.tab === 'domains' ? (
+          <SegmentedControl
+            ariaLabel="切换 frp 隧道与站点域名"
+            value={netSubTab}
+            onChange={setNetSubTab}
+            options={[
+              { id: 'frp', label: 'frp 中转', count: state.tunnels.length },
+              { id: 'domains', label: '域名与 HTTPS', count: state.domains.length },
+            ]}
+          />
+        ) : undefined
+      }
+    >
+      {state.tab === 'apps' ? (
+        <AppStorePanel
+          apps={state.apps}
+          onInstall={state.handleInstallApp}
+          onAppAction={state.handleAppAction}
+        />
+      ) : null}
+
+      {state.tab === 'frp' || state.tab === 'domains' ? (
+        netSubTab === 'frp' ? (
+          <FrpTunnelsSection tunnels={state.tunnels} onUpdateTunnel={state.handleUpdateTunnel} />
+        ) : (
+          <DomainsPanel domains={state.domains} />
+        )
+      ) : null}
+
+      {state.tab === 'topology' ? (
+        <SurfaceCard>
+          <TopologyGraph nodes={state.topologyNodes} edges={state.topologyEdges} />
+        </SurfaceCard>
+      ) : null}
+
+      {state.tab === 'drift' ? (
+        <div className="space-y-4">
+          {state.drifts.map((drift) => (
+            <SurfaceCard key={drift.id} className="space-y-3">
+              <SectionHeader
+                title={drift.resourceName}
+                subtitle={`${drift.source} · ${drift.detectedAt}`}
+                badge={
+                  <Badge tone={drift.status === 'pending' ? 'warn' : 'ok'}>
+                    {drift.status === 'pending'
+                      ? '待确认'
+                      : drift.status === 'adopted'
+                        ? '已采纳'
+                        : '已恢复'}
+                  </Badge>
+                }
+                action={
+                  drift.status === 'pending' ? (
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => state.handleResolveDrift(drift.id, 'restored')}
+                      >
+                        恢复预期
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => state.handleResolveDrift(drift.id, 'adopted')}
+                      >
+                        采纳实际
+                      </Button>
+                    </>
+                  ) : null
+                }
+              />
+              <DiffViewer title="SSH 实际配置 vs 面板预期" meta={drift.host} lines={drift.diff} />
+            </SurfaceCard>
+          ))}
+        </div>
+      ) : null}
+    </PageShell>
+  );
+}

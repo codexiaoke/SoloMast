@@ -1,0 +1,207 @@
+/* SoloMast Visual Extension Layer — paired light/dark semantic tokens
+ * Layered directly after generated theme.css so running tokens.mjs never clobbers craft extensions.
+ */
+
+:root {
+  --sm-font-mono:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "PingFang SC",
+    "Microsoft YaHei", monospace;
+  --sm-activity-w: 48px;
+  --sm-sidebar-w: 224px;
+  --sm-topbar-h: 46px;
+  --sm-subbar-h: 38px;
+  --sm-master-w: 364px;
+  --sm-drawer-w: 520px;
+  --sm-mobile-dock-h: 58px;
+
+  /* Light Mode — Museum Alabaster Precision */
+  --sm-bg-shell: #eceff4;
+  --sm-bg-rail: #e8ecf2;
+  --sm-bg-sidebar: #f4f6fa;
+  --sm-bg-stage: #ffffff;
+  --sm-bg-stage-glow: radial-gradient(
+    760px 220px at 20% 0%,
+    rgba(94, 106, 210, 0.055),
+    transparent 72%
+  );
+  --sm-bg-module: linear-gradient(180deg, #ffffff 0%, #fafbfd 100%);
+  --sm-bg-well: #f3f5f9;
+  --sm-bg-pill: #f1f4f9;
+  --sm-bg-elevated: #ffffff;
+  --sm-bg-hover: rgba(15, 23, 42, 0.04);
+  --sm-bg-selected: rgba(15, 23, 42, 0.065);
+  --sm-bg-code: #f4f6fa;
+
+  /* Monochrome High-Contrast Primary CTA */
+  --sm-cta-bg: #14171f;
+  --sm-cta-hover: #242938;
+  --sm-cta-fg: #ffffff;
+
+  /* Specular Rims & Hairlines */
+  --sm-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --sm-hairline: rgba(15, 23, 42, 0.075);
+  --sm-hairline-strong: rgba(15, 23, 42, 0.13);
+  --sm-stage-rim: rgba(15, 23, 42, 0.1);
+  --sm-stage-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.03);
+  --sm-module-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --sm-backdrop: rgba(15, 23, 42, 0.36);
+
+  /* Signal Squircle & Semantic Tints */
+  --sm-tint-cyan-bg: rgba(14, 165, 233, 0.11);
+  --sm-tint-cyan-border: rgba(14, 165, 233, 0.25);
+  --sm-tint-cyan-fg: #0369a1;
+  --sm-tint-indigo-bg: rgba(94, 106, 210, 0.11);
+  --sm-tint-indigo-border: rgba(94, 106, 210, 0.26);
+  --sm-tint-indigo-fg: #434bb0;
+  --sm-tint-amber-bg: rgba(217, 119, 6, 0.11);
+  --sm-tint-amber-border: rgba(217, 119, 6, 0.28);
+  --sm-tint-amber-fg: #92400e;
+  --sm-tint-emerald-bg: rgba(16, 185, 129, 0.11);
+  --sm-tint-emerald-border: rgba(16, 185, 129, 0.26);
+  --sm-tint-emerald-fg: #047857;
+  --sm-tint-coral-bg: rgba(220, 38, 38, 0.1);
+  --sm-tint-coral-border: rgba(220, 38, 38, 0.24);
+  --sm-tint-coral-fg: #b91c1c;
+
+  /* Diff & Charts */
+  --sm-diff-add-bg: #ebf9ee;
+  --sm-diff-add-fg: #0b6e33;
+  --sm-diff-del-bg: #fdeeec;
+  --sm-diff-del-fg: #b42318;
+  --sm-diff-mod-bg: #fef6e7;
+  --sm-diff-mod-fg: #8a5300;
+  --sm-chart-emerald: #059669;
+  --sm-chart-emerald-area: rgba(5, 150, 105, 0.13);
+  --sm-chart-indigo: #4f46e5;
+  --sm-chart-cyan: #0284c7;
+  --sm-chart-amber: #d97706;
+  --sm-chart-alert: #dc2626;
+  --sm-chart-alert-bg: rgba(220, 38, 38, 0.09);
+  --sm-chart-grid: rgba(15, 23, 42, 0.08);
+
+  /* Utility Surfaces */
+  --sm-kbd-bg: #edf0f6;
+  --sm-kbd-border: rgba(15, 23, 42, 0.13);
+  --sm-selection-bg: rgba(94, 106, 210, 0.18);
+  --sm-focus-halo: rgba(79, 70, 229, 0.22);
+  --sm-danger-halo: rgba(206, 25, 36, 0.22);
+  --sm-pulse-ring: rgba(5, 150, 105, 0.22);
+  --sm-badge-alert-bg: #b91c1c;
+  --sm-badge-alert-fg: #ffffff;
+  --sm-auth-grid: radial-gradient(rgba(15, 23, 42, 0.09) 1px, transparent 1px);
+  --sm-auth-glow: radial-gradient(720px 380px at 50% 0%, rgba(94, 106, 210, 0.11), transparent 72%);
+  --sm-scrollbar: rgba(15, 23, 42, 0.16);
+  --sm-scrollbar-hover: rgba(15, 23, 42, 0.28);
+  --sm-toast-bg: #151820;
+  --sm-toast-fg: #f4f6fa;
+  --sm-toast-border: rgba(255, 255, 255, 0.12);
+  --sm-toast-action: #a5b4fc;
+
+  /* Effective contrast overrides for light theme */
+  --sm-focus-ring: #4f46e5;
+  --sm-text: #14171f;
+  --sm-text-muted: #525866;
+
+  /* Legacy M0 compatibility aliases */
+  --surface-canvas: var(--sm-bg-shell);
+  --surface-panel: var(--sm-bg-stage);
+  --surface-muted: var(--sm-bg-well);
+  --ink-primary: var(--sm-text);
+  --ink-secondary: var(--sm-text-muted);
+  --border-subtle: var(--sm-hairline-strong);
+  --accent-primary: var(--sm-cta-bg);
+  --accent-fg: var(--sm-cta-fg);
+  --status-ok: var(--sm-tint-emerald-fg);
+  --status-warn: var(--sm-tint-amber-fg);
+  --status-error: var(--sm-tint-coral-fg);
+}
+
+:root[data-theme="dark"] {
+  --sm-bg-shell: #060709;
+  --sm-bg-rail: #07080b;
+  --sm-bg-sidebar: #0b0c10;
+  --sm-bg-stage: #101116;
+  --sm-bg-stage-glow: radial-gradient(
+    820px 260px at 18% 0%,
+    rgba(114, 126, 245, 0.075),
+    transparent 70%
+  );
+  --sm-bg-module: linear-gradient(180deg, #171920 0%, #12141a 100%);
+  --sm-bg-well: #0d0e13;
+  --sm-bg-pill: #1a1d25;
+  --sm-bg-elevated: #15171d;
+  --sm-bg-hover: rgba(255, 255, 255, 0.04);
+  --sm-bg-selected: rgba(255, 255, 255, 0.075);
+  --sm-bg-code: #0d0f14;
+
+  --sm-cta-bg: #f3f5f8;
+  --sm-cta-hover: #ffffff;
+  --sm-cta-fg: #0b0c10;
+
+  --sm-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.075);
+  --sm-hairline: rgba(255, 255, 255, 0.07);
+  --sm-hairline-strong: rgba(255, 255, 255, 0.13);
+  --sm-stage-rim: rgba(255, 255, 255, 0.09);
+  --sm-stage-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.45);
+  --sm-module-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.065), 0 2px 10px rgba(0, 0, 0, 0.28);
+  --sm-backdrop: rgba(3, 4, 7, 0.68);
+
+  --sm-tint-cyan-bg: rgba(56, 189, 248, 0.13);
+  --sm-tint-cyan-border: rgba(56, 189, 248, 0.24);
+  --sm-tint-cyan-fg: #7dd3fc;
+  --sm-tint-indigo-bg: rgba(129, 140, 248, 0.14);
+  --sm-tint-indigo-border: rgba(129, 140, 248, 0.28);
+  --sm-tint-indigo-fg: #a5b4fc;
+  --sm-tint-amber-bg: rgba(245, 158, 11, 0.13);
+  --sm-tint-amber-border: rgba(245, 158, 11, 0.28);
+  --sm-tint-amber-fg: #fbbf24;
+  --sm-tint-emerald-bg: rgba(52, 211, 153, 0.12);
+  --sm-tint-emerald-border: rgba(52, 211, 153, 0.26);
+  --sm-tint-emerald-fg: #6ee7b7;
+  --sm-tint-coral-bg: rgba(248, 113, 113, 0.14);
+  --sm-tint-coral-border: rgba(248, 113, 113, 0.28);
+  --sm-tint-coral-fg: #fca5a5;
+
+  --sm-diff-add-bg: rgba(34, 197, 94, 0.13);
+  --sm-diff-add-fg: #86efac;
+  --sm-diff-del-bg: rgba(239, 68, 68, 0.14);
+  --sm-diff-del-fg: #fca5a5;
+  --sm-diff-mod-bg: rgba(245, 158, 11, 0.14);
+  --sm-diff-mod-fg: #fcd34d;
+  --sm-chart-emerald: #34d399;
+  --sm-chart-emerald-area: rgba(52, 211, 153, 0.15);
+  --sm-chart-indigo: #818cf8;
+  --sm-chart-cyan: #38bdf8;
+  --sm-chart-amber: #fbbf24;
+  --sm-chart-alert: #f87171;
+  --sm-chart-alert-bg: rgba(248, 113, 113, 0.14);
+  --sm-chart-grid: rgba(255, 255, 255, 0.065);
+
+  --sm-kbd-bg: #1a1d26;
+  --sm-kbd-border: rgba(255, 255, 255, 0.13);
+  --sm-selection-bg: rgba(129, 140, 248, 0.28);
+  --sm-focus-halo: rgba(129, 140, 248, 0.3);
+  --sm-danger-halo: rgba(248, 113, 113, 0.3);
+  --sm-pulse-ring: rgba(52, 211, 153, 0.25);
+  --sm-badge-alert-bg: #c52222;
+  --sm-badge-alert-fg: #ffffff;
+  --sm-auth-grid: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  --sm-auth-glow: radial-gradient(
+    760px 380px at 50% 0%,
+    rgba(105, 118, 240, 0.18),
+    transparent 72%
+  );
+  --sm-scrollbar: rgba(255, 255, 255, 0.13);
+  --sm-scrollbar-hover: rgba(255, 255, 255, 0.24);
+  --sm-toast-bg: #1c1f28;
+  --sm-toast-fg: #f3f5f8;
+  --sm-toast-border: rgba(255, 255, 255, 0.14);
+  --sm-toast-action: #a5b4fc;
+
+  --sm-focus-ring: #818cf8;
+  --sm-text: #f2f4f8;
+  --sm-text-muted: #98a0b0;
+  --sm-border: #2c303a;
+  --sm-border-hover: #444a58;
+  --sm-separator: #22252e;
+}
