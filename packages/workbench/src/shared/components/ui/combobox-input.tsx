@@ -11,6 +11,7 @@ export interface ComboboxInputProps {
   placeholder?: string;
   emptyHint?: string;
   ariaLabel?: string;
+  invalid?: boolean;
   maxLength?: number;
   className?: string;
 }
@@ -24,6 +25,7 @@ export function ComboboxInput({
   placeholder = '选择或直接输入自定义分类',
   emptyHint,
   ariaLabel,
+  invalid,
   maxLength = 64,
   className,
 }: ComboboxInputProps) {
@@ -104,6 +106,7 @@ export function ComboboxInput({
           type="text"
           role="combobox"
           aria-label={ariaLabel}
+          aria-invalid={invalid}
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
@@ -122,7 +125,7 @@ export function ComboboxInput({
             }
           }}
           placeholder={placeholder}
-          className="sm-bare-input min-w-0 flex-1 border-0 bg-transparent text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
+          className="min-w-0 flex-1 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
         />
 
         {value ? (

@@ -21,6 +21,14 @@ func main() {
 }
 
 func run(parent context.Context) error {
+	if len(os.Args) == 2 {
+		switch os.Args[1] {
+		case "service", "admin":
+			return helper.ServeService(parent, os.Args[1] == "admin")
+		case "console":
+			return helper.ServeConsole()
+		}
+	}
 	ctx, stop := signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 

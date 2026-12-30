@@ -12,6 +12,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const canParentWorkItem = `-- name: CanParentWorkItem :one
+WITH RECURSIVE ancestors AS (
+    SELECT root.id, root.parent_id FROM projects.work_items root
+    WHERE root.workspace_id = $1 AND root.project_id = $2 AND root.id = $3 AND NOT root.personal_only
+    UNION
+    SELECT w.id, w.parent_id FROM projects.work_items w
+    JOIN ancestors a ON w.id = a.parent_id
+    WHERE w.workspace_id = $1 AND w.project_id = $2
+)
+SELECT EXISTS(SELECT 1 FROM ancestors)
+   AND NOT EXISTS(SELECT 1 FROM ancestors WHERE id = $4::text) AS allowed
+`
+
+type CanParentWorkItemParams struct {
+	WorkspaceID string
+	ProjectID   *string
+	ID          string
+	ChildID     string
+}
+
+func (q *Queries) CanParentWorkItem(ctx context.Context, arg CanParentWorkItemParams) (pgtype.Bool, error) {
+	row := q.db.QueryRow(ctx, canParentWorkItem,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.ID,
+		arg.ChildID,
+	)
+	var allowed pgtype.Bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
 const clearIdeasCategory = `-- name: ClearIdeasCategory :exec
 UPDATE projects.ideas
 SET category = '', category_id = NULL
@@ -328,9 +360,11 @@ INSERT INTO projects.work_items (
     personal_only,
     tags,
     created_by,
-    completed_at
-) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+    completed_at,
+    parent_id,
+    agent_details
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at, parent_id, agent_details
 `
 
 type CreateWorkItemParams struct {
@@ -348,6 +382,8 @@ type CreateWorkItemParams struct {
 	Tags         []string
 	CreatedBy    string
 	CompletedAt  *time.Time
+	ParentID     *string
+	AgentDetails []byte
 }
 
 // Work items queries (strictly scoped by workspace_id = $1; personal_only items restricted to creator).
@@ -367,6 +403,8 @@ func (q *Queries) CreateWorkItem(ctx context.Context, arg CreateWorkItemParams) 
 		arg.Tags,
 		arg.CreatedBy,
 		arg.CompletedAt,
+		arg.ParentID,
+		arg.AgentDetails,
 	)
 	var i ProjectsWorkItem
 	err := row.Scan(
@@ -386,6 +424,8 @@ func (q *Queries) CreateWorkItem(ctx context.Context, arg CreateWorkItemParams) 
 		&i.CompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ParentID,
+		&i.AgentDetails,
 	)
 	return i, err
 }
@@ -424,6 +464,234 @@ func (q *Queries) DeleteWorkItem(ctx context.Context, arg DeleteWorkItemParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const detachWorkItemChildren = `-- name: DetachWorkItemChildren :exec
+UPDATE projects.work_items SET parent_id = NULL, updated_at = NOW()
+WHERE workspace_id = $1 AND project_id = $2 AND parent_id = $3
+`
+
+type DetachWorkItemChildrenParams struct {
+	WorkspaceID string
+	ProjectID   *string
+	ParentID    *string
+}
+
+func (q *Queries) DetachWorkItemChildren(ctx context.Context, arg DetachWorkItemChildrenParams) error {
+	_, err := q.db.Exec(ctx, detachWorkItemChildren, arg.WorkspaceID, arg.ProjectID, arg.ParentID)
+	return err
+}
+
+const documentHeaders = `-- name: DocumentHeaders :many
+SELECT d.document_id, d.version, d.path, d.repository, d.commit_hash, d.title, d.category,
+       d.status, d.summary, d.decision, d.agent_id, d.agent_name, d.created_at, d.work_item_ids
+FROM projects.document_versions d
+WHERE d.workspace_id = $1 AND d.project_id = $2
+  AND (d.document_id = $3::text OR ($3::text = '' AND NOT EXISTS (
+    SELECT 1 FROM projects.document_versions newer
+    WHERE newer.workspace_id = $1 AND newer.project_id = $2
+      AND newer.document_id = d.document_id AND newer.version > d.version
+  )))
+  AND ($4::text = '' OR strpos(lower(d.title || ' ' || d.category || ' ' || d.path || ' ' || d.markdown), lower($4::text)) > 0)
+ORDER BY d.version DESC, d.created_at DESC, d.document_id
+`
+
+type DocumentHeadersParams struct {
+	WorkspaceID string
+	ProjectID   string
+	FilterID    string
+	Term        string
+}
+
+type DocumentHeadersRow struct {
+	DocumentID  string
+	Version     int32
+	Path        string
+	Repository  string
+	CommitHash  string
+	Title       string
+	Category    string
+	Status      string
+	Summary     string
+	Decision    string
+	AgentID     string
+	AgentName   string
+	CreatedAt   time.Time
+	WorkItemIds []string
+}
+
+func (q *Queries) DocumentHeaders(ctx context.Context, arg DocumentHeadersParams) ([]DocumentHeadersRow, error) {
+	rows, err := q.db.Query(ctx, documentHeaders,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.FilterID,
+		arg.Term,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DocumentHeadersRow
+	for rows.Next() {
+		var i DocumentHeadersRow
+		if err := rows.Scan(
+			&i.DocumentID,
+			&i.Version,
+			&i.Path,
+			&i.Repository,
+			&i.CommitHash,
+			&i.Title,
+			&i.Category,
+			&i.Status,
+			&i.Summary,
+			&i.Decision,
+			&i.AgentID,
+			&i.AgentName,
+			&i.CreatedAt,
+			&i.WorkItemIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const documentReviews = `-- name: DocumentReviews :many
+SELECT id, workspace_id, project_id, document_id, version, heading_line, body, agent_id, agent_name, created_at, status, resolution, resolved_by FROM projects.document_reviews
+WHERE workspace_id = $1 AND project_id = $2 AND document_id = $3
+ORDER BY created_at DESC, id DESC
+`
+
+type DocumentReviewsParams struct {
+	WorkspaceID string
+	ProjectID   string
+	DocumentID  string
+}
+
+func (q *Queries) DocumentReviews(ctx context.Context, arg DocumentReviewsParams) ([]ProjectsDocumentReview, error) {
+	rows, err := q.db.Query(ctx, documentReviews, arg.WorkspaceID, arg.ProjectID, arg.DocumentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProjectsDocumentReview
+	for rows.Next() {
+		var i ProjectsDocumentReview
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.DocumentID,
+			&i.Version,
+			&i.HeadingLine,
+			&i.Body,
+			&i.AgentID,
+			&i.AgentName,
+			&i.CreatedAt,
+			&i.Status,
+			&i.Resolution,
+			&i.ResolvedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const documentVersion = `-- name: DocumentVersion :one
+SELECT id, workspace_id, project_id, document_id, version, path, repository, commit_hash, title, category, status, summary, decision, markdown, sections, work_item_ids, agent_id, agent_name, created_at FROM projects.document_versions
+WHERE workspace_id = $1 AND project_id = $2 AND document_id = $3 AND (version = $4 OR $4 = 0)
+ORDER BY version DESC LIMIT 1
+`
+
+type DocumentVersionParams struct {
+	WorkspaceID string
+	ProjectID   string
+	DocumentID  string
+	Version     int32
+}
+
+func (q *Queries) DocumentVersion(ctx context.Context, arg DocumentVersionParams) (ProjectsDocumentVersion, error) {
+	row := q.db.QueryRow(ctx, documentVersion,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.DocumentID,
+		arg.Version,
+	)
+	var i ProjectsDocumentVersion
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.DocumentID,
+		&i.Version,
+		&i.Path,
+		&i.Repository,
+		&i.CommitHash,
+		&i.Title,
+		&i.Category,
+		&i.Status,
+		&i.Summary,
+		&i.Decision,
+		&i.Markdown,
+		&i.Sections,
+		&i.WorkItemIds,
+		&i.AgentID,
+		&i.AgentName,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getEnvironmentService = `-- name: GetEnvironmentService :one
+SELECT id, workspace_id, project_id, revision, environment, service, device, url, port, method, repository, branch, current_version, git_commit, health, checked_at, checked_by, last_action, last_result, last_target, last_attempt_at, agent_id, agent_name, updated_at FROM projects.environment_services
+WHERE workspace_id = $1 AND project_id = $2 AND id = $3
+`
+
+type GetEnvironmentServiceParams struct {
+	WorkspaceID string
+	ProjectID   string
+	ID          string
+}
+
+func (q *Queries) GetEnvironmentService(ctx context.Context, arg GetEnvironmentServiceParams) (ProjectsEnvironmentService, error) {
+	row := q.db.QueryRow(ctx, getEnvironmentService, arg.WorkspaceID, arg.ProjectID, arg.ID)
+	var i ProjectsEnvironmentService
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.Revision,
+		&i.Environment,
+		&i.Service,
+		&i.Device,
+		&i.Url,
+		&i.Port,
+		&i.Method,
+		&i.Repository,
+		&i.Branch,
+		&i.CurrentVersion,
+		&i.GitCommit,
+		&i.Health,
+		&i.CheckedAt,
+		&i.CheckedBy,
+		&i.LastAction,
+		&i.LastResult,
+		&i.LastTarget,
+		&i.LastAttemptAt,
+		&i.AgentID,
+		&i.AgentName,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const getIdea = `-- name: GetIdea :one
@@ -599,8 +867,74 @@ func (q *Queries) GetProjectBySourceIdea(ctx context.Context, arg GetProjectBySo
 	return i, err
 }
 
+const getProjectIteration = `-- name: GetProjectIteration :one
+SELECT id, workspace_id, project_id, version, title, goal, status, start_date, target_date, blocker, delivery, acceptance, work_item_ids, releases, agent_id, agent_name, updated_at FROM projects.iterations WHERE workspace_id = $1 AND project_id = $2 AND id = $3
+`
+
+type GetProjectIterationParams struct {
+	WorkspaceID string
+	ProjectID   string
+	ID          string
+}
+
+func (q *Queries) GetProjectIteration(ctx context.Context, arg GetProjectIterationParams) (ProjectsIteration, error) {
+	row := q.db.QueryRow(ctx, getProjectIteration, arg.WorkspaceID, arg.ProjectID, arg.ID)
+	var i ProjectsIteration
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.Version,
+		&i.Title,
+		&i.Goal,
+		&i.Status,
+		&i.StartDate,
+		&i.TargetDate,
+		&i.Blocker,
+		&i.Delivery,
+		&i.Acceptance,
+		&i.WorkItemIds,
+		&i.Releases,
+		&i.AgentID,
+		&i.AgentName,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getProjectMilestone = `-- name: GetProjectMilestone :one
+SELECT id, workspace_id, project_id, iteration_id, version, title, status, target_date, reached_on, result, agent_id, agent_name, updated_at FROM projects.milestones WHERE workspace_id = $1 AND project_id = $2 AND id = $3
+`
+
+type GetProjectMilestoneParams struct {
+	WorkspaceID string
+	ProjectID   string
+	ID          string
+}
+
+func (q *Queries) GetProjectMilestone(ctx context.Context, arg GetProjectMilestoneParams) (ProjectsMilestone, error) {
+	row := q.db.QueryRow(ctx, getProjectMilestone, arg.WorkspaceID, arg.ProjectID, arg.ID)
+	var i ProjectsMilestone
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.IterationID,
+		&i.Version,
+		&i.Title,
+		&i.Status,
+		&i.TargetDate,
+		&i.ReachedOn,
+		&i.Result,
+		&i.AgentID,
+		&i.AgentName,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getWorkItem = `-- name: GetWorkItem :one
-SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at, parent_id, agent_details
 FROM projects.work_items
 WHERE workspace_id = $1 AND id = $2
 `
@@ -630,6 +964,183 @@ func (q *Queries) GetWorkItem(ctx context.Context, arg GetWorkItemParams) (Proje
 		&i.CompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ParentID,
+		&i.AgentDetails,
+	)
+	return i, err
+}
+
+const insertDeployment = `-- name: InsertDeployment :exec
+INSERT INTO projects.deployments (
+    workspace_id, project_id, id, service_id, revision, action, result, source, occurred_at,
+    from_version, target_version, git_commit, notes, failure_reason, agent_id, agent_name, snapshot
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+`
+
+type InsertDeploymentParams struct {
+	WorkspaceID   string
+	ProjectID     string
+	ID            string
+	ServiceID     string
+	Revision      int32
+	Action        string
+	Result        string
+	Source        string
+	OccurredAt    time.Time
+	FromVersion   string
+	TargetVersion string
+	GitCommit     string
+	Notes         string
+	FailureReason string
+	AgentID       string
+	AgentName     string
+	Snapshot      []byte
+}
+
+func (q *Queries) InsertDeployment(ctx context.Context, arg InsertDeploymentParams) error {
+	_, err := q.db.Exec(ctx, insertDeployment,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.ID,
+		arg.ServiceID,
+		arg.Revision,
+		arg.Action,
+		arg.Result,
+		arg.Source,
+		arg.OccurredAt,
+		arg.FromVersion,
+		arg.TargetVersion,
+		arg.GitCommit,
+		arg.Notes,
+		arg.FailureReason,
+		arg.AgentID,
+		arg.AgentName,
+		arg.Snapshot,
+	)
+	return err
+}
+
+const insertDocumentReview = `-- name: InsertDocumentReview :one
+INSERT INTO projects.document_reviews (
+    workspace_id, project_id, document_id, version, id, heading_line, body, agent_id, agent_name
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+RETURNING id, workspace_id, project_id, document_id, version, heading_line, body, agent_id, agent_name, created_at, status, resolution, resolved_by
+`
+
+type InsertDocumentReviewParams struct {
+	WorkspaceID string
+	ProjectID   string
+	DocumentID  string
+	Version     int32
+	ID          string
+	HeadingLine int32
+	Body        string
+	AgentID     string
+	AgentName   string
+}
+
+func (q *Queries) InsertDocumentReview(ctx context.Context, arg InsertDocumentReviewParams) (ProjectsDocumentReview, error) {
+	row := q.db.QueryRow(ctx, insertDocumentReview,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.DocumentID,
+		arg.Version,
+		arg.ID,
+		arg.HeadingLine,
+		arg.Body,
+		arg.AgentID,
+		arg.AgentName,
+	)
+	var i ProjectsDocumentReview
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.DocumentID,
+		&i.Version,
+		&i.HeadingLine,
+		&i.Body,
+		&i.AgentID,
+		&i.AgentName,
+		&i.CreatedAt,
+		&i.Status,
+		&i.Resolution,
+		&i.ResolvedBy,
+	)
+	return i, err
+}
+
+const insertDocumentVersion = `-- name: InsertDocumentVersion :one
+INSERT INTO projects.document_versions (
+  workspace_id, project_id, id, document_id, version, path, repository, commit_hash, title, category,
+  status, summary, decision, markdown, sections, work_item_ids, agent_id, agent_name
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+ON CONFLICT DO NOTHING RETURNING id, workspace_id, project_id, document_id, version, path, repository, commit_hash, title, category, status, summary, decision, markdown, sections, work_item_ids, agent_id, agent_name, created_at
+`
+
+type InsertDocumentVersionParams struct {
+	WorkspaceID string
+	ProjectID   string
+	ID          string
+	DocumentID  string
+	Version     int32
+	Path        string
+	Repository  string
+	CommitHash  string
+	Title       string
+	Category    string
+	Status      string
+	Summary     string
+	Decision    string
+	Markdown    string
+	Sections    []byte
+	WorkItemIds []string
+	AgentID     string
+	AgentName   string
+}
+
+func (q *Queries) InsertDocumentVersion(ctx context.Context, arg InsertDocumentVersionParams) (ProjectsDocumentVersion, error) {
+	row := q.db.QueryRow(ctx, insertDocumentVersion,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.ID,
+		arg.DocumentID,
+		arg.Version,
+		arg.Path,
+		arg.Repository,
+		arg.CommitHash,
+		arg.Title,
+		arg.Category,
+		arg.Status,
+		arg.Summary,
+		arg.Decision,
+		arg.Markdown,
+		arg.Sections,
+		arg.WorkItemIds,
+		arg.AgentID,
+		arg.AgentName,
+	)
+	var i ProjectsDocumentVersion
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.DocumentID,
+		&i.Version,
+		&i.Path,
+		&i.Repository,
+		&i.CommitHash,
+		&i.Title,
+		&i.Category,
+		&i.Status,
+		&i.Summary,
+		&i.Decision,
+		&i.Markdown,
+		&i.Sections,
+		&i.WorkItemIds,
+		&i.AgentID,
+		&i.AgentName,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -738,6 +1249,121 @@ func (q *Queries) LinkIdeaToProject(ctx context.Context, arg LinkIdeaToProjectPa
 		&i.CategoryID,
 	)
 	return i, err
+}
+
+const listDeployments = `-- name: ListDeployments :many
+SELECT id, workspace_id, project_id, service_id, revision, action, result, source, occurred_at, from_version, target_version, git_commit, notes, failure_reason, agent_id, agent_name, snapshot FROM projects.deployments
+WHERE workspace_id = $1 AND project_id = $2 AND ($3::text = '' OR service_id = $3)
+ORDER BY occurred_at DESC, id DESC
+LIMIT $4::int OFFSET $5::int
+`
+
+type ListDeploymentsParams struct {
+	WorkspaceID string
+	ProjectID   string
+	ServiceID   string
+	LimitRows   int32
+	OffsetRows  int32
+}
+
+func (q *Queries) ListDeployments(ctx context.Context, arg ListDeploymentsParams) ([]ProjectsDeployment, error) {
+	rows, err := q.db.Query(ctx, listDeployments,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.ServiceID,
+		arg.LimitRows,
+		arg.OffsetRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProjectsDeployment
+	for rows.Next() {
+		var i ProjectsDeployment
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.ServiceID,
+			&i.Revision,
+			&i.Action,
+			&i.Result,
+			&i.Source,
+			&i.OccurredAt,
+			&i.FromVersion,
+			&i.TargetVersion,
+			&i.GitCommit,
+			&i.Notes,
+			&i.FailureReason,
+			&i.AgentID,
+			&i.AgentName,
+			&i.Snapshot,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEnvironmentServices = `-- name: ListEnvironmentServices :many
+SELECT id, workspace_id, project_id, revision, environment, service, device, url, port, method, repository, branch, current_version, git_commit, health, checked_at, checked_by, last_action, last_result, last_target, last_attempt_at, agent_id, agent_name, updated_at FROM projects.environment_services
+WHERE workspace_id = $1 AND project_id = $2
+ORDER BY environment, service, id
+`
+
+type ListEnvironmentServicesParams struct {
+	WorkspaceID string
+	ProjectID   string
+}
+
+func (q *Queries) ListEnvironmentServices(ctx context.Context, arg ListEnvironmentServicesParams) ([]ProjectsEnvironmentService, error) {
+	rows, err := q.db.Query(ctx, listEnvironmentServices, arg.WorkspaceID, arg.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProjectsEnvironmentService
+	for rows.Next() {
+		var i ProjectsEnvironmentService
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.Revision,
+			&i.Environment,
+			&i.Service,
+			&i.Device,
+			&i.Url,
+			&i.Port,
+			&i.Method,
+			&i.Repository,
+			&i.Branch,
+			&i.CurrentVersion,
+			&i.GitCommit,
+			&i.Health,
+			&i.CheckedAt,
+			&i.CheckedBy,
+			&i.LastAction,
+			&i.LastResult,
+			&i.LastTarget,
+			&i.LastAttemptAt,
+			&i.AgentID,
+			&i.AgentName,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listIdeaCategories = `-- name: ListIdeaCategories :many
@@ -877,11 +1503,60 @@ func (q *Queries) ListIdeas(ctx context.Context, arg ListIdeasParams) ([]Project
 	return items, nil
 }
 
+const listProjectIterations = `-- name: ListProjectIterations :many
+SELECT id, workspace_id, project_id, version, title, goal, status, start_date, target_date, blocker, delivery, acceptance, work_item_ids, releases, agent_id, agent_name, updated_at FROM projects.iterations
+WHERE workspace_id = $1 AND project_id = $2
+ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, target_date NULLS LAST, id
+`
+
+type ListProjectIterationsParams struct {
+	WorkspaceID string
+	ProjectID   string
+}
+
+func (q *Queries) ListProjectIterations(ctx context.Context, arg ListProjectIterationsParams) ([]ProjectsIteration, error) {
+	rows, err := q.db.Query(ctx, listProjectIterations, arg.WorkspaceID, arg.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProjectsIteration
+	for rows.Next() {
+		var i ProjectsIteration
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.Version,
+			&i.Title,
+			&i.Goal,
+			&i.Status,
+			&i.StartDate,
+			&i.TargetDate,
+			&i.Blocker,
+			&i.Delivery,
+			&i.Acceptance,
+			&i.WorkItemIds,
+			&i.Releases,
+			&i.AgentID,
+			&i.AgentName,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProjectMemories = `-- name: ListProjectMemories :many
 SELECT id, workspace_id, project_id, kind, title, content, source_type, source_id, confirmed, metadata, created_by, created_at, updated_at
 FROM projects.project_memories
 WHERE workspace_id = $1 AND project_id = $2
-ORDER BY created_at ASC, id ASC
+ORDER BY created_at DESC, id DESC
 `
 
 type ListProjectMemoriesParams struct {
@@ -911,6 +1586,50 @@ func (q *Queries) ListProjectMemories(ctx context.Context, arg ListProjectMemori
 			&i.Metadata,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectMilestones = `-- name: ListProjectMilestones :many
+SELECT id, workspace_id, project_id, iteration_id, version, title, status, target_date, reached_on, result, agent_id, agent_name, updated_at FROM projects.milestones WHERE workspace_id = $1 AND project_id = $2
+ORDER BY target_date NULLS LAST, id
+`
+
+type ListProjectMilestonesParams struct {
+	WorkspaceID string
+	ProjectID   string
+}
+
+func (q *Queries) ListProjectMilestones(ctx context.Context, arg ListProjectMilestonesParams) ([]ProjectsMilestone, error) {
+	rows, err := q.db.Query(ctx, listProjectMilestones, arg.WorkspaceID, arg.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProjectsMilestone
+	for rows.Next() {
+		var i ProjectsMilestone
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.IterationID,
+			&i.Version,
+			&i.Title,
+			&i.Status,
+			&i.TargetDate,
+			&i.ReachedOn,
+			&i.Result,
+			&i.AgentID,
+			&i.AgentName,
 			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
@@ -1034,7 +1753,7 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]P
 }
 
 const listWorkItems = `-- name: ListWorkItems :many
-SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at, parent_id, agent_details
 FROM projects.work_items
 WHERE workspace_id = $1
   AND (NOT personal_only OR created_by = $2::text)
@@ -1110,6 +1829,8 @@ func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([
 			&i.CompletedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ParentID,
+			&i.AgentDetails,
 		); err != nil {
 			return nil, err
 		}
@@ -1192,6 +1913,348 @@ func (q *Queries) LockIdeaForConversion(ctx context.Context, arg LockIdeaForConv
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CategoryID,
+	)
+	return i, err
+}
+
+const lockWorkItem = `-- name: LockWorkItem :one
+SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at, parent_id, agent_details FROM projects.work_items
+WHERE workspace_id = $1 AND id = $2
+FOR NO KEY UPDATE
+`
+
+type LockWorkItemParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+func (q *Queries) LockWorkItem(ctx context.Context, arg LockWorkItemParams) (ProjectsWorkItem, error) {
+	row := q.db.QueryRow(ctx, lockWorkItem, arg.WorkspaceID, arg.ID)
+	var i ProjectsWorkItem
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.Title,
+		&i.Description,
+		&i.Status,
+		&i.Priority,
+		&i.AssigneeID,
+		&i.DueDate,
+		&i.PlannedDate,
+		&i.PersonalOnly,
+		&i.Tags,
+		&i.CreatedBy,
+		&i.CompletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ParentID,
+		&i.AgentDetails,
+	)
+	return i, err
+}
+
+const lockWorkItemTree = `-- name: LockWorkItemTree :one
+SELECT id FROM projects.projects
+WHERE workspace_id = $1 AND id = $2
+FOR NO KEY UPDATE
+`
+
+type LockWorkItemTreeParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+func (q *Queries) LockWorkItemTree(ctx context.Context, arg LockWorkItemTreeParams) (string, error) {
+	row := q.db.QueryRow(ctx, lockWorkItemTree, arg.WorkspaceID, arg.ID)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const resolveDocumentReview = `-- name: ResolveDocumentReview :one
+UPDATE projects.document_reviews SET status = $6, resolution = $7, resolved_by = $8
+WHERE workspace_id = $1 AND project_id = $2 AND document_id = $3 AND version = $4 AND id = $5
+  AND status IN ('open','deferred')
+RETURNING id, workspace_id, project_id, document_id, version, heading_line, body, agent_id, agent_name, created_at, status, resolution, resolved_by
+`
+
+type ResolveDocumentReviewParams struct {
+	WorkspaceID string
+	ProjectID   string
+	DocumentID  string
+	Version     int32
+	ID          string
+	Status      string
+	Resolution  string
+	ResolvedBy  string
+}
+
+func (q *Queries) ResolveDocumentReview(ctx context.Context, arg ResolveDocumentReviewParams) (ProjectsDocumentReview, error) {
+	row := q.db.QueryRow(ctx, resolveDocumentReview,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.DocumentID,
+		arg.Version,
+		arg.ID,
+		arg.Status,
+		arg.Resolution,
+		arg.ResolvedBy,
+	)
+	var i ProjectsDocumentReview
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.DocumentID,
+		&i.Version,
+		&i.HeadingLine,
+		&i.Body,
+		&i.AgentID,
+		&i.AgentName,
+		&i.CreatedAt,
+		&i.Status,
+		&i.Resolution,
+		&i.ResolvedBy,
+	)
+	return i, err
+}
+
+const saveEnvironmentService = `-- name: SaveEnvironmentService :one
+INSERT INTO projects.environment_services (
+    workspace_id, project_id, id, revision, environment, service, device, url, port, method,
+    repository, branch, current_version, git_commit, health, checked_at, checked_by,
+    last_action, last_result, last_target, last_attempt_at, agent_id, agent_name
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+ON CONFLICT (id) DO UPDATE SET
+    revision = EXCLUDED.revision, environment = EXCLUDED.environment, service = EXCLUDED.service,
+    device = EXCLUDED.device, url = EXCLUDED.url, port = EXCLUDED.port, method = EXCLUDED.method,
+    repository = EXCLUDED.repository, branch = EXCLUDED.branch, current_version = EXCLUDED.current_version,
+    git_commit = EXCLUDED.git_commit, health = EXCLUDED.health, checked_at = EXCLUDED.checked_at,
+    checked_by = EXCLUDED.checked_by, last_action = EXCLUDED.last_action, last_result = EXCLUDED.last_result,
+    last_target = EXCLUDED.last_target, last_attempt_at = EXCLUDED.last_attempt_at,
+    agent_id = EXCLUDED.agent_id, agent_name = EXCLUDED.agent_name, updated_at = NOW()
+WHERE projects.environment_services.workspace_id = $1 AND projects.environment_services.project_id = $2
+    AND projects.environment_services.revision = EXCLUDED.revision - 1
+RETURNING id, workspace_id, project_id, revision, environment, service, device, url, port, method, repository, branch, current_version, git_commit, health, checked_at, checked_by, last_action, last_result, last_target, last_attempt_at, agent_id, agent_name, updated_at
+`
+
+type SaveEnvironmentServiceParams struct {
+	WorkspaceID    string
+	ProjectID      string
+	ID             string
+	Revision       int32
+	Environment    string
+	Service        string
+	Device         string
+	Url            string
+	Port           int32
+	Method         string
+	Repository     string
+	Branch         string
+	CurrentVersion string
+	GitCommit      string
+	Health         string
+	CheckedAt      *time.Time
+	CheckedBy      string
+	LastAction     string
+	LastResult     string
+	LastTarget     string
+	LastAttemptAt  *time.Time
+	AgentID        string
+	AgentName      string
+}
+
+func (q *Queries) SaveEnvironmentService(ctx context.Context, arg SaveEnvironmentServiceParams) (ProjectsEnvironmentService, error) {
+	row := q.db.QueryRow(ctx, saveEnvironmentService,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.ID,
+		arg.Revision,
+		arg.Environment,
+		arg.Service,
+		arg.Device,
+		arg.Url,
+		arg.Port,
+		arg.Method,
+		arg.Repository,
+		arg.Branch,
+		arg.CurrentVersion,
+		arg.GitCommit,
+		arg.Health,
+		arg.CheckedAt,
+		arg.CheckedBy,
+		arg.LastAction,
+		arg.LastResult,
+		arg.LastTarget,
+		arg.LastAttemptAt,
+		arg.AgentID,
+		arg.AgentName,
+	)
+	var i ProjectsEnvironmentService
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.Revision,
+		&i.Environment,
+		&i.Service,
+		&i.Device,
+		&i.Url,
+		&i.Port,
+		&i.Method,
+		&i.Repository,
+		&i.Branch,
+		&i.CurrentVersion,
+		&i.GitCommit,
+		&i.Health,
+		&i.CheckedAt,
+		&i.CheckedBy,
+		&i.LastAction,
+		&i.LastResult,
+		&i.LastTarget,
+		&i.LastAttemptAt,
+		&i.AgentID,
+		&i.AgentName,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const saveProjectIteration = `-- name: SaveProjectIteration :one
+INSERT INTO projects.iterations (
+  workspace_id, project_id, id, version, title, goal, status, start_date, target_date,
+  blocker, delivery, acceptance, work_item_ids, releases, agent_id, agent_name
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+ON CONFLICT (id) DO UPDATE SET
+  version = EXCLUDED.version, title = EXCLUDED.title, goal = EXCLUDED.goal, status = EXCLUDED.status,
+  start_date = EXCLUDED.start_date, target_date = EXCLUDED.target_date, blocker = EXCLUDED.blocker,
+  delivery = EXCLUDED.delivery, acceptance = EXCLUDED.acceptance, work_item_ids = EXCLUDED.work_item_ids,
+  releases = EXCLUDED.releases, agent_id = EXCLUDED.agent_id, agent_name = EXCLUDED.agent_name, updated_at = NOW()
+WHERE projects.iterations.workspace_id = $1 AND projects.iterations.project_id = $2
+  AND projects.iterations.version = EXCLUDED.version - 1
+RETURNING id, workspace_id, project_id, version, title, goal, status, start_date, target_date, blocker, delivery, acceptance, work_item_ids, releases, agent_id, agent_name, updated_at
+`
+
+type SaveProjectIterationParams struct {
+	WorkspaceID string
+	ProjectID   string
+	ID          string
+	Version     int32
+	Title       string
+	Goal        string
+	Status      string
+	StartDate   pgtype.Date
+	TargetDate  pgtype.Date
+	Blocker     string
+	Delivery    string
+	Acceptance  string
+	WorkItemIds []string
+	Releases    []byte
+	AgentID     string
+	AgentName   string
+}
+
+func (q *Queries) SaveProjectIteration(ctx context.Context, arg SaveProjectIterationParams) (ProjectsIteration, error) {
+	row := q.db.QueryRow(ctx, saveProjectIteration,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.ID,
+		arg.Version,
+		arg.Title,
+		arg.Goal,
+		arg.Status,
+		arg.StartDate,
+		arg.TargetDate,
+		arg.Blocker,
+		arg.Delivery,
+		arg.Acceptance,
+		arg.WorkItemIds,
+		arg.Releases,
+		arg.AgentID,
+		arg.AgentName,
+	)
+	var i ProjectsIteration
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.Version,
+		&i.Title,
+		&i.Goal,
+		&i.Status,
+		&i.StartDate,
+		&i.TargetDate,
+		&i.Blocker,
+		&i.Delivery,
+		&i.Acceptance,
+		&i.WorkItemIds,
+		&i.Releases,
+		&i.AgentID,
+		&i.AgentName,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const saveProjectMilestone = `-- name: SaveProjectMilestone :one
+INSERT INTO projects.milestones (
+  workspace_id, project_id, id, version, iteration_id, title, status, target_date, reached_on, result, agent_id, agent_name
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+ON CONFLICT (id) DO UPDATE SET
+  version = EXCLUDED.version, iteration_id = EXCLUDED.iteration_id, title = EXCLUDED.title,
+  status = EXCLUDED.status, target_date = EXCLUDED.target_date, reached_on = EXCLUDED.reached_on,
+  result = EXCLUDED.result, agent_id = EXCLUDED.agent_id, agent_name = EXCLUDED.agent_name, updated_at = NOW()
+WHERE projects.milestones.workspace_id = $1 AND projects.milestones.project_id = $2
+  AND projects.milestones.version = EXCLUDED.version - 1
+RETURNING id, workspace_id, project_id, iteration_id, version, title, status, target_date, reached_on, result, agent_id, agent_name, updated_at
+`
+
+type SaveProjectMilestoneParams struct {
+	WorkspaceID string
+	ProjectID   string
+	ID          string
+	Version     int32
+	IterationID *string
+	Title       string
+	Status      string
+	TargetDate  pgtype.Date
+	ReachedOn   pgtype.Date
+	Result      string
+	AgentID     string
+	AgentName   string
+}
+
+func (q *Queries) SaveProjectMilestone(ctx context.Context, arg SaveProjectMilestoneParams) (ProjectsMilestone, error) {
+	row := q.db.QueryRow(ctx, saveProjectMilestone,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.ID,
+		arg.Version,
+		arg.IterationID,
+		arg.Title,
+		arg.Status,
+		arg.TargetDate,
+		arg.ReachedOn,
+		arg.Result,
+		arg.AgentID,
+		arg.AgentName,
+	)
+	var i ProjectsMilestone
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.IterationID,
+		&i.Version,
+		&i.Title,
+		&i.Status,
+		&i.TargetDate,
+		&i.ReachedOn,
+		&i.Result,
+		&i.AgentID,
+		&i.AgentName,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -1384,9 +2447,11 @@ SET
     personal_only = $11,
     tags = $12,
     completed_at = $13,
+    parent_id = $14,
+    agent_details = $15,
     updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
-RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at, parent_id, agent_details
 `
 
 type UpdateWorkItemParams struct {
@@ -1403,6 +2468,8 @@ type UpdateWorkItemParams struct {
 	PersonalOnly bool
 	Tags         []string
 	CompletedAt  *time.Time
+	ParentID     *string
+	AgentDetails []byte
 }
 
 func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) (ProjectsWorkItem, error) {
@@ -1420,6 +2487,8 @@ func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) 
 		arg.PersonalOnly,
 		arg.Tags,
 		arg.CompletedAt,
+		arg.ParentID,
+		arg.AgentDetails,
 	)
 	var i ProjectsWorkItem
 	err := row.Scan(
@@ -1439,6 +2508,8 @@ func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) 
 		&i.CompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ParentID,
+		&i.AgentDetails,
 	)
 	return i, err
 }

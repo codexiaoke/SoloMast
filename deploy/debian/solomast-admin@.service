@@ -1,0 +1,10 @@
+[Service]
+User=root
+Group=root
+StandardInput=socket
+StandardOutput=socket
+ExecStart=/opt/solomast/helper admin
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX
+PrivateDevices=true
+RuntimeMaxSec=12

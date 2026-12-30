@@ -113,7 +113,7 @@ export function TagInput({
             }}
             onBlur={commitDraft}
             placeholder={value.length === 0 ? placeholder : '继续添加…'}
-            className="sm-bare-input min-w-[110px] flex-1 border-0 bg-transparent py-0.5 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
+            className="min-w-[110px] flex-1 py-0.5 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
           />
         ) : null}
       </div>

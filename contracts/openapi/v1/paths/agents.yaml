@@ -247,3 +247,27 @@ projectAgentGrant:
         $ref: "../components/common.yaml#/responses/Forbidden"
       "404":
         $ref: "../components/common.yaml#/responses/NotFound"
+
+projectAgentActivity:
+  get:
+    operationId: getProjectAgentActivity
+    summary: List external agents and their most recent 50 reports per agent in this project
+    tags: [agents]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    responses:
+      "200":
+        description: Workspace credentials for project grants and project-scoped activity
+        content:
+          application/json:
+            schema:
+              $ref: "../components/agents.yaml#/schemas/ProjectAgentActivity"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"

@@ -18,11 +18,11 @@ const QUICK_PRIORITY_OPTIONS: readonly { id: WorkItemPriority; label: string }[]
 const EMPTY_COPY: Record<MyWorkViewTab, { title: string; desc: string }> = {
   today: {
     title: '今天暂无待处理事项',
-    desc: '在上方输入一条新任务按回车即可排入今天，或从「全部待办」挑选任务安排到今天。',
+    desc: '可以新建个人待办，也可以从「全部待办」查看项目工作项。',
   },
   upcoming: {
     title: '所有待办都已清空',
-    desc: '可在上方快速新建个人任务或关联到某个项目的待办。',
+    desc: '个人待办和 Agent 创建的项目工作项会显示在这里。',
   },
   inbox: {
     title: '收集箱是空的',
@@ -30,18 +30,13 @@ const EMPTY_COPY: Record<MyWorkViewTab, { title: string; desc: string }> = {
   },
   done: {
     title: '还没有已完成的任务',
-    desc: '点击任意任务左侧圆圈即可勾选完成。',
+    desc: '已完成或已取消的事项会显示在这里。',
   },
 };
 
 /** Real PostgreSQL-backed My Work workspace: Today plan, cross-project tasks, and quick inbox. */
 export function MyWorkPage() {
   const state = useMyWorkPage();
-
-  const projectOptions = [
-    { id: '', label: '不关联项目' },
-    ...state.projects.map((p) => ({ id: p.id, label: p.name })),
-  ];
 
   return (
     <PageShell title="我的日程">
@@ -54,25 +49,13 @@ export function MyWorkPage() {
           value={state.quickTitle}
           onChange={(event) => state.setQuickTitle(event.target.value)}
           placeholder={
-            state.tab === 'inbox'
-              ? '随手记一条待办到收集箱，按回车保存…'
-              : '添加一条新任务，按回车立即加入列表…'
+            state.tab === 'inbox' ? '随手记一条待办到收集箱，按回车保存…' : '添加一条个人待办…'
           }
-          aria-label="快速新建任务"
-          className="h-9 min-w-0 flex-1 rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+          aria-label="快速新建个人待办"
+          className="h-9 min-w-0 flex-1 rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
         />
 
         <div className="flex flex-wrap items-center gap-2">
-          {state.tab !== 'inbox' ? (
-            <PopoverSelect
-              ariaLabel="选择归属项目"
-              compact
-              value={state.quickProjectId}
-              options={projectOptions}
-              onChange={state.setQuickProjectId}
-            />
-          ) : null}
-
           <PopoverSelect
             ariaLabel="选择任务优先级"
             prefixLabel="优先级"
@@ -122,7 +105,7 @@ export function MyWorkPage() {
         onChangePriority={state.handleChangePriority}
         onPlanDate={state.handlePlanDate}
         onDelete={state.handleDelete}
-        onOpenProject={state.openProject}
+        onOpenItem={state.openItem}
       />
     </PageShell>
   );

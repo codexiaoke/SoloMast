@@ -83,6 +83,8 @@ type ProjectGrant struct {
 
 // Report captures one external agent progress update or cross-device handover note.
 type Report struct {
+	AgentName    string
+	DeviceLabel  string
 	ID           id.AgentReportID
 	WorkspaceID  id.WorkspaceID
 	AgentID      id.AgentID
@@ -92,6 +94,10 @@ type Report struct {
 	HandoverNote string
 	Branch       string
 	SyncState    string
+	WorkItemID   string
+	Files        []string
+	DependsOn    []string
+	Artifacts    string
 	CreatedAt    time.Time
 }
 
@@ -146,6 +152,8 @@ type CreateAgentInput struct {
 
 // UpsertGrantInput holds parameters for granting or updating a project permission for an agent.
 type UpsertGrantInput struct {
+	GrantID        id.AgentGrantID
+	KeepExpiry     bool
 	ActorID        id.UserID
 	WorkspaceID    id.WorkspaceID
 	AgentID        id.AgentID
@@ -166,9 +174,11 @@ type CreateReportInput struct {
 	HandoverNote string
 	Branch       string
 	SyncState    string
+	WorkItemID   string
+	Files        []string
+	DependsOn    []string
+	Artifacts    string
 	IPAddr       string
-	// SkipMemberCheck is true when invoked directly by an already authenticated agent token.
-	SkipMemberCheck bool
 }
 
 // TimelineRecord carries timeline event fields written inside the same transaction.
@@ -225,12 +235,14 @@ type Tx interface {
 	DeleteAgent(ctx context.Context, workspaceID id.WorkspaceID, agentID id.AgentID) (int64, error)
 
 	UpsertProjectGrant(ctx context.Context, grant ProjectGrant) (ProjectGrant, error)
+	UpdateProjectGrant(ctx context.Context, grant ProjectGrant, keepExpiry bool) (ProjectGrant, error)
 	ListWorkspaceGrants(ctx context.Context, workspaceID id.WorkspaceID) ([]ProjectGrant, error)
 	ListAgentGrants(ctx context.Context, workspaceID id.WorkspaceID, agentID id.AgentID) ([]ProjectGrant, error)
 	DeleteProjectGrant(ctx context.Context, workspaceID id.WorkspaceID, agentID id.AgentID, projectID id.ProjectID) (int64, error)
 
 	CreateReport(ctx context.Context, rep Report) (Report, error)
 	ListReportsByAgent(ctx context.Context, workspaceID id.WorkspaceID, agentID id.AgentID) ([]Report, error)
+	ListProjectReports(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID, perAgent, totalLimit int32) ([]Report, error)
 	ListLatestReports(ctx context.Context, workspaceID id.WorkspaceID) ([]Report, error)
 
 	RecordTimeline(ctx context.Context, rec TimelineRecord) error

@@ -198,8 +198,8 @@ func TestMCPRemoteGatewayEndToEnd(t *testing.T) {
 		} `json:"result"`
 	}
 	decodeJSONBody(t, listToolsResp.Body, &toolsListEnvelope)
-	if len(toolsListEnvelope.Result.Tools) != 6 {
-		t.Fatalf("expected 6 tools for develop agent, got %d", len(toolsListEnvelope.Result.Tools))
+	if len(toolsListEnvelope.Result.Tools) != 17 {
+		t.Fatalf("expected 17 tools for develop agent, got %d", len(toolsListEnvelope.Result.Tools))
 	}
 
 	// 6. solomast_list_projects must expose ONLY prjAllowed.
@@ -249,11 +249,19 @@ func TestMCPRemoteGatewayEndToEnd(t *testing.T) {
 		t.Fatalf("expected personal task modification by external agent to be denied")
 	}
 
+	testAgentTaskChanges(t, client, srv.URL+"/mcp", token, prjAllowed.Id, createdTask.ID, personalTask.Id)
+	testAgentDocuments(t, client, srv.URL, token, cookieHeader, wsID, prjAllowed.Id, prjSecret.Id, createdTask.ID, personalTask.Id)
+	testAgentPlan(t, client, srv.URL, token, cookieHeader, wsID, prjAllowed.Id, prjSecret.Id, createdTask.ID, personalTask.Id)
+	testAgentCollaboration(t, client, srv.URL, token, cookieHeader, wsID, prjAllowed.Id, prjSecret.Id, createdTask.ID, personalTask.Id)
 	// 9. Report a handover and verify it mirrors into project memories.
 	handoverText, isErr := callMCPTool(t, client, srv.URL+"/mcp", token, "solomast_report_progress", map[string]any{
 		"projectId":    prjAllowed.Id,
 		"status":       "handoff",
 		"summary":      "MCP gateway implemented and verified.",
+		"goal":         "Ship MCP support",
+		"questions":    "Which clients are required?",
+		"acceptance":   "All tests pass",
+		"artifacts":    "internal/mcp/server.go",
 		"handoverNote": "Ready to build frontend setup guide.",
 		"branch":       "feat/m2b",
 		"syncState":    "ahead",
@@ -262,7 +270,23 @@ func TestMCPRemoteGatewayEndToEnd(t *testing.T) {
 		t.Fatalf("solomast_report_progress failed: err=%v body=%s", isErr, handoverText)
 	}
 
-	memReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/api/v1/workspaces/"+wsID+"/projects/"+prjAllowed.Id+"/memories", nil)
+	second, failed := callMCPTool(t, client, srv.URL+"/mcp", token, "solomast_report_progress", map[string]any{
+		"projectId": prjAllowed.Id, "status": "handoff", "summary": "Setup guide ready.", "syncState": "dirty",
+	})
+	if failed || !strings.Contains(second, `"memoryRecorded": true`) {
+		t.Fatalf("second handoff failed: %s", second)
+	}
+	memURL := srv.URL + "/api/v1/workspaces/" + wsID + "/projects/" + prjAllowed.Id + "/memories"
+	for _, kind := range []string{"decision", "note"} {
+		resp := postJSON(t, client, memURL, cookieHeader, map[string]any{
+			"kind": kind, "title": kind, "content": "Keep the setup guide in the repository.",
+		})
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("create %s: status %d", kind, resp.StatusCode)
+		}
+	}
+	memReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, memURL, nil)
 	memReq.Header.Set("Cookie", cookieHeader)
 	memResp, err := client.Do(memReq)
 	if err != nil {
@@ -271,14 +295,38 @@ func TestMCPRemoteGatewayEndToEnd(t *testing.T) {
 	defer func() { _ = memResp.Body.Close() }()
 	var memList generated.ProjectMemoryListResponse
 	decodeJSONBody(t, memResp.Body, &memList)
-	foundHandoff := false
-	for _, m := range memList.Items {
-		if m.Kind == generated.ProjectMemoryKindHandoff && strings.Contains(m.Content, "MCP gateway implemented") {
-			foundHandoff = true
+	rows := memList.Items
+	if len(rows) != 4 {
+		t.Fatalf("expected two handoffs and two manual entries, got %d", len(rows))
+	}
+	if rows[0].Kind != "note" || rows[1].Kind != "decision" ||
+		!strings.Contains(rows[2].Content, "Setup guide ready") || !strings.Contains(rows[3].Content, "MCP gateway implemented") {
+		t.Fatal("expected newest memories first, including both handoffs")
+	}
+	if rows[2].SourceType != "agent_report" || rows[2].SourceId == "" || rows[2].SourceId == rows[3].SourceId ||
+		rows[2].Metadata["syncState"] != "dirty" || rows[3].Metadata["branch"] != "feat/m2b" {
+		t.Fatal("handoffs must retain their own report and sync state")
+	}
+	if rows[3].Title != "Ship MCP support" || rows[3].Metadata["questions"] != "Which clients are required?" ||
+		rows[3].Metadata["acceptance"] != "All tests pass" || !strings.Contains(rows[3].Content, "internal/mcp/server.go") {
+		t.Fatal("structured handoff lost context")
+	}
+	testAgentMemories(t, client, srv.URL+"/mcp", memURL, cookieHeader, token, prjAllowed.Id, prjSecret.Id, issued.Agent.Id)
+	// A burst of notes must not displace the current handoff from the bounded agent context.
+	for range 14 {
+		resp := postJSON(t, client, memURL, cookieHeader, map[string]any{
+			"kind": "note", "title": "Follow-up", "content": "Updated reference.",
+		})
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("create follow-up: status %d", resp.StatusCode)
 		}
 	}
-	if !foundHandoff {
-		t.Fatalf("expected handover memory to be recorded on project")
+	projectContext, failed := callMCPTool(t, client, srv.URL+"/mcp", token, "solomast_get_project_context", map[string]any{
+		"projectId": prjAllowed.Id,
+	})
+	if failed || !strings.Contains(projectContext, rows[2].Id) || strings.Contains(projectContext, rows[3].Id) {
+		t.Fatal("bounded project context must keep the latest handoff")
 	}
 
 	// 10. Revoke agent and verify immediate 401 on subsequent MCP request.
@@ -295,7 +343,7 @@ func TestMCPRemoteGatewayEndToEnd(t *testing.T) {
 		t.Fatalf("expected 401 after revocation, got %d", afterRevoke.StatusCode)
 	}
 
-	// 11. Read-only agent should only see 3 read tools and be blocked from creating tasks.
+	// 11. Read-only agent should only see read tools and be blocked from creating tasks.
 	roResp := postJSON(t, client, srv.URL+"/api/v1/workspaces/"+wsID+"/agents", cookieHeader, map[string]any{
 		"name":           "Read-Only Observer",
 		"permissionMode": "read_only",
@@ -317,14 +365,120 @@ func TestMCPRemoteGatewayEndToEnd(t *testing.T) {
 		} `json:"result"`
 	}
 	decodeJSONBody(t, roToolsResp.Body, &roTools)
-	if len(roTools.Result.Tools) != 3 {
-		t.Fatalf("expected 3 read-only tools, got %d", len(roTools.Result.Tools))
+	if len(roTools.Result.Tools) != 6 {
+		t.Fatalf("expected 6 read-only tools, got %d", len(roTools.Result.Tools))
+	}
+	testReadOnlyEnvironments(t, client, srv.URL, roIssued.Token, prjAllowed.Id)
+	for _, tool := range []string{"solomast_save_iteration", "solomast_save_milestone"} {
+		if _, failed := callMCPTool(t, client, srv.URL+"/mcp", roIssued.Token, tool, map[string]any{"projectId": prjAllowed.Id, "title": "Read only"}); !failed {
+			t.Fatal("read-only agent changed the project plan")
+		}
+	}
+	if _, failed := callMCPTool(t, client, srv.URL+"/mcp", roIssued.Token, "solomast_save_document", map[string]any{"projectId": prjAllowed.Id, "path": "new.md", "markdown": "Test", "summary": "Invalid"}); !failed {
+		t.Fatal("read-only agent must not create documents")
+	}
+	if _, failed := callMCPTool(t, client, srv.URL+"/mcp", roIssued.Token, "solomast_record_memory", map[string]any{
+		"projectId": prjAllowed.Id, "kind": "note", "title": "Private note", "content": "Should fail",
+	}); !failed {
+		t.Fatal("read-only agent must not append memories")
+	}
+	if _, failed := callMCPTool(t, client, srv.URL+"/mcp", roIssued.Token, "solomast_update_task", map[string]any{"workItemId": createdTask.ID, "title": "Should fail"}); !failed {
+		t.Fatal("read-only agent must not edit tasks")
 	}
 	if _, isErr := callMCPTool(t, client, srv.URL+"/mcp", roIssued.Token, "solomast_create_task", map[string]any{
 		"projectId": prjAllowed.Id,
 		"title":     "Should fail",
 	}); !isErr {
 		t.Fatalf("expected read-only agent to be blocked from creating tasks")
+	}
+}
+
+func testAgentTaskChanges(t *testing.T, client *http.Client, endpoint, token, projectID, parent, personal string) {
+	t.Helper()
+	call := func(name string, args map[string]any, wantError bool) string {
+		t.Helper()
+		body, failed := callMCPTool(t, client, endpoint, token, name, args)
+		if failed != wantError {
+			t.Fatalf("%s failed=%v: %.450s", name, failed, body)
+		}
+		return body
+	}
+	child := call("solomast_create_task", map[string]any{
+		"projectId": projectID, "parentId": parent, "kind": "bug", "title": "Retry on timeout", "criteria": "No duplicate records",
+		"checklist": []map[string]any{{"title": "Tests", "done": false}}, "branch": "fix/retry", "dueDate": "2027-02-07",
+	}, false)
+	var task struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(child), &task); err != nil || !strings.Contains(child, parent) {
+		t.Fatalf("child without parent: %s", child)
+	}
+	result := call("solomast_update_task", map[string]any{
+		"workItemId": task.ID, "title": "Retry once", "description": "Stop after first retry", "priority": "high", "status": "review",
+		"dueDate": "", "tags": []string{"api"}, "checklist": []map[string]any{{"title": "Tests", "done": true}},
+	}, false)
+	for _, expected := range []string{parent, "No duplicate records", "fix/retry", "Retry once", "Stop after first retry", "review", "high", "api", `"done": true`} {
+		if !strings.Contains(result, expected) || strings.Contains(result, "2027-02-07") {
+			t.Fatalf("incomplete update: %s", result)
+		}
+	}
+	for _, args := range []map[string]any{
+		{"workItemId": parent, "parentId": task.ID}, {"workItemId": parent, "parentId": parent},
+		{"workItemId": task.ID, "parentId": personal}, {"workItemId": personal, "title": "Private change"},
+		{"workItemId": task.ID, "agentId": "spoof", "title": "Changed"}, {"workItemId": task.ID, "status": "inbox"},
+		{"workItemId": task.ID, "dueDate": "bad"}, {"workItemId": task.ID, "kind": "invalid"}, {"workItemId": task.ID},
+	} {
+		call("solomast_update_task", args, true)
+	}
+	result = call("solomast_get_project_context", map[string]any{"projectId": projectID}, false)
+	if !strings.Contains(result, "Retry once") || !strings.Contains(result, "No duplicate records") || strings.Contains(result, personal) {
+		t.Fatalf("unexpected task context: %.500s", result)
+	}
+	result = call("solomast_update_task", map[string]any{"workItemId": task.ID, "parentId": "", "branch": "", "checklist": []any{}}, false)
+	if strings.Contains(result, parent) || strings.Contains(result, "fix/retry") || strings.Contains(result, "Tests") {
+		t.Fatalf("cannot clear fields: %s", result)
+	}
+}
+
+func testAgentMemories(t *testing.T, client *http.Client, endpoint, memURL, cookie, token, projectID, deniedID, agentID string) {
+	t.Helper()
+	for _, tc := range []struct {
+		project, kind, outcome string
+		fail                   bool
+	}{
+		{deniedID, "note", "", true},
+		{projectID, "idea_origin", "", true},
+		{projectID, "decision", "unknown", true},
+		{projectID, "decision", "deferred", false},
+		{projectID, "note", "", false},
+	} {
+		text, failed := callMCPTool(t, client, endpoint, token, "solomast_record_memory", map[string]any{
+			"projectId": tc.project, "kind": tc.kind, "title": "Export limits", "content": "Review after profiling.", "outcome": tc.outcome,
+		})
+		if failed != tc.fail {
+			t.Fatalf("record %s: error=%v result=%s", tc.kind, failed, text)
+		}
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, memURL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Cookie", cookie)
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var result generated.ProjectMemoryListResponse
+	decodeJSONBody(t, resp.Body, &result)
+	rows := result.Items
+	if len(rows) != 6 || rows[0].Kind != "note" || rows[1].Kind != "decision" || rows[1].Metadata["outcome"] != "deferred" || !rows[3].Confirmed {
+		t.Fatal("agent memories must append to the existing history")
+	}
+	for _, row := range rows[:2] {
+		if row.SourceType != "agent" || row.Metadata["agentId"] != agentID || row.Confirmed {
+			t.Fatal("agent writes must be attributed and cannot claim human confirmation")
+		}
 	}
 }
 

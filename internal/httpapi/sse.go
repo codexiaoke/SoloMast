@@ -33,13 +33,21 @@ type SSEBroker struct {
 	mu      sync.RWMutex
 	clients map[id.WorkspaceID]map[chan sseMessage]struct{}
 	access  WorkspaceReadChecker
+	done    chan struct{}
+	stop    sync.Once
 }
 
 // NewSSEBroker constructs a real-time SSE fan-out broker.
 func NewSSEBroker() *SSEBroker {
 	return &SSEBroker{
 		clients: make(map[id.WorkspaceID]map[chan sseMessage]struct{}),
+		done:    make(chan struct{}),
 	}
+}
+
+// Shutdown releases long-lived streams so HTTP shutdown can drain ordinary requests.
+func (b *SSEBroker) Shutdown() {
+	b.stop.Do(func() { close(b.done) })
 }
 
 // SetAccessChecker attaches workspace authorization verification for SSE subscriptions.
@@ -125,6 +133,8 @@ func (b *SSEBroker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	for {
 		select {
+		case <-b.done:
+			return
 		case <-r.Context().Done():
 			return
 		case <-ticker.C:

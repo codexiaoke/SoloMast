@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"io/fs"
 	"log/slog"
 	"net/http"
 
@@ -9,6 +10,7 @@ import (
 
 	"solomast/internal/access"
 	"solomast/internal/agents"
+	"solomast/internal/devices"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/mcp"
@@ -20,6 +22,9 @@ import (
 
 // Deps bundles explicit HTTP transport dependencies constructed in cmd/panel.
 type Deps struct {
+	SetupEntry        string
+	Devices           *devices.Service
+	Web               fs.FS
 	Version           string
 	Logger            *slog.Logger
 	DB                DatabasePinger
@@ -53,10 +58,12 @@ func NewServer(deps Deps) http.Handler {
 
 	r := chi.NewRouter()
 	r.Use(withRequestID)
+	r.Use(deviceRequestGuard(deps.TrustProxyHeaders))
 	r.Use(recoverPanic(logger))
 	r.Use(requestLogger(logger))
 
 	authCfg := authMiddlewareConfig{
+		setupEntry:        deps.SetupEntry,
 		access:            deps.Access,
 		cookieSecure:      deps.CookieSecure,
 		requireAdminEntry: deps.RequireAdminEntry,
@@ -65,6 +72,7 @@ func NewServer(deps Deps) http.Handler {
 
 	// OpenAPI v1 contract-driven routes.
 	strictImpl := &apiHandler{
+		devices:  deps.Devices,
 		version:  version,
 		db:       deps.DB,
 		clock:    clk,
@@ -117,6 +125,13 @@ func NewServer(deps Deps) http.Handler {
 		mcpGateway = mcp.NewGateway()
 	}
 	r.Handle("/mcp", mcpGateway)
+
+	if deps.Access != nil && deps.Devices != nil {
+		r.Get("/api/v1/workspaces/{workspaceId}/devices/{deviceId}/terminal", strictImpl.deviceTerminal)
+	}
+	if deps.Web != nil {
+		r.NotFound(serveWorkbench(deps.Web))
+	}
 
 	return r
 }

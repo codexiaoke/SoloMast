@@ -21,7 +21,7 @@ function useNativeDialog(
     }
   }, [dialogRef, open]);
 
-  // Listen for native Escape cancel event so React state stays synchronized.
+  // Native dismiss requests can also come from the platform back action.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -32,6 +32,14 @@ function useNativeDialog(
     dialog.addEventListener('cancel', handleCancel);
     return () => dialog.removeEventListener('cancel', handleCancel);
   }, [dialogRef, onClose]);
+
+  return (event: React.KeyboardEvent<HTMLDialogElement>) => {
+    if (event.key !== 'Escape') return;
+    // Suppress the browser's second dismiss request after React removes the topmost dialog.
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
+  };
 }
 
 export interface DrawerProps {
@@ -42,6 +50,7 @@ export interface DrawerProps {
   footer?: ReactNode;
   children: ReactNode;
   side?: 'right' | 'left';
+  className?: string;
 }
 
 /** Accessible top-layer slide-over drawer built on native <dialog> with smooth transitions. */
@@ -53,21 +62,20 @@ export function Drawer({
   footer,
   children,
   side = 'right',
+  className,
 }: DrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  useNativeDialog(dialogRef, open, onClose);
+  const onKeyDown = useNativeDialog(dialogRef, open, onClose);
 
   return (
     <dialog
       ref={dialogRef}
       aria-label={title}
+      onKeyDown={onKeyDown}
       onClick={(event) => {
         if (event.target === dialogRef.current) onClose();
       }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose();
-      }}
-      className={side === 'left' ? 'sm-dialog-nav' : 'sm-dialog-drawer'}
+      className={cn(side === 'left' ? 'sm-dialog-nav' : 'sm-dialog-drawer', className)}
     >
       <div className="flex h-full min-h-0 flex-col">
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--sm-hairline)] px-4 py-3">
@@ -111,17 +119,15 @@ export interface ModalProps {
 /** Accessible centered modal dialog built on native <dialog> with focus management. */
 export function Modal({ open, onClose, title, subtitle, footer, children, className }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  useNativeDialog(dialogRef, open, onClose);
+  const onKeyDown = useNativeDialog(dialogRef, open, onClose);
 
   return (
     <dialog
       ref={dialogRef}
       aria-label={title}
+      onKeyDown={onKeyDown}
       onClick={(event) => {
         if (event.target === dialogRef.current) onClose();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose();
       }}
       className={cn('sm-dialog-modal', className)}
     >

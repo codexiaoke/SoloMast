@@ -6,8 +6,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"path"
 	"strings"
 	"time"
+	"unicode"
 
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
@@ -58,6 +60,43 @@ func (s *Service) ListAgents(ctx context.Context, actorID id.UserID, workspaceID
 		return nil, err
 	}
 
+	reports, err := s.store.ListLatestReports(ctx, workspaceID)
+	if err != nil {
+		return nil, fmt.Errorf("list latest agent reports: %w", err)
+	}
+	return s.agentsWithReports(ctx, workspaceID, reports)
+}
+
+// RecentProjectReports bounds context to the last update from each of the 20 most recent contributors.
+func (s *Service) RecentProjectReports(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, projectID id.ProjectID) ([]Report, error) {
+	return s.projectReports(ctx, actorID, workspaceID, projectID, 1, 20)
+}
+
+func (s *Service) projectReports(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, projectID id.ProjectID, perAgent, totalLimit int32) ([]Report, error) {
+	if workspaceID.IsZero() || projectID.IsZero() {
+		return nil, apperr.InvalidArgument("INVALID_ID", "Workspace and project are required.")
+	}
+	if err := s.access.CanReadWorkspace(ctx, actorID, workspaceID); err != nil {
+		return nil, err
+	}
+	reports, err := s.store.ListProjectReports(ctx, workspaceID, projectID, perAgent, totalLimit)
+	if err != nil {
+		return nil, fmt.Errorf("list project agent reports: %w", err)
+	}
+	return reports, nil
+}
+
+// ProjectActivity includes grant candidates but only decorates them with this project's reports.
+func (s *Service) ProjectActivity(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, projectID id.ProjectID) ([]Agent, []Report, error) {
+	reports, err := s.projectReports(ctx, actorID, workspaceID, projectID, 50, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	list, err := s.agentsWithReports(ctx, workspaceID, reports)
+	return list, reports, err
+}
+
+func (s *Service) agentsWithReports(ctx context.Context, workspaceID id.WorkspaceID, reports []Report) ([]Agent, error) {
 	list, err := s.store.ListAgents(ctx, workspaceID)
 	if err != nil {
 		return nil, fmt.Errorf("list external agents: %w", err)
@@ -66,19 +105,16 @@ func (s *Service) ListAgents(ctx context.Context, actorID id.UserID, workspaceID
 	if err != nil {
 		return nil, fmt.Errorf("list workspace agent grants: %w", err)
 	}
-	reports, err := s.store.ListLatestReports(ctx, workspaceID)
-	if err != nil {
-		return nil, fmt.Errorf("list latest agent reports: %w", err)
-	}
-
 	grantsByAgent := make(map[id.AgentID][]ProjectGrant)
 	for _, g := range grants {
 		grantsByAgent[g.AgentID] = append(grantsByAgent[g.AgentID], g)
 	}
-	reportByAgent := make(map[id.AgentID]*Report, len(reports))
+	reportByAgent := make(map[id.AgentID]*Report, len(list))
 	for i := range reports {
-		r := reports[i]
-		reportByAgent[r.AgentID] = &r
+		r := &reports[i]
+		if reportByAgent[r.AgentID] == nil {
+			reportByAgent[r.AgentID] = r
+		}
 	}
 
 	for i := range list {
@@ -425,6 +461,9 @@ func (s *Service) UpsertProjectGrant(ctx context.Context, in UpsertGrantInput) (
 	if !isValidPermissionMode(in.PermissionMode) {
 		return ProjectGrant{}, apperr.InvalidArgument("INVALID_PERMISSION_MODE", "Unsupported permission mode.")
 	}
+	if in.KeepExpiry && (in.GrantID.IsZero() || in.ExpiresInHours != nil) {
+		return ProjectGrant{}, apperr.InvalidArgument("INVALID_EXPIRY", "Keeping an expiry requires an existing grant and no new duration.")
+	}
 
 	now := s.clock.Now().UTC()
 	expiresAt, err := resolveExpiry(now, in.ExpiresInHours)
@@ -442,17 +481,26 @@ func (s *Service) UpsertProjectGrant(ctx context.Context, in UpsertGrantInput) (
 			}
 			return fmt.Errorf("load agent for project grant: %w", getErr)
 		}
-		var txErr error
-		grant, txErr = tx.UpsertProjectGrant(ctx, ProjectGrant{
-			ID:             id.NewAgentGrant(),
+		change := ProjectGrant{
+			ID:             in.GrantID,
 			WorkspaceID:    in.WorkspaceID,
 			AgentID:        in.AgentID,
 			ProjectID:      in.ProjectID,
 			PermissionMode: in.PermissionMode,
 			ExpiresAt:      expiresAt,
 			CreatedBy:      in.ActorID,
-		})
+		}
+		var txErr error
+		if in.GrantID.IsZero() {
+			change.ID = id.NewAgentGrant()
+			grant, txErr = tx.UpsertProjectGrant(ctx, change)
+		} else {
+			grant, txErr = tx.UpdateProjectGrant(ctx, change, in.KeepExpiry)
+		}
 		if txErr != nil {
+			if errors.Is(txErr, ErrNotFound) {
+				return apperr.NotFound("AGENT_GRANT_NOT_FOUND", "The project grant no longer exists.")
+			}
 			if errors.Is(txErr, ErrProjectNotFound) {
 				return apperr.NotFound("PROJECT_NOT_FOUND", "Target project not found in this workspace.")
 			}
@@ -522,12 +570,18 @@ func (s *Service) RecordReport(ctx context.Context, in CreateReportInput) (Repor
 	if in.WorkspaceID.IsZero() || in.AgentID.IsZero() {
 		return Report{}, apperr.InvalidArgument("INVALID_ID", "Workspace ID and agent ID are required.")
 	}
-	if !in.SkipMemberCheck {
-		if err := s.access.CanWriteWorkspace(ctx, in.ActorID, in.WorkspaceID); err != nil {
-			return Report{}, err
-		}
+	if err := s.access.CanWriteWorkspace(ctx, in.ActorID, in.WorkspaceID); err != nil {
+		return Report{}, err
 	}
-
+	files, err := normalizeFiles(in.Files)
+	if err != nil {
+		return Report{}, err
+	}
+	artifacts := strings.TrimSpace(in.Artifacts)
+	if len(artifacts) > maxReportTextLen || len(in.DependsOn) > 20 ||
+		(in.ProjectID.IsZero() && (in.WorkItemID != "" || len(in.DependsOn) > 0 || len(files) > 0)) {
+		return Report{}, apperr.InvalidArgument("INVALID_REPORT_SCOPE", "Use a project for work scope, at most 20 dependencies and 2000 bytes for artifacts.")
+	}
 	summary := strings.TrimSpace(in.Summary)
 	if summary == "" || len(summary) > maxReportTextLen {
 		return Report{}, apperr.InvalidArgument("INVALID_REPORT_SUMMARY", "Report summary must be 1-2000 characters.")
@@ -559,13 +613,27 @@ func (s *Service) RecordReport(ctx context.Context, in CreateReportInput) (Repor
 	opID := id.NewOperation()
 	var created Report
 
-	err := s.store.InTx(ctx, func(tx Tx) error {
+	err = s.store.InTx(ctx, func(tx Tx) error {
 		ag, getErr := tx.GetAgent(ctx, in.WorkspaceID, in.AgentID)
 		if getErr != nil {
 			if errors.Is(getErr, ErrNotFound) {
 				return apperr.NotFound("AGENT_NOT_FOUND", "External agent not found in this workspace.")
 			}
 			return fmt.Errorf("load agent for report: %w", getErr)
+		}
+		// Recheck the current grant after validating task links, including for legacy REST callers.
+		if ag.RevokedAt != nil || (ag.ExpiresAt != nil && !ag.ExpiresAt.After(now)) || ag.PermissionMode == PermissionReadOnly {
+			return apperr.Forbidden("AGENT_WRITE_DENIED", "An active writable agent is required.")
+		}
+		if !ag.AllProjects && !in.ProjectID.IsZero() {
+			grants, err := tx.ListAgentGrants(ctx, in.WorkspaceID, in.AgentID)
+			if err != nil {
+				return fmt.Errorf("load report grants: %w", err)
+			}
+			auth := AuthenticatedAgent{Agent: ag, Grants: activeProjectGrants(grants, now)}
+			if !auth.CanAccessProject(in.ProjectID, true) {
+				return apperr.Forbidden("PROJECT_WRITE_DENIED", "The agent cannot report on this project.")
+			}
 		}
 		var txErr error
 		created, txErr = tx.CreateReport(ctx, Report{
@@ -578,6 +646,7 @@ func (s *Service) RecordReport(ctx context.Context, in CreateReportInput) (Repor
 			HandoverNote: handover,
 			Branch:       branch,
 			SyncState:    syncState,
+			WorkItemID:   in.WorkItemID, Files: files, DependsOn: in.DependsOn, Artifacts: artifacts,
 		})
 		if txErr != nil {
 			if errors.Is(txErr, ErrProjectNotFound) {
@@ -669,6 +738,12 @@ func (s *Service) AuthenticateToken(ctx context.Context, rawToken string) (Authe
 	if err != nil {
 		return AuthenticatedAgent{}, fmt.Errorf("load authenticated agent grants: %w", err)
 	}
+
+	_ = s.store.TouchAgentLastSeen(ctx, ag.WorkspaceID, ag.ID)
+	return AuthenticatedAgent{Agent: ag, Grants: activeProjectGrants(grants, now)}, nil
+}
+
+func activeProjectGrants(grants []ProjectGrant, now time.Time) []ProjectGrant {
 	activeGrants := make([]ProjectGrant, 0, len(grants))
 	for _, g := range grants {
 		if g.ExpiresAt != nil && !g.ExpiresAt.After(now) {
@@ -676,9 +751,7 @@ func (s *Service) AuthenticateToken(ctx context.Context, rawToken string) (Authe
 		}
 		activeGrants = append(activeGrants, g)
 	}
-
-	_ = s.store.TouchAgentLastSeen(ctx, ag.WorkspaceID, ag.ID)
-	return AuthenticatedAgent{Agent: ag, Grants: activeGrants}, nil
+	return activeGrants
 }
 
 // CanAccessProject reports whether an authenticated agent can read (or write when requireWrite=true) projectID.
@@ -771,4 +844,25 @@ func isValidSyncState(v string) bool {
 	default:
 		return false
 	}
+}
+
+func normalizeFiles(files []string) ([]string, error) {
+	if len(files) > 64 {
+		return nil, apperr.InvalidArgument("INVALID_REPORT_FILES", "Report at most 64 files.")
+	}
+	out := make([]string, 0, len(files))
+	seen := make(map[string]bool)
+	for _, raw := range files {
+		name := strings.TrimSpace(raw)
+		if name == "" || len(name) > 480 || path.IsAbs(name) || strings.ContainsAny(name, ":\\") ||
+			strings.Contains("/"+name+"/", "/../") || strings.IndexFunc(name, unicode.IsControl) >= 0 || path.Clean(name) == "." {
+			return nil, apperr.InvalidArgument("INVALID_REPORT_FILES", "Use repository-relative file paths without parent segments.")
+		}
+		name = path.Clean(name)
+		if !seen[name] {
+			out = append(out, name)
+			seen[name] = true
+		}
+	}
+	return out, nil
 }

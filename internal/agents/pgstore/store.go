@@ -190,6 +190,26 @@ func (s *txStore) UpsertProjectGrant(ctx context.Context, grant agents.ProjectGr
 	return toGrant(row), nil
 }
 
+// UpdateProjectGrant targets the original grant even if the same agent was later reauthorized.
+func (s *txStore) UpdateProjectGrant(ctx context.Context, grant agents.ProjectGrant, keepExpiry bool) (agents.ProjectGrant, error) {
+	row, err := s.q.UpdateAgentProjectGrant(ctx, dbgen.UpdateAgentProjectGrantParams{
+		WorkspaceID:    grant.WorkspaceID.String(),
+		AgentID:        grant.AgentID.String(),
+		ProjectID:      grant.ProjectID.String(),
+		ID:             grant.ID.String(),
+		PermissionMode: string(grant.PermissionMode),
+		KeepExpiry:     keepExpiry,
+		ExpiresAt:      grant.ExpiresAt,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return agents.ProjectGrant{}, agents.ErrNotFound
+	}
+	if err != nil {
+		return agents.ProjectGrant{}, err
+	}
+	return toGrant(row), nil
+}
+
 func (s *txStore) ListWorkspaceGrants(ctx context.Context, workspaceID id.WorkspaceID) ([]agents.ProjectGrant, error) {
 	rows, err := s.q.ListWorkspaceAgentGrants(ctx, workspaceID.String())
 	if err != nil {
@@ -231,6 +251,10 @@ func (s *txStore) CreateReport(ctx context.Context, rep agents.Report) (agents.R
 		v := rep.ProjectID.String()
 		prjPtr = &v
 	}
+	var work *string
+	if rep.WorkItemID != "" {
+		work = &rep.WorkItemID
+	}
 	row, err := s.q.CreateAgentReport(ctx, dbgen.CreateAgentReportParams{
 		WorkspaceID:  rep.WorkspaceID.String(),
 		ID:           rep.ID.String(),
@@ -241,6 +265,7 @@ func (s *txStore) CreateReport(ctx context.Context, rep agents.Report) (agents.R
 		HandoverNote: rep.HandoverNote,
 		Branch:       rep.Branch,
 		SyncState:    rep.SyncState,
+		WorkItemID:   work, Files: append([]string{}, rep.Files...), DependsOn: append([]string{}, rep.DependsOn...), Artifacts: rep.Artifacts,
 	})
 	if err != nil {
 		if isForeignKeyViolation(err) {
@@ -344,7 +369,12 @@ func toReport(row dbgen.AgentsAgentReport) agents.Report {
 	if row.ProjectID != nil {
 		prjID = id.ProjectID(*row.ProjectID)
 	}
+	var work string
+	if row.WorkItemID != nil {
+		work = *row.WorkItemID
+	}
 	return agents.Report{
+		WorkItemID: work, DependsOn: row.DependsOn, Files: row.Files, Artifacts: row.Artifacts,
 		ID:           id.AgentReportID(row.ID),
 		WorkspaceID:  id.WorkspaceID(row.WorkspaceID),
 		AgentID:      id.AgentID(row.AgentID),
@@ -356,4 +386,20 @@ func toReport(row dbgen.AgentsAgentReport) agents.Report {
 		SyncState:    row.SyncState,
 		CreatedAt:    row.CreatedAt,
 	}
+}
+
+func (s *txStore) ListProjectReports(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID, perAgent, totalLimit int32) ([]agents.Report, error) {
+	project := projectID.String()
+	rows, err := s.q.ListProjectAgentReports(ctx, dbgen.ListProjectAgentReportsParams{WorkspaceID: workspaceID.String(), ProjectID: &project, PerAgent: perAgent, TotalLimit: totalLimit})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]agents.Report, 0, len(rows))
+	for _, row := range rows {
+		report := toReport(row.AgentsAgentReport)
+		report.AgentName = row.AgentName
+		report.DeviceLabel = row.DeviceLabel
+		out = append(out, report)
+	}
+	return out, nil
 }

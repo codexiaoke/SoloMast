@@ -108,11 +108,8 @@ export function TotpCodeInput({
                 focusSlot(Math.min(5, pasted.length));
               }}
               className={cn(
-                'sm-mono rounded-[var(--sm-radius-md)] border bg-[var(--sm-bg-well)] text-center font-semibold text-[var(--sm-text)] transition-colors focus:border-[var(--sm-focus-ring)] focus:bg-[var(--sm-bg-stage)]',
+                'sm-mono rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] text-center font-semibold text-[var(--sm-text)] transition-colors focus:bg-[var(--sm-bg-stage)]',
                 compact ? 'h-9 w-8 text-[14px]' : 'h-11 w-10 text-[16px]',
-                invalid
-                  ? 'sm-input-invalid border-[var(--sm-tint-coral-border)]'
-                  : 'border-[var(--sm-hairline-strong)]',
               )}
             />
           </Fragment>

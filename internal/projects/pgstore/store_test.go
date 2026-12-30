@@ -561,3 +561,62 @@ func TestPGProjectImportPreviewDedupeAndCommit(t *testing.T) {
 		t.Fatalf("expected 1 merged source on existing project, got %d err=%v", len(sources), err)
 	}
 }
+
+func TestPGConcurrentWorkItemReparenting(t *testing.T) {
+	t.Parallel()
+	svc, _, _, actorID, wsID, _ := setupProjectsPGStack(t, "")
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	project, err := svc.CreateProject(ctx, projects.CreateProjectInput{ActorID: actorID, WorkspaceID: wsID, Name: "Concurrent task updates"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids [2]id.WorkItemID
+	for i, title := range []string{"Export", "Pagination"} {
+		item, createErr := svc.CreateWorkItem(ctx, projects.CreateWorkItemInput{
+			ActorID: actorID, WorkspaceID: wsID, ProjectID: project.ID, Title: title,
+		})
+		if createErr != nil {
+			t.Fatal(createErr)
+		}
+		ids[i] = item.ID
+	}
+	start := make(chan struct{})
+	var moves sync.WaitGroup
+	var results [2]error
+	for i := range ids {
+		moves.Go(func() {
+			<-start
+			_, results[i] = svc.UpdateWorkItem(ctx, projects.UpdateWorkItemInput{
+				ActorID: actorID, WorkspaceID: wsID, WorkItemID: ids[i],
+				Agent: &projects.AgentWorkItemPatch{
+					ProjectID: project.ID, AgentID: id.NewAgent(), AgentName: "Dev", ParentID: new(ids[1-i].String()),
+				},
+			})
+		})
+	}
+	close(start)
+	moves.Wait()
+	if (results[0] == nil) == (results[1] == nil) {
+		t.Fatalf("expected exactly one valid move: %v", results)
+	}
+	for i, moveErr := range results {
+		if moveErr == nil {
+			continue
+		}
+		if ae, ok := apperr.As(moveErr); !ok || ae.Code != "INVALID_PARENT" {
+			t.Fatalf("unexpected error: %v", moveErr)
+		}
+		child, getErr := svc.GetWorkItem(ctx, actorID, wsID, ids[1-i])
+		if getErr != nil || child.ParentID != ids[i] {
+			t.Fatalf("invalid child: %+v, err=%v", child, getErr)
+		}
+		if err := svc.DeleteWorkItem(ctx, actorID, wsID, ids[i], ""); err != nil {
+			t.Fatal(err)
+		}
+		child, getErr = svc.GetWorkItem(ctx, actorID, wsID, ids[1-i])
+		if getErr != nil || !child.ParentID.IsZero() || child.ProjectID != project.ID || child.Details == nil || !child.Details.ManagedParent {
+			t.Fatalf("expected promoted child with project unchanged: %+v, err=%v", child, getErr)
+		}
+	}
+}

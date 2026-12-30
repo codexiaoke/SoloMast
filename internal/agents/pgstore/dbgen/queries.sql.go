@@ -20,9 +20,9 @@ INSERT INTO agents.agent_reports (
     summary,
     handover_note,
     branch,
-    sync_state
-) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at
+    sync_state, work_item_id, depends_on, files, artifacts
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+RETURNING id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at, work_item_id, depends_on, files, artifacts
 `
 
 type CreateAgentReportParams struct {
@@ -35,6 +35,10 @@ type CreateAgentReportParams struct {
 	HandoverNote string
 	Branch       string
 	SyncState    string
+	WorkItemID   *string
+	DependsOn    []string
+	Files        []string
+	Artifacts    string
 }
 
 func (q *Queries) CreateAgentReport(ctx context.Context, arg CreateAgentReportParams) (AgentsAgentReport, error) {
@@ -48,6 +52,10 @@ func (q *Queries) CreateAgentReport(ctx context.Context, arg CreateAgentReportPa
 		arg.HandoverNote,
 		arg.Branch,
 		arg.SyncState,
+		arg.WorkItemID,
+		arg.DependsOn,
+		arg.Files,
+		arg.Artifacts,
 	)
 	var i AgentsAgentReport
 	err := row.Scan(
@@ -61,6 +69,10 @@ func (q *Queries) CreateAgentReport(ctx context.Context, arg CreateAgentReportPa
 		&i.Branch,
 		&i.SyncState,
 		&i.CreatedAt,
+		&i.WorkItemID,
+		&i.DependsOn,
+		&i.Files,
+		&i.Artifacts,
 	)
 	return i, err
 }
@@ -282,7 +294,7 @@ func (q *Queries) ListAgentGrantsByAgent(ctx context.Context, arg ListAgentGrant
 }
 
 const listAgentReportsByAgent = `-- name: ListAgentReportsByAgent :many
-SELECT id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at
+SELECT id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at, work_item_id, depends_on, files, artifacts
 FROM agents.agent_reports
 WHERE workspace_id = $1 AND agent_id = $2
 ORDER BY created_at DESC, id DESC
@@ -314,6 +326,10 @@ func (q *Queries) ListAgentReportsByAgent(ctx context.Context, arg ListAgentRepo
 			&i.Branch,
 			&i.SyncState,
 			&i.CreatedAt,
+			&i.WorkItemID,
+			&i.DependsOn,
+			&i.Files,
+			&i.Artifacts,
 		); err != nil {
 			return nil, err
 		}
@@ -371,7 +387,7 @@ func (q *Queries) ListExternalAgents(ctx context.Context, workspaceID string) ([
 
 const listLatestReportsPerWorkspace = `-- name: ListLatestReportsPerWorkspace :many
 SELECT DISTINCT ON (agent_id)
-    id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at
+    id, workspace_id, agent_id, project_id, status, summary, handover_note, branch, sync_state, created_at, work_item_id, depends_on, files, artifacts
 FROM agents.agent_reports
 WHERE workspace_id = $1
 ORDER BY agent_id, created_at DESC, id DESC
@@ -397,6 +413,80 @@ func (q *Queries) ListLatestReportsPerWorkspace(ctx context.Context, workspaceID
 			&i.Branch,
 			&i.SyncState,
 			&i.CreatedAt,
+			&i.WorkItemID,
+			&i.DependsOn,
+			&i.Files,
+			&i.Artifacts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectAgentReports = `-- name: ListProjectAgentReports :many
+SELECT r.id, r.workspace_id, r.agent_id, r.project_id, r.status, r.summary, r.handover_note, r.branch, r.sync_state, r.created_at, r.work_item_id, r.depends_on, r.files, r.artifacts, a.name AS agent_name, a.device_label
+FROM agents.external_agents a
+CROSS JOIN LATERAL (
+    SELECT ar.id FROM agents.agent_reports ar
+    WHERE ar.workspace_id = $1 AND ar.project_id = $2 AND ar.agent_id = a.id
+    ORDER BY ar.created_at DESC, ar.id DESC
+    LIMIT $3::integer
+) latest
+JOIN agents.agent_reports r ON r.workspace_id = $1 AND r.project_id = $2 AND r.id = latest.id
+WHERE a.workspace_id = $1
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT NULLIF($4::integer, 0)
+`
+
+type ListProjectAgentReportsParams struct {
+	WorkspaceID string
+	ProjectID   *string
+	PerAgent    int32
+	TotalLimit  int32
+}
+
+type ListProjectAgentReportsRow struct {
+	AgentsAgentReport AgentsAgentReport
+	AgentName         string
+	DeviceLabel       string
+}
+
+func (q *Queries) ListProjectAgentReports(ctx context.Context, arg ListProjectAgentReportsParams) ([]ListProjectAgentReportsRow, error) {
+	rows, err := q.db.Query(ctx, listProjectAgentReports,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.PerAgent,
+		arg.TotalLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProjectAgentReportsRow
+	for rows.Next() {
+		var i ListProjectAgentReportsRow
+		if err := rows.Scan(
+			&i.AgentsAgentReport.ID,
+			&i.AgentsAgentReport.WorkspaceID,
+			&i.AgentsAgentReport.AgentID,
+			&i.AgentsAgentReport.ProjectID,
+			&i.AgentsAgentReport.Status,
+			&i.AgentsAgentReport.Summary,
+			&i.AgentsAgentReport.HandoverNote,
+			&i.AgentsAgentReport.Branch,
+			&i.AgentsAgentReport.SyncState,
+			&i.AgentsAgentReport.CreatedAt,
+			&i.AgentsAgentReport.WorkItemID,
+			&i.AgentsAgentReport.DependsOn,
+			&i.AgentsAgentReport.Files,
+			&i.AgentsAgentReport.Artifacts,
+			&i.AgentName,
+			&i.DeviceLabel,
 		); err != nil {
 			return nil, err
 		}
@@ -574,6 +664,51 @@ type TouchExternalAgentLastSeenParams struct {
 func (q *Queries) TouchExternalAgentLastSeen(ctx context.Context, arg TouchExternalAgentLastSeenParams) error {
 	_, err := q.db.Exec(ctx, touchExternalAgentLastSeen, arg.WorkspaceID, arg.ID)
 	return err
+}
+
+const updateAgentProjectGrant = `-- name: UpdateAgentProjectGrant :one
+UPDATE agents.agent_project_grants
+SET permission_mode = $5,
+    expires_at = CASE WHEN $6::boolean THEN expires_at ELSE $7::timestamptz END,
+    updated_at = NOW()
+WHERE workspace_id = $1 AND agent_id = $2 AND project_id = $3 AND id = $4
+RETURNING id, workspace_id, agent_id, project_id, permission_mode, expires_at, created_by, created_at, updated_at
+`
+
+type UpdateAgentProjectGrantParams struct {
+	WorkspaceID    string
+	AgentID        string
+	ProjectID      string
+	ID             string
+	PermissionMode string
+	KeepExpiry     bool
+	ExpiresAt      *time.Time
+}
+
+// An edit from a stale dialog must not recreate a revoked grant or modify its replacement.
+func (q *Queries) UpdateAgentProjectGrant(ctx context.Context, arg UpdateAgentProjectGrantParams) (AgentsAgentProjectGrant, error) {
+	row := q.db.QueryRow(ctx, updateAgentProjectGrant,
+		arg.WorkspaceID,
+		arg.AgentID,
+		arg.ProjectID,
+		arg.ID,
+		arg.PermissionMode,
+		arg.KeepExpiry,
+		arg.ExpiresAt,
+	)
+	var i AgentsAgentProjectGrant
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.AgentID,
+		&i.ProjectID,
+		&i.PermissionMode,
+		&i.ExpiresAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const upsertAgentProjectGrant = `-- name: UpsertAgentProjectGrant :one

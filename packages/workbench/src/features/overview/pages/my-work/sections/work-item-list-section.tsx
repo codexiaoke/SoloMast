@@ -1,10 +1,10 @@
 import type { WorkItem, WorkItemPriority, WorkItemStatus } from '@solomast/api-client';
-
 import { CheckCircleIcon } from '../../../../../shared/components/icons/glyphs';
 import { DatePicker } from '../../../../../shared/components/ui/date-picker';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
 import { ListRowsSkeleton } from '../../../../../shared/components/ui/skeleton';
 import { EmptyState, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
+import { WorkItemMeta } from '../../../../../shared/components/ui/work-item-meta';
 import { cn } from '../../../../../shared/lib/cn';
 
 const STATUS_OPTIONS: readonly { id: WorkItemStatus; label: string }[] = [
@@ -36,10 +36,10 @@ export interface WorkItemListSectionProps {
   onChangePriority: (item: WorkItem, priority: WorkItemPriority) => void;
   onPlanDate: (item: WorkItem, nextIso: string | null) => void;
   onDelete: (item: WorkItem) => void;
-  onOpenProject: (projectId: string) => void;
+  onOpenItem: (projectId: string, item: string) => void;
 }
 
-/** High-scan interactive work item list supporting one-click completion, status, priority, and schedule changes. */
+/** Project work links to its source. Only private reminders have scheduling controls. */
 export function WorkItemListSection({
   items,
   loading,
@@ -51,7 +51,7 @@ export function WorkItemListSection({
   onChangePriority,
   onPlanDate,
   onDelete,
-  onOpenProject,
+  onOpenItem,
 }: WorkItemListSectionProps) {
   if (loading) {
     return (
@@ -73,7 +73,35 @@ export function WorkItemListSection({
     <div className="divide-y divide-[var(--sm-hairline)] rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-elevated)]">
       {items.map((item) => {
         const isDone = item.status === 'done';
-        const projectName = item.projectId ? projectMap.get(item.projectId) : undefined;
+        const projectId = item.projectId;
+        if (projectId)
+          return (
+            <div
+              key={item.id}
+              className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-[var(--sm-bg-hover)]"
+            >
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 basis-48 cursor-pointer flex-col gap-1 text-left hover:underline"
+                onClick={() => onOpenItem(projectId, item.id)}
+              >
+                <span
+                  className={cn(
+                    'text-[13.5px] font-medium [overflow-wrap:anywhere]',
+                    isDone && 'text-[var(--sm-text-muted)] line-through',
+                  )}
+                >
+                  {item.title}
+                </span>
+                <span className="text-[11.5px] text-[var(--sm-text-muted)]">
+                  {projectMap.get(projectId) ?? '项目工作项'}
+                  {item.details?.agentName && ` · ${item.details.agentName}`}
+                  {item.plannedDate && ` · 计划 ${item.plannedDate}`}
+                </span>
+              </button>
+              <WorkItemMeta item={item} />
+            </div>
+          );
         return (
           <div
             key={item.id}
@@ -107,17 +135,7 @@ export function WorkItemListSection({
                   {item.title}
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--sm-text-muted)]">
-                  {projectName && item.projectId ? (
-                    <button
-                      type="button"
-                      onClick={() => onOpenProject(item.projectId ?? '')}
-                      className="cursor-pointer font-medium text-[var(--sm-tint-indigo-fg)] hover:underline"
-                    >
-                      {projectName}
-                    </button>
-                  ) : (
-                    <span>{item.status === 'inbox' ? '收集箱' : '个人事项'}</span>
-                  )}
+                  <span>{item.status === 'inbox' ? '收集箱' : '个人事项'}</span>
                   {item.dueDate ? (
                     <>
                       <span className="opacity-40">·</span>
@@ -150,6 +168,7 @@ export function WorkItemListSection({
               />
 
               <DatePicker
+                align="right"
                 value={item.plannedDate ?? ''}
                 placeholder="排日程"
                 ariaLabel={`调整「${item.title}」个人计划日期`}

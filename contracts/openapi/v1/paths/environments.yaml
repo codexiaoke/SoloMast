@@ -1,0 +1,31 @@
+environments:
+  get:
+    operationId: listProjectEnvironments
+    summary: Read environment services and their reported deployment history
+    tags: [projects]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+      - name: serviceId
+        in: query
+        description: Restrict history to one service. The full service list is retained.
+        schema: { type: string }
+      - name: offset
+        in: query
+        description: Number of matching deployment reports to skip.
+        schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
+    responses:
+      "200":
+        description: Services and up to 25 deployment reports for the authorized project
+        content:
+          application/json:
+            schema:
+              $ref: "../components/environments.yaml#/schemas/ProjectEnvironments"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"

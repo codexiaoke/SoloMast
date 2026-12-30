@@ -1,0 +1,139 @@
+schemas:
+  ProjectEnvironments:
+    type: object
+    required: [services, deployments, hasMore]
+    properties:
+      services:
+        type: array
+        items: { $ref: "#/schemas/EnvironmentService" }
+      deployments:
+        type: array
+        items: { $ref: "#/schemas/DeploymentRecord" }
+      hasMore: { type: boolean }
+  EnvironmentService:
+    type: object
+    required:
+      [
+        id,
+        revision,
+        environment,
+        service,
+        device,
+        url,
+        port,
+        method,
+        repository,
+        branch,
+        currentVersion,
+        commit,
+        health,
+        checkedAt,
+        checkedBy,
+        lastAction,
+        lastResult,
+        lastTarget,
+        lastAttemptAt,
+        agentId,
+        agentName,
+        updatedAt,
+      ]
+    properties:
+      id: { type: string }
+      revision: { type: integer, format: int32 }
+      environment: { type: string }
+      service: { type: string }
+      device: { type: string }
+      url: { type: string }
+      port: { type: integer, format: int32 }
+      method: { type: string }
+      repository: { type: string }
+      branch: { type: string }
+      currentVersion: { type: string }
+      commit: { type: string }
+      health: { $ref: "#/schemas/ReportedHealth" }
+      checkedAt: { type: string, format: date-time, nullable: true }
+      checkedBy: { type: string }
+      lastAction: { type: string }
+      lastResult: { type: string }
+      lastTarget: { type: string }
+      lastAttemptAt: { type: string, format: date-time, nullable: true }
+      agentId: { type: string }
+      agentName: { type: string }
+      updatedAt: { type: string, format: date-time }
+  ReportedHealth:
+    type: string
+    enum: [unknown, healthy, degraded, unavailable]
+  DeploymentRecord:
+    type: object
+    required:
+      [
+        id,
+        serviceId,
+        revision,
+        action,
+        result,
+        source,
+        occurredAt,
+        fromVersion,
+        targetVersion,
+        commit,
+        notes,
+        failureReason,
+        agentId,
+        agentName,
+        snapshot,
+      ]
+    properties:
+      id: { type: string }
+      serviceId: { type: string }
+      revision: { type: integer, format: int32 }
+      action: { type: string, enum: [deploy, rollback] }
+      result: { type: string, enum: [succeeded, failed] }
+      source: { type: string, enum: [agent, solomast] }
+      occurredAt: { type: string, format: date-time }
+      fromVersion: { type: string }
+      targetVersion: { type: string }
+      commit: { type: string }
+      notes: { type: string }
+      failureReason: { type: string }
+      agentId: { type: string }
+      agentName: { type: string }
+      snapshot: { $ref: "#/schemas/DeploymentSnapshot" }
+  DeploymentSnapshot:
+    type: object
+    required:
+      [
+        environment,
+        service,
+        device,
+        url,
+        port,
+        method,
+        repository,
+        branch,
+        health,
+        checkedAt,
+        iterationId,
+        iterationTitle,
+        milestoneId,
+        milestoneTitle,
+        items,
+      ]
+    properties:
+      environment: { type: string }
+      service: { type: string }
+      device: { type: string }
+      url: { type: string }
+      port: { type: integer, format: int32 }
+      method: { type: string }
+      repository: { type: string }
+      branch: { type: string }
+      health: { $ref: "#/schemas/ReportedHealth" }
+      checkedAt: { type: string, format: date-time, nullable: true }
+      iterationId: { type: string }
+      iterationTitle: { type: string }
+      milestoneId: { type: string }
+      milestoneTitle: { type: string }
+      items:
+        type: array
+        items: { $ref: "./iterations.yaml#/schemas/ReleasedWorkItem" }

@@ -1,0 +1,22 @@
+[Service]
+StandardInput=socket
+StandardOutput=socket
+User=solomast-console
+Group=solomast-console
+Environment=SOLOMAST_CONSOLE=1
+ExecStart=/opt/solomast/device console
+WorkingDirectory=/srv/solomast
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectProc=invisible
+InaccessiblePaths=-/etc/solomast -/etc/solomast-device -/var/lib/solomast-device -/run/credentials
+RestrictAddressFamilies=none
+RestrictNamespaces=yes
+CapabilityBoundingSet=
+TasksMax=32
+MemoryMax=128M
+RuntimeMaxSec=1800

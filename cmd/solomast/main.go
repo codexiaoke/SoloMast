@@ -32,6 +32,8 @@ func run(ctx context.Context, args []string) error {
 	case "version":
 		fmt.Printf("solomast %s\n", version)
 		return nil
+	case "docs":
+		return runDocs(ctx, args[1:])
 	case "migrate":
 		return runMigrate(ctx, args[1:])
 	default:
@@ -84,6 +86,7 @@ func runMigrate(ctx context.Context, args []string) error {
 
 func printUsage() {
 	fmt.Println("Usage: solomast <command>")
+	fmt.Println("  docs sync --project <id>  Sync tracked Markdown from HEAD via MCP")
 	fmt.Println("  version          Print SoloMast version")
 	fmt.Println("  migrate up       Apply pending panel PostgreSQL migrations")
 	fmt.Println("  migrate status   Print current panel PostgreSQL migration version")

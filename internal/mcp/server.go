@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"solomast/internal/agents"
@@ -28,11 +29,23 @@ const (
 // AgentBackend defines the external agent authentication and report capabilities required by MCP.
 type AgentBackend interface {
 	AuthenticateToken(ctx context.Context, rawToken string) (agents.AuthenticatedAgent, error)
+	RecentProjectReports(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, projectID id.ProjectID) ([]agents.Report, error)
 	RecordReport(ctx context.Context, in agents.CreateReportInput) (agents.Report, error)
 }
 
 // ProjectBackend defines the least-privilege project, memory, idea, and task operations exposed via MCP.
 type ProjectBackend interface {
+	ReadEnvironments(context.Context, projects.ProjectScope, string, int32) (projects.ProjectEnvironments, error)
+	SaveEnvironment(context.Context, projects.ProjectScope, projects.EnvironmentChange) (projects.EnvironmentService, error)
+	RecordDeployment(context.Context, projects.ProjectScope, projects.DeploymentReport) (projects.DeploymentRecord, error)
+	ReadPlan(context.Context, projects.ProjectScope) (projects.ProjectPlan, error)
+	SaveIteration(context.Context, projects.ProjectScope, projects.IterationChange) (projects.Iteration, error)
+	SaveMilestone(context.Context, projects.ProjectScope, projects.MilestoneChange) (projects.Milestone, error)
+	DocumentRepositories(context.Context, projects.ProjectScope) ([]string, error)
+	ListDocuments(context.Context, projects.ProjectScope, string) ([]projects.DocumentHeader, error)
+	GetDocument(context.Context, projects.ProjectScope, id.DocumentID, int32) (projects.DocumentDetail, error)
+	SaveDocument(context.Context, projects.ProjectScope, projects.DocumentChange) (projects.DocumentHeader, error)
+	ReviewDocument(context.Context, projects.ProjectScope, id.DocumentID, projects.DocumentReview) (projects.DocumentReview, error)
 	ListProjects(ctx context.Context, actorID id.UserID, filter projects.ListProjectsFilter) (projects.ProjectPage, error)
 	GetProject(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, projectID id.ProjectID) (projects.Project, error)
 	ListProjectMemories(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, projectID id.ProjectID) ([]projects.ProjectMemory, error)
@@ -46,18 +59,28 @@ type ProjectBackend interface {
 
 // Config configures the Streamable HTTP MCP gateway dependencies.
 type Config struct {
-	Agents   AgentBackend
-	Projects ProjectBackend
-	Logger   *slog.Logger
-	Version  string
+	OnAgentReport       func(id.WorkspaceID)
+	OnEnvironmentChange func(id.WorkspaceID)
+	OnPlanChange        func(id.WorkspaceID)
+	OnDocumentChange    func(id.WorkspaceID)
+	OnWorkItemChange    func(id.WorkspaceID)
+	Agents              AgentBackend
+	Projects            ProjectBackend
+	Logger              *slog.Logger
+	Version             string
 }
 
 // Gateway serves explicitly registered remote MCP tools over Streamable HTTP (JSON-RPC 2.0).
 type Gateway struct {
-	agents   AgentBackend
-	projects ProjectBackend
-	logger   *slog.Logger
-	version  string
+	onAgentReport       func(id.WorkspaceID)
+	onEnvironmentChange func(id.WorkspaceID)
+	onPlanChange        func(id.WorkspaceID)
+	onDocumentChange    func(id.WorkspaceID)
+	onWorkItemChange    func(id.WorkspaceID)
+	agents              AgentBackend
+	projects            ProjectBackend
+	logger              *slog.Logger
+	version             string
 }
 
 // NewGateway constructs a remote MCP gateway with explicit domain backends.
@@ -76,10 +99,15 @@ func NewGateway(cfgs ...Config) *Gateway {
 		version = "0.1.0-dev"
 	}
 	return &Gateway{
-		agents:   cfg.Agents,
-		projects: cfg.Projects,
-		logger:   logger,
-		version:  version,
+		onDocumentChange:    cfg.OnDocumentChange,
+		onAgentReport:       cfg.OnAgentReport,
+		onEnvironmentChange: cfg.OnEnvironmentChange,
+		onPlanChange:        cfg.OnPlanChange,
+		onWorkItemChange:    cfg.OnWorkItemChange,
+		agents:              cfg.Agents,
+		projects:            cfg.Projects,
+		logger:              logger,
+		version:             version,
 	}
 }
 
@@ -230,6 +258,12 @@ func (g *Gateway) handleInitialize(w http.ResponseWriter, req rpcRequest, auth a
 		proto = params.ProtocolVersion
 	}
 
+	instructions := fmt.Sprintf("Connected to SoloMast workspace as %q (%s mode). Only authorized projects and non-personal tasks are accessible.",
+		auth.Agent.Name, auth.Agent.PermissionMode)
+	if auth.CanWrite() {
+		instructions += " For an authorized project, read context before resuming. Read project documents with solomast_read_documents. Maintain hosted specifications via solomast_save_document and record reviews with solomast_review_document. For Git-backed files edit the repository first and sync committed documentation from the checkout using solomast docs sync --project <projectId>. Read solomast_read_iterations before maintaining iterations and milestones via solomast_save_iteration and solomast_save_milestone. Link existing tasks and only report real acceptance and releases. Read solomast_read_environments before updating service inventory via solomast_save_environment. Use solomast_record_deployment only for actual external outcomes. These tools do not execute or authorize deployments. Maintain project work items during the conversation with solomast_create_task and solomast_update_task. Reuse existing tasks, split work with parentId and keep progress current. Use solomast_record_memory for decisions and reusable notes from the conversation. Check recentReports before taking work. Report progress, blockers and completion with solomast_report_progress using the actual projectId, workItemId, repository-relative files, dependsOn task IDs and artifacts. At handoff use solomast_report_progress with projectId and status handoff. Do not ask the user to fill in a separate form. Never record secrets."
+	}
+
 	w.Header().Set("Mcp-Session-Id", auth.Agent.ID.String())
 	writeRPCResult(w, req.ID, map[string]any{
 		"protocolVersion": proto,
@@ -242,11 +276,7 @@ func (g *Gateway) handleInitialize(w http.ResponseWriter, req rpcRequest, auth a
 			"name":    serverName,
 			"version": g.version,
 		},
-		"instructions": fmt.Sprintf(
-			"Connected to SoloMast workspace as %q (%s mode). Only authorized projects and non-personal tasks are accessible.",
-			auth.Agent.Name,
-			auth.Agent.PermissionMode,
-		),
+		"instructions": instructions,
 	})
 }
 
@@ -270,10 +300,18 @@ func (g *Gateway) handleToolCall(ctx context.Context, w http.ResponseWriter, req
 		payload, err = g.toolListIdeas(ctx, auth, params.Arguments)
 	case "solomast_report_progress":
 		payload, err = g.toolReportProgress(ctx, auth, params.Arguments)
+	case readEnvironments, saveEnvironment, recordDeployment:
+		payload, err = g.environmentToolCall(ctx, auth, params.Name, params.Arguments)
+	case readIterations, saveIteration, saveMilestone:
+		payload, err = g.planToolCall(ctx, auth, params.Name, params.Arguments)
+	case readDocs, saveDoc, reviewDoc:
+		payload, err = g.documentToolCall(ctx, auth, params.Name, params.Arguments)
+	case "solomast_record_memory":
+		payload, err = g.toolRecordMemory(ctx, auth, params.Arguments)
 	case "solomast_create_task":
 		payload, err = g.toolCreateTask(ctx, auth, params.Arguments)
-	case "solomast_update_task_status":
-		payload, err = g.toolUpdateTaskStatus(ctx, auth, params.Arguments)
+	case "solomast_update_task", "solomast_update_task_status":
+		payload, err = g.toolUpdateTask(ctx, auth, params.Arguments, params.Name == "solomast_update_task_status")
 	default:
 		writeRPCError(w, req.ID, -32602, fmt.Sprintf("Unknown or unauthorized MCP tool %q.", params.Name))
 		return
@@ -352,7 +390,8 @@ func (g *Gateway) toolListProjects(ctx context.Context, auth agents.Authenticate
 
 func (g *Gateway) toolGetProjectContext(ctx context.Context, auth agents.AuthenticatedAgent, rawArgs json.RawMessage) (any, error) {
 	var args struct {
-		ProjectID string `json:"projectId"`
+		ProjectID  string `json:"projectId"`
+		TaskOffset int    `json:"taskOffset"`
 	}
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, apperr.InvalidArgument("INVALID_ARGUMENTS", "projectId is required.")
@@ -373,8 +412,16 @@ func (g *Gateway) toolGetProjectContext(ctx context.Context, auth agents.Authent
 	if err != nil {
 		return nil, err
 	}
-	if len(memories) > 15 {
-		memories = memories[:15]
+	const memoryLimit = 15
+	if len(memories) > memoryLimit {
+		// Keep the current handoff reachable even after a long run of unrelated notes.
+		handoff := slices.IndexFunc(memories, func(m projects.ProjectMemory) bool {
+			return m.Kind == projects.MemoryKindHandoff
+		})
+		if handoff >= memoryLimit {
+			memories[memoryLimit-1] = memories[handoff]
+		}
+		memories = memories[:memoryLimit]
 	}
 
 	scopeAll := projects.WorkItemScopeAll
@@ -382,49 +429,51 @@ func (g *Gateway) toolGetProjectContext(ctx context.Context, auth agents.Authent
 		WorkspaceID: auth.Agent.WorkspaceID,
 		ProjectID:   &prjID,
 		Scope:       &scopeAll,
-		Limit:       30,
+		Limit:       30, Offset: max(0, args.TaskOffset),
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	type taskEntry struct {
-		ID       string   `json:"id"`
-		Title    string   `json:"title"`
-		Status   string   `json:"status"`
-		Priority string   `json:"priority"`
-		DueDate  string   `json:"dueDate,omitempty"`
-		Tags     []string `json:"tags,omitempty"`
-	}
-	tasks := make([]taskEntry, 0, len(tasksPage.Items))
+	tasks := make([]map[string]any, 0, len(tasksPage.Items))
 	for _, t := range tasksPage.Items {
-		// Never leak personal-only tasks to external coding agents.
-		if t.PersonalOnly {
-			continue
+		if !t.PersonalOnly && t.ProjectID == prjID {
+			tasks = append(tasks, taskResult(t))
 		}
-		tasks = append(tasks, taskEntry{
-			ID:       t.ID.String(),
-			Title:    t.Title,
-			Status:   string(t.Status),
-			Priority: string(t.Priority),
-			DueDate:  t.DueDate,
-			Tags:     t.Tags,
-		})
 	}
 
 	type memEntry struct {
-		ID      string `json:"id"`
-		Kind    string `json:"kind"`
-		Title   string `json:"title"`
-		Content string `json:"content"`
+		ID        string `json:"id"`
+		Kind      string `json:"kind"`
+		Title     string `json:"title"`
+		Content   string `json:"content"`
+		Confirmed bool   `json:"confirmed"`
+		Outcome   string `json:"outcome,omitempty"`
 	}
 	memEntries := make([]memEntry, 0, len(memories))
 	for _, m := range memories {
+		outcome, _ := m.Metadata["outcome"].(string)
 		memEntries = append(memEntries, memEntry{
-			ID:      m.ID.String(),
-			Kind:    string(m.Kind),
-			Title:   m.Title,
-			Content: m.Content,
+			ID:        m.ID.String(),
+			Kind:      string(m.Kind),
+			Title:     m.Title,
+			Content:   m.Content,
+			Confirmed: m.Confirmed,
+			Outcome:   outcome,
+		})
+	}
+
+	reports, err := g.agents.RecentProjectReports(ctx, auth.Agent.CreatedBy, auth.Agent.WorkspaceID, prjID)
+	if err != nil {
+		return nil, err
+	}
+	recent := make([]map[string]any, 0, len(reports))
+	for _, r := range reports {
+		recent = append(recent, map[string]any{
+			"agentId": r.AgentID, "agentName": r.AgentName, "deviceLabel": r.DeviceLabel,
+			"status": r.Status, "summary": r.Summary, "createdAt": r.CreatedAt,
+			"workItemId": r.WorkItemID, "files": r.Files, "dependsOn": r.DependsOn, "artifacts": r.Artifacts,
+			"branch": r.Branch, "syncState": r.SyncState, "handoverNote": r.HandoverNote,
 		})
 	}
 
@@ -437,8 +486,9 @@ func (g *Gateway) toolGetProjectContext(ctx context.Context, auth agents.Authent
 			"summary": prj.Summary,
 			"repoUrl": prj.RepoURL,
 		},
-		"memories": memEntries,
-		"tasks":    tasks,
+		"memories":      memEntries,
+		"recentReports": recent,
+		"tasks":         tasks, "taskTotal": tasksPage.Total,
 	}, nil
 }
 
@@ -502,12 +552,19 @@ func (g *Gateway) toolReportProgress(ctx context.Context, auth agents.Authentica
 		return nil, apperr.Forbidden("WRITE_PERMISSION_REQUIRED", "Read-only external agents cannot push progress or handover reports.")
 	}
 	var args struct {
-		ProjectID    string `json:"projectId"`
-		Status       string `json:"status"`
-		Summary      string `json:"summary"`
-		HandoverNote string `json:"handoverNote"`
-		Branch       string `json:"branch"`
-		SyncState    string `json:"syncState"`
+		ProjectID    string   `json:"projectId"`
+		Status       string   `json:"status"`
+		Summary      string   `json:"summary"`
+		HandoverNote string   `json:"handoverNote"`
+		Goal         string   `json:"goal"`
+		Questions    string   `json:"questions"`
+		Acceptance   string   `json:"acceptance"`
+		Artifacts    string   `json:"artifacts"`
+		WorkItemID   string   `json:"workItemId"`
+		Files        []string `json:"files"`
+		DependsOn    []string `json:"dependsOn"`
+		Branch       string   `json:"branch"`
+		SyncState    string   `json:"syncState"`
 	}
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, apperr.InvalidArgument("INVALID_ARGUMENTS", "Invalid progress report arguments.")
@@ -525,22 +582,51 @@ func (g *Gateway) toolReportProgress(ctx context.Context, auth agents.Authentica
 		prjID = parsed
 	}
 
+	if len(args.DependsOn) > 20 {
+		return nil, apperr.InvalidArgument("INVALID_DEPENDENCIES", "Report at most 20 dependencies.")
+	}
+	taskIDs := args.DependsOn
+	if args.WorkItemID != "" {
+		taskIDs = append([]string{args.WorkItemID}, taskIDs...)
+	}
+	seen := make(map[string]bool)
+	for _, raw := range taskIDs {
+		taskID, err := id.ParseWorkItem(raw)
+		if err != nil || prjID.IsZero() || seen[raw] {
+			return nil, apperr.InvalidArgument("INVALID_REPORT_TASK", "Use distinct project task IDs.")
+		}
+		seen[raw] = true
+		task, err := g.projects.GetWorkItem(ctx, auth.Agent.CreatedBy, auth.Agent.WorkspaceID, taskID)
+		if err != nil || task.PersonalOnly || task.Status == projects.WorkItemStatusInbox || task.ProjectID != prjID {
+			return nil, apperr.InvalidArgument("INVALID_REPORT_TASK", "Use shared tasks in the reported project.")
+		}
+	}
+
 	status := agents.ReportStatus(strings.TrimSpace(args.Status))
 	if status == "" {
 		status = agents.ReportStatusWorking
 	}
+	args.Goal = strings.TrimSpace(args.Goal)
+	args.Questions = strings.TrimSpace(args.Questions)
+	args.Acceptance = strings.TrimSpace(args.Acceptance)
+	args.Artifacts = strings.TrimSpace(args.Artifacts)
+	// Validate before recording progress so a too-large brief cannot silently lose its mirror.
+	if status == agents.ReportStatusHandoff && !prjID.IsZero() &&
+		(len(args.Goal) > 200 || len(args.Questions) > 2000 || len(args.Acceptance) > 2000 || len(args.Artifacts) > 2000) {
+		return nil, apperr.InvalidArgument("INVALID_HANDOFF", "Use at most 200 bytes for the goal and 2000 bytes per handoff field.")
+	}
 
 	rep, err := g.agents.RecordReport(ctx, agents.CreateReportInput{
-		ActorID:         auth.Agent.CreatedBy,
-		WorkspaceID:     auth.Agent.WorkspaceID,
-		AgentID:         auth.Agent.ID,
-		ProjectID:       prjID,
-		Status:          status,
-		Summary:         args.Summary,
-		HandoverNote:    args.HandoverNote,
-		Branch:          args.Branch,
-		SyncState:       args.SyncState,
-		SkipMemberCheck: true,
+		ActorID:      auth.Agent.CreatedBy,
+		WorkspaceID:  auth.Agent.WorkspaceID,
+		AgentID:      auth.Agent.ID,
+		ProjectID:    prjID,
+		Status:       status,
+		Summary:      args.Summary,
+		HandoverNote: args.HandoverNote,
+		Branch:       args.Branch,
+		SyncState:    args.SyncState,
+		WorkItemID:   args.WorkItemID, Files: args.Files, DependsOn: args.DependsOn, Artifacts: args.Artifacts,
 	})
 	if err != nil {
 		return nil, err
@@ -549,22 +635,48 @@ func (g *Gateway) toolReportProgress(ctx context.Context, auth agents.Authentica
 	// Automatically mirror handover reports into project memory so cross-device continuation sees them.
 	memoryRecorded := false
 	if status == agents.ReportStatusHandoff && !prjID.IsZero() {
+		title := args.Goal
+		if title == "" {
+			title = fmt.Sprintf("[%s] Handover", auth.Agent.Name)
+		}
 		var content strings.Builder
 		content.WriteString(rep.Summary)
+		if auth.Agent.DeviceLabel != "" {
+			fmt.Fprintf(&content, "\n\nDevice: %s", auth.Agent.DeviceLabel)
+		}
 		if rep.Branch != "" {
 			fmt.Fprintf(&content, "\n\nBranch: %s (sync: %s)", rep.Branch, rep.SyncState)
+		} else {
+			fmt.Fprintf(&content, "\n\nSync: %s", rep.SyncState)
 		}
 		if rep.HandoverNote != "" {
 			fmt.Fprintf(&content, "\n\nNext steps:\n%s", rep.HandoverNote)
 		}
+		if args.Questions != "" {
+			fmt.Fprintf(&content, "\n\nOpen questions:\n%s", args.Questions)
+		}
+		if args.Acceptance != "" {
+			fmt.Fprintf(&content, "\n\nAcceptance criteria:\n%s", args.Acceptance)
+		}
+		if args.Artifacts != "" {
+			fmt.Fprintf(&content, "\n\nArtifacts:\n%s", args.Artifacts)
+		}
 		if _, memErr := g.projects.CreateProjectMemory(ctx, projects.CreateProjectMemoryInput{
-			ActorID:     auth.Agent.CreatedBy,
-			WorkspaceID: auth.Agent.WorkspaceID,
-			ProjectID:   prjID,
-			Kind:        projects.MemoryKindHandoff,
-			Title:       fmt.Sprintf("[%s] Handover", auth.Agent.Name),
-			Content:     content.String(),
-			Metadata:    map[string]any{"agentId": auth.Agent.ID.String(), "reportId": rep.ID.String()},
+			ActorID:       auth.Agent.CreatedBy,
+			WorkspaceID:   auth.Agent.WorkspaceID,
+			ProjectID:     prjID,
+			AgentID:       auth.Agent.ID,
+			AgentReportID: rep.ID,
+			Kind:          projects.MemoryKindHandoff,
+			Title:         title,
+			Content:       content.String(),
+			Metadata: map[string]any{
+				"agentName":   auth.Agent.Name,
+				"deviceLabel": auth.Agent.DeviceLabel, "branch": rep.Branch, "syncState": rep.SyncState,
+				"summary": rep.Summary, "next": rep.HandoverNote,
+				"workItemId": rep.WorkItemID, "dependsOn": rep.DependsOn, "files": rep.Files,
+				"questions": args.Questions, "acceptance": args.Acceptance, "artifacts": args.Artifacts,
+			},
 		}); memErr != nil {
 			g.logger.Warn("failed to mirror agent handover into project memory", "agentId", auth.Agent.ID.String(), "err", memErr)
 		} else {
@@ -572,6 +684,9 @@ func (g *Gateway) toolReportProgress(ctx context.Context, auth agents.Authentica
 		}
 	}
 
+	if g.onAgentReport != nil {
+		g.onAgentReport(auth.Agent.WorkspaceID)
+	}
 	return map[string]any{
 		"reportId":       rep.ID.String(),
 		"status":         string(rep.Status),
@@ -579,103 +694,9 @@ func (g *Gateway) toolReportProgress(ctx context.Context, auth agents.Authentica
 	}, nil
 }
 
-func (g *Gateway) toolCreateTask(ctx context.Context, auth agents.AuthenticatedAgent, rawArgs json.RawMessage) (any, error) {
-	if !auth.CanWrite() {
-		return nil, apperr.Forbidden("WRITE_PERMISSION_REQUIRED", "Read-only external agents cannot create tasks.")
-	}
-	var args struct {
-		ProjectID   string   `json:"projectId"`
-		Title       string   `json:"title"`
-		Description string   `json:"description"`
-		Priority    string   `json:"priority"`
-		DueDate     string   `json:"dueDate"`
-		Tags        []string `json:"tags"`
-	}
-	if err := json.Unmarshal(rawArgs, &args); err != nil {
-		return nil, apperr.InvalidArgument("INVALID_ARGUMENTS", "Invalid task arguments.")
-	}
-	prjID, err := id.ParseProject(args.ProjectID)
-	if err != nil {
-		return nil, apperr.InvalidArgument("INVALID_PROJECT_ID", "Valid projectId is required to create a project task.")
-	}
-	if !auth.CanAccessProject(prjID, true) {
-		return nil, apperr.Forbidden("PROJECT_WRITE_DENIED", "This agent lacks write permission on the specified project.")
-	}
-
-	created, err := g.projects.CreateWorkItem(ctx, projects.CreateWorkItemInput{
-		ActorID:      auth.Agent.CreatedBy,
-		WorkspaceID:  auth.Agent.WorkspaceID,
-		ProjectID:    prjID,
-		Title:        args.Title,
-		Description:  args.Description,
-		Status:       projects.WorkItemStatusTodo,
-		Priority:     projects.WorkItemPriority(strings.TrimSpace(args.Priority)),
-		DueDate:      args.DueDate,
-		PersonalOnly: false,
-		Tags:         args.Tags,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{
-		"id":        created.ID.String(),
-		"projectId": created.ProjectID.String(),
-		"title":     created.Title,
-		"status":    string(created.Status),
-		"priority":  string(created.Priority),
-	}, nil
-}
-
-func (g *Gateway) toolUpdateTaskStatus(ctx context.Context, auth agents.AuthenticatedAgent, rawArgs json.RawMessage) (any, error) {
-	if !auth.CanWrite() {
-		return nil, apperr.Forbidden("WRITE_PERMISSION_REQUIRED", "Read-only external agents cannot update task status.")
-	}
-	var args struct {
-		WorkItemID string `json:"workItemId"`
-		Status     string `json:"status"`
-	}
-	if err := json.Unmarshal(rawArgs, &args); err != nil {
-		return nil, apperr.InvalidArgument("INVALID_ARGUMENTS", "workItemId and status are required.")
-	}
-	itemID, err := id.ParseWorkItem(args.WorkItemID)
-	if err != nil {
-		return nil, apperr.InvalidArgument("INVALID_WORK_ITEM_ID", "Invalid workItemId format.")
-	}
-	targetStatus := projects.WorkItemStatus(strings.TrimSpace(args.Status))
-	if targetStatus == "" || targetStatus == projects.WorkItemStatusInbox {
-		return nil, apperr.InvalidArgument("INVALID_WORK_ITEM_STATUS", "Status must be todo, doing, review, done, or canceled.")
-	}
-
-	current, err := g.projects.GetWorkItem(ctx, auth.Agent.CreatedBy, auth.Agent.WorkspaceID, itemID)
-	if err != nil {
-		return nil, err
-	}
-	if current.PersonalOnly || current.ProjectID.IsZero() {
-		return nil, apperr.Forbidden("PERSONAL_TASK_DENIED", "External agents can only update tasks bound to an authorized project.")
-	}
-	if !auth.CanAccessProject(current.ProjectID, true) {
-		return nil, apperr.Forbidden("PROJECT_WRITE_DENIED", "This agent lacks write permission on this task's project.")
-	}
-
-	updated, err := g.projects.UpdateWorkItem(ctx, projects.UpdateWorkItemInput{
-		ActorID:     auth.Agent.CreatedBy,
-		WorkspaceID: auth.Agent.WorkspaceID,
-		WorkItemID:  itemID,
-		Status:      &targetStatus,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{
-		"id":        updated.ID.String(),
-		"projectId": updated.ProjectID.String(),
-		"title":     updated.Title,
-		"status":    string(updated.Status),
-	}, nil
-}
-
 func authorizedTools(auth agents.AuthenticatedAgent) []toolDefinition {
 	tools := []toolDefinition{
+		documentTool(readDocs), planTool(readIterations), environmentTool(readEnvironments),
 		{
 			Name:        "solomast_list_projects",
 			Description: "List projects authorized for this external agent in the SoloMast workspace.",
@@ -688,12 +709,13 @@ func authorizedTools(auth agents.AuthenticatedAgent) []toolDefinition {
 		},
 		{
 			Name:        "solomast_get_project_context",
-			Description: "Read an authorized project's details, recent architecture/handover memories, and active project tasks.",
+			Description: "Read an authorized project's details, recent memories and handoffs, the latest reports from up to 20 agents, and project tasks.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []string{"projectId"},
 				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string", "description": "Target project ID (prj_...)."},
+					"projectId":  map[string]any{"type": "string", "description": "Target project ID (prj_...)."},
+					"taskOffset": map[string]any{"type": "integer", "minimum": 0, "description": "Offset for the next page of 30 project tasks."},
 				},
 			},
 		},
@@ -713,6 +735,8 @@ func authorizedTools(auth agents.AuthenticatedAgent) []toolDefinition {
 
 	if auth.CanWrite() {
 		tools = append(tools,
+			environmentTool(saveEnvironment), environmentTool(recordDeployment),
+			recordMemoryTool(), planTool(saveIteration), planTool(saveMilestone), documentTool(saveDoc), documentTool(reviewDoc),
 			toolDefinition{
 				Name:        "solomast_report_progress",
 				Description: "Report current progress, blocker, or cross-device handover note back to SoloMast (handover reports also append to project memory).",
@@ -722,29 +746,21 @@ func authorizedTools(auth agents.AuthenticatedAgent) []toolDefinition {
 					"properties": map[string]any{
 						"projectId":    map[string]any{"type": "string", "description": "Optional authorized project ID (prj_...)."},
 						"status":       map[string]any{"type": "string", "enum": []string{"working", "blocked", "handoff", "completed"}},
+						"workItemId":   map[string]any{"type": "string", "description": "Current shared task in this project."},
+						"files":        map[string]any{"type": "array", "maxItems": 64, "items": map[string]any{"type": "string"}, "description": "Repository-relative paths currently being changed. Never send absolute paths or secrets."},
+						"dependsOn":    map[string]any{"type": "array", "maxItems": 20, "uniqueItems": true, "items": map[string]any{"type": "string"}, "description": "Other shared task IDs in this project that this work depends on."},
 						"summary":      map[string]any{"type": "string", "description": "Concise summary of progress or current state."},
 						"handoverNote": map[string]any{"type": "string", "description": "Next steps or context for another device/agent to resume."},
+						"goal":         map[string]any{"type": "string", "description": "Current goal for a project handoff, up to 200 UTF-8 bytes."},
+						"questions":    map[string]any{"type": "string", "description": "Open questions, blockers and who needs to respond."},
+						"acceptance":   map[string]any{"type": "string", "description": "What would demonstrate completion."},
+						"artifacts":    map[string]any{"type": "string", "description": "Relevant commits, files or links. Omit secrets."},
 						"branch":       map[string]any{"type": "string", "description": "Active Git branch name."},
 						"syncState":    map[string]any{"type": "string", "enum": []string{"clean", "dirty", "ahead", "behind", "unknown"}},
 					},
 				},
 			},
-			toolDefinition{
-				Name:        "solomast_create_task",
-				Description: "Create a new task under an authorized project.",
-				InputSchema: map[string]any{
-					"type":     "object",
-					"required": []string{"projectId", "title"},
-					"properties": map[string]any{
-						"projectId":   map[string]any{"type": "string"},
-						"title":       map[string]any{"type": "string"},
-						"description": map[string]any{"type": "string"},
-						"priority":    map[string]any{"type": "string", "enum": []string{"low", "medium", "high", "urgent"}},
-						"dueDate":     map[string]any{"type": "string", "description": "Optional YYYY-MM-DD deadline."},
-						"tags":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-					},
-				},
-			},
+			taskTool(true), taskTool(false),
 			toolDefinition{
 				Name:        "solomast_update_task_status",
 				Description: "Update the status of a project task in an authorized project.",
@@ -797,4 +813,21 @@ func writeHTTPJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func agentProjectScope(auth agents.AuthenticatedAgent, raw json.RawMessage, write bool) (projects.ProjectScope, error) {
+	var target struct {
+		ProjectID string `json:"projectId"`
+	}
+	if err := json.Unmarshal(raw, &target); err != nil {
+		return projects.ProjectScope{}, apperr.InvalidArgument("INVALID_ARGUMENTS", "Project ID required.")
+	}
+	project, err := id.ParseProject(target.ProjectID)
+	if err != nil {
+		return projects.ProjectScope{}, apperr.InvalidArgument("INVALID_PROJECT_ID", "Invalid project.")
+	}
+	if (write && !auth.CanWrite()) || !auth.CanAccessProject(project, write) {
+		return projects.ProjectScope{}, apperr.Forbidden("PROJECT_ACCESS_DENIED", "Not authorized for this project operation.")
+	}
+	return projects.ProjectScope{WorkspaceID: auth.Agent.WorkspaceID, ProjectID: project, ActorID: auth.Agent.CreatedBy, AgentID: auth.Agent.ID, AgentName: auth.Agent.Name}, nil
 }

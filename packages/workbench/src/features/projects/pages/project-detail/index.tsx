@@ -1,25 +1,27 @@
-import type { ProjectStage } from '@solomast/api-client';
-
-import { PROJECT_STAGE_OPTIONS } from '../../../../core/project-adapter';
+import { PROJECT_MODULES_META, type ProjectModuleKey } from '../../../../core/project-space-types';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
+import { Badge, StatusDot } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
-import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
-import { PopoverSelect } from '../../../../shared/components/ui/popover-select';
 import { DetailPanelSkeleton } from '../../../../shared/components/ui/skeleton';
-import { EmptyState, SegmentedControl } from '../../../../shared/components/ui/surface-card';
+import { EmptyState } from '../../../../shared/components/ui/surface-card';
 import { EditProjectDialog } from './dialogs/edit-project-dialog';
+import type { MemorySearch } from './project-memory';
 import { HandoverSection } from './sections/handover-section';
+import { ModulePreviewSection } from './sections/module-preview-section';
+import { OverviewSection } from './sections/overview-section';
 import { ProjectAgentsSection } from './sections/project-agents-section';
+import { ProjectSettingsSection } from './sections/project-settings-section';
+import { SourcesSection } from './sections/sources-section';
 import { TasksSection } from './sections/tasks-section';
-import { type ProjectDetailTab, useProjectDetailPage } from './use-project-detail-page';
+import { useProjectDetailPage } from './use-project-detail-page';
 
 export interface ProjectDetailPageProps {
   projectId: string;
-  initialTab?: ProjectDetailTab;
+  initialTab?: ProjectModuleKey;
+  search?: MemorySearch & { item?: string; agentView?: 'access' | 'deliveries' };
 }
 
-/** Focused project detail workbench with live handover memories, project tasks, and source bindings. */
-export function ProjectDetailPage({ projectId, initialTab = 'handover' }: ProjectDetailPageProps) {
+export function ProjectDetailPage({ projectId, initialTab, search }: ProjectDetailPageProps) {
   const state = useProjectDetailPage(projectId, initialTab);
 
   if (state.loadingProject) {
@@ -38,113 +40,106 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
     );
   }
 
-  const { project, apiProject } = state;
-  const authorizedAgentCount = state.externalAgents.filter(
-    (a) => a.allProjects || a.grants.some((g) => g.projectId === projectId),
-  ).length;
+  const { project, apiProject, spaceConfig } = state;
+  const openEdit = () => state.setEditOpen(true);
+  const editDialog = (
+    <EditProjectDialog
+      open={state.editOpen}
+      project={apiProject}
+      submitting={state.updatingProject}
+      onClose={() => state.setEditOpen(false)}
+      onSubmit={state.handleUpdateProject}
+    />
+  );
+  if (state.tab === 'overview') {
+    return (
+      <>
+        <OverviewSection
+          project={project}
+          apiProject={apiProject}
+          goal={project.goal}
+          config={spaceConfig}
+          memories={state.memories}
+          sources={state.sources}
+          authorizedAgents={state.authorizedAgents}
+          onOpenEdit={openEdit}
+          onNavigateTab={state.navigateTab}
+        />
+        {editDialog}
+      </>
+    );
+  }
+  if (state.tab === 'work_items') {
+    const props = { project: apiProject, agents: state.externalAgents };
+    return <TasksSection key={projectId} selectedId={search?.item} {...props} />;
+  }
+  if (state.tab === 'memory') {
+    const props = {
+      project: apiProject,
+      query: state.memoriesQuery,
+      agents: state.authorizedAgents,
+    };
+    return <HandoverSection key={projectId} {...props} search={search} />;
+  }
+  if (state.tab === 'agents') {
+    return (
+      <ProjectAgentsSection
+        key={apiProject.workspaceId + projectId}
+        projectId={projectId}
+        projectName={apiProject.name}
+        query={state.agentsQuery}
+        view={search?.agentView}
+      />
+    );
+  }
+
+  const activeMeta = PROJECT_MODULES_META.find((m) => m.key === state.tab);
 
   return (
     <PageShell
-      title={project.name}
-      description={project.goal}
+      title={activeMeta?.label ?? project.name}
+      description={activeMeta?.shortDesc}
       actions={
         <>
-          <Button variant="secondary" size="sm" onClick={() => state.setEditOpen(true)}>
-            编辑
+          <Badge tone={project.stageTone}>
+            <StatusDot tone={project.stageTone} pulse={apiProject.stage === 'launched'} />
+            {project.stage}
+          </Badge>
+          <Button variant="secondary" size="sm" onClick={openEdit}>
+            编辑信息
           </Button>
-          <PopoverSelect
-            ariaLabel="切换项目交付阶段"
-            prefixLabel="阶段"
-            compact
-            value={apiProject.stage}
-            options={PROJECT_STAGE_OPTIONS}
-            onChange={(next) => state.handleStageChange(next as ProjectStage)}
-          />
         </>
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl
-          ariaLabel="切换项目详情模块"
-          value={state.tab}
-          onChange={state.setTab}
-          options={[
-            { id: 'handover', label: '交接与记忆', count: state.memories.length },
-            { id: 'tasks', label: '任务清单', count: state.tasks.length },
-            { id: 'agents', label: 'Agent 权限', count: authorizedAgentCount },
-            { id: 'envs', label: '部署与环境' },
-          ]}
+      {state.tab === 'sources' ? (
+        <SourcesSection
+          apiSources={state.sources}
+          localSources={spaceConfig.localSources}
+          repoUrl={apiProject.repoUrl}
+          onAddSource={state.handleAddLocalSource}
+          onUpdateSync={state.handleUpdateLocalSourceSync}
+          onRemoveSource={state.handleRemoveLocalSource}
+          onOpenImportWizard={state.handleOpenImportWizard}
         />
-        <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--sm-text-muted)]">
-          {apiProject.repoUrl ? (
-            <a
-              href={apiProject.repoUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="truncate hover:text-[var(--sm-text)] hover:underline"
-            >
-              {apiProject.repoUrl.replace(/^https?:\/\//, '')}
-            </a>
-          ) : (
-            <span>未绑定仓库</span>
-          )}
-          {state.sources.length > 0 ? (
-            <>
-              <span>·</span>
-              <span>已关联 {state.sources.length} 个来源</span>
-            </>
-          ) : null}
-          <span>·</span>
-          <span className="sm-mono">{project.updatedAt}</span>
-        </div>
-      </div>
+      ) : state.tab === 'settings' ? (
+        <ProjectSettingsSection
+          apiProject={apiProject}
+          config={spaceConfig}
+          savingProject={state.updatingProject}
+          onSaveProject={state.handleUpdateProject}
+          onUpdateConfig={state.handleUpdateSpaceMeta}
+          onToggleModule={state.handleToggleModule}
+          onApplyPreset={state.handleApplyModulePreset}
+          onArchiveProject={() => state.handleStageChange('archived')}
+        />
+      ) : state.tab === 'feedback' ? (
+        <ModulePreviewSection
+          onBackToOverview={() => state.navigateTab('overview')}
+          onOpenSettings={() => state.navigateTab('settings')}
+        />
+      ) : null}
 
-      {state.tab === 'handover' ? (
-        <HandoverSection
-          project={project}
-          memories={state.memories}
-          loadingMemories={state.loadingMemories}
-          savingMemory={state.savingMemory}
-          onAddMemory={state.handleAddMemory}
-        />
-      ) : state.tab === 'tasks' ? (
-        <TasksSection
-          tasks={state.tasks}
-          loading={state.loadingTasks}
-          creating={state.creatingTask}
-          onCreateTask={state.handleCreateTask}
-          onToggleDone={state.handleToggleTaskDone}
-          onChangeStatus={state.handleChangeTaskStatus}
-          onChangePriority={state.handleChangeTaskPriority}
-          onChangeDueDate={state.handleChangeTaskDueDate}
-          onDeleteTask={state.handleDeleteTask}
-        />
-      ) : state.tab === 'agents' ? (
-        <ProjectAgentsSection
-          projectId={projectId}
-          agents={state.externalAgents}
-          loading={state.loadingAgents}
-          savingGrant={state.savingAgentGrant}
-          onUpsertGrant={state.handleUpsertAgentGrant}
-          onRemoveGrant={state.handleRemoveAgentGrant}
-          onOpenAgentCenter={state.handleOpenAgentCenter}
-        />
-      ) : (
-        <NotConnectedState
-          title="部署与环境暂未接入"
-          description="该子模块将在后续里程碑接入，当前可使用「交接与记忆」「任务清单」与「Agent 权限」。"
-          actionLabel="前往任务清单"
-          onAction={() => state.setTab('tasks')}
-        />
-      )}
-
-      <EditProjectDialog
-        open={state.editOpen}
-        project={apiProject}
-        submitting={state.updatingProject}
-        onClose={() => state.setEditOpen(false)}
-        onSubmit={state.handleUpdateProject}
-      />
+      {editDialog}
     </PageShell>
   );
 }

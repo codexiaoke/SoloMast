@@ -74,13 +74,17 @@ export function getDomainSidebarItems(
     return [
       { key: 'ai-models', label: '模型管理', to: '/agents?tab=models', icon: SlidersIcon },
       { key: 'ai-sessions', label: '云端会话', to: '/agents?tab=sessions', icon: SparkIcon },
-      { key: 'ai-agents', label: 'Agent 中心', to: '/agents?tab=agents', icon: TerminalIcon },
-      { key: 'ai-mcp', label: 'MCP 接入', to: '/agents?tab=mcp', icon: KeyIcon },
     ];
   }
 
   if (domain === 'ops') {
     return [
+      {
+        key: 'ops-devices',
+        label: '服务器与设备',
+        to: '/devices',
+        icon: ServerIcon,
+      },
       {
         key: 'ops-apps',
         label: '应用商店',
@@ -135,6 +139,12 @@ export function getDomainSidebarItems(
 
   return [
     { key: 'settings-secrets', label: '密钥管理', to: '/settings?tab=secrets', icon: KeyIcon },
+    {
+      key: 'settings-agent-credentials',
+      label: 'Agent 凭证',
+      to: '/settings?tab=agent-credentials',
+      icon: ShieldIcon,
+    },
     {
       key: 'settings-connections',
       label: '服务连接',

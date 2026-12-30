@@ -353,7 +353,16 @@ func (h *apiHandler) UpsertAgentProjectGrant(
 		return nil, apperr.InvalidArgument("INVALID_REQUEST", "Request body is required.")
 	}
 
+	var grantID id.AgentGrantID
+	if request.Body.GrantId != nil {
+		grantID, err = id.ParseAgentGrant(*request.Body.GrantId)
+		if err != nil {
+			return nil, apperr.InvalidArgument("INVALID_AGENT_GRANT_ID", "Invalid project grant identifier.")
+		}
+	}
 	grant, err := svc.UpsertProjectGrant(ctx, agents.UpsertGrantInput{
+		GrantID:        grantID,
+		KeepExpiry:     derefBool(request.Body.KeepExpiry),
 		ActorID:        actor.UserID,
 		WorkspaceID:    wsID,
 		AgentID:        agentID,
@@ -449,7 +458,12 @@ func toAgentReportDTO(r agents.Report) generated.AgentReport {
 		s := r.ProjectID.String()
 		prjID = &s
 	}
+	var work *string
+	if r.WorkItemID != "" {
+		work = &r.WorkItemID
+	}
 	return generated.AgentReport{
+		WorkItemId: work, DependsOn: &r.DependsOn, Files: &r.Files, Artifacts: &r.Artifacts,
 		Id:           r.ID.String(),
 		WorkspaceId:  r.WorkspaceID.String(),
 		AgentId:      r.AgentID.String(),
@@ -461,4 +475,35 @@ func toAgentReportDTO(r agents.Report) generated.AgentReport {
 		SyncState:    generated.ProjectSourceSyncState(r.SyncState),
 		CreatedAt:    r.CreatedAt,
 	}
+}
+
+// GetProjectAgentActivity serves the project timeline without workspace-wide latest reports.
+func (h *apiHandler) GetProjectAgentActivity(ctx context.Context, req generated.GetProjectAgentActivityRequestObject) (generated.GetProjectAgentActivityResponseObject, error) {
+	scope, err := readProjectScope(ctx, req.WorkspaceId, req.ProjectId)
+	if err != nil {
+		return nil, err
+	}
+	prjs, err := h.requireProjectsService()
+	if err != nil {
+		return nil, err
+	}
+	if _, err = prjs.GetProject(ctx, scope.ActorID, scope.WorkspaceID, scope.ProjectID); err != nil {
+		return nil, err
+	}
+	svc, err := h.requireAgentsService()
+	if err != nil {
+		return nil, err
+	}
+	list, reports, err := svc.ProjectActivity(ctx, scope.ActorID, scope.WorkspaceID, scope.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	result := generated.GetProjectAgentActivity200JSONResponse{Agents: make([]generated.ExternalAgent, 0, len(list)), Reports: make([]generated.AgentReport, 0, len(reports))}
+	for _, ag := range list {
+		result.Agents = append(result.Agents, toExternalAgentDTO(ag))
+	}
+	for _, r := range reports {
+		result.Reports = append(result.Reports, toAgentReportDTO(r))
+	}
+	return result, nil
 }

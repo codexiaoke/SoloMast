@@ -18,6 +18,7 @@ bootstrapStatus:
 bootstrap:
   post:
     operationId: bootstrapAdmin
+    description: On installed panels, open the installer-provided HTTPS entry link before creating the initial administrator.
     summary: Initialize the first super administrator, secure entry path, and default personal workspace
     tags:
       - auth
@@ -37,6 +38,8 @@ bootstrap:
               $ref: "../components/auth.yaml#/schemas/BootstrapResponse"
       "400":
         $ref: "../components/common.yaml#/responses/BadRequest"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
       "409":
         $ref: "../components/common.yaml#/responses/Conflict"
 

@@ -13,7 +13,7 @@ const (
 	// alphabet is the TypeID-compatible lowercase Crockford base32 alphabet.
 	// Characters are strictly ordered by ASCII value so encoded UUIDv7 strings
 	// preserve chronological sort order in PostgreSQL TEXT B-Tree indexes.
-	alphabet = "0123456789abcdefghjkmnpqrstvwxyz"
+	alphabet  = "0123456789abcdefghjkmnpqrstvwxyz"
 	suffixLen = 26
 )
 
@@ -562,4 +562,47 @@ func encodeUUID(b [16]byte) string {
 	out[24] = alphabet[((b[14]&3)<<3)|((b[15]&224)>>5)]
 	out[25] = alphabet[b[15]&31]
 	return string(out[:])
+}
+
+// DocumentID identifies a project document record.
+type DocumentID string
+
+// NewDocument allocates a scoped TypeID.
+func NewDocument() DocumentID { return DocumentID(mustGenerate("doc")) }
+
+// String returns the canonical identifier.
+func (v DocumentID) String() string { return string(v) }
+
+// ParseDocument validates a document identifier.
+func ParseDocument(value string) (DocumentID, error) {
+	if err := validate(value, "doc"); err != nil {
+		return "", err
+	}
+	return DocumentID(value), nil
+}
+
+// DocumentVersionID identifies a project documentversion record.
+type DocumentVersionID string
+
+// NewDocumentVersion allocates a scoped TypeID.
+func NewDocumentVersion() DocumentVersionID { return DocumentVersionID(mustGenerate("dvr")) }
+
+// String returns the canonical identifier.
+func (v DocumentVersionID) String() string { return string(v) }
+
+// DocumentReviewID identifies a project documentreview record.
+type DocumentReviewID string
+
+// NewDocumentReview allocates a scoped TypeID.
+func NewDocumentReview() DocumentReviewID { return DocumentReviewID(mustGenerate("drv")) }
+
+// String returns the canonical identifier.
+func (v DocumentReviewID) String() string { return string(v) }
+
+// ParseDocumentReview validates a documentreview identifier.
+func ParseDocumentReview(value string) (DocumentReviewID, error) {
+	if err := validate(value, "drv"); err != nil {
+		return "", err
+	}
+	return DocumentReviewID(value), nil
 }

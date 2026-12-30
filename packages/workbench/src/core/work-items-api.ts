@@ -29,19 +29,28 @@ export function workItemsQueryOptions(
   const scopeKey = options.projectId ? 'project' : (options.scope ?? 'all');
   return queryOptions<WorkItem[]>({
     queryKey: workItemsKeys.list(workspaceId, scopeKey, options.projectId),
+    // External agents write independently of this client, including while a tab is suspended.
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     enabled: Boolean(workspaceId) && (scopeKey !== 'project' || Boolean(options.projectId)),
     queryFn: async ({ signal }) => {
-      const res = await listWorkItems({
-        client,
-        path: { workspaceId },
-        query: {
-          scope: options.projectId ? undefined : options.scope,
-          projectId: options.projectId,
-          limit: 100,
-        },
-        signal,
-      });
-      return res.items;
+      // Project counts, filters and board columns must include items beyond the first API page.
+      const items: WorkItem[] = [];
+      for (;;) {
+        const page = await listWorkItems({
+          client,
+          path: { workspaceId },
+          query: {
+            scope: options.projectId ? undefined : options.scope,
+            projectId: options.projectId,
+            limit: 100,
+            offset: items.length,
+          },
+          signal,
+        });
+        items.push(...page.items);
+        if (!options.projectId || !page.items.length || items.length >= page.total) return items;
+      }
     },
   });
 }

@@ -31,7 +31,6 @@ export function useImportProjectsPage() {
     void navigate({
       to: '/projects/$projectId',
       params: { projectId },
-      search: { tab: 'handover' },
     });
   };
 

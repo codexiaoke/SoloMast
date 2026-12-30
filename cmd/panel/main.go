@@ -16,10 +16,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"solomast/apps/web"
 	"solomast/internal/access"
 	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/agents"
 	agentspg "solomast/internal/agents/pgstore"
+	"solomast/internal/devices"
+	devicespg "solomast/internal/devices/pgstore"
 	"solomast/internal/harness"
 	harnesspg "solomast/internal/harness/pgstore"
 	"solomast/internal/httpapi"
@@ -54,6 +57,10 @@ func run(parent context.Context) error {
 	ctx, stop := signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	webTLS, setupEntry, err := panelTLS()
+	if err != nil {
+		return fmt.Errorf("configure panel HTTPS: %w", err)
+	}
 	logger := newLogger()
 	listenAddr := envOrDefault("SOLOMAST_LISTEN_ADDR", defaultListenAddr)
 
@@ -71,6 +78,8 @@ func run(parent context.Context) error {
 	}
 
 	var (
+		deviceSvc   *devices.Service
+		gateway     *http.Server
 		pinger      httpapi.DatabasePinger
 		accessSvc   *access.Service
 		agentsSvc   *agents.Service
@@ -99,6 +108,14 @@ func run(parent context.Context) error {
 		}
 
 		accessStore := accesspg.New(pool)
+		deviceSvc = &devices.Service{Store: devicespg.New(pool)}
+		if addr := os.Getenv("SOLOMAST_DEVICE_LISTEN"); addr != "" {
+			deviceSvc.Address = os.Getenv("SOLOMAST_DEVICE_ADDRESS")
+			gateway, err = httpapi.DeviceGateway(ctx, deviceSvc, accessStore, addr, os.Getenv("SOLOMAST_DEVICE_CERT"), os.Getenv("SOLOMAST_DEVICE_KEY"), os.Getenv("SOLOMAST_LOCAL_BIND"))
+			if err != nil {
+				return fmt.Errorf("configure device gateway: %w", err)
+			}
+		}
 		accessSvc, err = access.New(accessStore, access.Config{
 			Cipher:         cipher,
 			Clock:          clk,
@@ -217,6 +234,21 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init agents service: %w", err)
 		}
 		mcpGateway = mcp.NewGateway(mcp.Config{
+			OnAgentReport: func(wsID id.WorkspaceID) {
+				sseBroker.PublishWorkspaceEvent(wsID, "agent.reported", struct{}{})
+			},
+			OnEnvironmentChange: func(wsID id.WorkspaceID) {
+				sseBroker.PublishWorkspaceEvent(wsID, "environment.changed", struct{}{})
+			},
+			OnPlanChange: func(wsID id.WorkspaceID) {
+				sseBroker.PublishWorkspaceEvent(wsID, "iteration.changed", struct{}{})
+			},
+			OnDocumentChange: func(wsID id.WorkspaceID) {
+				sseBroker.PublishWorkspaceEvent(wsID, "document.changed", struct{}{})
+			},
+			OnWorkItemChange: func(wsID id.WorkspaceID) {
+				sseBroker.PublishWorkspaceEvent(wsID, "work_item.changed", struct{}{})
+			},
 			Agents:   agentsSvc,
 			Projects: projectsSvc,
 			Logger:   logger,
@@ -251,7 +283,14 @@ func run(parent context.Context) error {
 		}
 	}
 
+	bundle, err := web.Bundle()
+	if err != nil {
+		return fmt.Errorf("open embedded workbench: %w", err)
+	}
 	handler := httpapi.NewServer(httpapi.Deps{
+		Web:               bundle,
+		Devices:           deviceSvc,
+		SetupEntry:        setupEntry,
 		Version:           panelVersion,
 		Logger:            logger,
 		DB:                pinger,
@@ -271,22 +310,36 @@ func run(parent context.Context) error {
 	httpSrv := &http.Server{
 		Addr:              listenAddr,
 		Handler:           handler,
+		TLSConfig:         webTLS,
 		ReadHeaderTimeout: httpReadHeaderLimit,
 	}
+	httpSrv.RegisterOnShutdown(sseBroker.Shutdown)
 
 	workerDone := make(chan error, 1)
 	go func() {
 		workerDone <- bgWorker.Start(ctx)
 	}()
 
-	errCh := make(chan error, 1)
+	errCh := make(chan error, 2)
+	if gateway != nil {
+		defer func() { _ = gateway.Close() }()
+		go func() {
+			if err := gateway.ListenAndServeTLS("", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errCh <- fmt.Errorf("serve devices: %w", err)
+			}
+		}()
+	}
 	go func() {
-		logger.Info("solomast panel listening", "addr", listenAddr, "version", panelVersion)
-		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
-			return
+		logger.Info("solomast panel listening", "addr", listenAddr, "https", webTLS != nil, "version", panelVersion)
+		serve := httpSrv.ListenAndServe
+		if webTLS != nil {
+			serve = func() error { return httpSrv.ListenAndServeTLS("", "") }
 		}
-		errCh <- nil
+		err := serve()
+		if errors.Is(err, http.ErrServerClosed) {
+			err = nil
+		}
+		errCh <- err
 	}()
 
 	select {

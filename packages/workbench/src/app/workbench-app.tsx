@@ -12,6 +12,7 @@ import { WorkspaceProvider } from '../core/workspace-context';
 import { OverviewHomePage } from '../features/overview';
 import { rootRoute } from '../routes/__root';
 import { agentsRoute } from '../routes/agents';
+import { devicesRoute } from '../routes/devices';
 import { feedbackRoute } from '../routes/feedback';
 import { ideasRoute } from '../routes/ideas';
 import { indexRoute } from '../routes/index';
@@ -33,6 +34,7 @@ const routeTree = rootRoute.addChildren([
   myWorkRoute,
   ideasRoute,
   agentsRoute,
+  devicesRoute,
   infrastructureRoute,
   observabilityRoute,
   feedbackRoute,

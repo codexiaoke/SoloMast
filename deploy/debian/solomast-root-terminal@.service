@@ -1,0 +1,13 @@
+[Unit]
+Description=SoloMast administrator terminal
+PartOf=solomast-device.service
+
+[Service]
+User=root
+Group=root
+WorkingDirectory=/
+StandardInput=socket
+StandardOutput=socket
+Environment=SOLOMAST_CONSOLE=1
+ExecStart=/opt/solomast/helper console
+RuntimeMaxSec=1800

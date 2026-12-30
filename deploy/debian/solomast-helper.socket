@@ -1,0 +1,10 @@
+[Socket]
+ListenStream=/run/solomast-helper.sock
+SocketUser=root
+SocketGroup=solomast-device
+SocketMode=0660
+Accept=true
+MaxConnections=3
+RemoveOnStop=true
+[Install]
+WantedBy=sockets.target

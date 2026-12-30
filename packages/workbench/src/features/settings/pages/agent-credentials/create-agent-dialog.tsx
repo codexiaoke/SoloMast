@@ -2,14 +2,13 @@ import type {
   AgentClientType,
   AgentPermissionMode,
   CreateExternalAgentRequest,
-  Project,
 } from '@solomast/api-client';
 import { useState } from 'react';
 import { z } from 'zod';
 
-import { Button } from '../../../../../shared/components/ui/button';
-import { Modal } from '../../../../../shared/components/ui/dialog-shells';
-import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
+import { Button } from '../../../../shared/components/ui/button';
+import { Modal } from '../../../../shared/components/ui/dialog-shells';
+import { PopoverSelect } from '../../../../shared/components/ui/popover-select';
 
 const createAgentSchema = z.object({
   name: z.string().trim().min(1, '请填写 Agent 名称').max(100),
@@ -40,12 +39,13 @@ const EXPIRY_OPTIONS = [
 ] as const;
 
 const INPUT_CLASS =
-  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]';
+  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]';
 
 export interface CreateAgentDialogProps {
   open: boolean;
   submitting: boolean;
-  projects: readonly Project[];
+  projectId?: string;
+  projects: readonly { id: string; name: string }[];
   onClose: () => void;
   onSubmit: (body: CreateExternalAgentRequest) => void;
 }
@@ -54,24 +54,18 @@ export interface CreateAgentDialogProps {
 export function CreateAgentDialog({
   open,
   submitting,
+  projectId,
   projects,
   onClose,
   onSubmit,
 }: CreateAgentDialogProps) {
+  const [initialProject, setInitialProject] = useState(projectId ?? '');
   const [name, setName] = useState('');
   const [clientType, setClientType] = useState<AgentClientType>('claude_code');
   const [permissionMode, setPermissionMode] = useState<AgentPermissionMode>('develop');
   const [deviceLabel, setDeviceLabel] = useState('');
   const [expiry, setExpiry] = useState<string>('720');
-  const [allProjects, setAllProjects] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [nameError, setNameError] = useState('');
-
-  const toggleProject = (projectId: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(projectId) ? prev.filter((id) => id !== projectId) : [...prev, projectId],
-    );
-  };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -87,23 +81,18 @@ export function CreateAgentDialog({
       clientType,
       permissionMode,
       deviceLabel: deviceLabel.trim() || undefined,
-      allProjects,
-      projectIds: allProjects ? [] : selectedIds,
+      allProjects: false,
+      projectIds: initialProject ? [initialProject] : [],
       expiresInHours: expiry === 'never' ? null : Number(expiry),
     });
-    setName('');
-    setDeviceLabel('');
-    setSelectedIds([]);
-    setAllProjects(false);
-    setNameError('');
   };
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="签发外部 Agent 凭证"
-      subtitle="按最小权限原则为外部编程助手创建独立访问令牌，签发后仅展示一次。"
+      title="新建 Agent 凭证"
+      subtitle="令牌仅展示一次。其他项目可在「Agent 协作」中单独授权。"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={submitting}>
@@ -121,11 +110,12 @@ export function CreateAgentDialog({
           <input
             type="text"
             value={name}
+            aria-invalid={Boolean(nameError)}
             onChange={(e) => {
               setName(e.target.value);
               if (nameError) setNameError('');
             }}
-            placeholder="例如：Claude Code · MacBook Pro"
+            placeholder="例如 Claude Code · MacBook Pro"
             className={INPUT_CLASS}
           />
           {nameError ? (
@@ -145,9 +135,9 @@ export function CreateAgentDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <span className="block text-[12px] font-medium text-[var(--sm-text)]">权限级别</span>
+            <span className="block text-[12px] font-medium text-[var(--sm-text)]">权限上限</span>
             <PopoverSelect
-              ariaLabel="选择权限级别"
+              ariaLabel="选择权限上限"
               fullWidth
               value={permissionMode}
               options={PERMISSION_OPTIONS}
@@ -163,7 +153,7 @@ export function CreateAgentDialog({
               type="text"
               value={deviceLabel}
               onChange={(e) => setDeviceLabel(e.target.value)}
-              placeholder="例如：主力 MacBook / 公司台式机"
+              placeholder="例如 主力 MacBook / 公司台式机"
               className={INPUT_CLASS}
             />
           </label>
@@ -178,59 +168,18 @@ export function CreateAgentDialog({
             />
           </div>
         </div>
-
-        <div className="space-y-2 border-t border-[var(--sm-hairline)] pt-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">可访问项目范围</span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                size="sm"
-                variant={!allProjects ? 'secondary' : 'ghost'}
-                onClick={() => setAllProjects(false)}
-              >
-                按项目授权
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={allProjects ? 'secondary' : 'ghost'}
-                onClick={() => setAllProjects(true)}
-              >
-                全部项目
-              </Button>
-            </div>
-          </div>
-
-          {allProjects ? (
-            <p className="text-[12px] text-[var(--sm-text-muted)]">
-              该 Agent 将按所选权限级别访问当前工作区内的全部项目（仍无法读取个人私密待办与密钥）。
-            </p>
-          ) : projects.length === 0 ? (
-            <p className="text-[12px] text-[var(--sm-text-muted)]">
-              当前暂无项目，创建后可随时在项目详情页单独授予权限。
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {projects.map((project) => {
-                const active = selectedIds.includes(project.id);
-                return (
-                  <button
-                    key={project.id}
-                    type="button"
-                    onClick={() => toggleProject(project.id)}
-                    className={`cursor-pointer rounded-[var(--sm-radius-md)] border px-2.5 py-1 text-[12px] transition-colors ${
-                      active
-                        ? 'border-[var(--sm-accent)] bg-[var(--sm-accent-soft)] font-medium text-[var(--sm-text)]'
-                        : 'border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] text-[var(--sm-text-muted)] hover:text-[var(--sm-text)]'
-                    }`}
-                  >
-                    {project.name}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+        <div className="space-y-1.5">
+          <span className="block text-[12px] font-medium">初始授权项目</span>
+          <PopoverSelect
+            ariaLabel="初始授权项目"
+            fullWidth
+            value={initialProject}
+            options={[
+              { id: '', label: '暂不授权' },
+              ...projects.map((p) => ({ id: p.id, label: p.name })),
+            ]}
+            onChange={setInitialProject}
+          />
         </div>
       </form>
     </Modal>

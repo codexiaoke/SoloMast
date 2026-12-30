@@ -14,23 +14,19 @@
   --sm-drawer-w: 520px;
   --sm-mobile-dock-h: 58px;
 
-  /* Light Mode — Museum Alabaster Precision */
-  --sm-bg-shell: #eceff4;
-  --sm-bg-rail: #e8ecf2;
-  --sm-bg-sidebar: #f4f6fa;
+  /* Light Mode — Crisp Studio Paper & Soft Cool Slate */
+  --sm-bg-shell: #f2f3f6;
+  --sm-bg-rail: #eeeff3;
+  --sm-bg-sidebar: #f7f8fa;
   --sm-bg-stage: #ffffff;
-  --sm-bg-stage-glow: radial-gradient(
-    760px 220px at 20% 0%,
-    rgba(94, 106, 210, 0.055),
-    transparent 72%
-  );
-  --sm-bg-module: linear-gradient(180deg, #ffffff 0%, #fafbfd 100%);
-  --sm-bg-well: #f3f5f9;
-  --sm-bg-pill: #f1f4f9;
+  --sm-bg-stage-glow: none;
+  --sm-bg-module: #ffffff;
+  --sm-bg-well: #f8f9fb;
+  --sm-bg-pill: #f3f4f7;
   --sm-bg-elevated: #ffffff;
-  --sm-bg-hover: rgba(15, 23, 42, 0.04);
+  --sm-bg-hover: rgba(15, 23, 42, 0.038);
   --sm-bg-selected: rgba(15, 23, 42, 0.065);
-  --sm-bg-code: #f4f6fa;
+  --sm-bg-code: #f5f6f8;
 
   /* Monochrome High-Contrast Primary CTA */
   --sm-cta-bg: #14171f;
@@ -38,13 +34,13 @@
   --sm-cta-fg: #ffffff;
 
   /* Specular Rims & Hairlines */
-  --sm-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --sm-hairline: rgba(15, 23, 42, 0.075);
-  --sm-hairline-strong: rgba(15, 23, 42, 0.13);
-  --sm-stage-rim: rgba(15, 23, 42, 0.1);
-  --sm-stage-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.03);
-  --sm-module-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --sm-backdrop: rgba(15, 23, 42, 0.36);
+  --sm-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --sm-hairline: rgba(15, 23, 42, 0.068);
+  --sm-hairline-strong: rgba(15, 23, 42, 0.115);
+  --sm-stage-rim: rgba(15, 23, 42, 0.085);
+  --sm-stage-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.025);
+  --sm-module-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  --sm-backdrop: rgba(15, 23, 42, 0.32);
 
   /* Signal Squircle & Semantic Tints */
   --sm-tint-cyan-bg: rgba(14, 165, 233, 0.11);
@@ -83,8 +79,6 @@
   --sm-kbd-bg: #edf0f6;
   --sm-kbd-border: rgba(15, 23, 42, 0.13);
   --sm-selection-bg: rgba(94, 106, 210, 0.18);
-  --sm-focus-halo: rgba(79, 70, 229, 0.22);
-  --sm-danger-halo: rgba(206, 25, 36, 0.22);
   --sm-pulse-ring: rgba(5, 150, 105, 0.22);
   --sm-badge-alert-bg: #b91c1c;
   --sm-badge-alert-fg: #ffffff;
@@ -119,22 +113,18 @@
 }
 
 :root[data-theme="dark"] {
-  --sm-bg-shell: #060709;
-  --sm-bg-rail: #07080b;
-  --sm-bg-sidebar: #0b0c10;
-  --sm-bg-stage: #101116;
-  --sm-bg-stage-glow: radial-gradient(
-    820px 260px at 18% 0%,
-    rgba(114, 126, 245, 0.075),
-    transparent 70%
-  );
-  --sm-bg-module: linear-gradient(180deg, #171920 0%, #12141a 100%);
-  --sm-bg-well: #0d0e13;
-  --sm-bg-pill: #1a1d25;
-  --sm-bg-elevated: #15171d;
-  --sm-bg-hover: rgba(255, 255, 255, 0.04);
-  --sm-bg-selected: rgba(255, 255, 255, 0.075);
-  --sm-bg-code: #0d0f14;
+  --sm-bg-shell: #101217;
+  --sm-bg-rail: #12151b;
+  --sm-bg-sidebar: #151821;
+  --sm-bg-stage: #191d26;
+  --sm-bg-stage-glow: none;
+  --sm-bg-module: #1e222d;
+  --sm-bg-well: #161a23;
+  --sm-bg-pill: #232836;
+  --sm-bg-elevated: #212633;
+  --sm-bg-hover: rgba(255, 255, 255, 0.045);
+  --sm-bg-selected: rgba(255, 255, 255, 0.085);
+  --sm-bg-code: #141821;
 
   --sm-cta-bg: #f3f5f8;
   --sm-cta-hover: #ffffff;
@@ -182,8 +172,6 @@
   --sm-kbd-bg: #1a1d26;
   --sm-kbd-border: rgba(255, 255, 255, 0.13);
   --sm-selection-bg: rgba(129, 140, 248, 0.28);
-  --sm-focus-halo: rgba(129, 140, 248, 0.3);
-  --sm-danger-halo: rgba(248, 113, 113, 0.3);
   --sm-pulse-ring: rgba(52, 211, 153, 0.25);
   --sm-badge-alert-bg: #c52222;
   --sm-badge-alert-fg: #ffffff;

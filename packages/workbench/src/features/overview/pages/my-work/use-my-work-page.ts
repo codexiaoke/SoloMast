@@ -28,7 +28,6 @@ export function useMyWorkPage() {
 
   const [tab, setTab] = useState<MyWorkViewTab>('today');
   const [quickTitle, setQuickTitle] = useState('');
-  const [quickProjectId, setQuickProjectId] = useState('');
   const [quickPriority, setQuickPriority] = useState<WorkItemPriority>('medium');
 
   const itemsQuery = useWorkItems(workspace.id, { scope: 'my' });
@@ -90,11 +89,11 @@ export function useMyWorkPage() {
     createItem.mutate(
       {
         title: cleaned,
-        projectId: isInbox ? null : quickProjectId || null,
+        projectId: null,
         status: isInbox ? 'inbox' : 'todo',
         priority: quickPriority,
         plannedDate: tab === 'today' ? todayIso : null,
-        personalOnly: isInbox || !quickProjectId,
+        personalOnly: true,
       },
       {
         onSuccess: () => {
@@ -150,11 +149,11 @@ export function useMyWorkPage() {
     });
   };
 
-  const openProject = (projectId: string) => {
+  const openItem = (projectId: string, item: string) => {
     void navigate({
-      to: '/projects/$projectId',
+      to: '/projects/$projectId/work-items',
       params: { projectId },
-      search: { tab: 'tasks' },
+      search: { item },
     });
   };
 
@@ -164,12 +163,9 @@ export function useMyWorkPage() {
     counts,
     visibleItems,
     loading: itemsQuery.isLoading,
-    projects,
     projectMap,
     quickTitle,
     setQuickTitle,
-    quickProjectId,
-    setQuickProjectId,
     quickPriority,
     setQuickPriority,
     creating: createItem.isPending,
@@ -179,6 +175,6 @@ export function useMyWorkPage() {
     handleChangePriority,
     handlePlanDate,
     handleDelete,
-    openProject,
+    openItem,
   };
 }

@@ -1,17 +1,21 @@
 import { useState } from 'react';
 
+import type { ProjectModuleKey } from '../../../core/project-space-types';
 import type { DeviceNode, ProjectRecord } from '../../../core/workbench-store';
 import { cn } from '../../lib/cn';
 import { ChevronIcon, PlusIcon, ServerIcon } from '../icons/glyphs';
 import { Squircle, StatusDot } from '../ui/badge';
 import { IconButton } from '../ui/button';
 import { buildPrimaryPillars, type PrimaryDomainId } from './navigation-rails';
+import { ProjectContextSidebar } from './project-context-sidebar';
 import { getDomainSidebarItems } from './sidebar-config';
 
 export interface SidebarPanelProps {
   workspaceName: string;
   activeDomain: PrimaryDomainId;
   activeKey: string;
+  activeProjectId?: string;
+  activeProjectTab?: ProjectModuleKey;
   pendingApprovalCount: number;
   pausedTaskCount: number;
   projects: readonly ProjectRecord[];
@@ -26,6 +30,8 @@ export interface SidebarPanelProps {
 export function SidebarPanel({
   activeDomain,
   activeKey,
+  activeProjectId,
+  activeProjectTab = 'overview',
   pendingApprovalCount,
   pausedTaskCount,
   projects,
@@ -35,8 +41,24 @@ export function SidebarPanel({
   onCollapse,
   showDomainSwitcher = false,
 }: SidebarPanelProps) {
-  const [activeHostId, setActiveHostId] = useState(devices[0]?.id ?? 'dev_01j8v1a');
+  const [activeHostId, setActiveHostId] = useState(devices[0]?.id ?? '');
   const [hostMenuOpen, setHostMenuOpen] = useState(false);
+
+  const activeProject = activeProjectId
+    ? projects.find((item) => item.id === activeProjectId)
+    : undefined;
+
+  if (activeProject && !showDomainSwitcher) {
+    return (
+      <ProjectContextSidebar
+        project={activeProject}
+        projects={projects}
+        activeTab={activeProjectTab}
+        onNavigate={onNavigate}
+        onCollapse={onCollapse}
+      />
+    );
+  }
 
   const { top, settings } = buildPrimaryPillars(pendingApprovalCount + pausedTaskCount);
   const allPillars = [...top, settings];
@@ -82,6 +104,16 @@ export function SidebarPanel({
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 py-2.5">
+        {activeProject && showDomainSwitcher ? (
+          <div className="border-b border-[var(--sm-hairline)] pb-3">
+            <ProjectContextSidebar
+              project={activeProject}
+              projects={projects}
+              activeTab={activeProjectTab}
+              onNavigate={onNavigate}
+            />
+          </div>
+        ) : null}
         <nav aria-label={currentPillar?.title ?? '二级菜单'} className="space-y-0.5">
           {items.map((item) => {
             const Icon = item.icon;
@@ -199,6 +231,7 @@ export function SidebarPanel({
                       type="button"
                       onClick={() => {
                         setActiveHostId(device.id);
+                        onNavigate(`/devices?host=${device.id}`);
                         setHostMenuOpen(false);
                       }}
                       className={cn(

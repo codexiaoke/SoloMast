@@ -13,7 +13,7 @@ export const workspaceSummaryKeys = {
 
 export interface WorkspaceSummary {
   projects: WorkbenchDataset['projects'];
-  devices: WorkbenchDataset['devices'];
+
   approvals: WorkbenchDataset['approvals'];
   tasks: WorkbenchDataset['tasks'];
   ideaCount: number;
@@ -38,7 +38,7 @@ export function useWorkspaceSummary(workspaceId: string) {
 
       return {
         projects,
-        devices: [],
+
         approvals: [],
         tasks,
         ideaCount: ideasRes.total,

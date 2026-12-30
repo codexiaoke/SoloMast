@@ -1,0 +1,88 @@
+schemas:
+  DocumentHeader:
+    type: object
+    additionalProperties: false
+    required:
+      [
+        id,
+        version,
+        path,
+        repository,
+        commit,
+        title,
+        category,
+        status,
+        summary,
+        decision,
+        agentId,
+        agentName,
+        createdAt,
+        workItemIds,
+      ]
+    properties:
+      id: { type: string }
+      version: { type: integer, format: int32 }
+      path: { type: string }
+      repository: { type: string }
+      commit: { type: string }
+      title: { type: string }
+      category: { type: string }
+      status: { type: string, enum: [draft, discussion, review, confirmed, archived] }
+      summary: { type: string }
+      decision: { type: string }
+      agentId: { type: string }
+      agentName: { type: string }
+      createdAt: { type: string, format: date-time }
+      workItemIds:
+        type: array
+        items: { type: string }
+  DocumentSection:
+    type: object
+    additionalProperties: false
+    required: [line, status, decision, workItemIds]
+    properties:
+      line: { type: integer, format: int32, minimum: 1 }
+      status: { type: string, enum: [draft, discussion, review, confirmed, archived] }
+      decision: { type: string }
+      workItemIds:
+        type: array
+        items: { type: string }
+  DocumentReview:
+    type: object
+    additionalProperties: false
+    required:
+      [id, version, line, body, agentId, agentName, createdAt, status, resolution, resolvedBy]
+    properties:
+      id: { type: string }
+      version: { type: integer, format: int32 }
+      line: { type: integer, format: int32, minimum: 0 }
+      body: { type: string }
+      agentId: { type: string }
+      agentName: { type: string }
+      createdAt: { type: string, format: date-time }
+      status: { type: string, enum: [open, accepted, declined, deferred] }
+      resolution: { type: string }
+      resolvedBy: { type: string }
+  DocumentList:
+    type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/DocumentHeader" }
+  DocumentDetail:
+    type: object
+    additionalProperties: false
+    required: [info, markdown, sections, history, reviews]
+    properties:
+      info: { $ref: "#/schemas/DocumentHeader" }
+      markdown: { type: string }
+      sections:
+        type: array
+        items: { $ref: "#/schemas/DocumentSection" }
+      history:
+        type: array
+        items: { $ref: "#/schemas/DocumentHeader" }
+      reviews:
+        type: array
+        items: { $ref: "#/schemas/DocumentReview" }

@@ -1,0 +1,23 @@
+iterations:
+  get:
+    operationId: listProjectIterations
+    summary: Read parallel project iterations, releases and milestone progress
+    tags: [projects]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    responses:
+      "200":
+        description: Agent-maintained plan for the authorized project
+        content:
+          application/json:
+            schema:
+              $ref: "../components/iterations.yaml#/schemas/ProjectPlan"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"

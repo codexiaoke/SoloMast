@@ -24,6 +24,40 @@ schemas:
       - inbox
       - all
 
+  WorkItemChecklistEntry:
+    type: object
+    additionalProperties: false
+    required: [title, done]
+    properties:
+      title:
+        type: string
+      done:
+        type: boolean
+
+  WorkItemDetails:
+    type: object
+    additionalProperties: false
+    required: [agentId, agentName]
+    properties:
+      agentId:
+        type: string
+      agentName:
+        type: string
+      kind:
+        type: string
+        enum: [epic, requirement, task, bug]
+      parentId:
+        type: string
+        description: An empty string means top level. Omitted for legacy items without a shared hierarchy.
+      criteria:
+        type: string
+      branch:
+        type: string
+      checklist:
+        type: array
+        items:
+          $ref: "#/schemas/WorkItemChecklistEntry"
+
   WorkItem:
     type: object
     additionalProperties: false
@@ -78,6 +112,8 @@ schemas:
         type: array
         items:
           type: string
+      details:
+        $ref: "#/schemas/WorkItemDetails"
       createdBy:
         type: string
       completedAt:

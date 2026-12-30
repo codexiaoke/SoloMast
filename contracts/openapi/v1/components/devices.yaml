@@ -1,0 +1,99 @@
+schemas:
+  DeviceInventory:
+    type: object
+    required: [items, secure, enrollment]
+    properties:
+      secure: { type: boolean }
+      enrollment: { type: boolean }
+      items:
+        type: array
+        items: { $ref: "#/schemas/DeviceHost" }
+  DeviceHost:
+    type: object
+    required: [id, local, online, lastSeen, host, system, arch, cores, uptime, cpu, memory, available, disk, free, rx, tx, addresses, paused, terminal, hostingMode, rootAccess, samples]
+    properties:
+      id: { type: string }
+      local: { type: boolean }
+      online: { type: boolean }
+      lastSeen: { type: string }
+      host: { type: string }
+      system: { type: string }
+      arch: { type: string }
+      cores: { type: integer }
+      uptime: { type: integer }
+      cpu: { type: number, format: double }
+      memory: { type: integer, format: int64 }
+      available: { type: integer, format: int64 }
+      disk: { type: integer, format: int64 }
+      free: { type: integer, format: int64 }
+      rx: { type: integer, format: int64 }
+      tx: { type: integer, format: int64 }
+      addresses: { type: array, items: { type: string } }
+      paused: { type: boolean }
+      terminal: { type: boolean }
+      hostingMode: { type: string, enum: [restricted, full] }
+      rootAccess: { type: boolean, description: Administrator access explicitly granted on this host. }
+      samples:
+        type: array
+        items:
+          $ref: "#/schemas/DeviceSample"
+  DeviceSample:
+    type: object
+    required: [at, cpu, memory, rx, tx]
+    properties:
+      at: { type: integer, format: int64 }
+      cpu: { type: number, format: double }
+      memory: { type: number, format: double }
+      rx: { type: integer, format: int64 }
+      tx: { type: integer, format: int64 }
+  DeviceInvitation:
+    type: object
+    required: [code, expiresAt]
+    properties:
+      code: { type: string }
+      expiresAt: { type: string, format: date-time }
+  DeviceAction:
+    type: object
+    required: [action]
+    properties:
+      action: { type: string, enum: [services, processes, ports, files, read, save, mkdir, remove, copy, move, fileRevision, upload, download, terminals, terminalNew, terminalRename, terminalEnd, start, stop, restart, revoke] }
+      rootAccess: { type: boolean, description: Expected host privilege. Must match local policy and cannot grant access. }
+      target: { type: string, maxLength: 1024, description: File paths are absolute for full hosting and relative to the grant for restricted hosting. }
+      destination: { type: string, maxLength: 1024 }
+      payload: { type: string, maxLength: 1398104, description: Standard Base64 for a file of up to one MiB. }
+      title: { type: string, maxLength: 48 }
+      content: { type: string, maxLength: 262144 }
+      revision: { type: string }
+  DeviceResponse:
+    type: object
+    required: [rows, content, revision]
+    properties:
+      writable: { type: boolean, description: Whether the current directory accepts writes. }
+      payload: { type: string }
+      sessions:
+        type: array
+        items: { $ref: "#/schemas/DeviceTerminal" }
+      rows:
+        type: array
+        items: { $ref: "#/schemas/DeviceRow" }
+      content: { type: string }
+      revision: { type: string }
+  DeviceTerminal:
+    type: object
+    required: [id, title, attached, expiresAt]
+    properties:
+      id: { type: string }
+      title: { type: string }
+      attached: { type: boolean }
+      expiresAt: { type: string, format: date-time }
+  DeviceRow:
+    type: object
+    required: [name, value, detail, extra, allowed]
+    properties:
+      name: { type: string }
+      value: { type: string }
+      detail: { type: string }
+      extra: { type: string }
+      allowed: { type: boolean }
+      readOnly: { type: boolean }
+      permissions: { type: string }

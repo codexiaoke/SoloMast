@@ -18,7 +18,7 @@ export interface ManageCategoriesDialogProps {
 }
 
 const INPUT_CLASS =
-  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]';
+  'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]';
 
 /** Workspace-scoped Idea Category management modal backed by the idea_categories table. */
 export function ManageCategoriesDialog({
@@ -116,7 +116,7 @@ export function ManageCategoriesDialog({
                           }
                         }}
                         aria-label="编辑分类名称"
-                        className="h-8 min-w-0 flex-1 rounded-[var(--sm-radius-md)] border border-[var(--sm-focus-ring)] bg-[var(--sm-bg-stage)] px-2.5 text-[12.5px] text-[var(--sm-text)]"
+                        className="h-8 min-w-0 flex-1 rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-stage)] px-2.5 text-[12.5px] text-[var(--sm-text)]"
                       />
                       <Button
                         variant="primary"

@@ -1,0 +1,9 @@
+[Service]
+StandardInput=socket
+StandardOutput=socket
+ExecStart=/opt/solomast/helper service
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+RuntimeMaxSec=12

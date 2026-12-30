@@ -136,7 +136,7 @@ func (s *Service) CreateWorkItem(ctx context.Context, in CreateWorkItemInput) (W
 		}
 
 		var txErr error
-		created, txErr = tx.CreateWorkItem(ctx, WorkItem{
+		item := WorkItem{
 			ID:           itemID,
 			WorkspaceID:  in.WorkspaceID,
 			ProjectID:    in.ProjectID,
@@ -151,12 +151,20 @@ func (s *Service) CreateWorkItem(ctx context.Context, in CreateWorkItemInput) (W
 			Tags:         tags,
 			CreatedBy:    in.ActorID,
 			CompletedAt:  completedAt,
-		})
+		}
+		if err := applyAgentPatch(ctx, tx, &item, in.Agent); err != nil {
+			return err
+		}
+		created, txErr = tx.CreateWorkItem(ctx, item)
 		if txErr != nil {
 			return fmt.Errorf("create work item: %w", txErr)
 		}
 
 		if !created.PersonalOnly {
+			metadata := map[string]any{"status": string(created.Status), "priority": string(created.Priority)}
+			if in.Agent != nil {
+				metadata["agentId"] = in.Agent.AgentID.String()
+			}
 			if txErr = tx.RecordTimeline(ctx, TimelineRecord{
 				ID:           id.NewEvent(),
 				WorkspaceID:  in.WorkspaceID,
@@ -167,7 +175,7 @@ func (s *Service) CreateWorkItem(ctx context.Context, in CreateWorkItemInput) (W
 				ResourceType: "work_item",
 				ResourceID:   created.ID.String(),
 				Summary:      fmt.Sprintf("Created task %q", created.Title),
-				Metadata:     map[string]any{"status": string(created.Status), "priority": string(created.Priority)},
+				Metadata:     metadata,
 				OccurredAt:   now,
 			}); txErr != nil {
 				return fmt.Errorf("record work item timeline: %w", txErr)
@@ -184,6 +192,7 @@ func (s *Service) CreateWorkItem(ctx context.Context, in CreateWorkItemInput) (W
 			TargetID:    created.ID.String(),
 			Result:      "success",
 			IPAddr:      in.IPAddr,
+			Details:     agentAudit(in.Agent),
 		}); txErr != nil {
 			return fmt.Errorf("record work item audit: %w", txErr)
 		}
@@ -224,6 +233,10 @@ func (s *Service) UpdateWorkItem(ctx context.Context, in UpdateWorkItemInput) (W
 			return txErr
 		}
 
+		// Check the project again under the row lock in case it moved after gateway authorization.
+		if in.Agent != nil && (current.ProjectID != in.Agent.ProjectID || current.PersonalOnly || in.ClearProject || in.ProjectID != nil) {
+			return apperr.Forbidden("PROJECT_WRITE_DENIED", "The task is outside the authorized project.")
+		}
 		next := current
 		if in.Title != nil {
 			title := strings.TrimSpace(*in.Title)
@@ -297,23 +310,40 @@ func (s *Service) UpdateWorkItem(ctx context.Context, in UpdateWorkItemInput) (W
 			next.Tags = tags
 		}
 
+		if current.ProjectID != next.ProjectID && !current.ProjectID.IsZero() {
+			if err := tx.DetachWorkItemChildren(ctx, in.WorkspaceID, current.ProjectID, current.ID); err != nil {
+				return fmt.Errorf("detach children on project change: %w", err)
+			}
+			next.ParentID, next.Details = "", nil
+		}
+		if err := applyAgentPatch(ctx, tx, &next, in.Agent); err != nil {
+			return err
+		}
 		updated, txErr = tx.UpdateWorkItem(ctx, next)
 		if txErr != nil {
 			return fmt.Errorf("update work item: %w", txErr)
 		}
 
-		if !updated.PersonalOnly && current.Status != updated.Status {
+		if !updated.PersonalOnly && (current.Status != updated.Status || in.Agent != nil) {
+			eventType, summary := "work_item.updated", fmt.Sprintf("Updated task %q", updated.Title)
+			metadata := map[string]any{"fromStatus": string(current.Status), "toStatus": string(updated.Status)}
+			if current.Status != updated.Status {
+				eventType, summary = "work_item.status_changed", fmt.Sprintf("Task %q marked as %s", updated.Title, updated.Status)
+			}
+			if in.Agent != nil {
+				metadata["agentId"] = in.Agent.AgentID.String()
+			}
 			if txErr = tx.RecordTimeline(ctx, TimelineRecord{
 				ID:           id.NewEvent(),
 				WorkspaceID:  in.WorkspaceID,
 				OperationID:  opID,
-				EventType:    "work_item.status_changed",
+				EventType:    eventType,
 				ActorID:      in.ActorID,
 				ProjectID:    updated.ProjectID,
 				ResourceType: "work_item",
 				ResourceID:   updated.ID.String(),
-				Summary:      fmt.Sprintf("Task %q marked as %s", updated.Title, updated.Status),
-				Metadata:     map[string]any{"fromStatus": string(current.Status), "toStatus": string(updated.Status)},
+				Summary:      summary,
+				Metadata:     metadata,
 				OccurredAt:   now,
 			}); txErr != nil {
 				return fmt.Errorf("record work item update timeline: %w", txErr)
@@ -330,6 +360,7 @@ func (s *Service) UpdateWorkItem(ctx context.Context, in UpdateWorkItemInput) (W
 			TargetID:    updated.ID.String(),
 			Result:      "success",
 			IPAddr:      in.IPAddr,
+			Details:     agentAudit(in.Agent),
 		}); txErr != nil {
 			return fmt.Errorf("record work item update audit: %w", txErr)
 		}

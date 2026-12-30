@@ -10,6 +10,91 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ProjectsDeployment struct {
+	ID            string
+	WorkspaceID   string
+	ProjectID     string
+	ServiceID     string
+	Revision      int32
+	Action        string
+	Result        string
+	Source        string
+	OccurredAt    time.Time
+	FromVersion   string
+	TargetVersion string
+	GitCommit     string
+	Notes         string
+	FailureReason string
+	AgentID       string
+	AgentName     string
+	Snapshot      []byte
+}
+
+type ProjectsDocumentReview struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   string
+	DocumentID  string
+	Version     int32
+	HeadingLine int32
+	Body        string
+	AgentID     string
+	AgentName   string
+	CreatedAt   time.Time
+	Status      string
+	Resolution  string
+	ResolvedBy  string
+}
+
+type ProjectsDocumentVersion struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   string
+	DocumentID  string
+	Version     int32
+	Path        string
+	Repository  string
+	CommitHash  string
+	Title       string
+	Category    string
+	Status      string
+	Summary     string
+	Decision    string
+	Markdown    string
+	Sections    []byte
+	WorkItemIds []string
+	AgentID     string
+	AgentName   string
+	CreatedAt   time.Time
+}
+
+type ProjectsEnvironmentService struct {
+	ID             string
+	WorkspaceID    string
+	ProjectID      string
+	Revision       int32
+	Environment    string
+	Service        string
+	Device         string
+	Url            string
+	Port           int32
+	Method         string
+	Repository     string
+	Branch         string
+	CurrentVersion string
+	GitCommit      string
+	Health         string
+	CheckedAt      *time.Time
+	CheckedBy      string
+	LastAction     string
+	LastResult     string
+	LastTarget     string
+	LastAttemptAt  *time.Time
+	AgentID        string
+	AgentName      string
+	UpdatedAt      time.Time
+}
+
 type ProjectsIdea struct {
 	ID          string
 	WorkspaceID string
@@ -34,6 +119,42 @@ type ProjectsIdeaCategory struct {
 	SortOrder   int32
 	CreatedBy   string
 	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type ProjectsIteration struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   string
+	Version     int32
+	Title       string
+	Goal        string
+	Status      string
+	StartDate   pgtype.Date
+	TargetDate  pgtype.Date
+	Blocker     string
+	Delivery    string
+	Acceptance  string
+	WorkItemIds []string
+	Releases    []byte
+	AgentID     string
+	AgentName   string
+	UpdatedAt   time.Time
+}
+
+type ProjectsMilestone struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   string
+	IterationID *string
+	Version     int32
+	Title       string
+	Status      string
+	TargetDate  pgtype.Date
+	ReachedOn   pgtype.Date
+	Result      string
+	AgentID     string
+	AgentName   string
 	UpdatedAt   time.Time
 }
 
@@ -102,4 +223,6 @@ type ProjectsWorkItem struct {
 	CompletedAt  *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	ParentID     *string
+	AgentDetails []byte
 }

@@ -1,203 +1,129 @@
-import type { WorkItem, WorkItemPriority, WorkItemStatus } from '@solomast/api-client';
+import type { ExternalAgent, Project } from '@solomast/api-client';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-
-import { CheckCircleIcon, PlusIcon } from '../../../../../shared/components/icons/glyphs';
+import { useWorkspace } from '../../../../../core/workspace-context';
+import { PageShell } from '../../../../../shared/components/layout/page-shell';
 import { Button } from '../../../../../shared/components/ui/button';
-import { DatePicker } from '../../../../../shared/components/ui/date-picker';
-import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
 import { ListRowsSkeleton } from '../../../../../shared/components/ui/skeleton';
-import { EmptyState, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
-import { cn } from '../../../../../shared/lib/cn';
+import { EmptyState, SegmentedControl } from '../../../../../shared/components/ui/surface-card';
+import { WorkItemDetail } from '../dialogs/work-item-detail';
+import { useProjectItems } from '../use-project-items';
+import { treeView } from '../work-item-tree';
+import type { ItemFilters } from '../work-items';
+import { WorkItemFilters } from './work-item-filters';
+import { WorkItemViews } from './work-item-views';
 
-const STATUS_OPTIONS: readonly { id: WorkItemStatus; label: string }[] = [
-  { id: 'todo', label: '待办' },
-  { id: 'doing', label: '进行中' },
-  { id: 'review', label: '待验收' },
-  { id: 'done', label: '已完成' },
-];
+const initialFilters: ItemFilters = { kind: 'all', search: '', priority: 'all', sort: 'recent' };
 
-const PRIORITY_OPTIONS: readonly {
-  id: WorkItemPriority;
-  label: string;
-  tone: 'neutral' | 'accent' | 'warn' | 'error';
-}[] = [
-  { id: 'urgent', label: '紧急', tone: 'error' },
-  { id: 'high', label: '高', tone: 'warn' },
-  { id: 'medium', label: '中', tone: 'accent' },
-  { id: 'low', label: '低', tone: 'neutral' },
-];
-
-export interface TasksSectionProps {
-  tasks: readonly WorkItem[];
-  loading: boolean;
-  creating: boolean;
-  onCreateTask: (input: { title: string; priority: WorkItemPriority; dueDate: string }) => void;
-  onToggleDone: (task: WorkItem) => void;
-  onChangeStatus: (task: WorkItem, status: WorkItemStatus) => void;
-  onChangePriority: (task: WorkItem, priority: WorkItemPriority) => void;
-  onChangeDueDate: (task: WorkItem, dueDate: string | null) => void;
-  onDeleteTask: (task: WorkItem) => void;
+interface TasksSectionProps {
+  project: Project;
+  agents: ExternalAgent[];
+  selectedId?: string;
 }
 
-/** Real PostgreSQL-backed project task ledger synchronized with My Work. */
-export function TasksSection({
-  tasks,
-  loading,
-  creating,
-  onCreateTask,
-  onToggleDone,
-  onChangeStatus,
-  onChangePriority,
-  onChangeDueDate,
-  onDeleteTask,
-}: TasksSectionProps) {
-  const [title, setTitle] = useState('');
-  const [priority, setPriority] = useState<WorkItemPriority>('medium');
-  const [dueDate, setDueDate] = useState('');
+export function TasksSection(props: TasksSectionProps) {
+  const { user } = useWorkspace();
+  if (!user) return null;
+  return <ProjectItems key={user.id} {...props} userId={user.id} />;
+}
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    const cleaned = title.trim();
-    if (!cleaned || creating) return;
-    onCreateTask({ title: cleaned, priority, dueDate });
-    setTitle('');
-    setDueDate('');
-  };
-
-  const doneCount = tasks.filter((t) => t.status === 'done').length;
-
+function ProjectItems({
+  project,
+  agents,
+  userId,
+  selectedId,
+}: TasksSectionProps & { userId: string }) {
+  const [filters, updateFilters] = useState(initialFilters);
+  const [collapsed, setCollapsed] = useState(new Set<string>());
+  const [view, setView] = useState<'list' | 'board'>('list');
+  const navigate = useNavigate();
+  function openItem(item?: string) {
+    void navigate({
+      to: '/projects/$projectId/work-items',
+      params: { projectId: project.id },
+      search: { item },
+      replace: !item,
+    });
+  }
+  const { tree, query } = useProjectItems(project, userId, filters.sort);
+  const rows = tree.nodes;
+  const active = tree.byId.get(selectedId ?? '');
+  const visible = treeView(tree, filters, collapsed);
+  function setFilters(next: ItemFilters) {
+    updateFilters(next);
+    setCollapsed(new Set());
+  }
   return (
-    <div className="space-y-4">
-      <form
-        onSubmit={handleSubmit}
-        className="flex flex-col gap-2.5 rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-elevated)] p-3 sm:flex-row sm:items-center"
-      >
-        <input
-          type="text"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder="新建项目任务，按回车添加…"
-          aria-label="新建项目任务"
-          className="h-9 min-w-0 flex-1 rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+    <PageShell
+      title="工作项"
+      maxWidthClass="max-w-none"
+      actions={
+        <SegmentedControl
+          ariaLabel="工作项视图"
+          value={view}
+          options={[
+            { id: 'list', label: '列表' },
+            { id: 'board', label: '看板' },
+          ]}
+          onChange={setView}
         />
-        <div className="flex flex-wrap items-center gap-2">
-          <PopoverSelect
-            ariaLabel="选择新任务优先级"
-            prefixLabel="优先级"
-            compact
-            value={priority}
-            options={PRIORITY_OPTIONS}
-            onChange={(next) => setPriority(next as WorkItemPriority)}
-          />
-          <DatePicker
-            value={dueDate}
-            placeholder="截止日"
-            ariaLabel="设置项目任务截止日期"
-            onChange={setDueDate}
-            onClear={() => setDueDate('')}
-          />
-          <Button variant="primary" size="sm" type="submit" disabled={!title.trim() || creating}>
-            <PlusIcon size={13} />
-            {creating ? '添加中…' : '添加任务'}
-          </Button>
-        </div>
-      </form>
-
-      {loading ? (
-        <SurfaceCard>
-          <ListRowsSkeleton rows={3} />
-        </SurfaceCard>
-      ) : tasks.length === 0 ? (
-        <SurfaceCard>
-          <EmptyState
-            title="还没有项目任务"
-            description="在上方快速新建任务，所有任务都会自动同步到「我的日程」。"
-          />
-        </SurfaceCard>
+      }
+    >
+      <WorkItemFilters
+        rows={rows}
+        filters={filters}
+        onChange={setFilters}
+        canCollapse={view === 'list' && visible.branches.size > 0}
+        hasCollapsed={collapsed.size > 0}
+        onToggle={() => setCollapsed(collapsed.size ? new Set() : visible.branches)}
+      />
+      {query.isLoading ? (
+        <ListRowsSkeleton rows={5} />
+      ) : query.isError ? (
+        <EmptyState
+          title="工作项加载失败"
+          description="请检查网络或项目访问权限。"
+          action={<Button onClick={() => void query.refetch()}>重试</Button>}
+        />
+      ) : !visible.matches.size ? (
+        <EmptyState
+          title={rows.length ? '没有匹配的工作项' : '还没有工作项'}
+          description={
+            rows.length
+              ? '试试其他关键词或筛选条件。'
+              : 'Agent 在这个项目中创建的工作项会显示在这里。'
+          }
+          action={
+            rows.length ? (
+              <Button variant="secondary" onClick={() => setFilters(initialFilters)}>
+                清除筛选
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-[12px] text-[var(--sm-text-muted)]">
-            <span>共 {tasks.length} 项任务</span>
-            <span className="sm-mono">
-              已完成 {doneCount}/{tasks.length}
-            </span>
-          </div>
-
-          <div className="divide-y divide-[var(--sm-hairline)] rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-elevated)]">
-            {tasks.map((task) => {
-              const isDone = task.status === 'done';
-              return (
-                <div
-                  key={task.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--sm-bg-hover)]"
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <button
-                      type="button"
-                      aria-label={
-                        isDone ? `标记「${task.title}」为未完成` : `完成「${task.title}」`
-                      }
-                      aria-pressed={isDone}
-                      onClick={() => onToggleDone(task)}
-                      className={cn(
-                        'inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors',
-                        isDone
-                          ? 'border-[var(--sm-tint-emerald-border)] bg-[var(--sm-tint-emerald-bg)] text-[var(--sm-tint-emerald-fg)]'
-                          : 'border-[var(--sm-hairline-strong)] text-transparent hover:border-[var(--sm-focus-ring)]',
-                      )}
-                    >
-                      <CheckCircleIcon size={12} />
-                    </button>
-                    <span
-                      className={cn(
-                        'min-w-0 break-words text-[13.5px]',
-                        isDone
-                          ? 'text-[var(--sm-text-muted)] line-through'
-                          : 'font-medium text-[var(--sm-text)]',
-                      )}
-                    >
-                      {task.title}
-                    </span>
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <PopoverSelect
-                      ariaLabel={`修改「${task.title}」状态`}
-                      compact
-                      align="right"
-                      value={task.status}
-                      options={STATUS_OPTIONS}
-                      onChange={(next) => onChangeStatus(task, next as WorkItemStatus)}
-                    />
-                    <PopoverSelect
-                      ariaLabel={`修改「${task.title}」优先级`}
-                      compact
-                      align="right"
-                      value={task.priority}
-                      options={PRIORITY_OPTIONS}
-                      onChange={(next) => onChangePriority(task, next as WorkItemPriority)}
-                    />
-                    <DatePicker
-                      value={task.dueDate ?? ''}
-                      placeholder="截止日"
-                      ariaLabel={`修改「${task.title}」截止日期`}
-                      onChange={(next) => onChangeDueDate(task, next)}
-                      onClear={() => onChangeDueDate(task, null)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => onDeleteTask(task)}
-                      className="cursor-pointer px-1.5 py-1 text-[11.5px] text-[var(--sm-text-muted)] hover:text-[var(--sm-tint-coral-fg)]"
-                    >
-                      删除
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <WorkItemViews
+          visible={visible}
+          collapsed={collapsed}
+          onToggle={(id) => {
+            const next = new Set(collapsed);
+            if (!next.delete(id)) next.add(id);
+            setCollapsed(next);
+          }}
+          agents={agents}
+          view={view}
+          onOpen={openItem}
+        />
       )}
-    </div>
+      {active && (
+        <WorkItemDetail
+          key={active.item.id}
+          row={active}
+          agents={agents}
+          onOpen={openItem}
+          onClose={() => openItem()}
+        />
+      )}
+    </PageShell>
   );
 }

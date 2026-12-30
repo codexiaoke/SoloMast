@@ -31,6 +31,10 @@ type AgentsAgentReport struct {
 	Branch       string
 	SyncState    string
 	CreatedAt    time.Time
+	WorkItemID   *string
+	DependsOn    []string
+	Files        []string
+	Artifacts    string
 }
 
 type AgentsExternalAgent struct {

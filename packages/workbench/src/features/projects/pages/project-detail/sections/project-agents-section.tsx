@@ -1,199 +1,152 @@
-import type { AgentPermissionMode, ExternalAgent } from '@solomast/api-client';
+import type { ExternalAgent, ProjectAgentActivity } from '@solomast/api-client';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-
-import { ShieldIcon, TerminalIcon } from '../../../../../shared/components/icons/glyphs';
-import { Badge } from '../../../../../shared/components/ui/badge';
+import { accessState } from '../../../../../core/agent-permissions';
+import { KeyIcon } from '../../../../../shared/components/icons/glyphs';
+import { PageShell } from '../../../../../shared/components/layout/page-shell';
 import { Button } from '../../../../../shared/components/ui/button';
-import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
-import { EmptyState, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
+import { ListRowsSkeleton } from '../../../../../shared/components/ui/skeleton';
+import { EmptyState, SegmentedControl } from '../../../../../shared/components/ui/surface-card';
+import { projectAgentAccess } from '../agent-activity';
+import type { GrantProject } from '../components/agent-grant';
+import { AgentReports } from '../components/agent-reports';
+import { AgentDeliveryDrawer } from '../dialogs/agent-delivery-drawer';
+import { AddAgent, AgentAccess } from './agent-access';
 
-const PERMISSION_OPTIONS: readonly { id: AgentPermissionMode; label: string }[] = [
-  { id: 'read_only', label: '只读查询' },
-  { id: 'develop', label: '开发协作' },
-  { id: 'ops', label: '运维部署' },
-];
+const views = [
+  { id: 'latest', label: '最近动态' },
+  { id: 'deliveries', label: '交付与交接' },
+  { id: 'access', label: '项目授权' },
+] as const;
+type View = (typeof views)[number]['id'];
 
-export interface ProjectAgentsSectionProps {
-  projectId: string;
-  agents: readonly ExternalAgent[];
-  loading: boolean;
-  savingGrant: boolean;
-  onUpsertGrant: (agentId: string, permissionMode: AgentPermissionMode) => void;
-  onRemoveGrant: (agentId: string) => void;
-  onOpenAgentCenter: () => void;
-}
-
-/** Per-project external agent permission view allowing inline grant updates and revocations. */
 export function ProjectAgentsSection({
-  projectId,
-  agents,
-  loading,
-  savingGrant,
-  onUpsertGrant,
-  onRemoveGrant,
-  onOpenAgentCenter,
-}: ProjectAgentsSectionProps) {
-  const authorized = agents.filter(
-    (a) => a.allProjects || a.grants.some((g) => g.projectId === projectId),
+  query,
+  view = 'latest',
+  ...project
+}: GrantProject & { query: UseQueryResult<ProjectAgentActivity>; view?: View }) {
+  const navigate = useNavigate();
+  function setView(next: View) {
+    void navigate({
+      to: '/projects/$projectId/agents',
+      params: { projectId: project.projectId },
+      search: { agentView: next === 'latest' ? undefined : next },
+    });
+  }
+  const [history, setHistory] = useState('');
+  const { projectId } = project;
+  const { agents, reports } = query.data ?? { agents: [], reports: [] };
+  const access = projectAgentAccess(agents, projectId);
+  const authorized = access.assigned.filter((a) => accessState(a, projectId) === '已授权');
+  const waiting = authorized.filter((a) => !a.latestReport);
+  const deliveries = reports.filter(
+    (r) => r.status === 'handoff' || r.status === 'completed' || r.artifacts,
   );
-  const candidates = agents.filter(
-    (a) => !a.allProjects && !a.grants.some((g) => g.projectId === projectId),
-  );
-
-  const [selectedAgentId, setSelectedAgentId] = useState('');
-  const [selectedMode, setSelectedMode] = useState<AgentPermissionMode>('develop');
-
-  const effectiveCandidateId = selectedAgentId || candidates[0]?.id || '';
-
-  const handleAddGrant = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!effectiveCandidateId) return;
-    onUpsertGrant(effectiveCandidateId, selectedMode);
-    setSelectedAgentId('');
-  };
-
+  const latest = authorized
+    .flatMap((a) => (a.latestReport ? [a.latestReport] : []))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const openHistory = (agent: ExternalAgent) => setHistory(agent.id);
   return (
-    <div className="space-y-4">
-      <SurfaceCard className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-[14px] font-semibold text-[var(--sm-text)]">授予项目权限</h3>
-            <p className="text-[12px] text-[var(--sm-text-muted)]">
-              仅被授权的外部 Agent 可读取本项目上下文、更新任务或推送交接笔记。
-            </p>
-          </div>
-          <Button variant="secondary" size="sm" onClick={onOpenAgentCenter}>
-            管理全部 Agent
-          </Button>
-        </div>
-
-        {candidates.length > 0 ? (
-          <form
-            onSubmit={handleAddGrant}
-            className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_160px_auto] sm:items-center"
-          >
-            <PopoverSelect
-              ariaLabel="选择待授权 Agent"
-              fullWidth
-              value={effectiveCandidateId}
-              options={candidates.map((a) => ({
-                id: a.id,
-                label: a.name,
-                description: a.deviceLabel || a.tokenHint,
-              }))}
-              onChange={setSelectedAgentId}
-            />
-            <PopoverSelect
-              ariaLabel="选择项目权限级别"
-              fullWidth
-              value={selectedMode}
-              options={PERMISSION_OPTIONS}
-              onChange={(v) => setSelectedMode(v as AgentPermissionMode)}
-            />
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              className="h-9"
-              disabled={savingGrant}
-            >
-              授予权限
-            </Button>
-          </form>
+    <PageShell
+      title="Agent 协作"
+      maxWidthClass="max-w-[1180px]"
+      actions={
+        <Link
+          to="/settings"
+          search={{ tab: 'agent-credentials', projectId }}
+          className="inline-flex min-h-8 items-center gap-1.5 text-xs text-[var(--sm-text-muted)] hover:text-[var(--sm-tint-indigo-fg)] hover:underline"
+        >
+          <KeyIcon size={14} />
+          设置 → Agent 凭证
+        </Link>
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedControl
+          ariaLabel="Agent 协作视图"
+          value={view}
+          onChange={setView}
+          options={views}
+        />
+        {view === 'access' ? (
+          <AddAgent available={access.available} {...project} />
         ) : (
-          <p className="text-[12px] text-[var(--sm-text-muted)]">
-            {agents.length === 0
-              ? '工作区尚未签发外部 Agent 凭证，请先前往「Agent 中心」创建。'
-              : '工作区内所有外部 Agent 均已拥有本项目权限。'}
-          </p>
+          query.data && (
+            <span className="text-xs text-[var(--sm-text-muted)]">
+              {view === 'latest'
+                ? `${authorized.length} 个已授权 · ${latest.length} 个有回报`
+                : '每个 Agent 最近 50 条回报中的交付与交接'}
+            </span>
+          )
         )}
-      </SurfaceCard>
-
-      {loading ? (
-        <SurfaceCard>
-          <p className="text-[12.5px] text-[var(--sm-text-muted)]">正在加载项目授权列表…</p>
-        </SurfaceCard>
-      ) : authorized.length === 0 ? (
+      </div>
+      {query.isLoading ? (
+        <ListRowsSkeleton rows={4} />
+      ) : query.isError && !query.data ? (
         <EmptyState
-          title="暂未授权任何外部 Agent"
-          description="从上方选择一个已签发的 Agent 授予本项目访问权限，即可让 Claude Code 或 Codex 协作开发。"
+          title="协作记录加载失败"
+          description="请检查网络或项目权限。"
+          action={<Button onClick={() => void query.refetch()}>重试</Button>}
+        />
+      ) : view === 'access' ? (
+        <AgentAccess {...project} access={access} onHistory={openHistory} />
+      ) : view === 'deliveries' ? (
+        deliveries.length ? (
+          <AgentReports projectId={projectId} agents={agents} reports={deliveries} />
+        ) : (
+          <EmptyState
+            title="暂无交付与交接"
+            description="Agent 回报的交付物、完成记录和交接简报会显示在这里。"
+          />
+        )
+      ) : !authorized.length ? (
+        <EmptyState
+          title="还没有授权本项目的 Agent"
+          description={
+            access.available.length
+              ? '为已有的 Agent 授权后，即可在这里查看它回报的进展。'
+              : access.assigned.length
+                ? '请在项目授权中查看授权状态。'
+                : '在设置中为电脑上的 Agent 新建凭证，签发时选择本项目。'
+          }
           action={
-            <Button variant="secondary" size="sm" onClick={onOpenAgentCenter}>
-              前往 Agent 中心
-            </Button>
+            access.available.length > 0 && <AddAgent available={access.available} {...project} />
           }
         />
       ) : (
-        <div className="space-y-2.5">
-          {authorized.map((agent) => {
-            const explicitGrant = agent.grants.find((g) => g.projectId === projectId);
-            const isRevoked = Boolean(agent.revokedAt);
-            const projectReport =
-              agent.latestReport && agent.latestReport.projectId === projectId
-                ? agent.latestReport
-                : null;
-
-            return (
-              <SurfaceCard key={agent.id} className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <TerminalIcon size={14} className="text-[var(--sm-text-muted)]" />
-                      <span className="text-[13.5px] font-semibold text-[var(--sm-text)]">
-                        {agent.name}
-                      </span>
-                      <Badge tone={isRevoked ? 'error' : 'ok'}>
-                        {isRevoked ? '凭证已停用' : '已授权'}
-                      </Badge>
-                      {agent.allProjects && !explicitGrant ? (
-                        <Badge tone="neutral">工作区全局授权</Badge>
-                      ) : null}
-                    </div>
-                    <p className="text-[12px] text-[var(--sm-text-muted)]">
-                      {agent.deviceLabel ? `${agent.deviceLabel} · ` : ''}
-                      令牌 {agent.tokenHint}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {explicitGrant ? (
-                      <>
-                        <PopoverSelect
-                          ariaLabel={`修改 ${agent.name} 项目权限`}
-                          compact
-                          value={explicitGrant.permissionMode}
-                          options={PERMISSION_OPTIONS}
-                          onChange={(next) => onUpsertGrant(agent.id, next as AgentPermissionMode)}
-                        />
-                        <Button
-                          variant="danger-outline"
-                          size="sm"
-                          disabled={savingGrant}
-                          onClick={() => onRemoveGrant(agent.id)}
-                        >
-                          <ShieldIcon size={11} />
-                          撤回权限
-                        </Button>
-                      </>
-                    ) : (
-                      <Button variant="ghost" size="sm" onClick={onOpenAgentCenter}>
-                        在 Agent 中心管理
-                      </Button>
-                    )}
-                  </div>
+        <div className="space-y-3">
+          {latest.length > 0 && (
+            <AgentReports
+              projectId={projectId}
+              agents={authorized}
+              reports={latest}
+              onHistory={openHistory}
+            />
+          )}
+          {waiting.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-[13px] font-semibold">尚未回报</h2>
+              {waiting.map((a) => (
+                <div key={a.id} className="flex flex-wrap items-center gap-2 text-[13px]">
+                  {a.name}
+                  <span className="text-xs text-[var(--sm-text-muted)]">{a.deviceLabel}</span>
                 </div>
-
-                {projectReport ? (
-                  <p className="rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-well)] px-3 py-2 text-[12px] text-[var(--sm-text-muted)]">
-                    最新回报：{projectReport.summary}
-                    {projectReport.branch ? `（分支 ${projectReport.branch}）` : ''}
-                  </p>
-                ) : null}
-              </SurfaceCard>
-            );
-          })}
+              ))}
+            </section>
+          )}
         </div>
       )}
-    </div>
+      {query.isRefetchError && (
+        <p className="text-xs text-[var(--sm-danger)]">更新失败，当前显示上次读取的记录。</p>
+      )}
+      {history && (
+        <AgentDeliveryDrawer
+          agent={agents.find((a) => a.id === history) ?? null}
+          projectId={projectId}
+          onClose={() => setHistory('')}
+        />
+      )}
+    </PageShell>
   );
 }

@@ -1,69 +1,46 @@
 import {
-  type CreateAgentReportRequest,
   type CreateExternalAgentRequest,
-  createAgentReport,
   createExternalAgent,
   deleteAgentProjectGrant,
   deleteExternalAgent,
-  type ExternalAgent,
+  getProjectAgentActivity,
   listExternalAgents,
-  listProjects,
-  type Project,
   restoreExternalAgent,
   revokeExternalAgent,
   rotateExternalAgentToken,
-  type SoloMastApiClient,
   type UpsertAgentProjectGrantRequest,
   upsertAgentProjectGrant,
 } from '@solomast/api-client';
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApiClient } from './api-context';
 
-/** Workspace-scoped TanStack Query keys shared by Agent Center, MCP Setup, and Project Detail. */
+/** Workspace-scoped TanStack Query keys for project collaboration. */
 export const externalAgentsKeys = {
   all: (workspaceId: string) => [workspaceId, 'external-agents'] as const,
-  projectOptions: (workspaceId: string) => [workspaceId, 'projects', 'options'] as const,
 };
 
-/** TanStack Query v5 options loading workspace external agents, grants, and latest reports. */
-export function externalAgentsQueryOptions(client: SoloMastApiClient, workspaceId: string) {
-  return queryOptions<ExternalAgent[]>({
-    queryKey: externalAgentsKeys.all(workspaceId),
-    enabled: Boolean(workspaceId),
-    queryFn: async ({ signal }) => {
-      const res = await listExternalAgents({
-        client,
-        path: { workspaceId },
-        signal,
-      });
-      return res.items;
-    },
+/** Lists credential metadata and grants without caching issued plaintext tokens. */
+export function useAgentCredentialList(workspaceId: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: [...externalAgentsKeys.all(workspaceId), 'credentials'],
+    queryFn: async ({ signal }) =>
+      (await listExternalAgents({ client, path: { workspaceId }, signal })).items,
   });
 }
 
-/** Loads workspace projects for authorization pickers without cross-feature imports. */
-export function useWorkspaceProjectOptions(workspaceId: string) {
+/** Shares only project-scoped latest reports across project views. */
+export function useProjectAgentActivity(workspaceId: string, projectId: string) {
   const client = useApiClient();
-  return useQuery<Project[]>({
-    queryKey: externalAgentsKeys.projectOptions(workspaceId),
-    enabled: Boolean(workspaceId),
-    queryFn: async ({ signal }) => {
-      const res = await listProjects({
-        client,
-        path: { workspaceId },
-        query: { limit: 100 },
-        signal,
-      });
-      return res.items;
-    },
+  return useQuery({
+    queryKey: [...externalAgentsKeys.all(workspaceId), 'activity', projectId],
+    enabled: Boolean(workspaceId && projectId),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    queryFn: ({ signal }) =>
+      getProjectAgentActivity({ client, path: { workspaceId, projectId }, signal }),
   });
-}
-
-/** Lists external agents, project grants, and latest progress reports for a workspace. */
-export function useExternalAgents(workspaceId: string) {
-  const client = useApiClient();
-  return useQuery(externalAgentsQueryOptions(client, workspaceId));
 }
 
 /** Registers a new external agent credential and returns its one-time plaintext token. */
@@ -71,6 +48,7 @@ export function useCreateExternalAgent(workspaceId: string) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: (body: CreateExternalAgentRequest) =>
       createExternalAgent({
         client,
@@ -78,7 +56,7 @@ export function useCreateExternalAgent(workspaceId: string) {
         body,
       }),
     onSuccess: () => {
-      // Sync Agent Center, Project Grants, and Operation Timeline after credential issuance.
+      // Sync project activity and timeline after credential issuance.
       void queryClient.invalidateQueries({ queryKey: externalAgentsKeys.all(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
     },
@@ -124,6 +102,7 @@ export function useRotateExternalAgentToken(workspaceId: string) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: (agentId: string) =>
       rotateExternalAgentToken({
         client,
@@ -145,24 +124,6 @@ export function useDeleteExternalAgent(workspaceId: string) {
       deleteExternalAgent({
         client,
         path: { workspaceId, agentId },
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: externalAgentsKeys.all(workspaceId) });
-      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
-    },
-  });
-}
-
-/** Pushes a manual progress or handover report under an external agent identity. */
-export function useCreateAgentReport(workspaceId: string) {
-  const client = useApiClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ agentId, body }: { agentId: string; body: CreateAgentReportRequest }) =>
-      createAgentReport({
-        client,
-        path: { workspaceId, agentId },
-        body,
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: externalAgentsKeys.all(workspaceId) });

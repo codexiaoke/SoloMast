@@ -226,6 +226,231 @@ func (e CommitProjectImportResultAction) Valid() bool {
 	}
 }
 
+// Defines values for DeploymentRecordAction.
+const (
+	Deploy   DeploymentRecordAction = "deploy"
+	Rollback DeploymentRecordAction = "rollback"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentRecordAction enum.
+func (e DeploymentRecordAction) Valid() bool {
+	switch e {
+	case Deploy:
+		return true
+	case Rollback:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeploymentRecordResult.
+const (
+	DeploymentRecordResultFailed    DeploymentRecordResult = "failed"
+	DeploymentRecordResultSucceeded DeploymentRecordResult = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentRecordResult enum.
+func (e DeploymentRecordResult) Valid() bool {
+	switch e {
+	case DeploymentRecordResultFailed:
+		return true
+	case DeploymentRecordResultSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeploymentRecordSource.
+const (
+	Agent    DeploymentRecordSource = "agent"
+	Solomast DeploymentRecordSource = "solomast"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentRecordSource enum.
+func (e DeploymentRecordSource) Valid() bool {
+	switch e {
+	case Agent:
+		return true
+	case Solomast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeviceActionAction.
+const (
+	Copy           DeviceActionAction = "copy"
+	Download       DeviceActionAction = "download"
+	FileRevision   DeviceActionAction = "fileRevision"
+	Files          DeviceActionAction = "files"
+	Mkdir          DeviceActionAction = "mkdir"
+	Move           DeviceActionAction = "move"
+	Ports          DeviceActionAction = "ports"
+	Processes      DeviceActionAction = "processes"
+	Read           DeviceActionAction = "read"
+	Remove         DeviceActionAction = "remove"
+	Restart        DeviceActionAction = "restart"
+	Revoke         DeviceActionAction = "revoke"
+	Save           DeviceActionAction = "save"
+	Services       DeviceActionAction = "services"
+	Start          DeviceActionAction = "start"
+	Stop           DeviceActionAction = "stop"
+	TerminalEnd    DeviceActionAction = "terminalEnd"
+	TerminalNew    DeviceActionAction = "terminalNew"
+	TerminalRename DeviceActionAction = "terminalRename"
+	Terminals      DeviceActionAction = "terminals"
+	Upload         DeviceActionAction = "upload"
+)
+
+// Valid indicates whether the value is a known member of the DeviceActionAction enum.
+func (e DeviceActionAction) Valid() bool {
+	switch e {
+	case Copy:
+		return true
+	case Download:
+		return true
+	case FileRevision:
+		return true
+	case Files:
+		return true
+	case Mkdir:
+		return true
+	case Move:
+		return true
+	case Ports:
+		return true
+	case Processes:
+		return true
+	case Read:
+		return true
+	case Remove:
+		return true
+	case Restart:
+		return true
+	case Revoke:
+		return true
+	case Save:
+		return true
+	case Services:
+		return true
+	case Start:
+		return true
+	case Stop:
+		return true
+	case TerminalEnd:
+		return true
+	case TerminalNew:
+		return true
+	case TerminalRename:
+		return true
+	case Terminals:
+		return true
+	case Upload:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeviceHostHostingMode.
+const (
+	Full       DeviceHostHostingMode = "full"
+	Restricted DeviceHostHostingMode = "restricted"
+)
+
+// Valid indicates whether the value is a known member of the DeviceHostHostingMode enum.
+func (e DeviceHostHostingMode) Valid() bool {
+	switch e {
+	case Full:
+		return true
+	case Restricted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentHeaderStatus.
+const (
+	DocumentHeaderStatusArchived   DocumentHeaderStatus = "archived"
+	DocumentHeaderStatusConfirmed  DocumentHeaderStatus = "confirmed"
+	DocumentHeaderStatusDiscussion DocumentHeaderStatus = "discussion"
+	DocumentHeaderStatusDraft      DocumentHeaderStatus = "draft"
+	DocumentHeaderStatusReview     DocumentHeaderStatus = "review"
+)
+
+// Valid indicates whether the value is a known member of the DocumentHeaderStatus enum.
+func (e DocumentHeaderStatus) Valid() bool {
+	switch e {
+	case DocumentHeaderStatusArchived:
+		return true
+	case DocumentHeaderStatusConfirmed:
+		return true
+	case DocumentHeaderStatusDiscussion:
+		return true
+	case DocumentHeaderStatusDraft:
+		return true
+	case DocumentHeaderStatusReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentReviewStatus.
+const (
+	Accepted DocumentReviewStatus = "accepted"
+	Declined DocumentReviewStatus = "declined"
+	Deferred DocumentReviewStatus = "deferred"
+	Open     DocumentReviewStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the DocumentReviewStatus enum.
+func (e DocumentReviewStatus) Valid() bool {
+	switch e {
+	case Accepted:
+		return true
+	case Declined:
+		return true
+	case Deferred:
+		return true
+	case Open:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentSectionStatus.
+const (
+	DocumentSectionStatusArchived   DocumentSectionStatus = "archived"
+	DocumentSectionStatusConfirmed  DocumentSectionStatus = "confirmed"
+	DocumentSectionStatusDiscussion DocumentSectionStatus = "discussion"
+	DocumentSectionStatusDraft      DocumentSectionStatus = "draft"
+	DocumentSectionStatusReview     DocumentSectionStatus = "review"
+)
+
+// Valid indicates whether the value is a known member of the DocumentSectionStatus enum.
+func (e DocumentSectionStatus) Valid() bool {
+	switch e {
+	case DocumentSectionStatusArchived:
+		return true
+	case DocumentSectionStatusConfirmed:
+		return true
+	case DocumentSectionStatusDiscussion:
+		return true
+	case DocumentSectionStatusDraft:
+		return true
+	case DocumentSectionStatusReview:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HarnessMessageRole.
 const (
 	Assistant HarnessMessageRole = "assistant"
@@ -391,6 +616,30 @@ func (e MutableIdeaStatus) Valid() bool {
 	}
 }
 
+// Defines values for ProjectIterationStatus.
+const (
+	ProjectIterationStatusActive    ProjectIterationStatus = "active"
+	ProjectIterationStatusCanceled  ProjectIterationStatus = "canceled"
+	ProjectIterationStatusCompleted ProjectIterationStatus = "completed"
+	ProjectIterationStatusPlanned   ProjectIterationStatus = "planned"
+)
+
+// Valid indicates whether the value is a known member of the ProjectIterationStatus enum.
+func (e ProjectIterationStatus) Valid() bool {
+	switch e {
+	case ProjectIterationStatusActive:
+		return true
+	case ProjectIterationStatusCanceled:
+		return true
+	case ProjectIterationStatusCompleted:
+		return true
+	case ProjectIterationStatusPlanned:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectMemoryKind.
 const (
 	ProjectMemoryKindDecision       ProjectMemoryKind = "decision"
@@ -412,6 +661,30 @@ func (e ProjectMemoryKind) Valid() bool {
 	case ProjectMemoryKindNote:
 		return true
 	case ProjectMemoryKindResearchReport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectMilestoneStatus.
+const (
+	ProjectMilestoneStatusActive   ProjectMilestoneStatus = "active"
+	ProjectMilestoneStatusCanceled ProjectMilestoneStatus = "canceled"
+	ProjectMilestoneStatusPlanned  ProjectMilestoneStatus = "planned"
+	ProjectMilestoneStatusReached  ProjectMilestoneStatus = "reached"
+)
+
+// Valid indicates whether the value is a known member of the ProjectMilestoneStatus enum.
+func (e ProjectMilestoneStatus) Valid() bool {
+	switch e {
+	case ProjectMilestoneStatusActive:
+		return true
+	case ProjectMilestoneStatusCanceled:
+		return true
+	case ProjectMilestoneStatusPlanned:
+		return true
+	case ProjectMilestoneStatusReached:
 		return true
 	default:
 		return false
@@ -441,25 +714,25 @@ func (e ProjectSourceKind) Valid() bool {
 
 // Defines values for ProjectSourceSyncState.
 const (
-	Ahead   ProjectSourceSyncState = "ahead"
-	Behind  ProjectSourceSyncState = "behind"
-	Clean   ProjectSourceSyncState = "clean"
-	Dirty   ProjectSourceSyncState = "dirty"
-	Unknown ProjectSourceSyncState = "unknown"
+	ProjectSourceSyncStateAhead   ProjectSourceSyncState = "ahead"
+	ProjectSourceSyncStateBehind  ProjectSourceSyncState = "behind"
+	ProjectSourceSyncStateClean   ProjectSourceSyncState = "clean"
+	ProjectSourceSyncStateDirty   ProjectSourceSyncState = "dirty"
+	ProjectSourceSyncStateUnknown ProjectSourceSyncState = "unknown"
 )
 
 // Valid indicates whether the value is a known member of the ProjectSourceSyncState enum.
 func (e ProjectSourceSyncState) Valid() bool {
 	switch e {
-	case Ahead:
+	case ProjectSourceSyncStateAhead:
 		return true
-	case Behind:
+	case ProjectSourceSyncStateBehind:
 		return true
-	case Clean:
+	case ProjectSourceSyncStateClean:
 		return true
-	case Dirty:
+	case ProjectSourceSyncStateDirty:
 		return true
-	case Unknown:
+	case ProjectSourceSyncStateUnknown:
 		return true
 	default:
 		return false
@@ -514,6 +787,30 @@ func (e ProjectVisibility) Valid() bool {
 	case ProjectVisibilityPrivate:
 		return true
 	case ProjectVisibilityTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportedHealth.
+const (
+	ReportedHealthDegraded    ReportedHealth = "degraded"
+	ReportedHealthHealthy     ReportedHealth = "healthy"
+	ReportedHealthUnavailable ReportedHealth = "unavailable"
+	ReportedHealthUnknown     ReportedHealth = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ReportedHealth enum.
+func (e ReportedHealth) Valid() bool {
+	switch e {
+	case ReportedHealthDegraded:
+		return true
+	case ReportedHealthHealthy:
+		return true
+	case ReportedHealthUnavailable:
+		return true
+	case ReportedHealthUnknown:
 		return true
 	default:
 		return false
@@ -622,6 +919,30 @@ func (e UserRole) Valid() bool {
 	case UserRoleSuperAdmin:
 		return true
 	case UserRoleTemporary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkItemDetailsKind.
+const (
+	Bug         WorkItemDetailsKind = "bug"
+	Epic        WorkItemDetailsKind = "epic"
+	Requirement WorkItemDetailsKind = "requirement"
+	Task        WorkItemDetailsKind = "task"
+)
+
+// Valid indicates whether the value is a known member of the WorkItemDetailsKind enum.
+func (e WorkItemDetailsKind) Valid() bool {
+	switch e {
+	case Bug:
+		return true
+	case Epic:
+		return true
+	case Requirement:
+		return true
+	case Task:
 		return true
 	default:
 		return false
@@ -827,14 +1148,18 @@ type AgentProjectGrant struct {
 // AgentReport defines model for AgentReport.
 type AgentReport struct {
 	AgentId      string                 `json:"agentId"`
+	Artifacts    *string                `json:"artifacts,omitempty"`
 	Branch       string                 `json:"branch"`
 	CreatedAt    time.Time              `json:"createdAt"`
+	DependsOn    *[]string              `json:"dependsOn,omitempty"`
+	Files        *[]string              `json:"files,omitempty"`
 	HandoverNote string                 `json:"handoverNote"`
 	Id           string                 `json:"id"`
 	ProjectId    *string                `json:"projectId"`
 	Status       AgentReportStatus      `json:"status"`
 	Summary      string                 `json:"summary"`
 	SyncState    ProjectSourceSyncState `json:"syncState"`
+	WorkItemId   *string                `json:"workItemId,omitempty"`
 	WorkspaceId  string                 `json:"workspaceId"`
 }
 
@@ -1130,6 +1455,247 @@ type CreateWorkItemRequest struct {
 	Title        string            `json:"title"`
 }
 
+// DeploymentRecord defines model for DeploymentRecord.
+type DeploymentRecord struct {
+	Action        DeploymentRecordAction `json:"action"`
+	AgentId       string                 `json:"agentId"`
+	AgentName     string                 `json:"agentName"`
+	Commit        string                 `json:"commit"`
+	FailureReason string                 `json:"failureReason"`
+	FromVersion   string                 `json:"fromVersion"`
+	Id            string                 `json:"id"`
+	Notes         string                 `json:"notes"`
+	OccurredAt    time.Time              `json:"occurredAt"`
+	Result        DeploymentRecordResult `json:"result"`
+	Revision      int32                  `json:"revision"`
+	ServiceId     string                 `json:"serviceId"`
+	Snapshot      DeploymentSnapshot     `json:"snapshot"`
+	Source        DeploymentRecordSource `json:"source"`
+	TargetVersion string                 `json:"targetVersion"`
+}
+
+// DeploymentRecordAction defines model for DeploymentRecord.Action.
+type DeploymentRecordAction string
+
+// DeploymentRecordResult defines model for DeploymentRecord.Result.
+type DeploymentRecordResult string
+
+// DeploymentRecordSource defines model for DeploymentRecord.Source.
+type DeploymentRecordSource string
+
+// DeploymentSnapshot defines model for DeploymentSnapshot.
+type DeploymentSnapshot struct {
+	Branch         string             `json:"branch"`
+	CheckedAt      *time.Time         `json:"checkedAt"`
+	Device         string             `json:"device"`
+	Environment    string             `json:"environment"`
+	Health         ReportedHealth     `json:"health"`
+	Items          []ReleasedWorkItem `json:"items"`
+	IterationId    string             `json:"iterationId"`
+	IterationTitle string             `json:"iterationTitle"`
+	Method         string             `json:"method"`
+	MilestoneId    string             `json:"milestoneId"`
+	MilestoneTitle string             `json:"milestoneTitle"`
+	Port           int32              `json:"port"`
+	Repository     string             `json:"repository"`
+	Service        string             `json:"service"`
+	Url            string             `json:"url"`
+}
+
+// DeviceAction defines model for DeviceAction.
+type DeviceAction struct {
+	Action      DeviceActionAction `json:"action"`
+	Content     *string            `json:"content,omitempty"`
+	Destination *string            `json:"destination,omitempty"`
+
+	// Payload Standard Base64 for a file of up to one MiB.
+	Payload  *string `json:"payload,omitempty"`
+	Revision *string `json:"revision,omitempty"`
+
+	// RootAccess Expected host privilege. Must match local policy and cannot grant access.
+	RootAccess *bool `json:"rootAccess,omitempty"`
+
+	// Target File paths are absolute for full hosting and relative to the grant for restricted hosting.
+	Target *string `json:"target,omitempty"`
+	Title  *string `json:"title,omitempty"`
+}
+
+// DeviceActionAction defines model for DeviceAction.Action.
+type DeviceActionAction string
+
+// DeviceHost defines model for DeviceHost.
+type DeviceHost struct {
+	Addresses   []string              `json:"addresses"`
+	Arch        string                `json:"arch"`
+	Available   int64                 `json:"available"`
+	Cores       int                   `json:"cores"`
+	Cpu         float64               `json:"cpu"`
+	Disk        int64                 `json:"disk"`
+	Free        int64                 `json:"free"`
+	Host        string                `json:"host"`
+	HostingMode DeviceHostHostingMode `json:"hostingMode"`
+	Id          string                `json:"id"`
+	LastSeen    string                `json:"lastSeen"`
+	Local       bool                  `json:"local"`
+	Memory      int64                 `json:"memory"`
+	Online      bool                  `json:"online"`
+	Paused      bool                  `json:"paused"`
+
+	// RootAccess Administrator access explicitly granted on this host.
+	RootAccess bool           `json:"rootAccess"`
+	Rx         int64          `json:"rx"`
+	Samples    []DeviceSample `json:"samples"`
+	System     string         `json:"system"`
+	Terminal   bool           `json:"terminal"`
+	Tx         int64          `json:"tx"`
+	Uptime     int            `json:"uptime"`
+}
+
+// DeviceHostHostingMode defines model for DeviceHost.HostingMode.
+type DeviceHostHostingMode string
+
+// DeviceInventory defines model for DeviceInventory.
+type DeviceInventory struct {
+	Enrollment bool         `json:"enrollment"`
+	Items      []DeviceHost `json:"items"`
+	Secure     bool         `json:"secure"`
+}
+
+// DeviceInvitation defines model for DeviceInvitation.
+type DeviceInvitation struct {
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// DeviceResponse defines model for DeviceResponse.
+type DeviceResponse struct {
+	Content  string            `json:"content"`
+	Payload  *string           `json:"payload,omitempty"`
+	Revision string            `json:"revision"`
+	Rows     []DeviceRow       `json:"rows"`
+	Sessions *[]DeviceTerminal `json:"sessions,omitempty"`
+
+	// Writable Whether the current directory accepts writes.
+	Writable *bool `json:"writable,omitempty"`
+}
+
+// DeviceRow defines model for DeviceRow.
+type DeviceRow struct {
+	Allowed     bool    `json:"allowed"`
+	Detail      string  `json:"detail"`
+	Extra       string  `json:"extra"`
+	Name        string  `json:"name"`
+	Permissions *string `json:"permissions,omitempty"`
+	ReadOnly    *bool   `json:"readOnly,omitempty"`
+	Value       string  `json:"value"`
+}
+
+// DeviceSample defines model for DeviceSample.
+type DeviceSample struct {
+	At     int64   `json:"at"`
+	Cpu    float64 `json:"cpu"`
+	Memory float64 `json:"memory"`
+	Rx     int64   `json:"rx"`
+	Tx     int64   `json:"tx"`
+}
+
+// DeviceTerminal defines model for DeviceTerminal.
+type DeviceTerminal struct {
+	Attached  bool      `json:"attached"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+	Title     string    `json:"title"`
+}
+
+// DocumentDetail defines model for DocumentDetail.
+type DocumentDetail struct {
+	History  []DocumentHeader  `json:"history"`
+	Info     DocumentHeader    `json:"info"`
+	Markdown string            `json:"markdown"`
+	Reviews  []DocumentReview  `json:"reviews"`
+	Sections []DocumentSection `json:"sections"`
+}
+
+// DocumentHeader defines model for DocumentHeader.
+type DocumentHeader struct {
+	AgentId     string               `json:"agentId"`
+	AgentName   string               `json:"agentName"`
+	Category    string               `json:"category"`
+	Commit      string               `json:"commit"`
+	CreatedAt   time.Time            `json:"createdAt"`
+	Decision    string               `json:"decision"`
+	Id          string               `json:"id"`
+	Path        string               `json:"path"`
+	Repository  string               `json:"repository"`
+	Status      DocumentHeaderStatus `json:"status"`
+	Summary     string               `json:"summary"`
+	Title       string               `json:"title"`
+	Version     int32                `json:"version"`
+	WorkItemIds []string             `json:"workItemIds"`
+}
+
+// DocumentHeaderStatus defines model for DocumentHeader.Status.
+type DocumentHeaderStatus string
+
+// DocumentList defines model for DocumentList.
+type DocumentList struct {
+	Items []DocumentHeader `json:"items"`
+}
+
+// DocumentReview defines model for DocumentReview.
+type DocumentReview struct {
+	AgentId    string               `json:"agentId"`
+	AgentName  string               `json:"agentName"`
+	Body       string               `json:"body"`
+	CreatedAt  time.Time            `json:"createdAt"`
+	Id         string               `json:"id"`
+	Line       int32                `json:"line"`
+	Resolution string               `json:"resolution"`
+	ResolvedBy string               `json:"resolvedBy"`
+	Status     DocumentReviewStatus `json:"status"`
+	Version    int32                `json:"version"`
+}
+
+// DocumentReviewStatus defines model for DocumentReview.Status.
+type DocumentReviewStatus string
+
+// DocumentSection defines model for DocumentSection.
+type DocumentSection struct {
+	Decision    string                `json:"decision"`
+	Line        int32                 `json:"line"`
+	Status      DocumentSectionStatus `json:"status"`
+	WorkItemIds []string              `json:"workItemIds"`
+}
+
+// DocumentSectionStatus defines model for DocumentSection.Status.
+type DocumentSectionStatus string
+
+// EnvironmentService defines model for EnvironmentService.
+type EnvironmentService struct {
+	AgentId        string         `json:"agentId"`
+	AgentName      string         `json:"agentName"`
+	Branch         string         `json:"branch"`
+	CheckedAt      *time.Time     `json:"checkedAt"`
+	CheckedBy      string         `json:"checkedBy"`
+	Commit         string         `json:"commit"`
+	CurrentVersion string         `json:"currentVersion"`
+	Device         string         `json:"device"`
+	Environment    string         `json:"environment"`
+	Health         ReportedHealth `json:"health"`
+	Id             string         `json:"id"`
+	LastAction     string         `json:"lastAction"`
+	LastAttemptAt  *time.Time     `json:"lastAttemptAt"`
+	LastResult     string         `json:"lastResult"`
+	LastTarget     string         `json:"lastTarget"`
+	Method         string         `json:"method"`
+	Port           int32          `json:"port"`
+	Repository     string         `json:"repository"`
+	Revision       int32          `json:"revision"`
+	Service        string         `json:"service"`
+	UpdatedAt      time.Time      `json:"updatedAt"`
+	Url            string         `json:"url"`
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	// Code Example: INTERNAL_ERROR
@@ -1351,6 +1917,17 @@ type ImportCandidatePreview struct {
 // ImportCandidatePreviewSuggestedAction defines model for ImportCandidatePreview.SuggestedAction.
 type ImportCandidatePreviewSuggestedAction string
 
+// IterationRelease defines model for IterationRelease.
+type IterationRelease struct {
+	AgentId     string             `json:"agentId"`
+	AgentName   string             `json:"agentName"`
+	Channel     string             `json:"channel"`
+	Items       []ReleasedWorkItem `json:"items"`
+	Notes       string             `json:"notes"`
+	PublishedOn string             `json:"publishedOn"`
+	Version     string             `json:"version"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Password string `json:"password"`
@@ -1424,6 +2001,41 @@ type Project struct {
 	WorkspaceId  string            `json:"workspaceId"`
 }
 
+// ProjectAgentActivity defines model for ProjectAgentActivity.
+type ProjectAgentActivity struct {
+	Agents  []ExternalAgent `json:"agents"`
+	Reports []AgentReport   `json:"reports"`
+}
+
+// ProjectEnvironments defines model for ProjectEnvironments.
+type ProjectEnvironments struct {
+	Deployments []DeploymentRecord   `json:"deployments"`
+	HasMore     bool                 `json:"hasMore"`
+	Services    []EnvironmentService `json:"services"`
+}
+
+// ProjectIteration defines model for ProjectIteration.
+type ProjectIteration struct {
+	Acceptance  string                 `json:"acceptance"`
+	AgentId     string                 `json:"agentId"`
+	AgentName   string                 `json:"agentName"`
+	Blocker     string                 `json:"blocker"`
+	Delivery    string                 `json:"delivery"`
+	Goal        string                 `json:"goal"`
+	Id          string                 `json:"id"`
+	Releases    []IterationRelease     `json:"releases"`
+	StartDate   string                 `json:"startDate"`
+	Status      ProjectIterationStatus `json:"status"`
+	TargetDate  string                 `json:"targetDate"`
+	Title       string                 `json:"title"`
+	UpdatedAt   time.Time              `json:"updatedAt"`
+	Version     int32                  `json:"version"`
+	WorkItemIds []string               `json:"workItemIds"`
+}
+
+// ProjectIterationStatus defines model for ProjectIteration.Status.
+type ProjectIterationStatus string
+
 // ProjectListResponse defines model for ProjectListResponse.
 type ProjectListResponse struct {
 	Items  []Project `json:"items"`
@@ -1459,6 +2071,30 @@ type ProjectMemoryListResponse struct {
 	Items []ProjectMemory `json:"items"`
 }
 
+// ProjectMilestone defines model for ProjectMilestone.
+type ProjectMilestone struct {
+	AgentId     string                 `json:"agentId"`
+	AgentName   string                 `json:"agentName"`
+	Id          string                 `json:"id"`
+	IterationId string                 `json:"iterationId"`
+	ReachedOn   string                 `json:"reachedOn"`
+	Result      string                 `json:"result"`
+	Status      ProjectMilestoneStatus `json:"status"`
+	TargetDate  string                 `json:"targetDate"`
+	Title       string                 `json:"title"`
+	UpdatedAt   time.Time              `json:"updatedAt"`
+	Version     int32                  `json:"version"`
+}
+
+// ProjectMilestoneStatus defines model for ProjectMilestone.Status.
+type ProjectMilestoneStatus string
+
+// ProjectPlan defines model for ProjectPlan.
+type ProjectPlan struct {
+	Iterations []ProjectIteration `json:"iterations"`
+	Milestones []ProjectMilestone `json:"milestones"`
+}
+
 // ProjectSource defines model for ProjectSource.
 type ProjectSource struct {
 	Branch            string                 `json:"branch"`
@@ -1492,6 +2128,15 @@ type ProjectStage string
 
 // ProjectVisibility defines model for ProjectVisibility.
 type ProjectVisibility string
+
+// ReleasedWorkItem defines model for ReleasedWorkItem.
+type ReleasedWorkItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// ReportedHealth defines model for ReportedHealth.
+type ReportedHealth string
 
 // ResearchMode defines model for ResearchMode.
 type ResearchMode string
@@ -1698,7 +2343,14 @@ type UpdateWorkItemRequest struct {
 
 // UpsertAgentProjectGrantRequest defines model for UpsertAgentProjectGrantRequest.
 type UpsertAgentProjectGrantRequest struct {
-	ExpiresInHours *int                `json:"expiresInHours"`
+	// ExpiresInHours Hours from now. Null or omitted means no separate expiry unless keepExpiry is true.
+	ExpiresInHours *int `json:"expiresInHours"`
+
+	// GrantId Edit only this existing grant. A revoked or replaced grant returns 404.
+	GrantId *string `json:"grantId,omitempty"`
+
+	// KeepExpiry Preserve the saved expiry when editing permissions. Requires grantId and excludes a numeric expiresInHours.
+	KeepExpiry     *bool               `json:"keepExpiry,omitempty"`
 	PermissionMode AgentPermissionMode `json:"permissionMode"`
 }
 
@@ -1707,11 +2359,12 @@ type UserRole string
 
 // WorkItem defines model for WorkItem.
 type WorkItem struct {
-	AssigneeId  *string    `json:"assigneeId"`
-	CompletedAt *time.Time `json:"completedAt"`
-	CreatedAt   time.Time  `json:"createdAt"`
-	CreatedBy   string     `json:"createdBy"`
-	Description string     `json:"description"`
+	AssigneeId  *string          `json:"assigneeId"`
+	CompletedAt *time.Time       `json:"completedAt"`
+	CreatedAt   time.Time        `json:"createdAt"`
+	CreatedBy   string           `json:"createdBy"`
+	Description string           `json:"description"`
+	Details     *WorkItemDetails `json:"details,omitempty"`
 
 	// DueDate Optional ISO calendar date (YYYY-MM-DD) for project delivery deadline
 	DueDate *string `json:"dueDate"`
@@ -1730,6 +2383,28 @@ type WorkItem struct {
 	UpdatedAt   time.Time        `json:"updatedAt"`
 	WorkspaceId string           `json:"workspaceId"`
 }
+
+// WorkItemChecklistEntry defines model for WorkItemChecklistEntry.
+type WorkItemChecklistEntry struct {
+	Done  bool   `json:"done"`
+	Title string `json:"title"`
+}
+
+// WorkItemDetails defines model for WorkItemDetails.
+type WorkItemDetails struct {
+	AgentId   string                    `json:"agentId"`
+	AgentName string                    `json:"agentName"`
+	Branch    *string                   `json:"branch,omitempty"`
+	Checklist *[]WorkItemChecklistEntry `json:"checklist,omitempty"`
+	Criteria  *string                   `json:"criteria,omitempty"`
+	Kind      *WorkItemDetailsKind      `json:"kind,omitempty"`
+
+	// ParentId An empty string means top level. Omitted for legacy items without a shared hierarchy.
+	ParentId *string `json:"parentId,omitempty"`
+}
+
+// WorkItemDetailsKind defines model for WorkItemDetails.Kind.
+type WorkItemDetailsKind string
 
 // WorkItemListResponse defines model for WorkItemListResponse.
 type WorkItemListResponse struct {
@@ -1874,6 +2549,25 @@ type ListProjectsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListProjectDocumentsParams defines parameters for ListProjectDocuments.
+type ListProjectDocumentsParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// GetProjectDocumentParams defines parameters for GetProjectDocument.
+type GetProjectDocumentParams struct {
+	Version *int32 `form:"version,omitempty" json:"version,omitempty"`
+}
+
+// ListProjectEnvironmentsParams defines parameters for ListProjectEnvironments.
+type ListProjectEnvironmentsParams struct {
+	// ServiceId Restrict history to one service. The full service list is retained.
+	ServiceId *string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+
+	// Offset Number of matching deployment reports to skip.
+	Offset *int32 `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListSecretsParams defines parameters for ListSecrets.
 type ListSecretsParams struct {
 	Kind *SecretKind `form:"kind,omitempty" json:"kind,omitempty"`
@@ -1952,6 +2646,9 @@ type CreateExternalAgentJSONRequestBody = CreateExternalAgentRequest
 
 // CreateAgentReportJSONRequestBody defines body for CreateAgentReport for application/json ContentType.
 type CreateAgentReportJSONRequestBody = CreateAgentReportRequest
+
+// OperateDeviceJSONRequestBody defines body for OperateDevice for application/json ContentType.
+type OperateDeviceJSONRequestBody = DeviceAction
 
 // CreateHarnessSessionJSONRequestBody defines body for CreateHarnessSession for application/json ContentType.
 type CreateHarnessSessionJSONRequestBody = CreateHarnessSessionRequest
@@ -2081,6 +2778,15 @@ type ServerInterface interface {
 	// RotateExternalAgentToken Rotate an external agent bearer token, invalidating the previous credential immediately
 	// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/rotate-token)
 	RotateExternalAgentToken(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId)
+	// ListDevices List paired devices and their last samples
+	// (GET /api/v1/workspaces/{workspaceId}/devices)
+	ListDevices(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// InviteDevice Issue a ten minute pairing invitation
+	// (POST /api/v1/workspaces/{workspaceId}/devices/invitations)
+	InviteDevice(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// OperateDevice Inspect or manage a paired device
+	// (POST /api/v1/workspaces/{workspaceId}/devices/{deviceId}/actions)
+	OperateDevice(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, deviceId string)
 	// ListHarnessSessions List the caller's private cloud harness sessions in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/harness/sessions)
 	ListHarnessSessions(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
@@ -2174,12 +2880,27 @@ type ServerInterface interface {
 	// UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
 	// (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
 	UpdateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
+	// GetProjectAgentActivity List external agents and their most recent 50 reports per agent in this project
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/agent-activity)
+	GetProjectAgentActivity(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
 	// DeleteAgentProjectGrant Revoke an external agent's access grant on a specific project
 	// (DELETE /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
 	DeleteAgentProjectGrant(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, agentId AgentId)
 	// UpsertAgentProjectGrant Grant or update an external agent's permission level on a specific project
 	// (PUT /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
 	UpsertAgentProjectGrant(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, agentId AgentId)
+	// ListProjectDocuments Search current project document revisions
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/documents)
+	ListProjectDocuments(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, params ListProjectDocumentsParams)
+	// GetProjectDocument Read a project document revision with history and versioned reviews
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/documents/{documentId})
+	GetProjectDocument(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, documentId string, params GetProjectDocumentParams)
+	// ListProjectEnvironments Read environment services and their reported deployment history
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/environments)
+	ListProjectEnvironments(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, params ListProjectEnvironmentsParams)
+	// ListProjectIterations Read parallel project iterations, releases and milestone progress
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/iterations)
+	ListProjectIterations(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
 	// ListProjectMemories List project memory records including idea origin and carried-over research reports
 	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
 	ListProjectMemories(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
@@ -2350,6 +3071,24 @@ func (_ Unimplemented) RevokeExternalAgent(w http.ResponseWriter, r *http.Reques
 // RotateExternalAgentToken Rotate an external agent bearer token, invalidating the previous credential immediately
 // (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/rotate-token)
 func (_ Unimplemented) RotateExternalAgentToken(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDevices List paired devices and their last samples
+// (GET /api/v1/workspaces/{workspaceId}/devices)
+func (_ Unimplemented) ListDevices(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// InviteDevice Issue a ten minute pairing invitation
+// (POST /api/v1/workspaces/{workspaceId}/devices/invitations)
+func (_ Unimplemented) InviteDevice(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// OperateDevice Inspect or manage a paired device
+// (POST /api/v1/workspaces/{workspaceId}/devices/{deviceId}/actions)
+func (_ Unimplemented) OperateDevice(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, deviceId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2539,6 +3278,12 @@ func (_ Unimplemented) UpdateProject(w http.ResponseWriter, r *http.Request, wor
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetProjectAgentActivity List external agents and their most recent 50 reports per agent in this project
+// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/agent-activity)
+func (_ Unimplemented) GetProjectAgentActivity(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteAgentProjectGrant Revoke an external agent's access grant on a specific project
 // (DELETE /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
 func (_ Unimplemented) DeleteAgentProjectGrant(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, agentId AgentId) {
@@ -2548,6 +3293,30 @@ func (_ Unimplemented) DeleteAgentProjectGrant(w http.ResponseWriter, r *http.Re
 // UpsertAgentProjectGrant Grant or update an external agent's permission level on a specific project
 // (PUT /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
 func (_ Unimplemented) UpsertAgentProjectGrant(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, agentId AgentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListProjectDocuments Search current project document revisions
+// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/documents)
+func (_ Unimplemented) ListProjectDocuments(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, params ListProjectDocumentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetProjectDocument Read a project document revision with history and versioned reviews
+// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/documents/{documentId})
+func (_ Unimplemented) GetProjectDocument(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, documentId string, params GetProjectDocumentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListProjectEnvironments Read environment services and their reported deployment history
+// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/environments)
+func (_ Unimplemented) ListProjectEnvironments(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, params ListProjectEnvironmentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListProjectIterations Read parallel project iterations, releases and milestone progress
+// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/iterations)
+func (_ Unimplemented) ListProjectIterations(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3091,6 +3860,93 @@ func (siw *ServerInterfaceWrapper) RotateExternalAgentToken(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RotateExternalAgentToken(w, r, workspaceId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDevices operation middleware
+func (siw *ServerInterfaceWrapper) ListDevices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDevices(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InviteDevice operation middleware
+func (siw *ServerInterfaceWrapper) InviteDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InviteDevice(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OperateDevice operation middleware
+func (siw *ServerInterfaceWrapper) OperateDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "deviceId" -------------
+	var deviceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deviceId", chi.URLParam(r, "deviceId"), &deviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deviceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OperateDevice(w, r, workspaceId, deviceId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4307,6 +5163,41 @@ func (siw *ServerInterfaceWrapper) UpdateProject(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetProjectAgentActivity operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectAgentActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectAgentActivity(w, r, workspaceId, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteAgentProjectGrant operation middleware
 func (siw *ServerInterfaceWrapper) DeleteAgentProjectGrant(w http.ResponseWriter, r *http.Request) {
 
@@ -4386,6 +5277,216 @@ func (siw *ServerInterfaceWrapper) UpsertAgentProjectGrant(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpsertAgentProjectGrant(w, r, workspaceId, projectId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProjectDocuments operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectDocuments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProjectDocumentsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjectDocuments(w, r, workspaceId, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProjectDocument operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetProjectDocumentParams
+
+	// ------------- Optional query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectDocument(w, r, workspaceId, projectId, documentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProjectEnvironments operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectEnvironments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProjectEnvironmentsParams
+
+	// ------------- Optional query parameter "serviceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "serviceId", r.URL.Query(), &params.ServiceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "serviceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serviceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjectEnvironments(w, r, workspaceId, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProjectIterations operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectIterations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjectIterations(w, r, workspaceId, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5231,6 +6332,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/devices", wrapper.ListDevices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/devices/invitations", wrapper.InviteDevice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/devices/{deviceId}/actions", wrapper.OperateDevice)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/health", wrapper.GetHealth)
 	})
 	r.Group(func(r chi.Router) {
@@ -5307,6 +6417,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}", wrapper.UpdateProject)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/environments", wrapper.ListProjectEnvironments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/iterations", wrapper.ListProjectIterations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/documents", wrapper.ListProjectDocuments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/documents/{documentId}", wrapper.GetProjectDocument)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/sources", wrapper.ListProjectSources)
@@ -5405,6 +6527,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/memories", wrapper.CreateProjectMemory)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/agent-activity", wrapper.GetProjectAgentActivity)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents", wrapper.ListExternalAgents)
 	})
 	r.Group(func(r chi.Router) {
@@ -5486,6 +6611,20 @@ func (response BootstrapAdmin400JSONResponse) VisitBootstrapAdminResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BootstrapAdmin403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response BootstrapAdmin403JSONResponse) VisitBootstrapAdminResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6673,6 +7812,256 @@ func (response RotateExternalAgentToken404JSONResponse) VisitRotateExternalAgent
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDevicesRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+}
+
+type ListDevicesResponseObject interface {
+	VisitListDevicesResponse(w http.ResponseWriter) error
+}
+
+type ListDevices200JSONResponse DeviceInventory
+
+func (response ListDevices200JSONResponse) VisitListDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDevices400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListDevices400JSONResponse) VisitListDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDevices401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListDevices401JSONResponse) VisitListDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDevices403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListDevices403JSONResponse) VisitListDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDevices404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListDevices404JSONResponse) VisitListDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteDeviceRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+}
+
+type InviteDeviceResponseObject interface {
+	VisitInviteDeviceResponse(w http.ResponseWriter) error
+}
+
+type InviteDevice200JSONResponse DeviceInvitation
+
+func (response InviteDevice200JSONResponse) VisitInviteDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteDevice400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response InviteDevice400JSONResponse) VisitInviteDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteDevice401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response InviteDevice401JSONResponse) VisitInviteDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteDevice403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response InviteDevice403JSONResponse) VisitInviteDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteDevice404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response InviteDevice404JSONResponse) VisitInviteDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OperateDeviceRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	DeviceId    string      `json:"deviceId"`
+	Body        *OperateDeviceJSONRequestBody
+}
+
+type OperateDeviceResponseObject interface {
+	VisitOperateDeviceResponse(w http.ResponseWriter) error
+}
+
+type OperateDevice200JSONResponse DeviceResponse
+
+func (response OperateDevice200JSONResponse) VisitOperateDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OperateDevice400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response OperateDevice400JSONResponse) VisitOperateDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OperateDevice401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response OperateDevice401JSONResponse) VisitOperateDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OperateDevice403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response OperateDevice403JSONResponse) VisitOperateDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OperateDevice404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response OperateDevice404JSONResponse) VisitOperateDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OperateDevice409JSONResponse struct{ ConflictJSONResponse }
+
+func (response OperateDevice409JSONResponse) VisitOperateDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -9121,6 +10510,85 @@ func (response UpdateProject409JSONResponse) VisitUpdateProjectResponse(w http.R
 	return err
 }
 
+type GetProjectAgentActivityRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ProjectId   ProjectId   `json:"projectId"`
+}
+
+type GetProjectAgentActivityResponseObject interface {
+	VisitGetProjectAgentActivityResponse(w http.ResponseWriter) error
+}
+
+type GetProjectAgentActivity200JSONResponse ProjectAgentActivity
+
+func (response GetProjectAgentActivity200JSONResponse) VisitGetProjectAgentActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectAgentActivity400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetProjectAgentActivity400JSONResponse) VisitGetProjectAgentActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectAgentActivity401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetProjectAgentActivity401JSONResponse) VisitGetProjectAgentActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectAgentActivity403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetProjectAgentActivity403JSONResponse) VisitGetProjectAgentActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectAgentActivity404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetProjectAgentActivity404JSONResponse) VisitGetProjectAgentActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteAgentProjectGrantRequestObject struct {
 	WorkspaceId WorkspaceId `json:"workspaceId"`
 	ProjectId   ProjectId   `json:"projectId"`
@@ -9265,6 +10733,326 @@ func (response UpsertAgentProjectGrant403JSONResponse) VisitUpsertAgentProjectGr
 type UpsertAgentProjectGrant404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response UpsertAgentProjectGrant404JSONResponse) VisitUpsertAgentProjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectDocumentsRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ProjectId   ProjectId   `json:"projectId"`
+	Params      ListProjectDocumentsParams
+}
+
+type ListProjectDocumentsResponseObject interface {
+	VisitListProjectDocumentsResponse(w http.ResponseWriter) error
+}
+
+type ListProjectDocuments200JSONResponse DocumentList
+
+func (response ListProjectDocuments200JSONResponse) VisitListProjectDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectDocuments400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListProjectDocuments400JSONResponse) VisitListProjectDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectDocuments401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListProjectDocuments401JSONResponse) VisitListProjectDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectDocuments403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListProjectDocuments403JSONResponse) VisitListProjectDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectDocuments404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListProjectDocuments404JSONResponse) VisitListProjectDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectDocumentRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ProjectId   ProjectId   `json:"projectId"`
+	DocumentId  string      `json:"documentId"`
+	Params      GetProjectDocumentParams
+}
+
+type GetProjectDocumentResponseObject interface {
+	VisitGetProjectDocumentResponse(w http.ResponseWriter) error
+}
+
+type GetProjectDocument200JSONResponse DocumentDetail
+
+func (response GetProjectDocument200JSONResponse) VisitGetProjectDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectDocument400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetProjectDocument400JSONResponse) VisitGetProjectDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectDocument401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetProjectDocument401JSONResponse) VisitGetProjectDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectDocument403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetProjectDocument403JSONResponse) VisitGetProjectDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectDocument404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetProjectDocument404JSONResponse) VisitGetProjectDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectEnvironmentsRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ProjectId   ProjectId   `json:"projectId"`
+	Params      ListProjectEnvironmentsParams
+}
+
+type ListProjectEnvironmentsResponseObject interface {
+	VisitListProjectEnvironmentsResponse(w http.ResponseWriter) error
+}
+
+type ListProjectEnvironments200JSONResponse ProjectEnvironments
+
+func (response ListProjectEnvironments200JSONResponse) VisitListProjectEnvironmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectEnvironments400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListProjectEnvironments400JSONResponse) VisitListProjectEnvironmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectEnvironments401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListProjectEnvironments401JSONResponse) VisitListProjectEnvironmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectEnvironments403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListProjectEnvironments403JSONResponse) VisitListProjectEnvironmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectEnvironments404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListProjectEnvironments404JSONResponse) VisitListProjectEnvironmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectIterationsRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ProjectId   ProjectId   `json:"projectId"`
+}
+
+type ListProjectIterationsResponseObject interface {
+	VisitListProjectIterationsResponse(w http.ResponseWriter) error
+}
+
+type ListProjectIterations200JSONResponse ProjectPlan
+
+func (response ListProjectIterations200JSONResponse) VisitListProjectIterationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectIterations400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListProjectIterations400JSONResponse) VisitListProjectIterationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectIterations401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListProjectIterations401JSONResponse) VisitListProjectIterationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectIterations403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListProjectIterations403JSONResponse) VisitListProjectIterationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectIterations404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListProjectIterations404JSONResponse) VisitListProjectIterationsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -10409,6 +12197,15 @@ type StrictServerInterface interface {
 	// RotateExternalAgentToken Rotate an external agent bearer token, invalidating the previous credential immediately
 	// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/rotate-token)
 	RotateExternalAgentToken(ctx context.Context, request RotateExternalAgentTokenRequestObject) (RotateExternalAgentTokenResponseObject, error)
+	// ListDevices List paired devices and their last samples
+	// (GET /api/v1/workspaces/{workspaceId}/devices)
+	ListDevices(ctx context.Context, request ListDevicesRequestObject) (ListDevicesResponseObject, error)
+	// InviteDevice Issue a ten minute pairing invitation
+	// (POST /api/v1/workspaces/{workspaceId}/devices/invitations)
+	InviteDevice(ctx context.Context, request InviteDeviceRequestObject) (InviteDeviceResponseObject, error)
+	// OperateDevice Inspect or manage a paired device
+	// (POST /api/v1/workspaces/{workspaceId}/devices/{deviceId}/actions)
+	OperateDevice(ctx context.Context, request OperateDeviceRequestObject) (OperateDeviceResponseObject, error)
 	// ListHarnessSessions List the caller's private cloud harness sessions in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/harness/sessions)
 	ListHarnessSessions(ctx context.Context, request ListHarnessSessionsRequestObject) (ListHarnessSessionsResponseObject, error)
@@ -10502,12 +12299,27 @@ type StrictServerInterface interface {
 	// UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
 	// (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
 	UpdateProject(ctx context.Context, request UpdateProjectRequestObject) (UpdateProjectResponseObject, error)
+	// GetProjectAgentActivity List external agents and their most recent 50 reports per agent in this project
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/agent-activity)
+	GetProjectAgentActivity(ctx context.Context, request GetProjectAgentActivityRequestObject) (GetProjectAgentActivityResponseObject, error)
 	// DeleteAgentProjectGrant Revoke an external agent's access grant on a specific project
 	// (DELETE /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
 	DeleteAgentProjectGrant(ctx context.Context, request DeleteAgentProjectGrantRequestObject) (DeleteAgentProjectGrantResponseObject, error)
 	// UpsertAgentProjectGrant Grant or update an external agent's permission level on a specific project
 	// (PUT /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
 	UpsertAgentProjectGrant(ctx context.Context, request UpsertAgentProjectGrantRequestObject) (UpsertAgentProjectGrantResponseObject, error)
+	// ListProjectDocuments Search current project document revisions
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/documents)
+	ListProjectDocuments(ctx context.Context, request ListProjectDocumentsRequestObject) (ListProjectDocumentsResponseObject, error)
+	// GetProjectDocument Read a project document revision with history and versioned reviews
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/documents/{documentId})
+	GetProjectDocument(ctx context.Context, request GetProjectDocumentRequestObject) (GetProjectDocumentResponseObject, error)
+	// ListProjectEnvironments Read environment services and their reported deployment history
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/environments)
+	ListProjectEnvironments(ctx context.Context, request ListProjectEnvironmentsRequestObject) (ListProjectEnvironmentsResponseObject, error)
+	// ListProjectIterations Read parallel project iterations, releases and milestone progress
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/iterations)
+	ListProjectIterations(ctx context.Context, request ListProjectIterationsRequestObject) (ListProjectIterationsResponseObject, error)
 	// ListProjectMemories List project memory records including idea origin and carried-over research reports
 	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
 	ListProjectMemories(ctx context.Context, request ListProjectMemoriesRequestObject) (ListProjectMemoriesResponseObject, error)
@@ -11164,6 +12976,92 @@ func (sh *strictHandler) RotateExternalAgentToken(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RotateExternalAgentTokenResponseObject); ok {
 		if err := validResponse.VisitRotateExternalAgentTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDevices operation middleware
+func (sh *strictHandler) ListDevices(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request ListDevicesRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDevices(ctx, request.(ListDevicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDevices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDevicesResponseObject); ok {
+		if err := validResponse.VisitListDevicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InviteDevice operation middleware
+func (sh *strictHandler) InviteDevice(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request InviteDeviceRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InviteDevice(ctx, request.(InviteDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InviteDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InviteDeviceResponseObject); ok {
+		if err := validResponse.VisitInviteDeviceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OperateDevice operation middleware
+func (sh *strictHandler) OperateDevice(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, deviceId string) {
+	var request OperateDeviceRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.DeviceId = deviceId
+
+	var body OperateDeviceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.OperateDevice(ctx, request.(OperateDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OperateDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OperateDeviceResponseObject); ok {
+		if err := validResponse.VisitOperateDeviceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -12117,6 +14015,33 @@ func (sh *strictHandler) UpdateProject(w http.ResponseWriter, r *http.Request, w
 	}
 }
 
+// GetProjectAgentActivity operation middleware
+func (sh *strictHandler) GetProjectAgentActivity(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	var request GetProjectAgentActivityRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProjectAgentActivity(ctx, request.(GetProjectAgentActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProjectAgentActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProjectAgentActivityResponseObject); ok {
+		if err := validResponse.VisitGetProjectAgentActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteAgentProjectGrant operation middleware
 func (sh *strictHandler) DeleteAgentProjectGrant(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, agentId AgentId) {
 	var request DeleteAgentProjectGrantRequestObject
@@ -12173,6 +14098,118 @@ func (sh *strictHandler) UpsertAgentProjectGrant(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpsertAgentProjectGrantResponseObject); ok {
 		if err := validResponse.VisitUpsertAgentProjectGrantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProjectDocuments operation middleware
+func (sh *strictHandler) ListProjectDocuments(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, params ListProjectDocumentsParams) {
+	var request ListProjectDocumentsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ProjectId = projectId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProjectDocuments(ctx, request.(ListProjectDocumentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProjectDocuments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProjectDocumentsResponseObject); ok {
+		if err := validResponse.VisitListProjectDocumentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProjectDocument operation middleware
+func (sh *strictHandler) GetProjectDocument(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, documentId string, params GetProjectDocumentParams) {
+	var request GetProjectDocumentRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ProjectId = projectId
+	request.DocumentId = documentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProjectDocument(ctx, request.(GetProjectDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProjectDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProjectDocumentResponseObject); ok {
+		if err := validResponse.VisitGetProjectDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProjectEnvironments operation middleware
+func (sh *strictHandler) ListProjectEnvironments(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, params ListProjectEnvironmentsParams) {
+	var request ListProjectEnvironmentsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ProjectId = projectId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProjectEnvironments(ctx, request.(ListProjectEnvironmentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProjectEnvironments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProjectEnvironmentsResponseObject); ok {
+		if err := validResponse.VisitListProjectEnvironmentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProjectIterations operation middleware
+func (sh *strictHandler) ListProjectIterations(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	var request ListProjectIterationsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProjectIterations(ctx, request.(ListProjectIterationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProjectIterations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProjectIterationsResponseObject); ok {
+		if err := validResponse.VisitListProjectIterationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -12589,188 +14626,240 @@ func (sh *strictHandler) UpdateWorkItem(w http.ResponseWriter, r *http.Request, 
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

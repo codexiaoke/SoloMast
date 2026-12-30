@@ -203,7 +203,6 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
               void navigate({
                 to: '/projects/$projectId',
                 params: { projectId: res.projectId },
-                search: { tab: 'handover' },
               });
             },
           },
@@ -217,7 +216,6 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
     void navigate({
       to: '/projects/$projectId',
       params: { projectId },
-      search: { tab: 'handover' },
     });
   };
 
