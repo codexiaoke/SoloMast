@@ -1,8 +1,7 @@
 import { useState } from 'react';
 
-import type { BackgroundTaskRecord, HostResourcePoint } from '../../../../../core/workbench-store';
+import type { BackgroundTaskRecord } from '../../../../../core/workbench-store';
 import { StepSegmentBar } from '../../../../../shared/components/charts/progress-charts';
-import { ResourceTelemetryChart } from '../../../../../shared/components/charts/resource-telemetry-chart';
 import {
   AlertIcon,
   CheckCircleIcon,
@@ -19,19 +18,13 @@ import { cn } from '../../../../../shared/lib/cn';
 
 export interface TaskRecoverySectionProps {
   task: BackgroundTaskRecord | undefined;
-  hostResources: readonly HostResourcePoint[];
-  onRecheckDns: (taskId: string) => void;
-  onResumeTask: (taskId: string) => void;
   onCancelTask: (taskId: string) => void;
   inMobileDrawer?: boolean;
 }
 
-/** Checkpoint recovery console showing step segment bar, DNS verification, and 2C2G host telemetry. */
+/** Real background task progress inspector with checkpoint steps and live cancellation. */
 export function TaskRecoverySection({
   task,
-  hostResources,
-  onRecheckDns,
-  onResumeTask,
   onCancelTask,
   inMobileDrawer = false,
 }: TaskRecoverySectionProps) {
@@ -42,7 +35,7 @@ export function TaskRecoverySection({
       <div className="p-6">
         <EmptyState
           title="选择一条后台任务"
-          description="查看单机资源锁排队状态、断点续跑步骤与宿主机负载曲线。"
+          description="点击左侧任务查看执行阶段、进度与错误详情。"
         />
       </div>
     );
@@ -82,7 +75,7 @@ export function TaskRecoverySection({
 
       <SurfaceCard className="space-y-3">
         <SectionHeader
-          title="步骤检查点进度"
+          title="执行步骤与进度"
           badge={
             <span className="sm-mono text-[11.5px] text-[var(--sm-text-muted)]">
               已完成 {completedSteps.length}/{task.steps.length} 步
@@ -104,23 +97,8 @@ export function TaskRecoverySection({
         <StepSegmentBar steps={task.steps} />
 
         {task.status === 'paused_error' && task.recoverySummary ? (
-          <div
-            className={cn(
-              'rounded-[var(--sm-radius-md)] border px-3 py-2.5 text-[12px] leading-[1.55]',
-              task.dnsChecked
-                ? 'border-[var(--sm-tint-emerald-border)] bg-[var(--sm-tint-emerald-bg)] text-[var(--sm-tint-emerald-fg)]'
-                : 'border-[var(--sm-tint-amber-border)] bg-[var(--sm-tint-amber-bg)] text-[var(--sm-tint-amber-fg)]',
-            )}
-          >
-            {task.dnsChecked ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <CheckCircleIcon size={14} />
-                DNS 解析已复核生效（docusnap.xiaoke.dev → 43.138.x.x），点击下方按钮从第 8
-                步安全续跑。
-              </span>
-            ) : (
-              <span>{task.recoverySummary}</span>
-            )}
+          <div className="rounded-[var(--sm-radius-md)] border border-[var(--sm-tint-amber-border)] bg-[var(--sm-tint-amber-bg)] px-3 py-2.5 text-[12px] leading-[1.55] text-[var(--sm-tint-amber-fg)]">
+            {task.recoverySummary}
           </div>
         ) : null}
 
@@ -161,22 +139,6 @@ export function TaskRecoverySection({
           ))}
         </ol>
 
-        {task.status === 'paused_error' ? (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--sm-hairline)] pt-3">
-            <Button variant="secondary" size="md" onClick={() => onRecheckDns(task.id)}>
-              重新检测 DNS
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              disabled={!task.dnsChecked}
-              onClick={() => onResumeTask(task.id)}
-            >
-              从第 8 步续跑（复用前 7 步）
-            </Button>
-          </div>
-        ) : null}
-
         {task.cancelable && (task.status === 'queued' || task.status === 'running') ? (
           <div className="flex justify-end border-t border-[var(--sm-hairline)] pt-3">
             <Button variant="danger-outline" size="sm" onClick={() => onCancelTask(task.id)}>
@@ -184,29 +146,6 @@ export function TaskRecoverySection({
             </Button>
           </div>
         ) : null}
-      </SurfaceCard>
-
-      {task.residualResources && task.residualResources.length > 0 ? (
-        <SurfaceCard className="space-y-2">
-          <p className="text-[12px] font-semibold text-[var(--sm-text)]">
-            已持久化产物与残留资源处置建议
-          </p>
-          <ul className="space-y-1">
-            {task.residualResources.map((item) => (
-              <li key={item} className="text-[12px] text-[var(--sm-text-muted)]">
-                • {item}
-              </li>
-            ))}
-          </ul>
-        </SurfaceCard>
-      ) : null}
-
-      <SurfaceCard className="space-y-3">
-        <SectionHeader
-          title="执行节点 2C2G 资源余量"
-          subtitle="确保并发任务与全量备份不挤占控制台与业务容器"
-        />
-        <ResourceTelemetryChart data={hostResources} />
       </SurfaceCard>
     </div>
   );

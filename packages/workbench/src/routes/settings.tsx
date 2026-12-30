@@ -5,7 +5,7 @@ import { SettingsHubPage } from '../features/settings';
 import { rootRoute } from './__root';
 
 const settingsSearchSchema = z.object({
-  tab: z.enum(['connections', 'secrets', 'configs']).optional().default('connections'),
+  tab: z.enum(['connections', 'secrets', 'configs']).optional().default('secrets'),
 });
 
 /** Thin route for service connections, encrypted secret refs, and layered configuration. */

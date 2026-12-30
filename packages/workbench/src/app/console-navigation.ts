@@ -22,11 +22,11 @@ export function resolveRouteContext(
     return { domain: 'workspace', activeKey: 'my-work', title: '我的日程', subtitle: '工作台' };
   }
   if (pathname.startsWith('/operations')) {
-    const isTasks = tab === 'tasks';
+    const isApprovals = tab === 'approvals';
     return {
       domain: 'workspace',
-      activeKey: isTasks ? 'tasks' : 'approvals',
-      title: isTasks ? '后台任务' : '审批中心',
+      activeKey: isApprovals ? 'approvals' : 'tasks',
+      title: isApprovals ? '审批中心' : '后台任务',
       subtitle: '工作台',
     };
   }
@@ -67,11 +67,11 @@ export function resolveRouteContext(
 
   if (pathname.startsWith('/agents')) {
     const aiMap: Record<string, { key: string; title: string }> = {
+      agents: { key: 'ai-agents', title: 'Agent 中心' },
       sessions: { key: 'ai-sessions', title: '云端会话' },
-      models: { key: 'ai-models', title: '模型管理' },
       mcp: { key: 'ai-mcp', title: 'MCP 接入' },
     };
-    const hit = aiMap[tab] ?? { key: 'ai-agents', title: 'Agent 中心' };
+    const hit = aiMap[tab] ?? { key: 'ai-models', title: '模型管理' };
     return { domain: 'ai', activeKey: hit.key, title: hit.title, subtitle: 'AI' };
   }
 
@@ -96,10 +96,10 @@ export function resolveRouteContext(
 
   if (pathname.startsWith('/settings')) {
     const setMap: Record<string, { key: string; title: string }> = {
-      secrets: { key: 'settings-secrets', title: '密钥管理' },
+      connections: { key: 'settings-connections', title: '服务连接' },
       configs: { key: 'settings-configs', title: '配置中心' },
     };
-    const hit = setMap[tab] ?? { key: 'settings-connections', title: '服务连接' };
+    const hit = setMap[tab] ?? { key: 'settings-secrets', title: '密钥管理' };
     return { domain: 'settings', activeKey: hit.key, title: hit.title, subtitle: '设置' };
   }
 
@@ -127,37 +127,22 @@ export function buildCommandItems({
       id: 'nav-overview',
       group: '工作台',
       title: '概览',
-      subtitle: '待审批、24h 延迟曲线与活跃项目',
+      subtitle: '工作区项目统计、近 7 日活动与后台任务',
       shortcut: 'G O',
       onSelect: () => onNavigateTarget('/'),
-    },
-    {
-      id: 'nav-mywork',
-      group: '工作台',
-      title: '我的日程',
-      subtitle: '今日待办与跨项目归属任务',
-      onSelect: () => onNavigateTarget('/my-work'),
-    },
-    {
-      id: 'nav-approvals',
-      group: '工作台',
-      title: '审批中心',
-      subtitle: '预演 Diff 与 TOTP 二次放行',
-      shortcut: 'G A',
-      onSelect: () => onNavigateTarget('/operations?tab=approvals'),
     },
     {
       id: 'nav-tasks',
       group: '工作台',
       title: '后台任务',
-      subtitle: '多步骤部署与断点续跑恢复',
+      subtitle: '查看队列执行进度与取消后台任务',
       onSelect: () => onNavigateTarget('/operations?tab=tasks'),
     },
     {
       id: 'nav-timeline',
       group: '工作台',
       title: '操作时间线',
-      subtitle: '近 7 日操作密度与脱敏记录',
+      subtitle: '近 7 日操作记录与脱敏审计明细',
       shortcut: 'G T',
       onSelect: () => onNavigateTarget('/timeline'),
     },
@@ -172,64 +157,43 @@ export function buildCommandItems({
       id: 'nav-ideas',
       group: '项目',
       title: '想法池',
-      subtitle: '调研报告与一键立项',
+      subtitle: '记录灵感、后台调研与一键立项',
       shortcut: 'G I',
       onSelect: () => onNavigateTarget('/ideas'),
     },
     {
-      id: 'nav-repos',
-      group: '项目',
-      title: '代码仓库',
-      subtitle: 'Git 仓库、PR 评审与镜像同步',
-      onSelect: () => onNavigateTarget('/repos'),
-    },
-    {
       id: 'nav-import',
       group: '项目',
-      title: '接入已有项目',
-      subtitle: '扫描目录、Git 或容器去重合并',
+      title: '新建 / 接入项目',
+      subtitle: '手动登记新项目并归入工作区',
       onSelect: () => onNavigateTarget('/projects/import'),
     },
     {
-      id: 'nav-feedback',
-      group: '项目',
-      title: '用户反馈',
-      subtitle: '匿名反馈收件箱与一键转任务',
-      onSelect: () => onNavigateTarget('/feedback'),
-    },
-    {
-      id: 'nav-agents',
+      id: 'nav-models',
       group: 'AI',
-      title: 'Agent 中心 / 云端会话 / 模型管理',
-      subtitle: '外部回报、Go Harness 与手动模型切换',
-      onSelect: () => onNavigateTarget('/agents?tab=agents'),
+      title: '模型管理',
+      subtitle: '配置服务商、连通性测试与用量统计',
+      onSelect: () => onNavigateTarget('/agents?tab=models'),
     },
     {
-      id: 'nav-ops-apps',
-      group: '运维',
-      title: '应用商店 / 网站与 frp / 资源拓扑',
-      subtitle: '容器运维、四档穿透策略与依赖图',
-      onSelect: () => onNavigateTarget('/infrastructure?tab=apps'),
-    },
-    {
-      id: 'nav-ops-logs',
-      group: '运维',
-      title: '主机监控 / 日志中心 / 备份恢复',
-      subtitle: '2C2G 保护线、脱敏日志与 S3 备份',
-      onSelect: () => onNavigateTarget('/observability?tab=metrics'),
+      id: 'nav-sessions',
+      group: 'AI',
+      title: '云端会话',
+      subtitle: '私有对话、手动切模型与上下文压缩',
+      onSelect: () => onNavigateTarget('/agents?tab=sessions'),
     },
     {
       id: 'nav-settings',
       group: '设置',
-      title: '服务连接 / 密钥管理 / 配置中心',
-      subtitle: 'DNS、S3/飞书依赖与只写脱敏凭据',
-      onSelect: () => onNavigateTarget('/settings?tab=connections'),
+      title: '密钥管理',
+      subtitle: '安全存储 API Key 与敏感凭据引用',
+      onSelect: () => onNavigateTarget('/settings?tab=secrets'),
     },
     {
       id: 'act-theme',
       group: '外观',
       title: '切换深色 / 浅色主题',
-      subtitle: 'Obsidian Precision 与 Alabaster Precision',
+      subtitle: '在深色与浅色外观之间切换',
       onSelect: onToggleTheme,
     },
   ];

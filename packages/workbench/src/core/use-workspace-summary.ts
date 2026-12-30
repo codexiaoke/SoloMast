@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useApiClient } from './api-context';
 import { mapApiProjectToRecord } from './project-adapter';
 import { mapApiTaskToRecord } from './task-adapter';
-import { readWorkbenchDataset, type WorkbenchDataset } from './workbench-store';
+import type { WorkbenchDataset } from './workbench-store';
 
 /** Workspace-scoped summary query key powering the global shell and command palette. */
 export const workspaceSummaryKeys = {
@@ -21,7 +21,7 @@ export interface WorkspaceSummary {
   pausedTaskCount: number;
 }
 
-/** Reads real persisted projects/tasks/ideas for Shell navigation alongside M2/M3 preview fixtures. */
+/** Reads strictly real workspace projects, tasks, and idea counts for Shell navigation. */
 export function useWorkspaceSummary(workspaceId: string) {
   const client = useApiClient();
   return useQuery<WorkspaceSummary>({
@@ -33,17 +33,16 @@ export function useWorkspaceSummary(workspaceId: string) {
         listBackgroundTasks({ client, path: { workspaceId }, query: { limit: 50 }, signal }),
         listIdeas({ client, path: { workspaceId }, query: { limit: 1 }, signal }),
       ]);
-      const preview = readWorkbenchDataset();
       const projects = projectsRes.items.map((p) => mapApiProjectToRecord(p));
       const tasks = tasksRes.items.map(mapApiTaskToRecord);
 
       return {
         projects,
-        devices: preview.devices,
-        approvals: preview.approvals,
+        devices: [],
+        approvals: [],
         tasks,
         ideaCount: ideasRes.total,
-        pendingApprovalCount: preview.approvals.filter((a) => a.status === 'pending').length,
+        pendingApprovalCount: 0,
         pausedTaskCount: tasks.filter((t) => t.status === 'paused_error').length,
       };
     },

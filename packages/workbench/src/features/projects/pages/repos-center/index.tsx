@@ -1,71 +1,19 @@
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
 
 import { PageShell } from '../../../../shared/components/layout/page-shell';
-import { Button } from '../../../../shared/components/ui/button';
-import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
-import { SegmentedControl } from '../../../../shared/components/ui/surface-card';
-import { useToastStore } from '../../../../shared/hooks/use-toast';
-import {
-  INITIAL_PRS,
-  INITIAL_REPOS,
-  type PullRequestItem,
-  ReposListsSection,
-} from './sections/repos-lists-section';
+import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
 
-/** Global Git repositories, Pull Request reviews, and mirror sync page under the Projects pillar. */
+/** Placeholder for the Git repositories and Pull Requests view until backend support is built. */
 export function ReposCenterPage() {
   const navigate = useNavigate();
-  const showToast = useToastStore((s) => s.show);
-  const [tab, setTab] = useState<'repos' | 'prs' | 'mirrors'>('repos');
-  const [query, setQuery] = useState('');
-  const [prs, setPrs] = useState<PullRequestItem[]>([...INITIAL_PRS]);
-
-  const openPrCount = prs.filter((p) => p.status !== 'merged').length;
 
   return (
-    <PageShell
-      title="代码仓库"
-      actions={
-        <>
-          <SegmentedControl
-            ariaLabel="切换代码仓库视图"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { id: 'repos', label: '全部仓库', count: INITIAL_REPOS.length },
-              { id: 'prs', label: 'PR 评审', count: openPrCount },
-              {
-                id: 'mirrors',
-                label: '镜像备份',
-                count: INITIAL_REPOS.filter((r) => r.mirrorEnabled).length,
-              },
-            ]}
-          />
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => void navigate({ to: '/projects/import' })}
-          >
-            + 导入仓库
-          </Button>
-        </>
-      }
-    >
-      <PreviewDataBanner milestone="代码仓库与 PR 评审功能建设中" detail="当前展示示例数据" />
-      <ReposListsSection
-        tab={tab}
-        repos={INITIAL_REPOS}
-        prs={prs}
-        query={query}
-        onQueryChange={setQuery}
-        onSyncRepo={(name) => showToast(`已同步 ${name}`)}
-        onMergePr={(prId, title) => {
-          setPrs((prev) =>
-            prev.map((item) => (item.id === prId ? { ...item, status: 'merged' } : item)),
-          );
-          showToast(`已合并 PR：${title}`);
-        }}
+    <PageShell title="代码仓库">
+      <NotConnectedState
+        title="代码仓库暂未接入"
+        description="多仓库同步状态、PR 评审与镜像备份尚未接入后端。"
+        actionLabel="查看项目列表"
+        onAction={() => void navigate({ to: '/projects' })}
       />
     </PageShell>
   );

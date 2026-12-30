@@ -67,12 +67,12 @@ export function ConsoleLayout() {
       if (pathPart === '/operations') {
         void navigate({
           to: '/operations',
-          search: { tab: tab === 'tasks' ? 'tasks' : 'approvals', selectedId },
+          search: { tab: tab === 'approvals' ? 'approvals' : 'tasks', selectedId },
         });
         return;
       }
       if (pathPart === '/agents') {
-        const validTab = tab === 'sessions' || tab === 'models' || tab === 'mcp' ? tab : 'agents';
+        const validTab = tab === 'agents' || tab === 'sessions' || tab === 'mcp' ? tab : 'models';
         void navigate({ to: '/agents', search: { tab: validTab } });
         return;
       }
@@ -94,7 +94,7 @@ export function ConsoleLayout() {
         return;
       }
       if (pathPart === '/settings') {
-        const validTab = tab === 'secrets' || tab === 'configs' ? tab : 'connections';
+        const validTab = tab === 'connections' || tab === 'configs' ? tab : 'secrets';
         void navigate({ to: '/settings', search: { tab: validTab } });
         return;
       }

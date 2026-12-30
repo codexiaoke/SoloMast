@@ -5,7 +5,7 @@ import { AgentsCenterPage } from '../features/agents';
 import { rootRoute } from './__root';
 
 const agentsSearchSchema = z.object({
-  tab: z.enum(['agents', 'sessions', 'models', 'mcp']).optional().default('agents'),
+  tab: z.enum(['agents', 'sessions', 'models', 'mcp']).optional().default('models'),
 });
 
 /** Thin route for the Agent Work Center, Cloud Harness sessions, and Model Management hub. */

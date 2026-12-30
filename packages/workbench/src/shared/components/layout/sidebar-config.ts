@@ -26,9 +26,11 @@ export interface SidebarLeafItem {
   icon: typeof OverviewIcon;
   badge?: number;
   badgeTone?: 'alert' | 'neutral';
+  /** Marks modules whose backend APIs are not connected yet. */
+  unconnected?: boolean;
 }
 
-/** Returns crisp 1Panel-style 2-4 character L2 menu items for the active L1 pillar. */
+/** Returns crisp L2 menu items for the active L1 pillar with clear unconnected status hints. */
 export function getDomainSidebarItems(
   domain: PrimaryDomainId,
   pendingApprovalCount: number,
@@ -37,15 +39,6 @@ export function getDomainSidebarItems(
   if (domain === 'workspace') {
     return [
       { key: 'overview', label: '概览', to: '/', icon: OverviewIcon },
-      { key: 'my-work', label: '我的日程', to: '/my-work', icon: CalendarIcon },
-      {
-        key: 'approvals',
-        label: '审批中心',
-        to: '/operations?tab=approvals',
-        icon: ShieldIcon,
-        badge: pendingApprovalCount,
-        badgeTone: 'alert',
-      },
       {
         key: 'tasks',
         label: '后台任务',
@@ -55,6 +48,22 @@ export function getDomainSidebarItems(
         badgeTone: pausedTaskCount > 0 ? 'alert' : 'neutral',
       },
       { key: 'timeline', label: '操作时间线', to: '/timeline', icon: TimelineIcon },
+      {
+        key: 'my-work',
+        label: '我的日程',
+        to: '/my-work',
+        icon: CalendarIcon,
+        unconnected: true,
+      },
+      {
+        key: 'approvals',
+        label: '审批中心',
+        to: '/operations?tab=approvals',
+        icon: ShieldIcon,
+        badge: pendingApprovalCount,
+        badgeTone: 'alert',
+        unconnected: true,
+      },
     ];
   }
 
@@ -62,46 +71,96 @@ export function getDomainSidebarItems(
     return [
       { key: 'projects-all', label: '项目列表', to: '/projects', icon: LayersIcon },
       { key: 'ideas', label: '想法池', to: '/ideas', icon: IdeaIcon },
-      { key: 'repos', label: '代码仓库', to: '/repos', icon: BranchIcon },
-      { key: 'feedback', label: '用户反馈', to: '/feedback', icon: MessageIcon },
+      { key: 'repos', label: '代码仓库', to: '/repos', icon: BranchIcon, unconnected: true },
+      { key: 'feedback', label: '用户反馈', to: '/feedback', icon: MessageIcon, unconnected: true },
     ];
   }
 
   if (domain === 'ai') {
     return [
-      { key: 'ai-agents', label: 'Agent 中心', to: '/agents?tab=agents', icon: TerminalIcon },
-      { key: 'ai-sessions', label: '云端会话', to: '/agents?tab=sessions', icon: SparkIcon },
       { key: 'ai-models', label: '模型管理', to: '/agents?tab=models', icon: SlidersIcon },
-      { key: 'ai-mcp', label: 'MCP 接入', to: '/agents?tab=mcp', icon: KeyIcon },
+      { key: 'ai-sessions', label: '云端会话', to: '/agents?tab=sessions', icon: SparkIcon },
+      {
+        key: 'ai-agents',
+        label: 'Agent 中心',
+        to: '/agents?tab=agents',
+        icon: TerminalIcon,
+        unconnected: true,
+      },
+      { key: 'ai-mcp', label: 'MCP 接入', to: '/agents?tab=mcp', icon: KeyIcon, unconnected: true },
     ];
   }
 
   if (domain === 'ops') {
     return [
-      { key: 'ops-apps', label: '应用商店', to: '/infrastructure?tab=apps', icon: LayersIcon },
-      { key: 'ops-network', label: '网站与 frp', to: '/infrastructure?tab=frp', icon: GlobeIcon },
+      {
+        key: 'ops-apps',
+        label: '应用商店',
+        to: '/infrastructure?tab=apps',
+        icon: LayersIcon,
+        unconnected: true,
+      },
+      {
+        key: 'ops-network',
+        label: '网站与 frp',
+        to: '/infrastructure?tab=frp',
+        icon: GlobeIcon,
+        unconnected: true,
+      },
       {
         key: 'ops-topology',
         label: '资源拓扑',
         to: '/infrastructure?tab=topology',
         icon: ServerIcon,
+        unconnected: true,
       },
-      { key: 'ops-metrics', label: '主机监控', to: '/observability?tab=metrics', icon: SparkIcon },
-      { key: 'ops-logs', label: '日志中心', to: '/observability?tab=logs', icon: TerminalIcon },
-      { key: 'ops-backups', label: '备份恢复', to: '/observability?tab=backups', icon: ShieldIcon },
-      { key: 'ops-drift', label: '配置漂移', to: '/infrastructure?tab=drift', icon: AlertIcon },
+      {
+        key: 'ops-metrics',
+        label: '主机监控',
+        to: '/observability?tab=metrics',
+        icon: SparkIcon,
+        unconnected: true,
+      },
+      {
+        key: 'ops-logs',
+        label: '日志中心',
+        to: '/observability?tab=logs',
+        icon: TerminalIcon,
+        unconnected: true,
+      },
+      {
+        key: 'ops-backups',
+        label: '备份恢复',
+        to: '/observability?tab=backups',
+        icon: ShieldIcon,
+        unconnected: true,
+      },
+      {
+        key: 'ops-drift',
+        label: '配置漂移',
+        to: '/infrastructure?tab=drift',
+        icon: AlertIcon,
+        unconnected: true,
+      },
     ];
   }
 
   return [
+    { key: 'settings-secrets', label: '密钥管理', to: '/settings?tab=secrets', icon: KeyIcon },
     {
       key: 'settings-connections',
       label: '服务连接',
       to: '/settings?tab=connections',
       icon: GlobeIcon,
+      unconnected: true,
     },
-    { key: 'settings-secrets', label: '密钥管理', to: '/settings?tab=secrets', icon: KeyIcon },
-    { key: 'settings-configs', label: '配置中心', to: '/settings?tab=configs', icon: SlidersIcon },
-    { key: 'settings-login', label: '安全锁屏', to: '/login', icon: LockIcon },
+    {
+      key: 'settings-configs',
+      label: '配置中心',
+      to: '/settings?tab=configs',
+      icon: SlidersIcon,
+      unconnected: true,
+    },
+    { key: 'settings-login', label: '退出登录', to: '/login', icon: LockIcon },
   ];
 }

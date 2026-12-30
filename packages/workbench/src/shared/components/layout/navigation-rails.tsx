@@ -49,7 +49,7 @@ export function buildPrimaryPillars(alertTotal: number): {
         id: 'ai',
         label: 'AI',
         title: 'AI',
-        defaultPath: '/agents?tab=agents',
+        defaultPath: '/agents?tab=models',
         icon: TerminalIcon,
       },
       {
@@ -64,7 +64,7 @@ export function buildPrimaryPillars(alertTotal: number): {
       id: 'settings',
       label: '设置',
       title: '设置',
-      defaultPath: '/settings?tab=connections',
+      defaultPath: '/settings?tab=secrets',
       icon: SlidersIcon,
     },
   };
@@ -172,7 +172,7 @@ export function ActivityRail({
         <IconButton label={theme === 'dark' ? '切换浅色' : '切换深色'} onClick={onToggleTheme}>
           <ThemeIcon size={15} />
         </IconButton>
-        <IconButton label="TOTP 锁屏" onClick={onOpenSecurityLogin}>
+        <IconButton label="退出登录" onClick={onOpenSecurityLogin}>
           <LockIcon size={15} />
         </IconButton>
       </div>

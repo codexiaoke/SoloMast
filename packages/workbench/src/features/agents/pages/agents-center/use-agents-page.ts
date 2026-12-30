@@ -17,20 +17,18 @@ import {
   useCreateAIModel,
   useCreateHarnessSession,
   useDeleteAIModel,
-  useExternalAgentsPreview,
   useHarnessSessionDetail,
   useHarnessSessions,
   useProbeAIModel,
   useSendHarnessMessage,
   useSwitchHarnessModel,
-  useToggleAgentHubState,
   useUpdateAIModel,
 } from '../../api/use-agents-center';
 
 export type AgentsCenterTab = 'agents' | 'sessions' | 'models' | 'mcp';
 
-/** Orchestrates real AI Models, Cloud Harness Sessions, and preview external Agents/MCP views. */
-export function useAgentsPage(initialTab: AgentsCenterTab = 'agents') {
+/** Orchestrates real AI Models and Cloud Sessions views. */
+export function useAgentsPage(initialTab: AgentsCenterTab = 'models') {
   const { workspace } = useWorkspace();
   const navigate = useNavigate();
   const showToast = useToastStore((s) => s.show);
@@ -40,9 +38,6 @@ export function useAgentsPage(initialTab: AgentsCenterTab = 'agents') {
   const [probingModelId, setProbingModelId] = useState<string | null>(null);
   const [probeResults, setProbeResults] = useState<Record<string, ProbeAiModelResponse>>({});
   const [selectedSessionId, setSelectedSessionId] = useState('');
-
-  const externalAgents = useExternalAgentsPreview(workspace.id);
-  const toggleAgentState = useToggleAgentHubState(workspace.id);
 
   const modelsQuery = useAIModels(workspace.id);
   const usageQuery = useAIUsageSummary(workspace.id);
@@ -161,28 +156,9 @@ export function useAgentsPage(initialTab: AgentsCenterTab = 'agents') {
     );
   };
 
-  const handleToggleAgent = (agentId: string, agentName: string, revoke: boolean) => {
-    toggleAgentState.mutate(
-      { agentId, revoke },
-      {
-        onSuccess: () =>
-          showToast(revoke ? `已吊销预览凭证 ${agentName}` : `已恢复预览凭证 ${agentName}`),
-      },
-    );
-  };
-
-  const openProject = (projectId: string) => {
-    void navigate({
-      to: '/projects/$projectId',
-      params: { projectId },
-      search: { tab: 'handover' },
-    });
-  };
-
   return {
     tab,
     setTab,
-    agents: externalAgents.data ?? [],
     models: modelsQuery.data ?? [],
     loadingModels: modelsQuery.isLoading,
     usage: usageQuery.data,
@@ -209,8 +185,5 @@ export function useAgentsPage(initialTab: AgentsCenterTab = 'agents') {
     handleSendMessage,
     handleSwitchSessionModel,
     handleCompactSession,
-    handleToggleAgent,
-    openProject,
-    copySnippet: (label: string) => showToast(`已复制 ${label} 接入配置模板（令牌占位已脱敏）`),
   };
 }

@@ -1,27 +1,15 @@
 import type { SecretSummary } from '@solomast/api-client';
 
-import type {
-  LayeredConfigRecord,
-  ServiceConnectionRecord,
-} from '../../../../../core/platform-store';
-import {
-  AlertIcon,
-  KeyIcon,
-  PlusIcon,
-  SlidersIcon,
-} from '../../../../../shared/components/icons/glyphs';
+import { KeyIcon, PlusIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge, PropPill } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
-import { PreviewDataBanner } from '../../../../../shared/components/ui/preview-banner';
 import { ListRowsSkeleton } from '../../../../../shared/components/ui/skeleton';
 import { SectionHeader, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
 
-export interface ConnectionsSecretsSectionProps {
-  connections: readonly ServiceConnectionRecord[];
+export interface SecretsPanelProps {
   secrets: readonly SecretSummary[];
   loadingSecrets: boolean;
   deletingSecretId: string | null;
-  onToggleConnection: (connectionId: string, name: string, impacted: number) => void;
   onOpenCreateSecret: () => void;
   onDeleteSecret: (secretId: string, name: string) => void;
 }
@@ -38,75 +26,14 @@ const KIND_LABELS: Record<SecretSummary['kind'], string> = {
   generic: '通用机密',
 };
 
-/** External multi-account Service Connections preview panel (scheduled for M5). */
-export function ConnectionsPanel({
-  connections,
-  onToggleConnection,
-}: Pick<ConnectionsSecretsSectionProps, 'connections' | 'onToggleConnection'>) {
-  return (
-    <div className="space-y-3">
-      <PreviewDataBanner
-        milestone="服务连接功能建设中"
-        detail="当前展示示例数据，用于预览多账户依赖与停用影响评估"
-      />
-      {connections.map((conn) => (
-        <SurfaceCard key={conn.id} className="space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-[14px] font-semibold text-[var(--sm-text)]">{conn.name}</h3>
-                <Badge
-                  tone={
-                    conn.status === 'healthy' ? 'ok' : conn.status === 'warn' ? 'warn' : 'error'
-                  }
-                >
-                  {conn.status === 'healthy'
-                    ? '连接正常'
-                    : conn.status === 'warn'
-                      ? '待复检'
-                      : '已停用'}
-                </Badge>
-                <PropPill>{conn.provider}</PropPill>
-              </div>
-              <p className="text-[12px] text-[var(--sm-text-muted)]">
-                账户范围：{conn.accountLabel} · 最近调用：{conn.lastCallAt}
-              </p>
-            </div>
-            <Button
-              variant={conn.status === 'disabled' ? 'primary' : 'secondary'}
-              size="sm"
-              onClick={() => onToggleConnection(conn.id, conn.name, conn.dependentResources.length)}
-            >
-              {conn.status === 'disabled' ? '重新启用' : '评估停用影响'}
-            </Button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--sm-hairline)] pt-2.5 text-[11.5px] text-[var(--sm-text-muted)]">
-            <AlertIcon size={12} className="shrink-0 text-[var(--sm-tint-amber-fg)]" />
-            <span>依赖资源（停用将影响）：</span>
-            {conn.dependentResources.map((res) => (
-              <PropPill key={res} mono>
-                {res}
-              </PropPill>
-            ))}
-          </div>
-        </SurfaceCard>
-      ))}
-    </div>
-  );
-}
-
-/** Real PostgreSQL-backed write-only secret vault prohibiting plaintext display in client UI. */
+/** Real write-only secret vault prohibiting plaintext display in client UI. */
 export function SecretsPanel({
   secrets,
   loadingSecrets,
   deletingSecretId,
   onOpenCreateSecret,
   onDeleteSecret,
-}: Pick<
-  ConnectionsSecretsSectionProps,
-  'secrets' | 'loadingSecrets' | 'deletingSecretId' | 'onOpenCreateSecret' | 'onDeleteSecret'
->) {
+}: SecretsPanelProps) {
   return (
     <SurfaceCard className="space-y-3.5">
       <SectionHeader
@@ -174,62 +101,5 @@ export function SecretsPanel({
         </div>
       )}
     </SurfaceCard>
-  );
-}
-
-/** Layered configuration inheritance preview viewer (scheduled for M5). */
-export function ConfigsPanel({
-  configs,
-  onPreflightConfig,
-}: {
-  configs: readonly LayeredConfigRecord[];
-  onPreflightConfig: (key: string) => void;
-}) {
-  return (
-    <div className="space-y-3">
-      <PreviewDataBanner
-        milestone="分层配置中心功能建设中"
-        detail="当前展示全局默认、设备与项目级继承示例数据"
-      />
-      <SurfaceCard className="space-y-3.5">
-        <SectionHeader
-          title="统一配置中心（分层继承与修改预演）"
-          subtitle="清晰展示全局默认、设备级与项目级有效值来源；任何变更须先预演受影响服务"
-        />
-        <div className="divide-y divide-[var(--sm-hairline)]">
-          {configs.map((cfg) => (
-            <div key={cfg.id} className="space-y-2 py-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <SlidersIcon size={13} className="text-[var(--sm-tint-cyan-fg)]" />
-                    <span className="sm-mono text-[13px] font-semibold text-[var(--sm-text)]">
-                      {cfg.key}
-                    </span>
-                    <Badge tone="accent">{cfg.scopeLevel}</Badge>
-                  </div>
-                  <p className="text-[12.5px] font-medium text-[var(--sm-text)]">
-                    有效值：{cfg.effectiveValue}
-                  </p>
-                  <p className="text-[11.5px] text-[var(--sm-text-muted)]">
-                    来源：{cfg.inheritedFrom} · {cfg.description}
-                  </p>
-                </div>
-                <Button variant="secondary" size="sm" onClick={() => onPreflightConfig(cfg.key)}>
-                  预演修改
-                </Button>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {cfg.impactedServices.map((svc) => (
-                  <PropPill key={svc} mono>
-                    {svc}
-                  </PropPill>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </SurfaceCard>
-    </div>
   );
 }

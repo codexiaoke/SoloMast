@@ -4,8 +4,8 @@ import { PROJECT_STAGE_OPTIONS } from '../../../../core/project-adapter';
 import { ProgressRing } from '../../../../shared/components/charts/progress-charts';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { Badge, Squircle } from '../../../../shared/components/ui/badge';
+import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
 import { PopoverSelect } from '../../../../shared/components/ui/popover-select';
-import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
 import { DetailPanelSkeleton } from '../../../../shared/components/ui/skeleton';
 import {
   EmptyState,
@@ -101,16 +101,18 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
           onAddMemory={state.handleAddMemory}
         />
       ) : (
-        <div className="space-y-3">
-          <PreviewDataBanner
-            milestone="该子模块功能建设中"
-            detail="项目交接说明、架构决策与阶段流转已可正常保存使用"
-          />
-          <EmptyState
-            title="该模块尚未接入后端"
-            description="你可以先在「交接与记忆」记录项目上下文、架构决策（ADR）并查看想法池带入的调研报告。"
-          />
-        </div>
+        <NotConnectedState
+          title={
+            state.tab === 'tasks'
+              ? '项目任务清单暂未接入'
+              : state.tab === 'agents'
+                ? '项目 Agent 权限暂未接入'
+                : '部署与环境暂未接入'
+          }
+          description="该子模块尚未接入后端，当前可使用「交接与记忆」记录项目进展与架构决策。"
+          actionLabel="返回交接与记忆"
+          onAction={() => state.setTab('handover')}
+        />
       )}
     </PageShell>
   );

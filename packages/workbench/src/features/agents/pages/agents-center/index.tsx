@@ -1,10 +1,7 @@
 import { PageShell } from '../../../../shared/components/layout/page-shell';
-import { Badge } from '../../../../shared/components/ui/badge';
-import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
+import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
 import { CreateModelDialog } from './dialogs/create-model-dialog';
-import { AgentWorkSection } from './sections/agent-work-section';
 import { CloudSessionsSection } from './sections/cloud-sessions-section';
-import { McpSetupSection } from './sections/mcp-setup-section';
 import { ModelCenterSection } from './sections/model-center-section';
 import { type AgentsCenterTab, useAgentsPage } from './use-agents-page';
 
@@ -19,32 +16,19 @@ export interface AgentsCenterPageProps {
   initialTab?: AgentsCenterTab;
 }
 
-/** Focused AI views driven cleanly by the L2 contextual sidebar with zero duplicate page tabs. */
-export function AgentsCenterPage({ initialTab = 'agents' }: AgentsCenterPageProps) {
+/** Focused AI views: real Model Center and Cloud Sessions plus clean placeholders for unbuilt tabs. */
+export function AgentsCenterPage({ initialTab = 'models' }: AgentsCenterPageProps) {
   const state = useAgentsPage(initialTab);
-  const staleCount = state.agents.filter((a) => a.state === 'stale').length;
 
   return (
-    <PageShell
-      title={VIEW_TITLES[state.tab]}
-      actions={
-        state.tab === 'agents' && staleCount > 0 ? (
-          <Badge tone="warn">{staleCount} 个待核实</Badge>
-        ) : undefined
-      }
-    >
+    <PageShell title={VIEW_TITLES[state.tab]}>
       {state.tab === 'agents' ? (
-        <div className="space-y-3">
-          <PreviewDataBanner
-            milestone="外部 Agent 接力与独立凭证管理建设中"
-            detail="当前展示示例数据"
-          />
-          <AgentWorkSection
-            agents={state.agents}
-            onToggleRevoke={state.handleToggleAgent}
-            onOpenProject={state.openProject}
-          />
-        </div>
+        <NotConnectedState
+          title="外部 Agent 中心暂未接入"
+          description="外部 Claude Code / Codex 接力回报与独立凭证管理尚未接入后端。"
+          actionLabel="前往模型管理"
+          onAction={() => state.setTab('models')}
+        />
       ) : null}
 
       {state.tab === 'sessions' ? (
@@ -90,13 +74,12 @@ export function AgentsCenterPage({ initialTab = 'agents' }: AgentsCenterPageProp
       ) : null}
 
       {state.tab === 'mcp' ? (
-        <div className="space-y-3">
-          <PreviewDataBanner
-            milestone="外部 MCP 凭证签发与配置向导建设中"
-            detail="当前展示标准配置模板示例"
-          />
-          <McpSetupSection onCopy={state.copySnippet} />
-        </div>
+        <NotConnectedState
+          title="MCP 接入向导暂未接入"
+          description="远程 MCP 凭证签发与客户端配置管理尚未接入后端。"
+          actionLabel="前往云端会话"
+          onAction={() => state.setTab('sessions')}
+        />
       ) : null}
     </PageShell>
   );

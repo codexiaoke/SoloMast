@@ -1,29 +1,22 @@
 import { PageShell } from '../../../../shared/components/layout/page-shell';
-import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
-import { CandidateDedupeSection } from './sections/candidate-dedupe-section';
+import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
 import { ManualRegisterSection } from './sections/manual-register-section';
 import { useImportProjectsPage } from './use-import-projects-page';
 
-/** Wizard page pairing real manual project registration with M2 candidate discovery preview. */
+/** Project creation page combining real manual registration with an unconnected discovery placeholder. */
 export function ImportProjectsPage() {
-  const { candidates, handleConfirmCandidate, handleManualSubmit, openProject } =
-    useImportProjectsPage();
+  const { handleManualSubmit } = useImportProjectsPage();
 
   return (
     <PageShell
-      eyebrow="老项目接回与新建"
-      title="新建 / 接入项目"
-      description="手动登记新项目或从已有目录与仓库接回历史项目。"
+      eyebrow="项目登记"
+      title="新建项目"
+      description="填写基础信息立即创建项目档案，后续可在项目详情里持续维护阶段与交接记忆。"
     >
       <ManualRegisterSection onSubmit={handleManualSubmit} />
-      <PreviewDataBanner
-        milestone="本地目录与运行容器自动发现建设中"
-        detail="当前下方候选列表为示例数据，点击接入后会为你创建正式项目档案"
-      />
-      <CandidateDedupeSection
-        candidates={candidates}
-        onConfirmImport={handleConfirmCandidate}
-        onOpenExisting={openProject}
+      <NotConnectedState
+        title="自动发现本机项目与容器暂未接入"
+        description="扫描本地代码目录与运行中容器并自动去重接入尚未接入后端，目前请使用上方表单直接创建项目。"
       />
     </PageShell>
   );

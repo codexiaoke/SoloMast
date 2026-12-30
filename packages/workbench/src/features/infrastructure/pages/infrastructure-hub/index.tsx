@@ -1,19 +1,8 @@
-import { useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 
-import { TopologyGraph } from '../../../../shared/components/charts/topology-graph';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
-import { Badge } from '../../../../shared/components/ui/badge';
-import { Button } from '../../../../shared/components/ui/button';
-import { DiffViewer } from '../../../../shared/components/ui/diff-viewer';
-import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
-import {
-  SectionHeader,
-  SegmentedControl,
-  SurfaceCard,
-} from '../../../../shared/components/ui/surface-card';
-import { AppStorePanel, DomainsPanel } from './sections/domains-apps-section';
-import { FrpTunnelsSection } from './sections/frp-tunnels-section';
-import { type InfrastructureTab, useInfrastructurePage } from './use-infrastructure-page';
+import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
+import type { InfrastructureTab } from './use-infrastructure-page';
 
 const VIEW_TITLES: Record<InfrastructureTab, string> = {
   apps: '应用商店',
@@ -23,108 +12,31 @@ const VIEW_TITLES: Record<InfrastructureTab, string> = {
   drift: '配置漂移',
 };
 
+const VIEW_DESC: Record<InfrastructureTab, string> = {
+  apps: '主机运行环境与应用编排尚未接入后端。',
+  frp: '内网穿透隧道、站点域名与 HTTPS 证书管理尚未接入后端。',
+  domains: '内网穿透隧道、站点域名与 HTTPS 证书管理尚未接入后端。',
+  topology: '主机节点、隧道与服务依赖拓扑尚未接入后端。',
+  drift: '配置文件漂移检测与恢复尚未接入后端。',
+};
+
 export interface InfrastructureHubPageProps {
   initialTab?: InfrastructureTab;
 }
 
-/** Focused infrastructure views driven directly by L2 sidebar with zero duplicate tabs. */
+/** Clean unconnected placeholders for infrastructure modules pending backend milestones. */
 export function InfrastructureHubPage({ initialTab = 'apps' }: InfrastructureHubPageProps) {
-  const state = useInfrastructurePage(initialTab);
-  const [netSubTab, setNetSubTab] = useState<'frp' | 'domains'>(
-    initialTab === 'domains' ? 'domains' : 'frp',
-  );
+  const navigate = useNavigate();
+  const title = VIEW_TITLES[initialTab];
 
   return (
-    <PageShell
-      title={VIEW_TITLES[state.tab]}
-      actions={
-        state.tab === 'frp' || state.tab === 'domains' ? (
-          <SegmentedControl
-            ariaLabel="切换 frp 隧道与站点域名"
-            value={netSubTab}
-            onChange={setNetSubTab}
-            options={[
-              { id: 'frp', label: 'frp 中转', count: state.tunnels.length },
-              { id: 'domains', label: '域名与 HTTPS', count: state.domains.length },
-            ]}
-          />
-        ) : undefined
-      }
-    >
-      {state.tab === 'apps' ? (
-        <div className="space-y-3">
-          <PreviewDataBanner milestone="基础设施应用管理功能建设中" detail="当前展示示例数据" />
-          <AppStorePanel
-            apps={state.apps}
-            onInstall={state.handleInstallApp}
-            onAppAction={state.handleAppAction}
-          />
-        </div>
-      ) : null}
-
-      {state.tab === 'frp' || state.tab === 'domains' ? (
-        <div className="space-y-3">
-          <PreviewDataBanner milestone="内网穿透与域名证书管理建设中" detail="当前展示示例数据" />
-          {netSubTab === 'frp' ? (
-            <FrpTunnelsSection tunnels={state.tunnels} onUpdateTunnel={state.handleUpdateTunnel} />
-          ) : (
-            <DomainsPanel domains={state.domains} />
-          )}
-        </div>
-      ) : null}
-
-      {state.tab === 'topology' ? (
-        <div className="space-y-3">
-          <PreviewDataBanner milestone="节点与服务拓扑图功能建设中" detail="当前展示示例数据" />
-          <SurfaceCard>
-            <TopologyGraph nodes={state.topologyNodes} edges={state.topologyEdges} />
-          </SurfaceCard>
-        </div>
-      ) : null}
-
-      {state.tab === 'drift' ? (
-        <div className="space-y-4">
-          <PreviewDataBanner milestone="配置漂移检测功能建设中" detail="当前展示示例数据" />
-          {state.drifts.map((drift) => (
-            <SurfaceCard key={drift.id} className="space-y-3">
-              <SectionHeader
-                title={drift.resourceName}
-                subtitle={`${drift.source} · ${drift.detectedAt}`}
-                badge={
-                  <Badge tone={drift.status === 'pending' ? 'warn' : 'ok'}>
-                    {drift.status === 'pending'
-                      ? '待确认'
-                      : drift.status === 'adopted'
-                        ? '已采纳'
-                        : '已恢复'}
-                  </Badge>
-                }
-                action={
-                  drift.status === 'pending' ? (
-                    <>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => state.handleResolveDrift(drift.id, 'restored')}
-                      >
-                        恢复预期
-                      </Button>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => state.handleResolveDrift(drift.id, 'adopted')}
-                      >
-                        采纳实际
-                      </Button>
-                    </>
-                  ) : null
-                }
-              />
-              <DiffViewer title="SSH 实际配置 vs 面板预期" meta={drift.host} lines={drift.diff} />
-            </SurfaceCard>
-          ))}
-        </div>
-      ) : null}
+    <PageShell title={title}>
+      <NotConnectedState
+        title={`${title}暂未接入`}
+        description={VIEW_DESC[initialTab]}
+        actionLabel="返回概览"
+        onAction={() => void navigate({ to: '/' })}
+      />
     </PageShell>
   );
 }

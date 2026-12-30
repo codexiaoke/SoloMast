@@ -1,24 +1,22 @@
-import { listBackgroundTasks, listProjects, listTimelineEvents } from '@solomast/api-client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  listBackgroundTasks,
+  listIdeas,
+  listProjects,
+  listTimelineEvents,
+} from '@solomast/api-client';
+import { useQuery } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../core/api-context';
 import { mapApiProjectToRecord } from '../../../core/project-adapter';
 import { mapApiTaskToRecord } from '../../../core/task-adapter';
-import {
-  readWorkbenchDataset,
-  updateWorkbenchDataset,
-  type WorkbenchDataset,
-} from '../../../core/workbench-store';
+import type { WorkbenchDataset } from '../../../core/workbench-store';
 import { overviewKeys } from './query-keys';
 
 export interface OverviewDashboardData {
-  devices: WorkbenchDataset['devices'];
-  latencySeries: WorkbenchDataset['latencySeries'];
   dailyActivity: WorkbenchDataset['dailyActivity'];
-  hostResources: WorkbenchDataset['hostResources'];
   projects: WorkbenchDataset['projects'];
-  schedule: WorkbenchDataset['schedule'];
-  pendingApprovals: WorkbenchDataset['approvals'];
+  ideaCount: number;
+  allTasksCount: number;
   pausedTasks: WorkbenchDataset['tasks'];
   activeTasks: WorkbenchDataset['tasks'];
 }
@@ -51,65 +49,30 @@ function buildRecentCadence(
   return Array.from(buckets.values());
 }
 
-/** Fetches real PostgreSQL projects, tasks, and timeline cadence plus M2/M3 preview widgets. */
+/** Fetches strictly real workspace projects, ideas, tasks, and timeline cadence (zero mock data). */
 export function useOverviewDashboard(workspaceId: string) {
   const client = useApiClient();
   return useQuery<OverviewDashboardData>({
     queryKey: overviewKeys.dashboard(workspaceId),
     enabled: Boolean(workspaceId),
     queryFn: async ({ signal }) => {
-      const [projectsRes, tasksRes, timelineRes] = await Promise.all([
+      const [projectsRes, tasksRes, timelineRes, ideasRes] = await Promise.all([
         listProjects({ client, path: { workspaceId }, query: { limit: 50 }, signal }),
         listBackgroundTasks({ client, path: { workspaceId }, query: { limit: 50 }, signal }),
         listTimelineEvents({ client, path: { workspaceId }, query: { limit: 100 }, signal }),
+        listIdeas({ client, path: { workspaceId }, query: { limit: 1 }, signal }),
       ]);
-      const preview = readWorkbenchDataset();
       const projects = projectsRes.items.map((p) => mapApiProjectToRecord(p));
       const tasks = tasksRes.items.map(mapApiTaskToRecord);
 
       return {
-        devices: preview.devices,
-        latencySeries: preview.latencySeries,
         dailyActivity: buildRecentCadence(timelineRes.items),
-        hostResources: preview.hostResources,
         projects,
-        schedule: preview.schedule,
-        pendingApprovals: preview.approvals.filter((a) => a.status === 'pending'),
+        ideaCount: ideasRes.total,
+        allTasksCount: tasksRes.total,
         pausedTasks: tasks.filter((t) => t.status === 'paused_error'),
         activeTasks: tasks.filter((t) => t.status === 'running' || t.status === 'queued'),
       };
-    },
-  });
-}
-
-/** Toggles completion state of a preview personal schedule item. */
-export function useToggleScheduleItem(workspaceId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (itemId: string) => {
-      updateWorkbenchDataset((draft) => {
-        const target = draft.schedule.find((s) => s.id === itemId);
-        if (target) target.done = !target.done;
-      });
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: overviewKeys.dashboard(workspaceId) });
-    },
-  });
-}
-
-/** Reschedules a preview personal schedule item due date. */
-export function useRescheduleItem(workspaceId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ itemId, due }: { itemId: string; due: string }) => {
-      updateWorkbenchDataset((draft) => {
-        const target = draft.schedule.find((s) => s.id === itemId);
-        if (target) target.due = due;
-      });
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: overviewKeys.dashboard(workspaceId) });
     },
   });
 }

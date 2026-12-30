@@ -5,7 +5,7 @@ import { OperationsCenterPage } from '../features/operations';
 import { rootRoute } from './__root';
 
 const operationsSearchSchema = z.object({
-  tab: z.enum(['approvals', 'tasks']).optional().default('approvals'),
+  tab: z.enum(['approvals', 'tasks']).optional().default('tasks'),
   selectedId: z.string().optional(),
 });
 
