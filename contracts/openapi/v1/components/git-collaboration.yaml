@@ -1,0 +1,142 @@
+schemas:
+  GitGrantRole:
+    type: string
+    enum: ["", viewer, contributor, developer, maintainer, admin]
+    x-enum-varnames: [GitNoRole, GitViewer, GitContributor, GitDeveloper, GitMaintainer, GitAdmin]
+  GitGrantSource:
+    type: string
+    enum: [direct, project]
+    x-enum-varnames: [GitGrantDirect, GitGrantProject]
+  GitGrantAction:
+    type: string
+    enum: [read, write, contribute, review, merge, release, admin, publish]
+    x-enum-varnames: [GitRead, GitWrite, GitContribute, GitReview, GitMerge, GitRelease, GitManage, GitPublish]
+  CreateGitGrantRequest:
+    type: object
+    required: [userId]
+    properties: &grantFields
+      userId: { type: string }
+      sourceKind: { $ref: "#/schemas/GitGrantSource" }
+      sourceId: { type: string, description: Project ID required for project grants. }
+      role: { $ref: "#/schemas/GitGrantRole" }
+      extraActions: { type: array, items: { $ref: "#/schemas/GitGrantAction" }, uniqueItems: true }
+      expiresAt: { type: string, format: date-time }
+  GitGrant:
+    allOf:
+      - type: object
+        required: [userId, sourceKind, sourceId, role, extraActions]
+        properties: *grantFields
+      - type: object
+        required: [id]
+        properties:
+          id: { type: string }
+  GitGrantList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitGrant" } }
+  GitProtectionRulePatch:
+    type: object
+    minProperties: 1
+    properties: &ruleFields
+      pattern: { type: string, minLength: 1, maxLength: 255, description: Short branch pattern with * or ** wildcards. }
+      denyForcePush: { type: boolean, description: Defaults to true. Native Git also rejects non-fast-forward updates. }
+      denyDelete: { type: boolean, description: Defaults to true. }
+      requirePullRequest: { type: boolean }
+      requiredApprovals: { type: integer, minimum: 0, maximum: 20 }
+      dismissStaleApprovals: { type: boolean, description: Defaults to true. }
+      disallowSelfApproval: { type: boolean, description: Defaults to true. }
+      requireConversationResolution: { type: boolean }
+      requireLinearHistory: { type: boolean }
+      requiredChecks: { type: array, items: { type: string }, uniqueItems: true }
+      bypassUserIds: { type: array, items: { type: string }, uniqueItems: true }
+  CreateGitProtectionRuleRequest:
+    type: object
+    required: [pattern]
+    properties: *ruleFields
+  GitProtectionRule:
+    allOf:
+      - type: object
+        required: [pattern, denyForcePush, denyDelete, requirePullRequest, requiredApprovals, dismissStaleApprovals, disallowSelfApproval, requireConversationResolution, requireLinearHistory, requiredChecks, bypassUserIds]
+        properties: *ruleFields
+      - type: object
+        required: [id]
+        properties:
+          id: { type: string }
+  GitProtectionRuleList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitProtectionRule" } }
+  CreateGitBranchRequest:
+    type: object
+    required: [name]
+    properties:
+      name: { type: string, minLength: 1 }
+      startRef: { type: string, description: Defaults to HEAD. }
+  CreateGitTagRequest:
+    type: object
+    required: [name]
+    properties:
+      name: { type: string, minLength: 1 }
+      targetRef: { type: string, description: Defaults to HEAD. }
+      annotated: { type: boolean }
+      message: { type: string, description: Required for annotated tags. }
+  DeleteGitRefRequest:
+    type: object
+    required: [name, expectedOid]
+    properties:
+      name: { type: string, minLength: 1 }
+      expectedOid: { type: string, description: Full object ID before peeling annotated tags. }
+  GitFileOperation:
+    type: object
+    required: [kind, path]
+    properties:
+      kind:
+        type: string
+        enum: [create, update, delete]
+        x-enum-varnames: [GitFileCreate, GitFileUpdate, GitFileDelete]
+      path: { type: string, minLength: 1 }
+      content: { type: string, description: Required for create and update. Use an empty string for an empty file. }
+      encoding:
+        type: string
+        enum: [utf-8, base64]
+        default: utf-8
+        x-enum-varnames: [GitUTF8, GitBase64]
+      expectedBlobOid: { type: string }
+      mode: { type: string, enum: ["100644", "100755"] }
+  GitWebCommitRequest:
+    type: object
+    required: [branch, message, operations]
+    properties:
+      branch: { type: string }
+      expectedHeadOid: { type: string, description: Required for an existing branch. }
+      createBranch: { type: boolean }
+      baseRef: { type: string, description: Starting revision for a new branch. }
+      message: { type: string }
+      operations: { type: array, minItems: 1, items: { $ref: "#/schemas/GitFileOperation" } }
+  GitWebCommitResult:
+    type: object
+    required: [branch, baseOid, commitOid, treeOid]
+    properties:
+      branch: { type: string }
+      baseOid: { type: string }
+      commitOid: { type: string }
+      treeOid: { type: string }
+  GitCherryPickRequest:
+    type: object
+    required: [targetBranch, expectedHeadOid, commitRef]
+    properties:
+      targetBranch: { type: string }
+      expectedHeadOid: { type: string }
+      commitRef: { type: string }
+      mainlineParent: { type: integer, minimum: 1 }
+      messageOverride: { type: string }
+  GitCherryPickResult:
+    type: object
+    required: [branch, sourceCommitOid, newCommitOid, treeOid]
+    properties:
+      branch: { type: string }
+      sourceCommitOid: { type: string }
+      newCommitOid: { type: string }
+      treeOid: { type: string }

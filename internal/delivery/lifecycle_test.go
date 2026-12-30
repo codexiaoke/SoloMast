@@ -25,7 +25,7 @@ func (s *lifecycleStub) Reserve(context.Context, delivery.Repository) (delivery.
 	return s.repo, nil
 }
 
-func (s *lifecycleStub) Edit(_ context.Context, r delivery.Repository, next delivery.Metadata) (delivery.Repository, error) {
+func (s *lifecycleStub) Edit(_ context.Context, r delivery.Repository, _ string, next delivery.Metadata) (delivery.Repository, error) {
 	s.next = next
 	if next.Name == "retired" {
 		return delivery.Repository{}, delivery.NameTaken()
@@ -38,12 +38,12 @@ func (s *lifecycleStub) SetDefaultBranch(_ context.Context, _ delivery.Repositor
 	return s.hostErr
 }
 
-func (s *lifecycleStub) Delete(context.Context, delivery.Repository) error {
+func (s *lifecycleStub) Delete(context.Context, delivery.Repository, string) error {
 	s.deleted = true
 	return nil
 }
 
-func (s *lifecycleStub) Restore(_ context.Context, r delivery.Repository, name string) (delivery.Repository, error) {
+func (s *lifecycleStub) Restore(_ context.Context, r delivery.Repository, _, name string) (delivery.Repository, error) {
 	r.Name = name
 	return r, nil
 }

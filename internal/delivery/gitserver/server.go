@@ -26,10 +26,12 @@ import (
 
 // Store restricts the hosting process to lookups, default-branch changes, authorization and push receipts.
 type Store interface {
+	delivery.GrantReader
+	ProtectionRules(context.Context, delivery.Repository) ([]delivery.ProtectionRule, error)
 	ByName(context.Context, string, string) (delivery.Repository, error)
 	ByID(context.Context, string, string) (delivery.Repository, error)
 	Authorize(context.Context, delivery.Repository, string, string, bool) (delivery.AuthorizedCredential, error)
-	SetDefaultBranch(context.Context, delivery.Repository, string) error
+	SetDefaultBranch(context.Context, delivery.Repository, string, string) error
 	BeginPush(context.Context, delivery.Repository, delivery.Push) error
 	PendingPush(context.Context, delivery.Repository) (delivery.Push, error)
 	FinishPush(context.Context, delivery.Repository, delivery.Push, []delivery.Change) error
@@ -206,11 +208,19 @@ func (s *Server) ControlHandler() http.Handler {
 				controlError(w, http.StatusBadRequest, "INVALID_GIT_REQUEST", "Invalid default branch.")
 				return
 			}
-			if input.OwnerID != r.OwnerID || !input.UpdatedAt.Equal(r.UpdatedAt) {
+			// The private v1 field carries the requesting principal. Recheck delegated
+			// administrators after acquiring the writer lease, before moving HEAD.
+			actor := input.OwnerID
+			perms, lookupErr := delivery.RepositoryPermissions(ctx, s.store, r, actor)
+			if lookupErr != nil {
+				controlError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Cannot verify repository access.")
+				return
+			}
+			if !perms[delivery.ActionAdmin] || !perms[delivery.ActionRead] || !input.UpdatedAt.Equal(r.UpdatedAt) {
 				controlError(w, http.StatusConflict, "REPOSITORY_CHANGED", "Repository changed.")
 				return
 			}
-			err = s.changeDefaultBranch(ctx, r, input.DefaultBranch)
+			err = s.changeDefaultBranch(ctx, r, actor, input.DefaultBranch)
 		case "refs":
 			result, err = s.disk.Refs(ctx, r)
 		case "stats":
@@ -255,7 +265,7 @@ func decodeControl(w http.ResponseWriter, req *http.Request, input any, optional
 	return errors.Is(decoder.Decode(new(any)), io.EOF)
 }
 
-func (s *Server) changeDefaultBranch(ctx context.Context, r delivery.Repository, branch string) error {
+func (s *Server) changeDefaultBranch(ctx context.Context, r delivery.Repository, actor, branch string) error {
 	if err := s.reconcile(ctx, r); err != nil {
 		return err
 	}
@@ -265,7 +275,7 @@ func (s *Server) changeDefaultBranch(ctx context.Context, r delivery.Repository,
 	if err := s.disk.SetDefaultBranch(finish, r, branch); err != nil {
 		return err
 	}
-	if err := s.store.SetDefaultBranch(finish, r, branch); err != nil {
+	if err := s.store.SetDefaultBranch(finish, r, actor, branch); err != nil {
 		// A lost commit acknowledgement is ambiguous. Give recovery its own deadline
 		// so even a database timeout can be reconciled against the durable value.
 		recoverCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -343,6 +353,21 @@ func (s *Server) transfer(ctx context.Context, ss session, t gitexec.Transfer) e
 		key, err := s.store.Authorize(checkCtx, ss.repo, ss.kind, ss.fp, true)
 		if err != nil || key != ss.credential || len(changes) == 0 {
 			return errDenied
+		}
+		// Rules can tighten between pre-receive and reference-transaction prepared.
+		rules, err := s.store.ProtectionRules(checkCtx, ss.repo)
+		if err != nil {
+			return err
+		}
+		for _, change := range changes {
+			if strings.HasPrefix(change.Ref, "refs/heads/") {
+				decision := delivery.EvaluateDirectRefChange(rules, delivery.DirectRefChangeInput{
+					Branch: change.Ref, DefaultBranch: ss.repo.DefaultBranch, UserID: key.UserID, Delete: zero(change.New),
+				})
+				if !decision.Allowed {
+					return errDenied
+				}
+			}
 		}
 		if prepared {
 			if len(p.Changes) == 0 {

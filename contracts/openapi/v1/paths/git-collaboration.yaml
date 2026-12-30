@@ -1,0 +1,385 @@
+grants:
+  get:
+    operationId: listGitGrants
+    summary: List unrevoked grants as an administrator
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    responses:
+      "200":
+        description: List unrevoked grants as an administrator
+        content:
+          application/json:
+            schema: { $ref: "../components/git-collaboration.yaml#/schemas/GitGrantList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  post:
+    operationId: createGitGrant
+    summary: Grant access to an active workspace member
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-collaboration.yaml#/schemas/CreateGitGrantRequest" }
+    responses:
+      "201":
+        description: Grant access to an active workspace member
+        content:
+          application/json:
+            schema: { $ref: "../components/git-collaboration.yaml#/schemas/GitGrant" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+grant:
+  delete:
+    operationId: revokeGitGrant
+    summary: Revoke only the specified grant
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - name: grantId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204":
+        description: Revoke only the specified grant
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+protectionRules:
+  get:
+    operationId: listGitProtectionRules
+    summary: List branch protection rules
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    responses:
+      "200":
+        description: List branch protection rules
+        content:
+          application/json:
+            schema: { $ref: "../components/git-collaboration.yaml#/schemas/GitProtectionRuleList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  post:
+    operationId: createGitProtectionRule
+    summary: Protect branches matching a pattern
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-collaboration.yaml#/schemas/CreateGitProtectionRuleRequest" }
+    responses:
+      "201":
+        description: Protect branches matching a pattern
+        content:
+          application/json:
+            schema: { $ref: "../components/git-collaboration.yaml#/schemas/GitProtectionRule" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+protectionRule:
+  patch:
+    operationId: updateGitProtectionRule
+    summary: Update only the supplied rule fields
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - name: ruleId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-collaboration.yaml#/schemas/GitProtectionRulePatch" }
+    responses:
+      "200":
+        description: Update only the supplied rule fields
+        content:
+          application/json:
+            schema: { $ref: "../components/git-collaboration.yaml#/schemas/GitProtectionRule" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  delete:
+    operationId: deleteGitProtectionRule
+    summary: Delete a branch protection rule
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - name: ruleId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204":
+        description: Delete a branch protection rule
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+branches:
+  get:
+    $ref: "./git-browse.yaml#/listGitBranches/get"
+  post:
+    operationId: createGitBranch
+    summary: Create a branch at a reachable commit
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-collaboration.yaml#/schemas/CreateGitBranchRequest" }
+    responses:
+      "204":
+        description: Create a branch at a reachable commit
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  delete:
+    operationId: deleteGitBranch
+    summary: Delete a branch at its expected tip
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-collaboration.yaml#/schemas/DeleteGitRefRequest" }
+    responses:
+      "204":
+        description: Delete a branch at its expected tip
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+tags:
+  get:
+    $ref: "./git-browse.yaml#/listGitTags/get"
+  post:
+    operationId: createGitTag
+    summary: Create a lightweight or annotated tag
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-collaboration.yaml#/schemas/CreateGitTagRequest" }
+    responses:
+      "204":
+        description: Create a lightweight or annotated tag
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  delete:
+    operationId: deleteGitTag
+    summary: Delete a tag at its expected object
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-collaboration.yaml#/schemas/DeleteGitRefRequest" }
+    responses:
+      "204":
+        description: Delete a tag at its expected object
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+commits:
+  get:
+    $ref: "./git-browse.yaml#/listGitCommits/get"
+  post:
+    operationId: applyGitWebCommit
+    summary: Commit a batch of file changes atomically
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-collaboration.yaml#/schemas/GitWebCommitRequest" }
+    responses:
+      "201":
+        description: Commit a batch of file changes atomically
+        content:
+          application/json:
+            schema: { $ref: "../components/git-collaboration.yaml#/schemas/GitWebCommitResult" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+cherryPick:
+  post:
+    operationId: cherryPickGitCommit
+    summary: Replay a commit on a branch and report conflicts in details.conflictFiles
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-collaboration.yaml#/schemas/GitCherryPickRequest" }
+    responses:
+      "201":
+        description: Replay a commit on a branch and report conflicts in details.conflictFiles
+        content:
+          application/json:
+            schema: { $ref: "../components/git-collaboration.yaml#/schemas/GitCherryPickResult" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"

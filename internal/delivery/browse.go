@@ -65,7 +65,7 @@ func browseResult[T any](v T, err error) (T, error) {
 	return v, nil
 }
 
-// Branches lists branch tips and their divergence for the owner.
+// Branches lists branch tips and their divergence for an authorized reader.
 func (s *Service) Branches(ctx context.Context, a Scope, repo string) ([]BranchInfo, error) {
 	r, err := s.browseRepo(ctx, a, repo)
 	if err != nil {
@@ -83,7 +83,7 @@ func (s *Service) PublicBranches(ctx context.Context, ws, name string) ([]Branch
 	return browseResult(s.host.Branches(ctx, r))
 }
 
-// Tags lists tags with annotation and target details for the owner.
+// Tags lists tags with annotation and target details for an authorized reader.
 func (s *Service) Tags(ctx context.Context, a Scope, repo string) ([]TagInfo, error) {
 	r, err := s.browseRepo(ctx, a, repo)
 	if err != nil {
@@ -101,7 +101,7 @@ func (s *Service) PublicTags(ctx context.Context, ws, name string) ([]TagInfo, e
 	return browseResult(s.host.Tags(ctx, r))
 }
 
-// Tree lists a directory at a visible revision for the owner.
+// Tree lists a directory at a visible revision for an authorized reader.
 func (s *Service) Tree(ctx context.Context, a Scope, repo string, ref, path string) (TreeListing, error) {
 	r, err := s.browseRepo(ctx, a, repo)
 	if err != nil {
@@ -119,7 +119,7 @@ func (s *Service) PublicTree(ctx context.Context, ws, name string, ref, path str
 	return browseResult(s.host.Tree(ctx, r, ref, path))
 }
 
-// Blob reads a bounded file preview for the owner.
+// Blob reads a bounded file preview for an authorized reader.
 func (s *Service) Blob(ctx context.Context, a Scope, repo string, ref, path string, maxBytes int64) (BlobContent, error) {
 	r, err := s.browseRepo(ctx, a, repo)
 	if err != nil {
@@ -137,7 +137,7 @@ func (s *Service) PublicBlob(ctx context.Context, ws, name string, ref, path str
 	return browseResult(s.host.Blob(ctx, r, ref, path, maxBytes))
 }
 
-// Commits pages through history from a pinned tip for the owner.
+// Commits pages through history from a pinned tip for an authorized reader.
 func (s *Service) Commits(ctx context.Context, a Scope, repo string, ref string, opts CommitLogOptions) (CommitPage, error) {
 	r, err := s.browseRepo(ctx, a, repo)
 	if err != nil {
@@ -155,7 +155,7 @@ func (s *Service) PublicCommits(ctx context.Context, ws, name string, ref string
 	return browseResult(s.host.Commits(ctx, r, ref, opts))
 }
 
-// CommitDetail reads a commit and its first-parent changes for the owner.
+// CommitDetail reads a commit and its first-parent changes for an authorized reader.
 func (s *Service) CommitDetail(ctx context.Context, a Scope, repo string, ref string) (CommitDetail, error) {
 	r, err := s.browseRepo(ctx, a, repo)
 	if err != nil {
@@ -173,7 +173,7 @@ func (s *Service) PublicCommitDetail(ctx context.Context, ws, name string, ref s
 	return browseResult(s.host.CommitDetail(ctx, r, ref))
 }
 
-// Compare compares snapshots or changes since their merge base for the owner.
+// Compare compares snapshots or changes since their merge base for an authorized reader.
 func (s *Service) Compare(ctx context.Context, a Scope, repo string, opts CompareOptions) (CompareResult, error) {
 	r, err := s.browseRepo(ctx, a, repo)
 	if err != nil {
@@ -191,7 +191,7 @@ func (s *Service) PublicCompare(ctx context.Context, ws, name string, opts Compa
 	return browseResult(s.host.Compare(ctx, r, opts))
 }
 
-// Search searches a snapshot for literal text for the owner.
+// Search searches a snapshot for literal text for an authorized reader.
 func (s *Service) Search(ctx context.Context, a Scope, repo string, ref string, opts SearchOptions) (SearchResult, error) {
 	r, err := s.browseRepo(ctx, a, repo)
 	if err != nil {
@@ -209,7 +209,7 @@ func (s *Service) PublicSearch(ctx context.Context, ws, name string, ref string,
 	return browseResult(s.host.Search(ctx, r, ref, opts))
 }
 
-// Blame reads the origin of each line in a text file for the owner.
+// Blame reads the origin of each line in a text file for an authorized reader.
 func (s *Service) Blame(ctx context.Context, a Scope, repo string, ref, path string) (BlameResult, error) {
 	r, err := s.browseRepo(ctx, a, repo)
 	if err != nil {
@@ -227,7 +227,7 @@ func (s *Service) PublicBlame(ctx context.Context, ws, name string, ref, path st
 	return browseResult(s.host.Blame(ctx, r, ref, path))
 }
 
-// Archive streams a reachable snapshot to the caller for the owner.
+// Archive streams a reachable snapshot to the caller for an authorized reader.
 func (s *Service) Archive(ctx context.Context, a Scope, repo string, ref string, format ArchiveFormat, w io.Writer) error {
 	r, err := s.browseRepo(ctx, a, repo)
 	if err != nil {

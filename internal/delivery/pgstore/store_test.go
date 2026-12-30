@@ -54,14 +54,14 @@ func TestRepositoryLifecycle(t *testing.T) {
 	if err != nil || retry != r {
 		t.Fatalf("retry: %+v, %v", retry, err)
 	}
-	if err := store.Publish(ctx, r); err != nil {
+	if err := store.Publish(ctx, r, owner); err != nil {
 		t.Fatal(err)
 	}
 	r, err = store.ByID(ctx, ws, r.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err = store.Edit(ctx, r, delivery.Metadata{Name: r.Name, Visibility: "public"})
+	r, err = store.Edit(ctx, r, owner, delivery.Metadata{Name: r.Name, Visibility: "public"})
 	if err != nil || r.State != "ready" || r.Visibility != "public" {
 		t.Fatalf("visibility: %+v, %v", r, err)
 	}
@@ -69,7 +69,7 @@ func TestRepositoryLifecycle(t *testing.T) {
 	issue := func(fp string, write bool, expiry time.Time) delivery.Credential {
 		t.Helper()
 		c := delivery.Credential{ID: id.NewGitCredential(), Kind: "token", Fingerprint: fp, Writable: write, ExpiresAt: expiry}
-		if err := store.Issue(ctx, r, c); err != nil {
+		if err := store.Issue(ctx, r, owner, c); err != nil {
 			t.Fatal(err)
 		}
 		return c
@@ -97,13 +97,15 @@ func TestRepositoryLifecycle(t *testing.T) {
 	check(read, true, "")
 	check(write, true, owner)
 	check(expired, false, "")
-	if err := store.Revoke(ctx, r, read.ID); err != nil {
+	if err := store.Revoke(ctx, r, owner, true, read.ID); err != nil {
 		t.Fatal(err)
 	}
 	check(read, false, "")
 
 	// A distinct fixture principal catches accidental authorization or auditing via the repository owner.
 	exec("UPDATE delivery.repository_credentials SET user_id=$4 WHERE workspace_id=$1 AND repository_id=$2 AND id=$3", ws, r.ID, write.ID, actor)
+	check(write, true, "")
+	exec("INSERT INTO delivery.repository_grants (id,workspace_id,repository_id,user_id,role,source_kind,created_by) VALUES ($1,$2,$3,$4,'developer','direct',$5)", id.NewGitGrant(), ws, r.ID, actor, owner)
 	check(write, true, actor)
 	exec("UPDATE access.users SET is_active=false WHERE id=$1", actor)
 	check(write, false, "")
@@ -210,24 +212,24 @@ func TestRepositoryPathsAndRevocation(t *testing.T) {
 		}
 	}
 	stale := r
-	r, err = store.Edit(ctx, r, delivery.Metadata{Name: "current", Visibility: "public", Description: "new"})
+	r, err = store.Edit(ctx, r, owner, delivery.Metadata{Name: "current", Visibility: "public", Description: "new"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	denied("old")
-	if _, err := store.Edit(ctx, r, delivery.Metadata{Name: "old", Visibility: "private"}); err == nil {
+	if _, err := store.Edit(ctx, r, owner, delivery.Metadata{Name: "old", Visibility: "private"}); err == nil {
 		t.Fatal("reclaimed a retired path by renaming")
 	}
-	if err := store.Delete(ctx, stale); err == nil {
+	if err := store.Delete(ctx, stale, owner); err == nil {
 		t.Fatal("stale delete succeeded after rename")
 	}
 	cred := delivery.Credential{ID: id.NewGitCredential(), Kind: "ssh", Fingerprint: "fp", Writable: true, ExpiresAt: time.Now().Add(time.Hour)}
-	if err := store.Issue(ctx, r, cred); err != nil {
+	if err := store.Issue(ctx, r, owner, cred); err != nil {
 		t.Fatal(err)
 	}
 	expired := cred
 	expired.ID, expired.ExpiresAt = id.NewGitCredential(), time.Now().Add(-time.Hour)
-	if err := store.Issue(ctx, r, expired); err != nil {
+	if err := store.Issue(ctx, r, owner, expired); err != nil {
 		t.Fatal(err)
 	}
 	if count, err := store.ActiveCredentialCount(ctx, r); err != nil || count != 1 {
@@ -243,25 +245,25 @@ func TestRepositoryPathsAndRevocation(t *testing.T) {
 	check(stale, true, false)
 	check(r, true, true)
 	session := r
-	r, err = store.SetArchived(ctx, r, true)
+	r, err = store.SetArchived(ctx, r, owner, true)
 	if err != nil || r.ArchivedAt == nil {
 		t.Fatalf("archive: %+v, %v", r, err)
 	}
 	check(session, false, true)
 	check(session, true, false)
-	if err := store.SetDefaultBranch(ctx, r, "other"); err == nil {
+	if err := store.SetDefaultBranch(ctx, r, owner, "other"); err == nil {
 		t.Fatal("archived branch changed")
 	}
-	if err := store.Issue(ctx, session, delivery.Credential{ID: id.NewGitCredential(), Kind: "token", Fingerprint: "extra", ExpiresAt: cred.ExpiresAt}); err == nil {
+	if err := store.Issue(ctx, session, owner, delivery.Credential{ID: id.NewGitCredential(), Kind: "token", Fingerprint: "extra", ExpiresAt: cred.ExpiresAt}); err == nil {
 		t.Fatal("credential issued during archive")
 	}
-	r, err = store.SetArchived(ctx, r, false)
+	r, err = store.SetArchived(ctx, r, owner, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	check(session, true, true)
 	failAudit = true
-	if err := store.Delete(ctx, r); err == nil {
+	if err := store.Delete(ctx, r, owner); err == nil {
 		t.Fatal("deleted without audit")
 	}
 	failAudit = false
@@ -269,23 +271,23 @@ func TestRepositoryPathsAndRevocation(t *testing.T) {
 		t.Fatalf("path lost on audit rollback: %v", err)
 	}
 	check(session, true, true)
-	if err := store.Delete(ctx, r); err != nil {
+	if err := store.Delete(ctx, r, owner); err != nil {
 		t.Fatal(err)
 	}
 	denied(r.Name)
 	check(session, false, false)
 	check(session, true, false)
-	if creds, err := store.Credentials(ctx, r); err != nil || len(creds) != 0 {
+	if creds, err := store.Credentials(ctx, r, owner, true); err != nil || len(creds) != 0 {
 		t.Fatalf("credentials after deletion: %v, %v", creds, err)
 	}
 	r, err = store.ByID(ctx, ws, repo)
 	if err != nil || r.DeletedAt == nil {
 		t.Fatalf("missing tombstone: %+v, %v", r, err)
 	}
-	if _, err := store.Restore(ctx, r, "old"); err == nil {
+	if _, err := store.Restore(ctx, r, owner, "old"); err == nil {
 		t.Fatal("restored to an earlier retired path")
 	}
-	r, err = store.Restore(ctx, r, "recovered")
+	r, err = store.Restore(ctx, r, owner, "recovered")
 	if err != nil || r.Name != "recovered" || r.Visibility != "private" || r.DeletedAt != nil {
 		t.Fatalf("restore: %+v, %v", r, err)
 	}
@@ -315,13 +317,13 @@ func TestRepositoryPathsAndRevocation(t *testing.T) {
 	runCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	issueResult, deleteResult := make(chan error, 1), make(chan error, 1)
-	go func() { issueResult <- concurrent.Issue(runCtx, r, cred) }()
+	go func() { issueResult <- concurrent.Issue(runCtx, r, owner, cred) }()
 	select {
 	case err := <-issueResult:
 		t.Fatalf("early issue: %v", err)
 	case <-issued:
 	}
-	go func() { deleteResult <- concurrent.Delete(runCtx, r) }()
+	go func() { deleteResult <- concurrent.Delete(runCtx, r, owner) }()
 	select {
 	case err := <-deleteResult:
 		close(release)
@@ -333,7 +335,7 @@ func TestRepositoryPathsAndRevocation(t *testing.T) {
 	if err := errors.Join(<-issueResult, <-deleteResult); err != nil {
 		t.Fatal(err)
 	}
-	if creds, err := store.Credentials(ctx, r); err != nil || len(creds) != 0 {
+	if creds, err := store.Credentials(ctx, r, owner, true); err != nil || len(creds) != 0 {
 		t.Fatalf("concurrent credential survived: %v, %v", creds, err)
 	}
 }

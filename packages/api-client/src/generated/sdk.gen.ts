@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ArchiveGitRepositoryData, ArchiveGitRepositoryErrors, ArchiveGitRepositoryResponses, BootstrapAdminData, BootstrapAdminErrors, BootstrapAdminResponses, CancelBackgroundTaskData, CancelBackgroundTaskErrors, CancelBackgroundTaskResponses, CancelGitImportData, CancelGitImportErrors, CancelGitImportResponses, CommitProjectImportData, CommitProjectImportErrors, CommitProjectImportResponses, CompactHarnessSessionData, CompactHarnessSessionErrors, CompactHarnessSessionResponses, CompareGitRefsData, CompareGitRefsErrors, CompareGitRefsResponses, ComparePublicGitRefsData, ComparePublicGitRefsErrors, ComparePublicGitRefsResponses, ConfirmTotpData, ConfirmTotpErrors, ConfirmTotpResponses, ControlGitServiceData, ControlGitServiceErrors, ControlGitServiceResponses, ConvertIdeaToProjectData, ConvertIdeaToProjectErrors, ConvertIdeaToProjectResponses, CreateAgentReportData, CreateAgentReportErrors, CreateAgentReportResponses, CreateAiModelData, CreateAiModelErrors, CreateAiModelResponses, CreateExternalAgentData, CreateExternalAgentErrors, CreateExternalAgentResponses, CreateGitCredentialData, CreateGitCredentialErrors, CreateGitCredentialResponses, CreateGitRepositoryData, CreateGitRepositoryErrors, CreateGitRepositoryResponses, CreateHarnessSessionData, CreateHarnessSessionErrors, CreateHarnessSessionResponses, CreateIdeaCategoryData, CreateIdeaCategoryErrors, CreateIdeaCategoryResponses, CreateIdeaData, CreateIdeaErrors, CreateIdeaResponses, CreateProjectData, CreateProjectErrors, CreateProjectMemoryData, CreateProjectMemoryErrors, CreateProjectMemoryResponses, CreateProjectResponses, CreateSecretData, CreateSecretErrors, CreateSecretResponses, CreateWorkItemData, CreateWorkItemErrors, CreateWorkItemResponses, DeleteAgentProjectGrantData, DeleteAgentProjectGrantErrors, DeleteAgentProjectGrantResponses, DeleteAiModelData, DeleteAiModelErrors, DeleteAiModelResponses, DeleteExternalAgentData, DeleteExternalAgentErrors, DeleteExternalAgentResponses, DeleteGitRepositoryData, DeleteGitRepositoryErrors, DeleteGitRepositoryResponses, DeleteIdeaCategoryData, DeleteIdeaCategoryErrors, DeleteIdeaCategoryResponses, DeleteSecretData, DeleteSecretErrors, DeleteSecretResponses, DeleteWorkItemData, DeleteWorkItemErrors, DeleteWorkItemResponses, DisableTotpData, DisableTotpErrors, DisableTotpResponses, GetAiModelData, GetAiModelErrors, GetAiModelResponses, GetAiUsageSummaryData, GetAiUsageSummaryErrors, GetAiUsageSummaryResponses, GetAuthMeData, GetAuthMeErrors, GetAuthMeResponses, GetBackgroundTaskData, GetBackgroundTaskErrors, GetBackgroundTaskResponses, GetBootstrapStatusData, GetBootstrapStatusErrors, GetBootstrapStatusResponses, GetGitArchiveData, GetGitArchiveErrors, GetGitArchiveResponses, GetGitBlameData, GetGitBlameErrors, GetGitBlameResponses, GetGitBlobData, GetGitBlobErrors, GetGitBlobResponses, GetGitCommitData, GetGitCommitErrors, GetGitCommitResponses, GetGitImportData, GetGitImportErrors, GetGitImportResponses, GetGitRepositoryData, GetGitRepositoryErrors, GetGitRepositoryResponses, GetGitRepositoryStatsData, GetGitRepositoryStatsErrors, GetGitRepositoryStatsResponses, GetGitServiceData, GetGitServiceErrors, GetGitServiceResponses, GetGitTreeData, GetGitTreeErrors, GetGitTreeResponses, GetHarnessSessionData, GetHarnessSessionErrors, GetHarnessSessionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIdeaData, GetIdeaErrors, GetIdeaResearchReportData, GetIdeaResearchReportErrors, GetIdeaResearchReportResponses, GetIdeaResponses, GetProjectData, GetProjectErrors, GetProjectResponses, GetPublicGitArchiveData, GetPublicGitArchiveErrors, GetPublicGitArchiveResponses, GetPublicGitBlameData, GetPublicGitBlameErrors, GetPublicGitBlameResponses, GetPublicGitBlobData, GetPublicGitBlobErrors, GetPublicGitBlobResponses, GetPublicGitCommitData, GetPublicGitCommitErrors, GetPublicGitCommitResponses, GetPublicGitRepositoryData, GetPublicGitRepositoryErrors, GetPublicGitRepositoryResponses, GetPublicGitTreeData, GetPublicGitTreeErrors, GetPublicGitTreeResponses, ListAgentReportsData, ListAgentReportsErrors, ListAgentReportsResponses, ListAiModelsData, ListAiModelsErrors, ListAiModelsResponses, ListAuthSessionsData, ListAuthSessionsErrors, ListAuthSessionsResponses, ListBackgroundTasksData, ListBackgroundTasksErrors, ListBackgroundTasksResponses, ListExternalAgentsData, ListExternalAgentsErrors, ListExternalAgentsResponses, ListGitBranchesData, ListGitBranchesErrors, ListGitBranchesResponses, ListGitCommitsData, ListGitCommitsErrors, ListGitCommitsResponses, ListGitCredentialsData, ListGitCredentialsErrors, ListGitCredentialsResponses, ListGitImportsData, ListGitImportsErrors, ListGitImportsResponses, ListGitRefsData, ListGitRefsErrors, ListGitRefsResponses, ListGitRepositoriesData, ListGitRepositoriesErrors, ListGitRepositoriesResponses, ListGitTagsData, ListGitTagsErrors, ListGitTagsResponses, ListHarnessSessionsData, ListHarnessSessionsErrors, ListHarnessSessionsResponses, ListIdeaCategoriesData, ListIdeaCategoriesErrors, ListIdeaCategoriesResponses, ListIdeaResearchReportsData, ListIdeaResearchReportsErrors, ListIdeaResearchReportsResponses, ListIdeasData, ListIdeasErrors, ListIdeasResponses, ListProjectMemoriesData, ListProjectMemoriesErrors, ListProjectMemoriesResponses, ListProjectsData, ListProjectsErrors, ListProjectSourcesData, ListProjectSourcesErrors, ListProjectSourcesResponses, ListProjectsResponses, ListPublicGitBranchesData, ListPublicGitBranchesErrors, ListPublicGitBranchesResponses, ListPublicGitCommitsData, ListPublicGitCommitsErrors, ListPublicGitCommitsResponses, ListPublicGitTagsData, ListPublicGitTagsErrors, ListPublicGitTagsResponses, ListSecretsData, ListSecretsErrors, ListSecretsResponses, ListTimelineEventsData, ListTimelineEventsErrors, ListTimelineEventsResponses, ListWorkItemsData, ListWorkItemsErrors, ListWorkItemsResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, LoginWithPasswordData, LoginWithPasswordErrors, LoginWithPasswordResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewGitImportsData, PreviewGitImportsErrors, PreviewGitImportsResponses, PreviewGitRepositoryDeletionData, PreviewGitRepositoryDeletionErrors, PreviewGitRepositoryDeletionResponses, PreviewProjectImportData, PreviewProjectImportErrors, PreviewProjectImportResponses, ProbeAiModelData, ProbeAiModelErrors, ProbeAiModelResponses, RestoreExternalAgentData, RestoreExternalAgentErrors, RestoreExternalAgentResponses, RestoreGitRepositoryData, RestoreGitRepositoryErrors, RestoreGitRepositoryResponses, RetryGitImportData, RetryGitImportErrors, RetryGitImportResponses, RevokeAuthSessionData, RevokeAuthSessionErrors, RevokeAuthSessionResponses, RevokeExternalAgentData, RevokeExternalAgentErrors, RevokeExternalAgentResponses, RevokeGitCredentialData, RevokeGitCredentialErrors, RevokeGitCredentialResponses, RotateExternalAgentTokenData, RotateExternalAgentTokenErrors, RotateExternalAgentTokenResponses, SearchGitCodeData, SearchGitCodeErrors, SearchGitCodeResponses, SearchPublicGitCodeData, SearchPublicGitCodeErrors, SearchPublicGitCodeResponses, SendHarnessMessageData, SendHarnessMessageErrors, SendHarnessMessageResponses, SetGitVisibilityData, SetGitVisibilityErrors, SetGitVisibilityResponses, SetupTotpData, SetupTotpErrors, SetupTotpResponses, StartGitImportsData, StartGitImportsErrors, StartGitImportsResponses, StartIdeaResearchData, StartIdeaResearchErrors, StartIdeaResearchResponses, SwitchHarnessSessionModelData, SwitchHarnessSessionModelErrors, SwitchHarnessSessionModelResponses, UnarchiveGitRepositoryData, UnarchiveGitRepositoryErrors, UnarchiveGitRepositoryResponses, UpdateAiModelData, UpdateAiModelErrors, UpdateAiModelResponses, UpdateIdeaCategoryData, UpdateIdeaCategoryErrors, UpdateIdeaCategoryResponses, UpdateIdeaData, UpdateIdeaErrors, UpdateIdeaResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateWorkItemData, UpdateWorkItemErrors, UpdateWorkItemResponses, UpsertAgentProjectGrantData, UpsertAgentProjectGrantErrors, UpsertAgentProjectGrantResponses, VerifyLoginTotpData, VerifyLoginTotpErrors, VerifyLoginTotpResponses } from './types.gen';
+import type { ApplyGitWebCommitData, ApplyGitWebCommitErrors, ApplyGitWebCommitResponses, ArchiveGitRepositoryData, ArchiveGitRepositoryErrors, ArchiveGitRepositoryResponses, BootstrapAdminData, BootstrapAdminErrors, BootstrapAdminResponses, CancelBackgroundTaskData, CancelBackgroundTaskErrors, CancelBackgroundTaskResponses, CancelGitImportData, CancelGitImportErrors, CancelGitImportResponses, CherryPickGitCommitData, CherryPickGitCommitErrors, CherryPickGitCommitResponses, CommitProjectImportData, CommitProjectImportErrors, CommitProjectImportResponses, CompactHarnessSessionData, CompactHarnessSessionErrors, CompactHarnessSessionResponses, CompareGitRefsData, CompareGitRefsErrors, CompareGitRefsResponses, ComparePublicGitRefsData, ComparePublicGitRefsErrors, ComparePublicGitRefsResponses, ConfirmTotpData, ConfirmTotpErrors, ConfirmTotpResponses, ControlGitServiceData, ControlGitServiceErrors, ControlGitServiceResponses, ConvertIdeaToProjectData, ConvertIdeaToProjectErrors, ConvertIdeaToProjectResponses, CreateAgentReportData, CreateAgentReportErrors, CreateAgentReportResponses, CreateAiModelData, CreateAiModelErrors, CreateAiModelResponses, CreateExternalAgentData, CreateExternalAgentErrors, CreateExternalAgentResponses, CreateGitBranchData, CreateGitBranchErrors, CreateGitBranchResponses, CreateGitCredentialData, CreateGitCredentialErrors, CreateGitCredentialResponses, CreateGitGrantData, CreateGitGrantErrors, CreateGitGrantResponses, CreateGitProtectionRuleData, CreateGitProtectionRuleErrors, CreateGitProtectionRuleResponses, CreateGitRepositoryData, CreateGitRepositoryErrors, CreateGitRepositoryResponses, CreateGitTagData, CreateGitTagErrors, CreateGitTagResponses, CreateHarnessSessionData, CreateHarnessSessionErrors, CreateHarnessSessionResponses, CreateIdeaCategoryData, CreateIdeaCategoryErrors, CreateIdeaCategoryResponses, CreateIdeaData, CreateIdeaErrors, CreateIdeaResponses, CreateProjectData, CreateProjectErrors, CreateProjectMemoryData, CreateProjectMemoryErrors, CreateProjectMemoryResponses, CreateProjectResponses, CreateSecretData, CreateSecretErrors, CreateSecretResponses, CreateWorkItemData, CreateWorkItemErrors, CreateWorkItemResponses, DeleteAgentProjectGrantData, DeleteAgentProjectGrantErrors, DeleteAgentProjectGrantResponses, DeleteAiModelData, DeleteAiModelErrors, DeleteAiModelResponses, DeleteExternalAgentData, DeleteExternalAgentErrors, DeleteExternalAgentResponses, DeleteGitBranchData, DeleteGitBranchErrors, DeleteGitBranchResponses, DeleteGitProtectionRuleData, DeleteGitProtectionRuleErrors, DeleteGitProtectionRuleResponses, DeleteGitRepositoryData, DeleteGitRepositoryErrors, DeleteGitRepositoryResponses, DeleteGitTagData, DeleteGitTagErrors, DeleteGitTagResponses, DeleteIdeaCategoryData, DeleteIdeaCategoryErrors, DeleteIdeaCategoryResponses, DeleteSecretData, DeleteSecretErrors, DeleteSecretResponses, DeleteWorkItemData, DeleteWorkItemErrors, DeleteWorkItemResponses, DisableTotpData, DisableTotpErrors, DisableTotpResponses, GetAiModelData, GetAiModelErrors, GetAiModelResponses, GetAiUsageSummaryData, GetAiUsageSummaryErrors, GetAiUsageSummaryResponses, GetAuthMeData, GetAuthMeErrors, GetAuthMeResponses, GetBackgroundTaskData, GetBackgroundTaskErrors, GetBackgroundTaskResponses, GetBootstrapStatusData, GetBootstrapStatusErrors, GetBootstrapStatusResponses, GetGitArchiveData, GetGitArchiveErrors, GetGitArchiveResponses, GetGitBlameData, GetGitBlameErrors, GetGitBlameResponses, GetGitBlobData, GetGitBlobErrors, GetGitBlobResponses, GetGitCommitData, GetGitCommitErrors, GetGitCommitResponses, GetGitImportData, GetGitImportErrors, GetGitImportResponses, GetGitRepositoryData, GetGitRepositoryErrors, GetGitRepositoryResponses, GetGitRepositoryStatsData, GetGitRepositoryStatsErrors, GetGitRepositoryStatsResponses, GetGitServiceData, GetGitServiceErrors, GetGitServiceResponses, GetGitTreeData, GetGitTreeErrors, GetGitTreeResponses, GetHarnessSessionData, GetHarnessSessionErrors, GetHarnessSessionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIdeaData, GetIdeaErrors, GetIdeaResearchReportData, GetIdeaResearchReportErrors, GetIdeaResearchReportResponses, GetIdeaResponses, GetProjectData, GetProjectErrors, GetProjectResponses, GetPublicGitArchiveData, GetPublicGitArchiveErrors, GetPublicGitArchiveResponses, GetPublicGitBlameData, GetPublicGitBlameErrors, GetPublicGitBlameResponses, GetPublicGitBlobData, GetPublicGitBlobErrors, GetPublicGitBlobResponses, GetPublicGitCommitData, GetPublicGitCommitErrors, GetPublicGitCommitResponses, GetPublicGitRepositoryData, GetPublicGitRepositoryErrors, GetPublicGitRepositoryResponses, GetPublicGitTreeData, GetPublicGitTreeErrors, GetPublicGitTreeResponses, ListAgentReportsData, ListAgentReportsErrors, ListAgentReportsResponses, ListAiModelsData, ListAiModelsErrors, ListAiModelsResponses, ListAuthSessionsData, ListAuthSessionsErrors, ListAuthSessionsResponses, ListBackgroundTasksData, ListBackgroundTasksErrors, ListBackgroundTasksResponses, ListExternalAgentsData, ListExternalAgentsErrors, ListExternalAgentsResponses, ListGitBranchesData, ListGitBranchesErrors, ListGitBranchesResponses, ListGitCommitsData, ListGitCommitsErrors, ListGitCommitsResponses, ListGitCredentialsData, ListGitCredentialsErrors, ListGitCredentialsResponses, ListGitGrantsData, ListGitGrantsErrors, ListGitGrantsResponses, ListGitImportsData, ListGitImportsErrors, ListGitImportsResponses, ListGitProtectionRulesData, ListGitProtectionRulesErrors, ListGitProtectionRulesResponses, ListGitRefsData, ListGitRefsErrors, ListGitRefsResponses, ListGitRepositoriesData, ListGitRepositoriesErrors, ListGitRepositoriesResponses, ListGitTagsData, ListGitTagsErrors, ListGitTagsResponses, ListHarnessSessionsData, ListHarnessSessionsErrors, ListHarnessSessionsResponses, ListIdeaCategoriesData, ListIdeaCategoriesErrors, ListIdeaCategoriesResponses, ListIdeaResearchReportsData, ListIdeaResearchReportsErrors, ListIdeaResearchReportsResponses, ListIdeasData, ListIdeasErrors, ListIdeasResponses, ListProjectMemoriesData, ListProjectMemoriesErrors, ListProjectMemoriesResponses, ListProjectsData, ListProjectsErrors, ListProjectSourcesData, ListProjectSourcesErrors, ListProjectSourcesResponses, ListProjectsResponses, ListPublicGitBranchesData, ListPublicGitBranchesErrors, ListPublicGitBranchesResponses, ListPublicGitCommitsData, ListPublicGitCommitsErrors, ListPublicGitCommitsResponses, ListPublicGitTagsData, ListPublicGitTagsErrors, ListPublicGitTagsResponses, ListSecretsData, ListSecretsErrors, ListSecretsResponses, ListTimelineEventsData, ListTimelineEventsErrors, ListTimelineEventsResponses, ListWorkItemsData, ListWorkItemsErrors, ListWorkItemsResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, LoginWithPasswordData, LoginWithPasswordErrors, LoginWithPasswordResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewGitImportsData, PreviewGitImportsErrors, PreviewGitImportsResponses, PreviewGitRepositoryDeletionData, PreviewGitRepositoryDeletionErrors, PreviewGitRepositoryDeletionResponses, PreviewProjectImportData, PreviewProjectImportErrors, PreviewProjectImportResponses, ProbeAiModelData, ProbeAiModelErrors, ProbeAiModelResponses, RestoreExternalAgentData, RestoreExternalAgentErrors, RestoreExternalAgentResponses, RestoreGitRepositoryData, RestoreGitRepositoryErrors, RestoreGitRepositoryResponses, RetryGitImportData, RetryGitImportErrors, RetryGitImportResponses, RevokeAuthSessionData, RevokeAuthSessionErrors, RevokeAuthSessionResponses, RevokeExternalAgentData, RevokeExternalAgentErrors, RevokeExternalAgentResponses, RevokeGitCredentialData, RevokeGitCredentialErrors, RevokeGitCredentialResponses, RevokeGitGrantData, RevokeGitGrantErrors, RevokeGitGrantResponses, RotateExternalAgentTokenData, RotateExternalAgentTokenErrors, RotateExternalAgentTokenResponses, SearchGitCodeData, SearchGitCodeErrors, SearchGitCodeResponses, SearchPublicGitCodeData, SearchPublicGitCodeErrors, SearchPublicGitCodeResponses, SendHarnessMessageData, SendHarnessMessageErrors, SendHarnessMessageResponses, SetGitVisibilityData, SetGitVisibilityErrors, SetGitVisibilityResponses, SetupTotpData, SetupTotpErrors, SetupTotpResponses, StartGitImportsData, StartGitImportsErrors, StartGitImportsResponses, StartIdeaResearchData, StartIdeaResearchErrors, StartIdeaResearchResponses, SwitchHarnessSessionModelData, SwitchHarnessSessionModelErrors, SwitchHarnessSessionModelResponses, UnarchiveGitRepositoryData, UnarchiveGitRepositoryErrors, UnarchiveGitRepositoryResponses, UpdateAiModelData, UpdateAiModelErrors, UpdateAiModelResponses, UpdateGitProtectionRuleData, UpdateGitProtectionRuleErrors, UpdateGitProtectionRuleResponses, UpdateIdeaCategoryData, UpdateIdeaCategoryErrors, UpdateIdeaCategoryResponses, UpdateIdeaData, UpdateIdeaErrors, UpdateIdeaResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateWorkItemData, UpdateWorkItemErrors, UpdateWorkItemResponses, UpsertAgentProjectGrantData, UpsertAgentProjectGrantErrors, UpsertAgentProjectGrantResponses, VerifyLoginTotpData, VerifyLoginTotpErrors, VerifyLoginTotpResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -1394,6 +1394,152 @@ export const revokeGitCredential = <ThrowOnError extends boolean = true>(options
 });
 
 /**
+ * List unrevoked grants as an administrator
+ */
+export const listGitGrants = <ThrowOnError extends boolean = true>(options: Options<ListGitGrantsData, ThrowOnError>): RequestResult<ListGitGrantsResponses, ListGitGrantsErrors, ThrowOnError, 'data'> => (options.client ?? client).get<ListGitGrantsResponses, ListGitGrantsErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/grants',
+    ...options
+});
+
+/**
+ * Grant access to an active workspace member
+ */
+export const createGitGrant = <ThrowOnError extends boolean = true>(options: Options<CreateGitGrantData, ThrowOnError>): RequestResult<CreateGitGrantResponses, CreateGitGrantErrors, ThrowOnError, 'data'> => (options.client ?? client).post<CreateGitGrantResponses, CreateGitGrantErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/grants',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Revoke only the specified grant
+ */
+export const revokeGitGrant = <ThrowOnError extends boolean = true>(options: Options<RevokeGitGrantData, ThrowOnError>): RequestResult<RevokeGitGrantResponses, RevokeGitGrantErrors, ThrowOnError, 'data'> => (options.client ?? client).delete<RevokeGitGrantResponses, RevokeGitGrantErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/grants/{grantId}',
+    ...options
+});
+
+/**
+ * List branch protection rules
+ */
+export const listGitProtectionRules = <ThrowOnError extends boolean = true>(options: Options<ListGitProtectionRulesData, ThrowOnError>): RequestResult<ListGitProtectionRulesResponses, ListGitProtectionRulesErrors, ThrowOnError, 'data'> => (options.client ?? client).get<ListGitProtectionRulesResponses, ListGitProtectionRulesErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/protection-rules',
+    ...options
+});
+
+/**
+ * Protect branches matching a pattern
+ */
+export const createGitProtectionRule = <ThrowOnError extends boolean = true>(options: Options<CreateGitProtectionRuleData, ThrowOnError>): RequestResult<CreateGitProtectionRuleResponses, CreateGitProtectionRuleErrors, ThrowOnError, 'data'> => (options.client ?? client).post<CreateGitProtectionRuleResponses, CreateGitProtectionRuleErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/protection-rules',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a branch protection rule
+ */
+export const deleteGitProtectionRule = <ThrowOnError extends boolean = true>(options: Options<DeleteGitProtectionRuleData, ThrowOnError>): RequestResult<DeleteGitProtectionRuleResponses, DeleteGitProtectionRuleErrors, ThrowOnError, 'data'> => (options.client ?? client).delete<DeleteGitProtectionRuleResponses, DeleteGitProtectionRuleErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/protection-rules/{ruleId}',
+    ...options
+});
+
+/**
+ * Update only the supplied rule fields
+ */
+export const updateGitProtectionRule = <ThrowOnError extends boolean = true>(options: Options<UpdateGitProtectionRuleData, ThrowOnError>): RequestResult<UpdateGitProtectionRuleResponses, UpdateGitProtectionRuleErrors, ThrowOnError, 'data'> => (options.client ?? client).patch<UpdateGitProtectionRuleResponses, UpdateGitProtectionRuleErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/protection-rules/{ruleId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Replay a commit on a branch and report conflicts in details.conflictFiles
+ */
+export const cherryPickGitCommit = <ThrowOnError extends boolean = true>(options: Options<CherryPickGitCommitData, ThrowOnError>): RequestResult<CherryPickGitCommitResponses, CherryPickGitCommitErrors, ThrowOnError, 'data'> => (options.client ?? client).post<CherryPickGitCommitResponses, CherryPickGitCommitErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/cherry-pick',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a branch at its expected tip
+ */
+export const deleteGitBranch = <ThrowOnError extends boolean = true>(options: Options<DeleteGitBranchData, ThrowOnError>): RequestResult<DeleteGitBranchResponses, DeleteGitBranchErrors, ThrowOnError, 'data'> => (options.client ?? client).delete<DeleteGitBranchResponses, DeleteGitBranchErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/branches',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List branches and divergence from the default branch
  */
 export const listGitBranches = <ThrowOnError extends boolean = true>(options: Options<ListGitBranchesData, ThrowOnError>): RequestResult<ListGitBranchesResponses, ListGitBranchesErrors, ThrowOnError, 'data'> => (options.client ?? client).get<ListGitBranchesResponses, ListGitBranchesErrors, ThrowOnError, 'data'>({
@@ -1408,6 +1554,42 @@ export const listGitBranches = <ThrowOnError extends boolean = true>(options: Op
 });
 
 /**
+ * Create a branch at a reachable commit
+ */
+export const createGitBranch = <ThrowOnError extends boolean = true>(options: Options<CreateGitBranchData, ThrowOnError>): RequestResult<CreateGitBranchResponses, CreateGitBranchErrors, ThrowOnError, 'data'> => (options.client ?? client).post<CreateGitBranchResponses, CreateGitBranchErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/branches',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a tag at its expected object
+ */
+export const deleteGitTag = <ThrowOnError extends boolean = true>(options: Options<DeleteGitTagData, ThrowOnError>): RequestResult<DeleteGitTagResponses, DeleteGitTagErrors, ThrowOnError, 'data'> => (options.client ?? client).delete<DeleteGitTagResponses, DeleteGitTagErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List tags and their targets
  */
 export const listGitTags = <ThrowOnError extends boolean = true>(options: Options<ListGitTagsData, ThrowOnError>): RequestResult<ListGitTagsResponses, ListGitTagsErrors, ThrowOnError, 'data'> => (options.client ?? client).get<ListGitTagsResponses, ListGitTagsErrors, ThrowOnError, 'data'>({
@@ -1419,6 +1601,24 @@ export const listGitTags = <ThrowOnError extends boolean = true>(options: Option
         }],
     url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags',
     ...options
+});
+
+/**
+ * Create a lightweight or annotated tag
+ */
+export const createGitTag = <ThrowOnError extends boolean = true>(options: Options<CreateGitTagData, ThrowOnError>): RequestResult<CreateGitTagResponses, CreateGitTagErrors, ThrowOnError, 'data'> => (options.client ?? client).post<CreateGitTagResponses, CreateGitTagErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -1461,6 +1661,24 @@ export const listGitCommits = <ThrowOnError extends boolean = true>(options: Opt
         }],
     url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits',
     ...options
+});
+
+/**
+ * Commit a batch of file changes atomically
+ */
+export const applyGitWebCommit = <ThrowOnError extends boolean = true>(options: Options<ApplyGitWebCommitData, ThrowOnError>): RequestResult<ApplyGitWebCommitResponses, ApplyGitWebCommitErrors, ThrowOnError, 'data'> => (options.client ?? client).post<ApplyGitWebCommitResponses, ApplyGitWebCommitErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

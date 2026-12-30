@@ -355,7 +355,11 @@ func (s *lifecycleStore) ByID(context.Context, string, string) (delivery.Reposit
 	return s.ready, nil
 }
 
-func (s *lifecycleStore) SetDefaultBranch(_ context.Context, _ delivery.Repository, branch string) error {
+func (s *lifecycleStore) Grants(context.Context, delivery.Repository, string) ([]delivery.RepositoryGrant, error) {
+	return nil, nil
+}
+
+func (s *lifecycleStore) SetDefaultBranch(_ context.Context, _ delivery.Repository, _, branch string) error {
 	if s.persistErr == nil {
 		s.ready.DefaultBranch = branch
 	}
@@ -373,7 +377,7 @@ func TestLifecycleControlAndAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := delivery.Repository{ID: id.NewRepository(), WorkspaceID: id.NewWorkspace().String(), State: "provisioning", Name: "shop", Visibility: "public", DefaultBranch: "initial", InitReadme: true}
+	r := delivery.Repository{ID: id.NewRepository(), WorkspaceID: id.NewWorkspace().String(), OwnerID: id.NewUser().String(), State: "provisioning", Name: "shop", Visibility: "public", DefaultBranch: "initial", InitReadme: true}
 	store := &lifecycleStore{drainStore: &drainStore{ready: r}}
 	server := New(store, disk)
 	handler := server.ControlHandler()
@@ -396,7 +400,8 @@ func TestLifecycleControlAndAdmission(t *testing.T) {
 	if err := disk.RestoreHEAD(ctx, store.ready); err != nil {
 		t.Fatal(err)
 	}
-	const change = `{"defaultBranch":"initial"}`
+	change := `{"defaultBranch":"initial","ownerId":"` + r.OwnerID + `"}`
+	request("POST", "default-branch", strings.Replace(change, r.OwnerID, id.NewUser().String(), 1), 409)
 	store.persistErr = errors.New("audit failed")
 	request("POST", "default-branch", change, 503)
 	head, err := os.ReadFile(filepath.Join(root, "repositories", r.ID+".git", "HEAD"))

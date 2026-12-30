@@ -21,6 +21,25 @@ type DeliveryGitPush struct {
 	FinishedAt   *time.Time
 }
 
+type DeliveryProtectionRule struct {
+	ID                            string
+	WorkspaceID                   string
+	RepositoryID                  string
+	Pattern                       string
+	DenyForcePush                 bool
+	DenyDelete                    bool
+	RequirePullRequest            bool
+	RequiredApprovals             int32
+	DismissStaleApprovals         bool
+	DisallowSelfApproval          bool
+	RequireConversationResolution bool
+	RequireLinearHistory          bool
+	RequiredChecks                []byte
+	BypassUserIds                 []byte
+	CreatedAt                     time.Time
+	UpdatedAt                     time.Time
+}
+
 type DeliveryRepository struct {
 	ID                string
 	WorkspaceID       string
@@ -49,6 +68,21 @@ type DeliveryRepositoryCredential struct {
 	Writable     bool
 	ExpiresAt    time.Time
 	RevokedAt    *time.Time
+	CreatedAt    time.Time
+}
+
+type DeliveryRepositoryGrant struct {
+	ID           string
+	WorkspaceID  string
+	RepositoryID string
+	UserID       string
+	SourceKind   string
+	SourceID     string
+	Role         string
+	ExtraActions []byte
+	ExpiresAt    *time.Time
+	RevokedAt    *time.Time
+	CreatedBy    string
 	CreatedAt    time.Time
 }
 

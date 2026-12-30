@@ -52,24 +52,26 @@ type Push struct {
 
 // Store holds panel-side repository metadata and audited mutations.
 type Store interface {
+	CollaborationStore
 	Reserve(context.Context, Repository) (Repository, error)
-	Publish(context.Context, Repository) error
+	Publish(context.Context, Repository, string) error
 	ByID(context.Context, string, string) (Repository, error)
 	ByName(context.Context, string, string) (Repository, error)
 	List(context.Context, string, string, int32, int32, ListFilter) ([]Repository, error)
-	Edit(context.Context, Repository, Metadata) (Repository, error)
-	SetArchived(context.Context, Repository, bool) (Repository, error)
-	Delete(context.Context, Repository) error
-	Restore(context.Context, Repository, string) (Repository, error)
+	Edit(context.Context, Repository, string, Metadata) (Repository, error)
+	SetArchived(context.Context, Repository, string, bool) (Repository, error)
+	Delete(context.Context, Repository, string) error
+	Restore(context.Context, Repository, string, string) (Repository, error)
 	ActiveCredentialCount(context.Context, Repository) (int64, error)
-	Issue(context.Context, Repository, Credential) error
-	Credentials(context.Context, Repository) ([]Credential, error)
-	Revoke(context.Context, Repository, string) error
+	Issue(context.Context, Repository, string, Credential) error
+	Credentials(context.Context, Repository, string, bool) ([]Credential, error)
+	Revoke(context.Context, Repository, string, bool, string) error
 }
 
 // Hosting is the restricted control channel to the independent Git process.
 type Hosting interface {
 	BrowseHosting
+	WriteHosting
 	Prepare(context.Context, Repository) error
 	SetDefaultBranch(context.Context, Repository, string) error
 	Stats(context.Context, Repository) (RepositoryStats, error)
@@ -97,6 +99,7 @@ func New(store Store, access Membership, host Hosting) *Service {
 // Scope binds a session to one workspace.
 type Scope struct {
 	User      id.UserID
+	Username  string
 	Workspace id.WorkspaceID
 }
 
@@ -138,6 +141,11 @@ func hostError(err error) error {
 	if err == nil || errors.Is(err, context.Canceled) {
 		return err
 	}
+	if conflict, ok := errors.AsType[*MergeConflictError](err); ok {
+		problem := apperr.Conflict("MERGE_CONFLICT", "Resolve the conflicting files before retrying.")
+		problem.Details = map[string]any{"conflictFiles": conflict.Files}
+		return problem
+	}
 	if failure, ok := errors.AsType[controlError](err); ok {
 		status, code := failure.ControlStatus()
 		if code == "UNAVAILABLE" || status == http.StatusServiceUnavailable {
@@ -155,11 +163,26 @@ func hostError(err error) error {
 			}
 			return Missing()
 		case http.StatusRequestEntityTooLarge:
+			if code == "REQUEST_TOO_LARGE" {
+				return apperr.InvalidArgument(code, "Git request exceeds the size limit.")
+			}
 			if code == "FILE_TOO_LARGE" {
 				return apperr.InvalidArgument(code, "Git data exceeds the read limit.")
 			}
 		case http.StatusConflict:
 			switch code {
+			case "REF_CHANGED":
+				return apperr.Conflict(code, "The reference changed. Reload and retry.")
+			case "REF_EXISTS":
+				return apperr.Conflict(code, "The reference already exists.")
+			case "PROTECTED_DEFAULT_BRANCH":
+				return apperr.Conflict(code, "The default branch cannot be deleted.")
+			case "MERGE_CONFLICT":
+				return apperr.Conflict(code, "Resolve the conflicting files before retrying.")
+			case "EMPTY_COMMIT":
+				return apperr.Conflict(code, "The commit would make no changes.")
+			case "PATH_EXISTS":
+				return apperr.Conflict(code, "The path already exists.")
 			case "NO_MERGE_BASE":
 				return apperr.Conflict(code, "The revisions have no common ancestor.")
 			case "GIT_BRANCH_NOT_FOUND":
@@ -222,32 +245,66 @@ func (s *Service) Create(ctx context.Context, a Scope, input CreateOptions) (Rep
 	if err := s.host.Prepare(ctx, r); err != nil {
 		return Repository{}, hostError(err)
 	}
-	if err := s.store.Publish(ctx, r); err != nil {
+	if err := s.store.Publish(ctx, r, a.User.String()); err != nil {
 		return Repository{}, err
 	}
 	return s.Get(ctx, a, r.ID)
 }
 
-// Get checks ownership even when the workspace itself is shared.
+// Get returns metadata only for repositories visible to this member.
 func (s *Service) Get(ctx context.Context, a Scope, repo string) (Repository, error) {
-	return s.owned(ctx, a, repo, s.access.CanReadWorkspace)
+	return s.authorizeRepo(ctx, a, repo, ActionRead)
 }
 
-func (s *Service) owned(ctx context.Context, a Scope, repo string, check func(context.Context, id.UserID, id.WorkspaceID) error) (Repository, error) {
+func (s *Service) authorizeRepo(ctx context.Context, a Scope, repo string, action RepositoryAction) (Repository, error) {
+	r, _, err := s.repoAccess(ctx, a, repo, action, false)
+	return r, err
+}
+
+func (s *Service) repoAccess(ctx context.Context, a Scope, repo string, action RepositoryAction, restore bool) (Repository, EffectivePermissions, error) {
 	if !id.ValidRepository(repo) {
-		return Repository{}, Missing()
+		return Repository{}, nil, Missing()
+	}
+	check := s.access.CanReadWorkspace
+	if action != ActionRead {
+		check = s.access.CanWriteWorkspace
 	}
 	if err := check(ctx, a.User, a.Workspace); err != nil {
-		return Repository{}, err
+		return Repository{}, nil, err
 	}
 	r, err := s.store.ByID(ctx, a.Workspace.String(), repo)
 	if err != nil {
-		return Repository{}, err
+		return Repository{}, nil, err
 	}
-	if r.OwnerID != a.User.String() {
-		return Repository{}, Missing()
+	snapshot := r
+	// Only recovery can evaluate the permissions that would apply after restoration.
+	if restore && action == ActionAdmin {
+		snapshot.DeletedAt = nil
 	}
-	return r, nil
+	// Preserve the archive conflict for authorized writers while still denying
+	// readers who lack the action independently of the archive state.
+	archivedWrite := r.ArchivedAt != nil && (action == ActionWrite || action == ActionPublish)
+	if archivedWrite {
+		snapshot.ArchivedAt = nil
+	}
+	perms, err := RepositoryPermissions(ctx, s.store, snapshot, a.User.String())
+	if err != nil {
+		return Repository{}, nil, err
+	}
+	if !perms[ActionRead] || r.DeletedAt != nil && !perms[ActionAdmin] {
+		return Repository{}, nil, Missing()
+	}
+	if !perms[action] {
+		return Repository{}, nil, forbidden()
+	}
+	if archivedWrite {
+		return Repository{}, nil, r.writable()
+	}
+	return r, perms, nil
+}
+
+func forbidden() error {
+	return apperr.Forbidden("GIT_PERMISSION_DENIED", "You do not have permission for this repository action.")
 }
 
 // List filters on the principal before applying pagination.
@@ -272,7 +329,11 @@ func (s *Service) Refs(ctx context.Context, a Scope, repo string) ([]Ref, error)
 
 // Issue creates an expiring credential and returns token material only once.
 func (s *Service) Issue(ctx context.Context, a Scope, repo, kind, key string, writable bool, hours int) (Credential, string, error) {
-	r, err := s.owned(ctx, a, repo, s.access.CanWriteWorkspace)
+	action := ActionRead
+	if writable {
+		action = ActionWrite
+	}
+	r, err := s.authorizeRepo(ctx, a, repo, action)
 	if err != nil {
 		return Credential{}, "", err
 	}
@@ -310,7 +371,7 @@ func (s *Service) Issue(ctx context.Context, a Scope, repo, kind, key string, wr
 	default:
 		return Credential{}, "", invalid
 	}
-	if err := s.store.Issue(ctx, r, c); err != nil {
+	if err := s.store.Issue(ctx, r, a.User.String(), c); err != nil {
 		return Credential{}, "", err
 	}
 	return c, token, nil
@@ -318,27 +379,21 @@ func (s *Service) Issue(ctx context.Context, a Scope, repo, kind, key string, wr
 
 // Credentials lists active registrations without revealing plaintext credentials.
 func (s *Service) Credentials(ctx context.Context, a Scope, repo string) ([]Credential, error) {
-	r, err := s.owned(ctx, a, repo, s.access.CanWriteWorkspace)
+	r, perms, err := s.repoAccess(ctx, a, repo, ActionRead, false)
 	if err != nil {
 		return nil, err
 	}
-	if r.DeletedAt != nil {
-		return nil, Missing()
-	}
-	return s.store.Credentials(ctx, r)
+	return s.store.Credentials(ctx, r, a.User.String(), perms[ActionAdmin])
 }
 
 // Revoke invalidates a credential only within its owning repository.
 func (s *Service) Revoke(ctx context.Context, a Scope, repo, credential string) error {
-	r, err := s.owned(ctx, a, repo, s.access.CanWriteWorkspace)
+	r, perms, err := s.repoAccess(ctx, a, repo, ActionRead, false)
 	if err != nil {
 		return err
-	}
-	if r.DeletedAt != nil {
-		return Missing()
 	}
 	if !id.ValidGitCredential(credential) {
 		return apperr.InvalidArgument("INVALID_CREDENTIAL_ID", "Invalid credential ID.")
 	}
-	return s.store.Revoke(ctx, r, credential)
+	return s.store.Revoke(ctx, r, a.User.String(), perms[ActionAdmin], credential)
 }

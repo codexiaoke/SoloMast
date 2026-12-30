@@ -26,6 +26,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"solomast/internal/access"
 	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/delivery"
@@ -74,7 +76,20 @@ func gitTLS(t *testing.T, dir string) (string, string) {
 	return write("cert.pem", "CERTIFICATE", cert), write("tls.key", "EC PRIVATE KEY", raw)
 }
 
-func TestGitHosting(t *testing.T) {
+type gitFixture struct {
+	pool                             *pgxpool.Pool
+	dir, webAddr, sshAddr, clientKey string
+	client                           *gitlocal.Client
+	read                             func(string) string
+	start                            func() func()
+	interrupt                        func()
+	panel                            func() http.Handler
+	git                              func(*string, bool, ...string) string
+	pausePush                        func(string, func(), bool)
+}
+
+func newGitFixture(t *testing.T) gitFixture {
+	t.Helper()
 	pool := pgdb.OpenTestPool(t)
 	ctx := t.Context()
 	dir, err := os.MkdirTemp("/tmp", "sm-e2e-")
@@ -205,6 +220,95 @@ func TestGitHosting(t *testing.T) {
 			Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
 		})
 	}
+	known := filepath.Join(dir, "known_hosts")
+	if err = os.WriteFile(known, []byte("[127.0.0.1]:"+strings.Split(sshAddr, ":")[1]+" "+read(hostKey+".pub")), 0600); err != nil {
+		t.Fatal(err)
+	}
+	gitCommand := func(opCtx context.Context, token *string, args ...string) *exec.Cmd {
+		t.Helper()
+		cmd := exec.CommandContext(opCtx, "git", args...)
+		cmd.Dir = dir
+		cmd.Env = []string{
+			"PATH=" + os.Getenv("PATH"),
+			"HOME=" + dir,
+			"GIT_CONFIG_NOSYSTEM=1",
+			"GIT_TERMINAL_PROMPT=0",
+			"GIT_SSL_CAINFO=" + cert,
+			"GIT_AUTHOR_NAME=Test",
+			"GIT_AUTHOR_EMAIL=test@example.invalid",
+			"GIT_COMMITTER_NAME=Test",
+			"GIT_COMMITTER_EMAIL=test@example.invalid",
+			"GIT_SSH_COMMAND=ssh -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=" + known + " -i " + clientKey,
+		}
+		if token != nil {
+			cmd.Env = append(cmd.Env, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=http.extraHeader", "GIT_CONFIG_VALUE_0=Authorization: Basic "+base64.StdEncoding.EncodeToString([]byte("git:"+*token)))
+		}
+		return cmd
+	}
+	git := func(token *string, ok bool, args ...string) string {
+		t.Helper()
+		opCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+		defer cancel()
+		cmd := gitCommand(opCtx, token, args...)
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != ok || opCtx.Err() != nil {
+			t.Fatalf("git %s: %v %s", strings.Join(args, " "), err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	// Hold the client between SSH ref discovery and the actual pack. The server has accepted the writer.
+	pausePush := func(sshRemote string, during func(), wantSuccess bool) {
+		t.Helper()
+		gate := filepath.Join(dir, "gate")
+		release := filepath.Join(dir, "release")
+		hook := filepath.Join(dir, "b", ".git", "hooks", "pre-push")
+		if err := os.MkdirAll(filepath.Dir(hook), 0700); err != nil {
+			t.Fatal(err)
+		}
+		script := "#!/bin/sh\nset -eu\n: > " + gate + "\nwhile [ ! -f " + release + " ]; do sleep 0.05; done\n"
+		if err := os.WriteFile(hook, []byte(script), 0700); err != nil {
+			t.Fatal(err)
+		}
+		opCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		cmd := gitCommand(opCtx, nil, "-C", "b", "push", sshRemote, "main:review")
+		var out bytes.Buffer
+		cmd.Stdout = &out
+		cmd.Stderr = &out
+		if e := cmd.Start(); e != nil {
+			t.Fatal(e)
+		}
+		defer func() {
+			if e := os.WriteFile(release, nil, 0600); e != nil {
+				t.Error(e)
+			}
+			if e := cmd.Wait(); (e == nil) != wantSuccess || opCtx.Err() != nil {
+				t.Errorf("delayed push: %v %s", e, out.String())
+			}
+			_ = os.Remove(gate)
+			_ = os.Remove(release)
+			_ = os.Remove(hook)
+		}()
+		for range 100 {
+			if _, e := os.Stat(gate); e == nil && client.Status(ctx).ActiveTransfers > 0 {
+				during()
+				return
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+		t.Fatal("writer never reached pre-push")
+	}
+	return gitFixture{
+		pool: pool, dir: dir, webAddr: webAddr, sshAddr: sshAddr, clientKey: clientKey, client: client, read: read,
+		start: start, interrupt: func() { interrupt() }, panel: panel, git: git, pausePush: pausePush,
+	}
+}
+
+func TestGitHosting(t *testing.T) {
+	f := newGitFixture(t)
+	ctx := t.Context()
+	pool, dir, webAddr, sshAddr, clientKey, client, read := f.pool, f.dir, f.webAddr, f.sshAddr, f.clientKey, f.client, f.read
+	start, interrupt, panel, git := f.start, f.interrupt, f.panel, f.git
 	api := panel()
 	var cookies []*http.Cookie
 	call := func(method, path string, body any, status int, out any) string {
@@ -275,49 +379,13 @@ func TestGitHosting(t *testing.T) {
 	}
 	remote := "https://" + webAddr + repo.ClonePath
 	sshRemote := "ssh://git@" + sshAddr + repo.ClonePath
-	known := filepath.Join(dir, "known_hosts")
-	if err = os.WriteFile(known, []byte("[127.0.0.1]:"+strings.Split(sshAddr, ":")[1]+" "+read(hostKey+".pub")), 0600); err != nil {
-		t.Fatal(err)
-	}
-	gitCommand := func(opCtx context.Context, token *string, args ...string) *exec.Cmd {
-		t.Helper()
-		cmd := exec.CommandContext(opCtx, "git", args...)
-		cmd.Dir = dir
-		cmd.Env = []string{
-			"PATH=" + os.Getenv("PATH"),
-			"HOME=" + dir,
-			"GIT_CONFIG_NOSYSTEM=1",
-			"GIT_TERMINAL_PROMPT=0",
-			"GIT_SSL_CAINFO=" + cert,
-			"GIT_AUTHOR_NAME=Test",
-			"GIT_AUTHOR_EMAIL=test@example.invalid",
-			"GIT_COMMITTER_NAME=Test",
-			"GIT_COMMITTER_EMAIL=test@example.invalid",
-			"GIT_SSH_COMMAND=ssh -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=" + known + " -i " + clientKey,
-		}
-		if token != nil {
-			cmd.Env = append(cmd.Env, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=http.extraHeader", "GIT_CONFIG_VALUE_0=Authorization: Basic "+base64.StdEncoding.EncodeToString([]byte("git:"+*token)))
-		}
-		return cmd
-	}
-	git := func(token *string, ok bool, args ...string) string {
-		t.Helper()
-		opCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
-		defer cancel()
-		cmd := gitCommand(opCtx, token, args...)
-		out, err := cmd.CombinedOutput()
-		if (err == nil) != ok || opCtx.Err() != nil {
-			t.Fatalf("git %s: %v %s", strings.Join(args, " "), err, out)
-		}
-		return strings.TrimSpace(string(out))
-	}
 	git(nil, false, "ls-remote", remote)
 	var other generated.GitRepository
 	call("POST", base, map[string]string{"name": "unrelated"}, 201, &other)
 	git(web.Token, false, "ls-remote", "https://"+webAddr+other.ClonePath)
 	git(nil, false, "ls-remote", "ssh://git@"+sshAddr+other.ClonePath)
 	git(nil, true, "init", "-b", "main", "a")
-	if err = os.WriteFile(filepath.Join(dir, "a", "README.md"), []byte("hello git"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "a", "README.md"), []byte("hello git"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	git(nil, true, "-C", "a", "add", "README.md")
@@ -352,49 +420,7 @@ func TestGitHosting(t *testing.T) {
 	call("DELETE", path+"/credentials/"+web.Credential.Id, nil, 204, nil)
 	git(web.Token, false, "ls-remote", remote)
 
-	// Hold the client between SSH ref discovery and the actual pack. The server has accepted the writer.
-	pausePush := func(during func(), wantSuccess bool) {
-		t.Helper()
-		gate := filepath.Join(dir, "gate")
-		release := filepath.Join(dir, "release")
-		hook := filepath.Join(dir, "b", ".git", "hooks", "pre-push")
-		if err := os.MkdirAll(filepath.Dir(hook), 0700); err != nil {
-			t.Fatal(err)
-		}
-		script := "#!/bin/sh\nset -eu\n: > " + gate + "\nwhile [ ! -f " + release + " ]; do sleep 0.05; done\n"
-		if err := os.WriteFile(hook, []byte(script), 0700); err != nil {
-			t.Fatal(err)
-		}
-		opCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
-		cmd := gitCommand(opCtx, nil, "-C", "b", "push", sshRemote, "main:review")
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		cmd.Stderr = &out
-		if e := cmd.Start(); e != nil {
-			t.Fatal(e)
-		}
-		defer func() {
-			if e := os.WriteFile(release, nil, 0600); e != nil {
-				t.Error(e)
-			}
-			if e := cmd.Wait(); (e == nil) != wantSuccess || opCtx.Err() != nil {
-				t.Errorf("delayed push: %v %s", e, out.String())
-			}
-			_ = os.Remove(gate)
-			_ = os.Remove(release)
-			_ = os.Remove(hook)
-		}()
-		for range 100 {
-			if _, e := os.Stat(gate); e == nil && client.Status(ctx).ActiveTransfers > 0 {
-				during()
-				return
-			}
-			time.Sleep(25 * time.Millisecond)
-		}
-		t.Fatal("writer never reached pre-push")
-	}
-	pausePush(func() {
+	f.pausePush(sshRemote, func() {
 		interrupt()
 		for range 100 {
 			if client.Status(ctx).State == "draining" {
@@ -425,13 +451,13 @@ func TestGitHosting(t *testing.T) {
 		t.Fatal("accepted push did not finish during drain")
 	}
 	git(nil, true, "-C", "b", "commit", "--allow-empty", "-m", "must be rejected")
-	pausePush(func() {
+	f.pausePush(sshRemote, func() {
 		call("POST", path+"/archive", nil, 200, nil)
 	}, false)
 	git(nil, true, "ls-remote", sshRemote)
 	git(nil, false, "-C", "b", "push", sshRemote, "main:review")
 	call("POST", path+"/unarchive", nil, 200, nil)
-	pausePush(func() {
+	f.pausePush(sshRemote, func() {
 		call("DELETE", path+"/credentials/"+ssh.Credential.Id, nil, 204, nil)
 	}, false)
 	call("GET", path+"/refs", nil, 200, &refs)
@@ -444,7 +470,7 @@ func TestGitHosting(t *testing.T) {
 	}
 	git(readonly.Token, false, "ls-remote", remote)
 	call("POST", path+"/credentials", map[string]any{"kind": "ssh", "writable": true, "publicKey": read(clientKey + ".pub"), "expiresInHours": 1}, 201, nil)
-	pausePush(func() {
+	f.pausePush(sshRemote, func() {
 		call("DELETE", path, map[string]string{"confirmName": "shop"}, 204, nil)
 	}, false)
 	call("POST", path+"/restore", nil, 200, nil)

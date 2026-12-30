@@ -28,11 +28,20 @@ WHERE workspace_id = $1 AND name = $2 AND repository_id = $3 AND retired_at IS N
 -- name: RepositoryByID :one
 SELECT * FROM delivery.repositories WHERE workspace_id = $1 AND id = $2;
 
--- name: OwnedRepositories :many
-SELECT * FROM delivery.repositories WHERE workspace_id = $1 AND owner_id = $2
-AND (sqlc.arg(include_archived)::boolean OR archived_at IS NULL)
-AND (sqlc.arg(include_deleted)::boolean OR deleted_at IS NULL)
-ORDER BY created_at DESC, id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+-- name: VisibleRepositories :many
+-- Filter before pagination. Tombstones are discoverable only for recovery by administrators.
+SELECT r.* FROM delivery.repositories r WHERE r.workspace_id = $1
+AND (sqlc.arg(include_archived)::boolean OR r.archived_at IS NULL)
+AND (sqlc.arg(include_deleted)::boolean OR r.deleted_at IS NULL)
+AND (r.owner_id = sqlc.arg(actor_id)::text OR EXISTS (
+    SELECT 1 FROM delivery.repository_grants g
+    WHERE g.workspace_id = $1 AND g.repository_id = r.id AND g.user_id = sqlc.arg(actor_id)
+    AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
+    AND (g.source_kind = 'direct' OR g.source_id <> '')
+    HAVING bool_or(g.role <> '' OR g.extra_actions @> '["read"]')
+    AND (r.deleted_at IS NULL OR bool_or(g.role = 'admin' OR g.extra_actions @> '["admin"]'))
+))
+ORDER BY r.created_at DESC, r.id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: Publish :execrows
 UPDATE delivery.repositories AS r SET state = 'ready', updated_at = now()
@@ -45,14 +54,14 @@ UPDATE delivery.repositories AS r
 SET name = $4, description = $5, visibility = $6, updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $7
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = sqlc.arg(actor_id)::text)
 RETURNING *;
 
 -- name: SetDefaultBranch :one
 UPDATE delivery.repositories AS r SET default_branch = $4, updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = sqlc.arg(actor_id)::text)
 RETURNING *;
 
 -- name: SetArchived :one
@@ -60,21 +69,21 @@ UPDATE delivery.repositories AS r
 SET archived_at = CASE WHEN sqlc.arg(archive)::boolean THEN now() ELSE NULL END, updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $4
 AND r.state = 'ready' AND r.deleted_at IS NULL AND (r.archived_at IS NULL) = sqlc.arg(archive)::boolean
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = sqlc.arg(actor_id)::text)
 RETURNING *;
 
 -- name: DeleteRepository :one
 UPDATE delivery.repositories AS r SET deleted_at = now(), updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.name = $4 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NULL
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = sqlc.arg(actor_id)::text)
 RETURNING *;
 
 -- name: RestoreRepository :one
 UPDATE delivery.repositories AS r SET deleted_at = NULL, name = $4, visibility = 'private', updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NOT NULL
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = sqlc.arg(actor_id)::text)
 RETURNING *;
 
 -- name: RevokeAll :execrows
@@ -91,8 +100,8 @@ INSERT INTO delivery.repository_credentials
 SELECT $1, $2, $3, $4, $5, $6, $7, $8
 WHERE EXISTS (
     SELECT 1 FROM delivery.repositories r JOIN access.git_principals p
-    ON p.workspace_id = r.workspace_id AND p.user_id = r.owner_id
-    WHERE r.workspace_id = $2 AND r.id = $3 AND r.owner_id = $8 AND r.state = 'ready'
+    ON p.workspace_id = r.workspace_id AND p.user_id = $8
+    WHERE r.workspace_id = $2 AND r.id = $3 AND r.state = 'ready'
     AND r.archived_at IS NULL AND r.deleted_at IS NULL AND r.updated_at = $9
     -- Serialize issuance with deletion so revocation cannot miss a concurrent insert.
     FOR UPDATE OF r
@@ -102,14 +111,24 @@ RETURNING *;
 -- name: Credentials :many
 SELECT * FROM delivery.repository_credentials
 WHERE workspace_id = $1 AND repository_id = $2 AND revoked_at IS NULL
+AND (sqlc.arg(is_admin)::boolean OR user_id = sqlc.arg(actor_id)::text)
 ORDER BY created_at DESC, id DESC;
 
--- name: RevokeCredential :execrows
-UPDATE delivery.repository_credentials SET revoked_at = now()
-WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND revoked_at IS NULL;
+-- name: RevokeCredential :one
+-- Preserve idempotent retries without acknowledging another member's credential as revoked.
+WITH revoked AS (
+    UPDATE delivery.repository_credentials SET revoked_at = now()
+    WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND revoked_at IS NULL
+    AND (sqlc.arg(is_admin)::boolean OR user_id = sqlc.arg(actor_id)::text)
+    RETURNING id
+)
+SELECT EXISTS (SELECT 1 FROM revoked) AS changed,
+    EXISTS (SELECT 1 FROM delivery.repository_credentials c
+        WHERE c.workspace_id = $1 AND c.repository_id = $2 AND c.id = $3
+        AND NOT sqlc.arg(is_admin)::boolean AND c.user_id <> sqlc.arg(actor_id)::text) AS denied;
 
 -- name: Authorize :one
-SELECT c.id, c.user_id FROM delivery.repository_credentials c
+SELECT c.id, c.user_id, c.writable, r.owner_id, r.archived_at, r.default_branch FROM delivery.repository_credentials c
 JOIN delivery.repositories r ON r.id = c.repository_id AND r.workspace_id = c.workspace_id
 JOIN access.git_principals p ON p.workspace_id = c.workspace_id AND p.user_id = c.user_id
 WHERE c.workspace_id = $1 AND c.repository_id = $2 AND c.kind = $3 AND c.fingerprint = $4
@@ -196,3 +215,53 @@ FROM delivery.repository_imports i
 WHERE r.workspace_id = $1 AND r.owner_id = $2 AND r.state = 'provisioning' AND r.visibility = 'private'
 AND i.workspace_id = $1 AND i.owner_id = $2 AND i.id = $3 AND i.operation_id = $4
 AND i.repository_id = r.id AND i.status = 'succeeded';
+
+-- name: RepositoryGrants :many
+SELECT * FROM delivery.repository_grants
+WHERE workspace_id = $1 AND repository_id = $2 AND revoked_at IS NULL
+AND (sqlc.arg(member)::text = '' OR (user_id = sqlc.arg(member)
+    AND (expires_at IS NULL OR expires_at > now())))
+ORDER BY created_at DESC, id DESC;
+
+-- name: CreateGrant :execrows
+INSERT INTO delivery.repository_grants
+    (id, workspace_id, repository_id, user_id, source_kind, source_id, role, extra_actions, expires_at, created_by)
+SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+WHERE EXISTS (SELECT 1 FROM access.git_principals WHERE workspace_id = $2 AND user_id = $4);
+
+-- name: RevokeGrant :execrows
+UPDATE delivery.repository_grants SET revoked_at = now()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND revoked_at IS NULL;
+
+-- name: ProtectionRules :many
+SELECT * FROM delivery.protection_rules
+WHERE workspace_id = $1 AND repository_id = $2 ORDER BY pattern, id;
+
+-- name: CreateProtectionRule :one
+INSERT INTO delivery.protection_rules
+    (workspace_id, repository_id, id, pattern, deny_force_push, deny_delete, require_pull_request,
+     required_approvals, dismiss_stale_approvals, disallow_self_approval,
+     require_conversation_resolution, require_linear_history, required_checks, bypass_user_ids)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+RETURNING *;
+
+-- name: UpdateProtectionRule :one
+-- Apply sparse patches atomically so independent concurrent edits do not overwrite each other.
+UPDATE delivery.protection_rules SET
+    pattern = COALESCE(sqlc.narg(pattern), pattern),
+    deny_force_push = COALESCE(sqlc.narg(deny_force_push), deny_force_push),
+    deny_delete = COALESCE(sqlc.narg(deny_delete), deny_delete),
+    require_pull_request = COALESCE(sqlc.narg(require_pull_request), require_pull_request),
+    required_approvals = COALESCE(sqlc.narg(required_approvals), required_approvals),
+    dismiss_stale_approvals = COALESCE(sqlc.narg(dismiss_stale_approvals), dismiss_stale_approvals),
+    disallow_self_approval = COALESCE(sqlc.narg(disallow_self_approval), disallow_self_approval),
+    require_conversation_resolution = COALESCE(sqlc.narg(require_conversation_resolution), require_conversation_resolution),
+    require_linear_history = COALESCE(sqlc.narg(require_linear_history), require_linear_history),
+    required_checks = COALESCE(sqlc.narg(required_checks), required_checks),
+    bypass_user_ids = COALESCE(sqlc.narg(bypass_user_ids), bypass_user_ids),
+    updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3
+RETURNING *;
+
+-- name: DeleteProtectionRule :execrows
+DELETE FROM delivery.protection_rules WHERE workspace_id = $1 AND repository_id = $2 AND id = $3;

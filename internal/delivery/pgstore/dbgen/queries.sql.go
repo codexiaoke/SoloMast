@@ -8,6 +8,8 @@ package dbgen
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const activeCredentialCount = `-- name: ActiveCredentialCount :one
@@ -28,7 +30,7 @@ func (q *Queries) ActiveCredentialCount(ctx context.Context, arg ActiveCredentia
 }
 
 const authorize = `-- name: Authorize :one
-SELECT c.id, c.user_id FROM delivery.repository_credentials c
+SELECT c.id, c.user_id, c.writable, r.owner_id, r.archived_at, r.default_branch FROM delivery.repository_credentials c
 JOIN delivery.repositories r ON r.id = c.repository_id AND r.workspace_id = c.workspace_id
 JOIN access.git_principals p ON p.workspace_id = c.workspace_id AND p.user_id = c.user_id
 WHERE c.workspace_id = $1 AND c.repository_id = $2 AND c.kind = $3 AND c.fingerprint = $4
@@ -48,8 +50,12 @@ type AuthorizeParams struct {
 }
 
 type AuthorizeRow struct {
-	ID     string
-	UserID string
+	ID            string
+	UserID        string
+	Writable      bool
+	OwnerID       string
+	ArchivedAt    *time.Time
+	DefaultBranch string
 }
 
 func (q *Queries) Authorize(ctx context.Context, arg AuthorizeParams) (AuthorizeRow, error) {
@@ -62,7 +68,14 @@ func (q *Queries) Authorize(ctx context.Context, arg AuthorizeParams) (Authorize
 		arg.Writing,
 	)
 	var i AuthorizeRow
-	err := row.Scan(&i.ID, &i.UserID)
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Writable,
+		&i.OwnerID,
+		&i.ArchivedAt,
+		&i.DefaultBranch,
+	)
 	return i, err
 }
 
@@ -140,19 +153,131 @@ func (q *Queries) ClaimPath(ctx context.Context, arg ClaimPathParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const createGrant = `-- name: CreateGrant :execrows
+INSERT INTO delivery.repository_grants
+    (id, workspace_id, repository_id, user_id, source_kind, source_id, role, extra_actions, expires_at, created_by)
+SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+WHERE EXISTS (SELECT 1 FROM access.git_principals WHERE workspace_id = $2 AND user_id = $4)
+`
+
+type CreateGrantParams struct {
+	ID           string
+	WorkspaceID  string
+	RepositoryID string
+	UserID       string
+	SourceKind   string
+	SourceID     string
+	Role         string
+	ExtraActions []byte
+	ExpiresAt    *time.Time
+	CreatedBy    string
+}
+
+func (q *Queries) CreateGrant(ctx context.Context, arg CreateGrantParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createGrant,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.UserID,
+		arg.SourceKind,
+		arg.SourceID,
+		arg.Role,
+		arg.ExtraActions,
+		arg.ExpiresAt,
+		arg.CreatedBy,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const createProtectionRule = `-- name: CreateProtectionRule :one
+INSERT INTO delivery.protection_rules
+    (workspace_id, repository_id, id, pattern, deny_force_push, deny_delete, require_pull_request,
+     required_approvals, dismiss_stale_approvals, disallow_self_approval,
+     require_conversation_resolution, require_linear_history, required_checks, bypass_user_ids)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+RETURNING id, workspace_id, repository_id, pattern, deny_force_push, deny_delete, require_pull_request, required_approvals, dismiss_stale_approvals, disallow_self_approval, require_conversation_resolution, require_linear_history, required_checks, bypass_user_ids, created_at, updated_at
+`
+
+type CreateProtectionRuleParams struct {
+	WorkspaceID                   string
+	RepositoryID                  string
+	ID                            string
+	Pattern                       string
+	DenyForcePush                 bool
+	DenyDelete                    bool
+	RequirePullRequest            bool
+	RequiredApprovals             int32
+	DismissStaleApprovals         bool
+	DisallowSelfApproval          bool
+	RequireConversationResolution bool
+	RequireLinearHistory          bool
+	RequiredChecks                []byte
+	BypassUserIds                 []byte
+}
+
+func (q *Queries) CreateProtectionRule(ctx context.Context, arg CreateProtectionRuleParams) (DeliveryProtectionRule, error) {
+	row := q.db.QueryRow(ctx, createProtectionRule,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.Pattern,
+		arg.DenyForcePush,
+		arg.DenyDelete,
+		arg.RequirePullRequest,
+		arg.RequiredApprovals,
+		arg.DismissStaleApprovals,
+		arg.DisallowSelfApproval,
+		arg.RequireConversationResolution,
+		arg.RequireLinearHistory,
+		arg.RequiredChecks,
+		arg.BypassUserIds,
+	)
+	var i DeliveryProtectionRule
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Pattern,
+		&i.DenyForcePush,
+		&i.DenyDelete,
+		&i.RequirePullRequest,
+		&i.RequiredApprovals,
+		&i.DismissStaleApprovals,
+		&i.DisallowSelfApproval,
+		&i.RequireConversationResolution,
+		&i.RequireLinearHistory,
+		&i.RequiredChecks,
+		&i.BypassUserIds,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const credentials = `-- name: Credentials :many
 SELECT id, workspace_id, repository_id, user_id, kind, fingerprint, writable, expires_at, revoked_at, created_at FROM delivery.repository_credentials
 WHERE workspace_id = $1 AND repository_id = $2 AND revoked_at IS NULL
+AND ($3::boolean OR user_id = $4::text)
 ORDER BY created_at DESC, id DESC
 `
 
 type CredentialsParams struct {
 	WorkspaceID  string
 	RepositoryID string
+	IsAdmin      bool
+	ActorID      string
 }
 
 func (q *Queries) Credentials(ctx context.Context, arg CredentialsParams) ([]DeliveryRepositoryCredential, error) {
-	rows, err := q.db.Query(ctx, credentials, arg.WorkspaceID, arg.RepositoryID)
+	rows, err := q.db.Query(ctx, credentials,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.IsAdmin,
+		arg.ActorID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -182,11 +307,29 @@ func (q *Queries) Credentials(ctx context.Context, arg CredentialsParams) ([]Del
 	return items, nil
 }
 
+const deleteProtectionRule = `-- name: DeleteProtectionRule :execrows
+DELETE FROM delivery.protection_rules WHERE workspace_id = $1 AND repository_id = $2 AND id = $3
+`
+
+type DeleteProtectionRuleParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ID           string
+}
+
+func (q *Queries) DeleteProtectionRule(ctx context.Context, arg DeleteProtectionRuleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteProtectionRule, arg.WorkspaceID, arg.RepositoryID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteRepository = `-- name: DeleteRepository :one
 UPDATE delivery.repositories AS r SET deleted_at = now(), updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.name = $4 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NULL
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
 RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
 `
 
@@ -196,6 +339,7 @@ type DeleteRepositoryParams struct {
 	OwnerID     string
 	Name        string
 	UpdatedAt   time.Time
+	ActorID     string
 }
 
 func (q *Queries) DeleteRepository(ctx context.Context, arg DeleteRepositoryParams) (DeliveryRepository, error) {
@@ -205,6 +349,7 @@ func (q *Queries) DeleteRepository(ctx context.Context, arg DeleteRepositoryPara
 		arg.OwnerID,
 		arg.Name,
 		arg.UpdatedAt,
+		arg.ActorID,
 	)
 	var i DeliveryRepository
 	err := row.Scan(
@@ -232,7 +377,7 @@ UPDATE delivery.repositories AS r
 SET name = $4, description = $5, visibility = $6, updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $7
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $8::text)
 RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
 `
 
@@ -244,6 +389,7 @@ type EditRepositoryParams struct {
 	Description string
 	Visibility  string
 	UpdatedAt   time.Time
+	ActorID     string
 }
 
 func (q *Queries) EditRepository(ctx context.Context, arg EditRepositoryParams) (DeliveryRepository, error) {
@@ -255,6 +401,7 @@ func (q *Queries) EditRepository(ctx context.Context, arg EditRepositoryParams) 
 		arg.Description,
 		arg.Visibility,
 		arg.UpdatedAt,
+		arg.ActorID,
 	)
 	var i DeliveryRepository
 	err := row.Scan(
@@ -476,8 +623,8 @@ INSERT INTO delivery.repository_credentials
 SELECT $1, $2, $3, $4, $5, $6, $7, $8
 WHERE EXISTS (
     SELECT 1 FROM delivery.repositories r JOIN access.git_principals p
-    ON p.workspace_id = r.workspace_id AND p.user_id = r.owner_id
-    WHERE r.workspace_id = $2 AND r.id = $3 AND r.owner_id = $8 AND r.state = 'ready'
+    ON p.workspace_id = r.workspace_id AND p.user_id = $8
+    WHERE r.workspace_id = $2 AND r.id = $3 AND r.state = 'ready'
     AND r.archived_at IS NULL AND r.deleted_at IS NULL AND r.updated_at = $9
     -- Serialize issuance with deletion so revocation cannot miss a concurrent insert.
     FOR UPDATE OF r
@@ -645,65 +792,6 @@ func (q *Queries) ListImports(ctx context.Context, arg ListImportsParams) ([]Del
 	return items, nil
 }
 
-const ownedRepositories = `-- name: OwnedRepositories :many
-SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template FROM delivery.repositories WHERE workspace_id = $1 AND owner_id = $2
-AND ($3::boolean OR archived_at IS NULL)
-AND ($4::boolean OR deleted_at IS NULL)
-ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6
-`
-
-type OwnedRepositoriesParams struct {
-	WorkspaceID     string
-	OwnerID         string
-	IncludeArchived bool
-	IncludeDeleted  bool
-	PageLimit       int32
-	PageOffset      int32
-}
-
-func (q *Queries) OwnedRepositories(ctx context.Context, arg OwnedRepositoriesParams) ([]DeliveryRepository, error) {
-	rows, err := q.db.Query(ctx, ownedRepositories,
-		arg.WorkspaceID,
-		arg.OwnerID,
-		arg.IncludeArchived,
-		arg.IncludeDeleted,
-		arg.PageLimit,
-		arg.PageOffset,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []DeliveryRepository
-	for rows.Next() {
-		var i DeliveryRepository
-		if err := rows.Scan(
-			&i.ID,
-			&i.WorkspaceID,
-			&i.OwnerID,
-			&i.Name,
-			&i.DefaultBranch,
-			&i.Visibility,
-			&i.State,
-			&i.CreatedAt,
-			&i.Description,
-			&i.ArchivedAt,
-			&i.DeletedAt,
-			&i.UpdatedAt,
-			&i.InitReadme,
-			&i.GitignoreTemplate,
-			&i.LicenseTemplate,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const pendingPush = `-- name: PendingPush :one
 SELECT id, workspace_id, repository_id, credential_id, actor_id, protocol, changes, applied, created_at, finished_at FROM delivery.git_pushes WHERE workspace_id = $1 AND repository_id = $2 AND finished_at IS NULL
 `
@@ -729,6 +817,53 @@ func (q *Queries) PendingPush(ctx context.Context, arg PendingPushParams) (Deliv
 		&i.FinishedAt,
 	)
 	return i, err
+}
+
+const protectionRules = `-- name: ProtectionRules :many
+SELECT id, workspace_id, repository_id, pattern, deny_force_push, deny_delete, require_pull_request, required_approvals, dismiss_stale_approvals, disallow_self_approval, require_conversation_resolution, require_linear_history, required_checks, bypass_user_ids, created_at, updated_at FROM delivery.protection_rules
+WHERE workspace_id = $1 AND repository_id = $2 ORDER BY pattern, id
+`
+
+type ProtectionRulesParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+func (q *Queries) ProtectionRules(ctx context.Context, arg ProtectionRulesParams) ([]DeliveryProtectionRule, error) {
+	rows, err := q.db.Query(ctx, protectionRules, arg.WorkspaceID, arg.RepositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeliveryProtectionRule
+	for rows.Next() {
+		var i DeliveryProtectionRule
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.RepositoryID,
+			&i.Pattern,
+			&i.DenyForcePush,
+			&i.DenyDelete,
+			&i.RequirePullRequest,
+			&i.RequiredApprovals,
+			&i.DismissStaleApprovals,
+			&i.DisallowSelfApproval,
+			&i.RequireConversationResolution,
+			&i.RequireLinearHistory,
+			&i.RequiredChecks,
+			&i.BypassUserIds,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const publish = `-- name: Publish :execrows
@@ -851,6 +986,53 @@ func (q *Queries) RepositoryByName(ctx context.Context, arg RepositoryByNamePara
 	return i, err
 }
 
+const repositoryGrants = `-- name: RepositoryGrants :many
+SELECT id, workspace_id, repository_id, user_id, source_kind, source_id, role, extra_actions, expires_at, revoked_at, created_by, created_at FROM delivery.repository_grants
+WHERE workspace_id = $1 AND repository_id = $2 AND revoked_at IS NULL
+AND ($3::text = '' OR (user_id = $3
+    AND (expires_at IS NULL OR expires_at > now())))
+ORDER BY created_at DESC, id DESC
+`
+
+type RepositoryGrantsParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	Member       string
+}
+
+func (q *Queries) RepositoryGrants(ctx context.Context, arg RepositoryGrantsParams) ([]DeliveryRepositoryGrant, error) {
+	rows, err := q.db.Query(ctx, repositoryGrants, arg.WorkspaceID, arg.RepositoryID, arg.Member)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeliveryRepositoryGrant
+	for rows.Next() {
+		var i DeliveryRepositoryGrant
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.RepositoryID,
+			&i.UserID,
+			&i.SourceKind,
+			&i.SourceID,
+			&i.Role,
+			&i.ExtraActions,
+			&i.ExpiresAt,
+			&i.RevokedAt,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const reserve = `-- name: Reserve :execrows
 INSERT INTO delivery.repositories (id, workspace_id, owner_id, name, default_branch, description, init_readme, gitignore_template, license_template)
 SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
@@ -911,7 +1093,7 @@ const restoreRepository = `-- name: RestoreRepository :one
 UPDATE delivery.repositories AS r SET deleted_at = NULL, name = $4, visibility = 'private', updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NOT NULL
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
 RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
 `
 
@@ -921,6 +1103,7 @@ type RestoreRepositoryParams struct {
 	OwnerID     string
 	Name        string
 	UpdatedAt   time.Time
+	ActorID     string
 }
 
 func (q *Queries) RestoreRepository(ctx context.Context, arg RestoreRepositoryParams) (DeliveryRepository, error) {
@@ -930,6 +1113,7 @@ func (q *Queries) RestoreRepository(ctx context.Context, arg RestoreRepositoryPa
 		arg.OwnerID,
 		arg.Name,
 		arg.UpdatedAt,
+		arg.ActorID,
 	)
 	var i DeliveryRepository
 	err := row.Scan(
@@ -1029,19 +1213,59 @@ func (q *Queries) RevokeAll(ctx context.Context, arg RevokeAllParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
-const revokeCredential = `-- name: RevokeCredential :execrows
-UPDATE delivery.repository_credentials SET revoked_at = now()
-WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND revoked_at IS NULL
+const revokeCredential = `-- name: RevokeCredential :one
+WITH revoked AS (
+    UPDATE delivery.repository_credentials SET revoked_at = now()
+    WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND revoked_at IS NULL
+    AND ($4::boolean OR user_id = $5::text)
+    RETURNING id
+)
+SELECT EXISTS (SELECT 1 FROM revoked) AS changed,
+    EXISTS (SELECT 1 FROM delivery.repository_credentials c
+        WHERE c.workspace_id = $1 AND c.repository_id = $2 AND c.id = $3
+        AND NOT $4::boolean AND c.user_id <> $5::text) AS denied
 `
 
 type RevokeCredentialParams struct {
 	WorkspaceID  string
 	RepositoryID string
 	ID           string
+	IsAdmin      bool
+	ActorID      string
 }
 
-func (q *Queries) RevokeCredential(ctx context.Context, arg RevokeCredentialParams) (int64, error) {
-	result, err := q.db.Exec(ctx, revokeCredential, arg.WorkspaceID, arg.RepositoryID, arg.ID)
+type RevokeCredentialRow struct {
+	Changed bool
+	Denied  bool
+}
+
+// Preserve idempotent retries without acknowledging another member's credential as revoked.
+func (q *Queries) RevokeCredential(ctx context.Context, arg RevokeCredentialParams) (RevokeCredentialRow, error) {
+	row := q.db.QueryRow(ctx, revokeCredential,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.IsAdmin,
+		arg.ActorID,
+	)
+	var i RevokeCredentialRow
+	err := row.Scan(&i.Changed, &i.Denied)
+	return i, err
+}
+
+const revokeGrant = `-- name: RevokeGrant :execrows
+UPDATE delivery.repository_grants SET revoked_at = now()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND revoked_at IS NULL
+`
+
+type RevokeGrantParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ID           string
+}
+
+func (q *Queries) RevokeGrant(ctx context.Context, arg RevokeGrantParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeGrant, arg.WorkspaceID, arg.RepositoryID, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -1053,7 +1277,7 @@ UPDATE delivery.repositories AS r
 SET archived_at = CASE WHEN $5::boolean THEN now() ELSE NULL END, updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $4
 AND r.state = 'ready' AND r.deleted_at IS NULL AND (r.archived_at IS NULL) = $5::boolean
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
 RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
 `
 
@@ -1063,6 +1287,7 @@ type SetArchivedParams struct {
 	OwnerID     string
 	UpdatedAt   time.Time
 	Archive     bool
+	ActorID     string
 }
 
 func (q *Queries) SetArchived(ctx context.Context, arg SetArchivedParams) (DeliveryRepository, error) {
@@ -1072,6 +1297,7 @@ func (q *Queries) SetArchived(ctx context.Context, arg SetArchivedParams) (Deliv
 		arg.OwnerID,
 		arg.UpdatedAt,
 		arg.Archive,
+		arg.ActorID,
 	)
 	var i DeliveryRepository
 	err := row.Scan(
@@ -1098,7 +1324,7 @@ const setDefaultBranch = `-- name: SetDefaultBranch :one
 UPDATE delivery.repositories AS r SET default_branch = $4, updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
 RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
 `
 
@@ -1108,6 +1334,7 @@ type SetDefaultBranchParams struct {
 	OwnerID       string
 	DefaultBranch string
 	UpdatedAt     time.Time
+	ActorID       string
 }
 
 func (q *Queries) SetDefaultBranch(ctx context.Context, arg SetDefaultBranchParams) (DeliveryRepository, error) {
@@ -1117,6 +1344,7 @@ func (q *Queries) SetDefaultBranch(ctx context.Context, arg SetDefaultBranchPara
 		arg.OwnerID,
 		arg.DefaultBranch,
 		arg.UpdatedAt,
+		arg.ActorID,
 	)
 	var i DeliveryRepository
 	err := row.Scan(
@@ -1137,4 +1365,147 @@ func (q *Queries) SetDefaultBranch(ctx context.Context, arg SetDefaultBranchPara
 		&i.LicenseTemplate,
 	)
 	return i, err
+}
+
+const updateProtectionRule = `-- name: UpdateProtectionRule :one
+UPDATE delivery.protection_rules SET
+    pattern = COALESCE($4, pattern),
+    deny_force_push = COALESCE($5, deny_force_push),
+    deny_delete = COALESCE($6, deny_delete),
+    require_pull_request = COALESCE($7, require_pull_request),
+    required_approvals = COALESCE($8, required_approvals),
+    dismiss_stale_approvals = COALESCE($9, dismiss_stale_approvals),
+    disallow_self_approval = COALESCE($10, disallow_self_approval),
+    require_conversation_resolution = COALESCE($11, require_conversation_resolution),
+    require_linear_history = COALESCE($12, require_linear_history),
+    required_checks = COALESCE($13, required_checks),
+    bypass_user_ids = COALESCE($14, bypass_user_ids),
+    updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3
+RETURNING id, workspace_id, repository_id, pattern, deny_force_push, deny_delete, require_pull_request, required_approvals, dismiss_stale_approvals, disallow_self_approval, require_conversation_resolution, require_linear_history, required_checks, bypass_user_ids, created_at, updated_at
+`
+
+type UpdateProtectionRuleParams struct {
+	WorkspaceID                   string
+	RepositoryID                  string
+	ID                            string
+	Pattern                       *string
+	DenyForcePush                 *bool
+	DenyDelete                    *bool
+	RequirePullRequest            *bool
+	RequiredApprovals             pgtype.Int4
+	DismissStaleApprovals         *bool
+	DisallowSelfApproval          *bool
+	RequireConversationResolution *bool
+	RequireLinearHistory          *bool
+	RequiredChecks                []byte
+	BypassUserIds                 []byte
+}
+
+// Apply sparse patches atomically so independent concurrent edits do not overwrite each other.
+func (q *Queries) UpdateProtectionRule(ctx context.Context, arg UpdateProtectionRuleParams) (DeliveryProtectionRule, error) {
+	row := q.db.QueryRow(ctx, updateProtectionRule,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.Pattern,
+		arg.DenyForcePush,
+		arg.DenyDelete,
+		arg.RequirePullRequest,
+		arg.RequiredApprovals,
+		arg.DismissStaleApprovals,
+		arg.DisallowSelfApproval,
+		arg.RequireConversationResolution,
+		arg.RequireLinearHistory,
+		arg.RequiredChecks,
+		arg.BypassUserIds,
+	)
+	var i DeliveryProtectionRule
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Pattern,
+		&i.DenyForcePush,
+		&i.DenyDelete,
+		&i.RequirePullRequest,
+		&i.RequiredApprovals,
+		&i.DismissStaleApprovals,
+		&i.DisallowSelfApproval,
+		&i.RequireConversationResolution,
+		&i.RequireLinearHistory,
+		&i.RequiredChecks,
+		&i.BypassUserIds,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const visibleRepositories = `-- name: VisibleRepositories :many
+SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template FROM delivery.repositories r WHERE r.workspace_id = $1
+AND ($2::boolean OR r.archived_at IS NULL)
+AND ($3::boolean OR r.deleted_at IS NULL)
+AND (r.owner_id = $4::text OR EXISTS (
+    SELECT 1 FROM delivery.repository_grants g
+    WHERE g.workspace_id = $1 AND g.repository_id = r.id AND g.user_id = $4
+    AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
+    AND (g.source_kind = 'direct' OR g.source_id <> '')
+    HAVING bool_or(g.role <> '' OR g.extra_actions @> '["read"]')
+    AND (r.deleted_at IS NULL OR bool_or(g.role = 'admin' OR g.extra_actions @> '["admin"]'))
+))
+ORDER BY r.created_at DESC, r.id DESC LIMIT $5 OFFSET $6
+`
+
+type VisibleRepositoriesParams struct {
+	WorkspaceID     string
+	IncludeArchived bool
+	IncludeDeleted  bool
+	ActorID         string
+	PageLimit       int32
+	PageOffset      int32
+}
+
+// Filter before pagination. Tombstones are discoverable only for recovery by administrators.
+func (q *Queries) VisibleRepositories(ctx context.Context, arg VisibleRepositoriesParams) ([]DeliveryRepository, error) {
+	rows, err := q.db.Query(ctx, visibleRepositories,
+		arg.WorkspaceID,
+		arg.IncludeArchived,
+		arg.IncludeDeleted,
+		arg.ActorID,
+		arg.PageLimit,
+		arg.PageOffset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeliveryRepository
+	for rows.Next() {
+		var i DeliveryRepository
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.OwnerID,
+			&i.Name,
+			&i.DefaultBranch,
+			&i.Visibility,
+			&i.State,
+			&i.CreatedAt,
+			&i.Description,
+			&i.ArchivedAt,
+			&i.DeletedAt,
+			&i.UpdatedAt,
+			&i.InitReadme,
+			&i.GitignoreTemplate,
+			&i.LicenseTemplate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -29,11 +29,11 @@ func retirePath(ctx context.Context, q *dbgen.Queries, r delivery.Repository) er
 	return err
 }
 
-// Every lifecycle write checks the snapshot the owner confirmed, then holds the
+// Every lifecycle write checks the snapshot the actor confirmed, then holds the
 // repository row before touching paths or credentials in that same transaction.
-func (s *Store) change(ctx context.Context, r delivery.Repository, action string, info map[string]any, apply func(*dbgen.Queries) (dbgen.DeliveryRepository, error)) (delivery.Repository, error) {
+func (s *Store) change(ctx context.Context, r delivery.Repository, actor, action string, info map[string]any, apply func(*dbgen.Queries) (dbgen.DeliveryRepository, error)) (delivery.Repository, error) {
 	var row dbgen.DeliveryRepository
-	err := s.mutate(ctx, r, r.OwnerID, id.NewOperation().String(), action, info, func(q *dbgen.Queries) (int64, error) {
+	err := s.mutate(ctx, r, actor, id.NewOperation().String(), action, info, func(q *dbgen.Queries) (int64, error) {
 		var err error
 		row, err = apply(q)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -51,7 +51,7 @@ func (s *Store) change(ctx context.Context, r delivery.Repository, action string
 }
 
 // Edit switches metadata and the active path together, keeping retired names reserved.
-func (s *Store) Edit(ctx context.Context, r delivery.Repository, next delivery.Metadata) (delivery.Repository, error) {
+func (s *Store) Edit(ctx context.Context, r delivery.Repository, actor string, next delivery.Metadata) (delivery.Repository, error) {
 	action := "git.edit"
 	if r.Name != next.Name {
 		action = "git.rename"
@@ -59,9 +59,9 @@ func (s *Store) Edit(ctx context.Context, r delivery.Repository, next delivery.M
 		action = "git.visibility"
 	}
 	info := map[string]any{"oldName": r.Name, "name": next.Name, "oldVisibility": r.Visibility, "visibility": next.Visibility, "descriptionChanged": r.Description != next.Description}
-	return s.change(ctx, r, action, info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
+	return s.change(ctx, r, actor, action, info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
 		row, err := q.EditRepository(ctx, dbgen.EditRepositoryParams{
-			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, UpdatedAt: r.UpdatedAt,
+			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, ActorID: actor, UpdatedAt: r.UpdatedAt,
 			Name: next.Name, Description: next.Description, Visibility: next.Visibility,
 		})
 		if err != nil || next.Name == r.Name {
@@ -75,26 +75,26 @@ func (s *Store) Edit(ctx context.Context, r delivery.Repository, next delivery.M
 }
 
 // SetDefaultBranch records the verified HEAD and its audit while the host still owns the writer lease.
-func (s *Store) SetDefaultBranch(ctx context.Context, r delivery.Repository, branch string) error {
+func (s *Store) SetDefaultBranch(ctx context.Context, r delivery.Repository, actor, branch string) error {
 	info := map[string]any{"oldBranch": r.DefaultBranch, "defaultBranch": branch}
-	_, err := s.change(ctx, r, "git.default_branch", info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
+	_, err := s.change(ctx, r, actor, "git.default_branch", info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
 		return q.SetDefaultBranch(ctx, dbgen.SetDefaultBranchParams{
-			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, UpdatedAt: r.UpdatedAt, DefaultBranch: branch,
+			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, ActorID: actor, UpdatedAt: r.UpdatedAt, DefaultBranch: branch,
 		})
 	})
 	return err
 }
 
 // SetArchived records both sides of a write-policy transition.
-func (s *Store) SetArchived(ctx context.Context, r delivery.Repository, archive bool) (delivery.Repository, error) {
+func (s *Store) SetArchived(ctx context.Context, r delivery.Repository, actor string, archive bool) (delivery.Repository, error) {
 	action := "git.unarchive"
 	if archive {
 		action = "git.archive"
 	}
 	info := map[string]any{"wasArchived": r.ArchivedAt != nil, "archived": archive}
-	return s.change(ctx, r, action, info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
+	return s.change(ctx, r, actor, action, info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
 		return q.SetArchived(ctx, dbgen.SetArchivedParams{
-			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, UpdatedAt: r.UpdatedAt, Archive: archive,
+			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, ActorID: actor, UpdatedAt: r.UpdatedAt, Archive: archive,
 		})
 	})
 }
@@ -105,11 +105,11 @@ func (s *Store) ActiveCredentialCount(ctx context.Context, r delivery.Repository
 }
 
 // Delete retires the clone address and invalidates even expired credentials.
-func (s *Store) Delete(ctx context.Context, r delivery.Repository) error {
+func (s *Store) Delete(ctx context.Context, r delivery.Repository, actor string) error {
 	info := map[string]any{"name": r.Name, "visibility": r.Visibility}
-	_, err := s.change(ctx, r, "git.delete", info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
+	_, err := s.change(ctx, r, actor, "git.delete", info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
 		row, err := q.DeleteRepository(ctx, dbgen.DeleteRepositoryParams{
-			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, Name: r.Name, UpdatedAt: r.UpdatedAt,
+			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, ActorID: actor, Name: r.Name, UpdatedAt: r.UpdatedAt,
 		})
 		if err != nil {
 			return row, err
@@ -124,11 +124,11 @@ func (s *Store) Delete(ctx context.Context, r delivery.Repository) error {
 }
 
 // Restore can only reactivate the path held at deletion or claim a never-used name.
-func (s *Store) Restore(ctx context.Context, r delivery.Repository, name string) (delivery.Repository, error) {
+func (s *Store) Restore(ctx context.Context, r delivery.Repository, actor, name string) (delivery.Repository, error) {
 	info := map[string]any{"oldName": r.Name, "name": name, "visibility": "private"}
-	return s.change(ctx, r, "git.restore", info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
+	return s.change(ctx, r, actor, "git.restore", info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
 		row, err := q.RestoreRepository(ctx, dbgen.RestoreRepositoryParams{
-			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, UpdatedAt: r.UpdatedAt, Name: name,
+			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, ActorID: actor, UpdatedAt: r.UpdatedAt, Name: name,
 		})
 		if err != nil {
 			return row, err

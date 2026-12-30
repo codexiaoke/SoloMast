@@ -24,7 +24,7 @@ func (h *apiHandler) gitScope(ctx context.Context, workspace string) (delivery.S
 	if err != nil {
 		return delivery.Scope{}, apperr.InvalidArgument("INVALID_WORKSPACE_ID", "Invalid workspace.")
 	}
-	return delivery.Scope{User: actor.UserID, Workspace: ws}, nil
+	return delivery.Scope{User: actor.UserID, Username: actor.Username, Workspace: ws}, nil
 }
 
 func gitDTO(r delivery.Repository) generated.GitRepository {
@@ -52,7 +52,7 @@ func credentialDTO(c delivery.Credential) generated.GitCredential {
 	return v
 }
 
-// ListGitRepositories returns the current owner's workspace registrations.
+// ListGitRepositories returns the repositories visible to the current member.
 func (h *apiHandler) ListGitRepositories(
 	ctx context.Context,
 	req generated.ListGitRepositoriesRequestObject,
@@ -229,7 +229,7 @@ func (h *apiHandler) DeleteGitRepository(ctx context.Context, req generated.Dele
 	return generated.DeleteGitRepository204Response{}, nil
 }
 
-// RestoreGitRepository restores owner access without reviving transport credentials.
+// RestoreGitRepository restores member access without reviving transport credentials.
 func (h *apiHandler) RestoreGitRepository(ctx context.Context, req generated.RestoreGitRepositoryRequestObject) (generated.RestoreGitRepositoryResponseObject, error) {
 	a, err := h.gitScope(ctx, req.WorkspaceId)
 	if err != nil {

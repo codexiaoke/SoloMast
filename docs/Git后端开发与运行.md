@@ -2,7 +2,7 @@
 
 本工作区提供独立托管进程、私有收发、仓库生命周期管理和一次性迁入。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
 
-本阶段使用仓库所有者授权和限定到仓库的访问令牌或 SSH 密钥，尚不推断项目成员权限。短操作同步完成，建仓先登记再由托管服务创建裸仓库，失败重试沿用原编号。第三方仓库迁入由面板通过独立的 River 队列执行。公开仅开放匿名读取，写入仍需本仓库的有效写凭证。
+仓库所有者与获授权的空间成员可使用限定到仓库的访问令牌或 SSH 密钥。短操作同步完成，建仓先登记再由托管服务创建裸仓库，失败重试沿用原编号。第三方仓库迁入由面板通过独立的 River 队列执行。公开仅开放匿名读取，通过 Git 客户端推送仍需本仓库的有效写凭证。
 
 ## 1. 先用隔离测试验证
 
@@ -13,7 +13,7 @@ SOLOMAST_TEST_DATABASE_URL='postgres://solomast:solomast@127.0.0.1:5440/solomast
   go test -race -count=1 -v ./internal/httpapi -run '^TestGit'
 ```
 
-测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。集成测试构建并运行真实的 `solomast git serve` 子进程，用系统 Git 验证克隆、推送和合并历史，再核对代码浏览、公开撤回和两种源码包的解压内容。停服测试向托管进程发送信号，不依赖本机运行 systemd。使用 `go test -short` 或未配置测试库地址时，跳过依赖数据库的集成测试。
+测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。集成测试构建并运行真实的 `solomast git serve` 子进程，用系统 Git 验证克隆、推送和合并历史，再核对代码浏览、公开撤回和两种源码包的解压内容。`TestGitCollaboration` 使用三个会话验证授权、保护、网页编辑和挑选提交，并分别在推送上传中及登记推送意图后撤权。停服测试向托管进程发送信号，不依赖本机运行 systemd。使用 `go test -short` 或未配置测试库地址时，跳过依赖数据库的集成测试。
 
 ## 2. 运行托管进程
 
@@ -24,7 +24,8 @@ SOLOMAST_TEST_DATABASE_URL='postgres://solomast:solomast@127.0.0.1:5440/solomast
 ```sql
 GRANT USAGE ON SCHEMA access, delivery TO solomast_git;
 GRANT SELECT ON access.git_principals, delivery.repositories,
-    delivery.repository_paths, delivery.repository_credentials, delivery.git_pushes TO solomast_git;
+    delivery.repository_paths, delivery.repository_credentials, delivery.git_pushes,
+    delivery.repository_grants, delivery.protection_rules TO solomast_git;
 GRANT SELECT (workspace_id, repository_id, operation_id, status, verification)
     ON delivery.repository_imports TO solomast_git;
 GRANT UPDATE (default_branch, updated_at) ON delivery.repositories TO solomast_git;
@@ -61,7 +62,7 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 - `POST /api/v1/apps/solomast-git/operations` 仅限 `super_admin`，请求体的 `action` 取 `start`、`stop`、`restart`。停止和重启还须 `confirmInterruption: true`，影响主机全部仓库。只执行固定服务的固定动作，面板重启不改变服务状态。
 - 收到停止信号后拒绝新操作，状态查询仍可看到 `draining`。已有克隆、拉取、引用发现和查询最多再运行 5 秒，超时后断开。已受理的推送、建仓和默认分支切换继续执行，等待写入及回执核实完成后才关闭控制通道。面板的启停请求最多等待 45 秒。超时请重新读取状态，不能据此断定已停止。异常重启策略由服务单元控制，管理员主动停止后不会自行拉起。按需单独设置开机自启。
 
-本机套接字使用 `GET /v1/status` 和 `/v1/repos/{workspace}/{repo}` 下的 `POST /prepare`、`POST /default-branch`、`GET /refs`、`GET /stats`。准备仓库时允许旧客户端发送空请求体，模板参数须与登记一致。切换分支时传入 `defaultBranch`、`ownerId` 和 `updatedAt`，校验所有者和资料版本。失败时返回 HTTP 状态码和形如 `{"code":"REPOSITORY_NOT_READY","message":"Repository is not ready."}` 的 JSON。参数错误、仓库不存在、状态冲突和服务不可用分别对应 400、404、409 和 503。
+本机套接字使用 `GET /v1/status` 和 `/v1/repos/{workspace}/{repo}` 下的 `POST /prepare`、`POST /default-branch`、`GET /refs`、`GET /stats`。准备仓库时允许旧客户端发送空请求体，模板参数须与登记一致。切换分支时传入 `defaultBranch`、`ownerId` 和 `updatedAt`，沿用本机字段名 `ownerId` 传递本次操作者，托管进程复核仓库管理权限和资料版本。失败时返回 HTTP 状态码和形如 `{"code":"REPOSITORY_NOT_READY","message":"Repository is not ready."}` 的 JSON。参数错误、仓库不存在、状态冲突和服务不可用分别对应 400、404、409 和 503。
 
 ## 4. 建仓与授权
 
@@ -90,13 +91,28 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 - `POST R/archive` 归档后可查看、克隆和拉取，禁止推送、修改资料、切换默认分支和新发凭证。`POST R/unarchive` 恢复写入。
 - `GET R/stats` 实时读取裸仓库文件字节数、对象数和分支、标签数。文件遍历最多检查 1,048,576 个目录项，最多深入 256 层，不跟随符号链接。服务离线或超出统计上限时返回 503。详情和列表不依赖托管进程。
 - `GET R/delete-preview` 返回名称、可见性、活跃凭证数和统计。统计不可用时 `statsAvailable` 为 `false`，不把未知值当作零。
-- `DELETE R` 传 `{"confirmName":"shop"}` 确认当前名称。删除立即退役路径并撤销全部凭证，保留裸仓库。所有者通过 `includeDeleted=true` 找到编号，`POST R/restore` 重新启用本仓原路径，也可通过查询参数 `name` 指定新名称。恢复为私有，保留归档状态，需重新签发凭证。公开历史须重新确认。
+- `DELETE R` 传 `{"confirmName":"shop"}` 确认当前名称。删除立即退役路径并撤销全部凭证，保留裸仓库。管理员通过 `includeDeleted=true` 找到编号，`POST R/restore` 重新启用本仓原路径，也可通过查询参数 `name` 指定新名称。恢复为私有，保留归档状态，需重新签发凭证。公开历史须重新确认。
+
+### 4.3 成员与分支保护
+
+- 管理员通过 `POST R/grants` 给活跃空间成员授权，例如 `{"userId":"<成员编号>","role":"developer","sourceKind":"direct"}`。`project` 来源需提供项目编号 `sourceId`，由管理员明确登记，不自动同步项目成员。可用 `expiresAt` 限时。`GET R/grants` 列出未撤销的授权，`DELETE R/grants/{grantId}` 仅撤销该来源。各条有效授权的权限取并集，所有者拥有全部权限。
+- `viewer` 可读，`contributor` 增加提议，`developer` 增加写入和评审，`maintainer` 增加合并和发布版本，`admin` 增加管理仓库和改变公开状态。可通过 `extraActions` 单独补充动作。调整名称、说明、默认分支与生命周期需要 `admin`，修改公开状态需要 `publish`。仓库列表在分页前按读权限过滤。空间成员看不到的私库返回 404，有读权但缺相应动作时返回 403。
+- 成员用读权限签发本人的只读凭证，写凭证需要写权限。普通成员仅能列出、撤销自己的凭证，管理员可处理全仓凭证。每次拉取、推送以及推送接收和提交前均复核成员身份、实时仓库权限和凭证范围。
+- 读者可用 `GET R/protection-rules` 查看规则。管理员以 `POST R/protection-rules` 创建，例如 `{"pattern":"main","requirePullRequest":true}`，通过 `PATCH` 或 `DELETE R/protection-rules/{ruleId}` 修改或删除。模式按分支短名匹配，`*` 不跨目录，`**` 可跨目录。所有匹配规则叠加，只有每条规则的 `bypassUserIds` 都包含当前成员时才允许绕过 PR 限制。默认分支不可删除，非快进推送始终禁止。审批和检查字段为后续评审流程保留。
+
+### 4.4 在线写入
+
+详见[协作契约](../contracts/openapi/v1/paths/git-collaboration.yaml)。以下操作均需写权限，仓库须已就绪且未归档。
+
+- `POST R/branches` 传 `name` 和起点 `startRef`，`POST R/tags` 传 `name` 和 `targetRef`。附注标签设置 `annotated: true` 并提供 `message`。删除使用同一路径的 `DELETE`，JSON 请求体传 `name` 和 `expectedOid`，名称可含斜杠，附注标签需传标签对象编号。
+- `POST R/commits` 传 `branch`、`expectedHeadOid`、`message` 和 `operations`。文件操作包含 `kind`（`create`、`update` 或 `delete`）与 `path`。写文件时 `content` 默认是 UTF-8 文本，二进制内容设 `encoding: base64`。可用 `expectedBlobOid` 复核文件版本。收到 409 `PULL_REQUEST_REQUIRED` 时改用新分支，传 `createBranch: true`、新分支名及 `baseRef`。网页提交使用登录名和基于用户编号的代用邮箱。
+- `POST R/cherry-pick` 传 `targetBranch`、`expectedHeadOid` 与 `commitRef`，挑选合并提交时指定从 1 开始的 `mainlineParent`。冲突返回 409 `MERGE_CONFLICT`，文件路径见 `details.conflictFiles`。
 
 ## 5. 浏览代码与下载源码包
 
 面板提供两组只读入口，详见[浏览契约](../contracts/openapi/v1/paths/git-browse.yaml)。以下用 `B` 表示其中任一入口。
 
-- 工作空间入口沿用 `R`。每次请求检查当前登录会话、空间读取权限和仓库所有权。仓库仍在准备时返回 409。
+- 工作空间入口沿用 `R`。每次请求检查当前登录会话、空间成员身份和仓库读取权限。仓库仍在准备时返回 409。
 - 公开入口为 `P = /api/v1/public/repositories/{workspaceId}/{name}`。匿名访问 `GET P` 只返回仓库和空间编号、名称、描述、默认分支、归档标记、克隆路径及创建和更新时间。公开历史包含提交作者和提交者信息。
 - 两组入口均允许读取已归档仓库。公开入口逐次查询当前路径和可见性，所有响应均带 `Cache-Control: no-store`。私库、未就绪仓库、改名前的旧路径和已删除仓库统一返回 404。转回私有后，旧的提交编号、分页游标和下载链接都不能用于新的匿名读取。已下载的副本无法收回。
 
@@ -139,5 +155,5 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 ## 7. 本阶段的边界
 
 - 同仓写入互斥，客户端可新建分支和标签、正常推送及删除非默认分支。禁止非快进、改写或删除已有标签和直接删除默认分支。单次更新最多 1024 个引用，推送包上限 1 GiB。管理接口读取的引用清单上限 4 MiB。
-- 收发使用原生 `upload-pack` 和 `receive-pack`。托管进程在接收前和实际提交前复核授权。写入意图与最终回执分开保存。如果 Git 已更新但审计落库中断，下一次写入前按真实引用补记，不能确定时阻止后续写入。禁止直接在服务器目录运行写操作。
-- 暂未接入工作台 UI、自动安装配置、完整停服影响预演、成员细粒度授权、镜像、LFS 实体传输、PR、在线编辑和备份恢复。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。
+- 收发使用原生 `upload-pack` 和 `receive-pack`。托管进程在接收前和实际提交前复核授权。客户端推送的写入意图与最终回执分开保存。如果 Git 已更新但审计落库中断，下一次写入前按真实引用补记，不能确定时阻止后续写入。禁止直接在服务器目录运行写操作。
+- 暂未接入工作台 UI、自动安装配置、完整停服影响预演、镜像、LFS 实体传输、PR 和备份恢复。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。

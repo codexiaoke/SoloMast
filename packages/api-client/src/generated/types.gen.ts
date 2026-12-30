@@ -1146,6 +1146,150 @@ export type IssuedGitCredential = {
     token?: string;
 };
 
+export type GitGrantSource = 'direct' | 'project';
+
+export type GitGrantRole = '' | 'viewer' | 'contributor' | 'developer' | 'maintainer' | 'admin';
+
+export type GitGrantAction = 'read' | 'write' | 'contribute' | 'review' | 'merge' | 'release' | 'admin' | 'publish';
+
+export type GitGrant = {
+    userId: string;
+    sourceKind: GitGrantSource;
+    /**
+     * Project ID required for project grants.
+     */
+    sourceId: string;
+    role: GitGrantRole;
+    extraActions: Array<GitGrantAction>;
+    expiresAt?: string;
+} & {
+    id: string;
+};
+
+export type GitGrantList = {
+    items: Array<GitGrant>;
+};
+
+export type CreateGitGrantRequest = {
+    userId: string;
+    sourceKind?: GitGrantSource;
+    /**
+     * Project ID required for project grants.
+     */
+    sourceId?: string;
+    role?: GitGrantRole;
+    extraActions?: Array<GitGrantAction>;
+    expiresAt?: string;
+};
+
+export type GitProtectionRule = {
+    /**
+     * Short branch pattern with * or ** wildcards.
+     */
+    pattern: string;
+    /**
+     * Defaults to true. Native Git also rejects non-fast-forward updates.
+     */
+    denyForcePush: boolean;
+    /**
+     * Defaults to true.
+     */
+    denyDelete: boolean;
+    requirePullRequest: boolean;
+    requiredApprovals: number;
+    /**
+     * Defaults to true.
+     */
+    dismissStaleApprovals: boolean;
+    /**
+     * Defaults to true.
+     */
+    disallowSelfApproval: boolean;
+    requireConversationResolution: boolean;
+    requireLinearHistory: boolean;
+    requiredChecks: Array<string>;
+    bypassUserIds: Array<string>;
+} & {
+    id: string;
+};
+
+export type GitProtectionRuleList = {
+    items: Array<GitProtectionRule>;
+};
+
+export type CreateGitProtectionRuleRequest = {
+    /**
+     * Short branch pattern with * or ** wildcards.
+     */
+    pattern: string;
+    /**
+     * Defaults to true. Native Git also rejects non-fast-forward updates.
+     */
+    denyForcePush?: boolean;
+    /**
+     * Defaults to true.
+     */
+    denyDelete?: boolean;
+    requirePullRequest?: boolean;
+    requiredApprovals?: number;
+    /**
+     * Defaults to true.
+     */
+    dismissStaleApprovals?: boolean;
+    /**
+     * Defaults to true.
+     */
+    disallowSelfApproval?: boolean;
+    requireConversationResolution?: boolean;
+    requireLinearHistory?: boolean;
+    requiredChecks?: Array<string>;
+    bypassUserIds?: Array<string>;
+};
+
+export type GitProtectionRulePatch = {
+    /**
+     * Short branch pattern with * or ** wildcards.
+     */
+    pattern?: string;
+    /**
+     * Defaults to true. Native Git also rejects non-fast-forward updates.
+     */
+    denyForcePush?: boolean;
+    /**
+     * Defaults to true.
+     */
+    denyDelete?: boolean;
+    requirePullRequest?: boolean;
+    requiredApprovals?: number;
+    /**
+     * Defaults to true.
+     */
+    dismissStaleApprovals?: boolean;
+    /**
+     * Defaults to true.
+     */
+    disallowSelfApproval?: boolean;
+    requireConversationResolution?: boolean;
+    requireLinearHistory?: boolean;
+    requiredChecks?: Array<string>;
+    bypassUserIds?: Array<string>;
+};
+
+export type GitCherryPickRequest = {
+    targetBranch: string;
+    expectedHeadOid: string;
+    commitRef: string;
+    mainlineParent?: number;
+    messageOverride?: string;
+};
+
+export type GitCherryPickResult = {
+    branch: string;
+    sourceCommitOid: string;
+    newCommitOid: string;
+    treeOid: string;
+};
+
 export type GitBranch = {
     name: string;
     oid: string;
@@ -1160,6 +1304,22 @@ export type GitBranchList = {
     items: Array<GitBranch>;
 };
 
+export type CreateGitBranchRequest = {
+    name: string;
+    /**
+     * Defaults to HEAD.
+     */
+    startRef?: string;
+};
+
+export type DeleteGitRefRequest = {
+    name: string;
+    /**
+     * Full object ID before peeling annotated tags.
+     */
+    expectedOid: string;
+};
+
 export type GitTag = {
     name: string;
     oid: string;
@@ -1172,6 +1332,19 @@ export type GitTag = {
 
 export type GitTagList = {
     items: Array<GitTag>;
+};
+
+export type CreateGitTagRequest = {
+    name: string;
+    /**
+     * Defaults to HEAD.
+     */
+    targetRef?: string;
+    annotated?: boolean;
+    /**
+     * Required for annotated tags.
+     */
+    message?: string;
 };
 
 export type GitTreeEntry = {
@@ -1221,6 +1394,40 @@ export type GitCommitPage = {
      * Opaque cursor or an empty string on the last page.
      */
     nextCursor: string;
+};
+
+export type GitFileOperation = {
+    kind: 'create' | 'update' | 'delete';
+    path: string;
+    /**
+     * Required for create and update. Use an empty string for an empty file.
+     */
+    content?: string;
+    encoding?: 'utf-8' | 'base64';
+    expectedBlobOid?: string;
+    mode?: '100644' | '100755';
+};
+
+export type GitWebCommitRequest = {
+    branch: string;
+    /**
+     * Required for an existing branch.
+     */
+    expectedHeadOid?: string;
+    createBranch?: boolean;
+    /**
+     * Starting revision for a new branch.
+     */
+    baseRef?: string;
+    message: string;
+    operations: Array<GitFileOperation>;
+};
+
+export type GitWebCommitResult = {
+    branch: string;
+    baseOid: string;
+    commitOid: string;
+    treeOid: string;
 };
 
 export type GitDiffFile = {
@@ -5463,6 +5670,468 @@ export type RevokeGitCredentialResponses = {
 
 export type RevokeGitCredentialResponse = RevokeGitCredentialResponses[keyof RevokeGitCredentialResponses];
 
+export type ListGitGrantsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/grants';
+};
+
+export type ListGitGrantsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitGrantsError = ListGitGrantsErrors[keyof ListGitGrantsErrors];
+
+export type ListGitGrantsResponses = {
+    /**
+     * List unrevoked grants as an administrator
+     */
+    200: GitGrantList;
+};
+
+export type ListGitGrantsResponse = ListGitGrantsResponses[keyof ListGitGrantsResponses];
+
+export type CreateGitGrantData = {
+    body: CreateGitGrantRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/grants';
+};
+
+export type CreateGitGrantErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitGrantError = CreateGitGrantErrors[keyof CreateGitGrantErrors];
+
+export type CreateGitGrantResponses = {
+    /**
+     * Grant access to an active workspace member
+     */
+    201: GitGrant;
+};
+
+export type CreateGitGrantResponse = CreateGitGrantResponses[keyof CreateGitGrantResponses];
+
+export type RevokeGitGrantData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        grantId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/grants/{grantId}';
+};
+
+export type RevokeGitGrantErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type RevokeGitGrantError = RevokeGitGrantErrors[keyof RevokeGitGrantErrors];
+
+export type RevokeGitGrantResponses = {
+    /**
+     * Revoke only the specified grant
+     */
+    204: void;
+};
+
+export type RevokeGitGrantResponse = RevokeGitGrantResponses[keyof RevokeGitGrantResponses];
+
+export type ListGitProtectionRulesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/protection-rules';
+};
+
+export type ListGitProtectionRulesErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitProtectionRulesError = ListGitProtectionRulesErrors[keyof ListGitProtectionRulesErrors];
+
+export type ListGitProtectionRulesResponses = {
+    /**
+     * List branch protection rules
+     */
+    200: GitProtectionRuleList;
+};
+
+export type ListGitProtectionRulesResponse = ListGitProtectionRulesResponses[keyof ListGitProtectionRulesResponses];
+
+export type CreateGitProtectionRuleData = {
+    body: CreateGitProtectionRuleRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/protection-rules';
+};
+
+export type CreateGitProtectionRuleErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitProtectionRuleError = CreateGitProtectionRuleErrors[keyof CreateGitProtectionRuleErrors];
+
+export type CreateGitProtectionRuleResponses = {
+    /**
+     * Protect branches matching a pattern
+     */
+    201: GitProtectionRule;
+};
+
+export type CreateGitProtectionRuleResponse = CreateGitProtectionRuleResponses[keyof CreateGitProtectionRuleResponses];
+
+export type DeleteGitProtectionRuleData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        ruleId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/protection-rules/{ruleId}';
+};
+
+export type DeleteGitProtectionRuleErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteGitProtectionRuleError = DeleteGitProtectionRuleErrors[keyof DeleteGitProtectionRuleErrors];
+
+export type DeleteGitProtectionRuleResponses = {
+    /**
+     * Delete a branch protection rule
+     */
+    204: void;
+};
+
+export type DeleteGitProtectionRuleResponse = DeleteGitProtectionRuleResponses[keyof DeleteGitProtectionRuleResponses];
+
+export type UpdateGitProtectionRuleData = {
+    body: GitProtectionRulePatch;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        ruleId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/protection-rules/{ruleId}';
+};
+
+export type UpdateGitProtectionRuleErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type UpdateGitProtectionRuleError = UpdateGitProtectionRuleErrors[keyof UpdateGitProtectionRuleErrors];
+
+export type UpdateGitProtectionRuleResponses = {
+    /**
+     * Update only the supplied rule fields
+     */
+    200: GitProtectionRule;
+};
+
+export type UpdateGitProtectionRuleResponse = UpdateGitProtectionRuleResponses[keyof UpdateGitProtectionRuleResponses];
+
+export type CherryPickGitCommitData = {
+    body: GitCherryPickRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/cherry-pick';
+};
+
+export type CherryPickGitCommitErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CherryPickGitCommitError = CherryPickGitCommitErrors[keyof CherryPickGitCommitErrors];
+
+export type CherryPickGitCommitResponses = {
+    /**
+     * Replay a commit on a branch and report conflicts in details.conflictFiles
+     */
+    201: GitCherryPickResult;
+};
+
+export type CherryPickGitCommitResponse = CherryPickGitCommitResponses[keyof CherryPickGitCommitResponses];
+
+export type DeleteGitBranchData = {
+    body: DeleteGitRefRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/branches';
+};
+
+export type DeleteGitBranchErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteGitBranchError = DeleteGitBranchErrors[keyof DeleteGitBranchErrors];
+
+export type DeleteGitBranchResponses = {
+    /**
+     * Delete a branch at its expected tip
+     */
+    204: void;
+};
+
+export type DeleteGitBranchResponse = DeleteGitBranchResponses[keyof DeleteGitBranchResponses];
+
 export type ListGitBranchesData = {
     body?: never;
     path: {
@@ -5514,6 +6183,108 @@ export type ListGitBranchesResponses = {
 
 export type ListGitBranchesResponse = ListGitBranchesResponses[keyof ListGitBranchesResponses];
 
+export type CreateGitBranchData = {
+    body: CreateGitBranchRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/branches';
+};
+
+export type CreateGitBranchErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitBranchError = CreateGitBranchErrors[keyof CreateGitBranchErrors];
+
+export type CreateGitBranchResponses = {
+    /**
+     * Create a branch at a reachable commit
+     */
+    204: void;
+};
+
+export type CreateGitBranchResponse = CreateGitBranchResponses[keyof CreateGitBranchResponses];
+
+export type DeleteGitTagData = {
+    body: DeleteGitRefRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags';
+};
+
+export type DeleteGitTagErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteGitTagError = DeleteGitTagErrors[keyof DeleteGitTagErrors];
+
+export type DeleteGitTagResponses = {
+    /**
+     * Delete a tag at its expected object
+     */
+    204: void;
+};
+
+export type DeleteGitTagResponse = DeleteGitTagResponses[keyof DeleteGitTagResponses];
+
 export type ListGitTagsData = {
     body?: never;
     path: {
@@ -5564,6 +6335,57 @@ export type ListGitTagsResponses = {
 };
 
 export type ListGitTagsResponse = ListGitTagsResponses[keyof ListGitTagsResponses];
+
+export type CreateGitTagData = {
+    body: CreateGitTagRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags';
+};
+
+export type CreateGitTagErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitTagError = CreateGitTagErrors[keyof CreateGitTagErrors];
+
+export type CreateGitTagResponses = {
+    /**
+     * Create a lightweight or annotated tag
+     */
+    204: void;
+};
+
+export type CreateGitTagResponse = CreateGitTagResponses[keyof CreateGitTagResponses];
 
 export type GetGitTreeData = {
     body?: never;
@@ -5751,6 +6573,57 @@ export type ListGitCommitsResponses = {
 };
 
 export type ListGitCommitsResponse = ListGitCommitsResponses[keyof ListGitCommitsResponses];
+
+export type ApplyGitWebCommitData = {
+    body: GitWebCommitRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits';
+};
+
+export type ApplyGitWebCommitErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ApplyGitWebCommitError = ApplyGitWebCommitErrors[keyof ApplyGitWebCommitErrors];
+
+export type ApplyGitWebCommitResponses = {
+    /**
+     * Commit a batch of file changes atomically
+     */
+    201: GitWebCommitResult;
+};
+
+export type ApplyGitWebCommitResponse = ApplyGitWebCommitResponses[keyof ApplyGitWebCommitResponses];
 
 export type GetGitCommitData = {
     body?: never;

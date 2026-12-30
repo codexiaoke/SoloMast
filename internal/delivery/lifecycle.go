@@ -40,7 +40,7 @@ type CreateOptions struct {
 	Templates                        Templates
 }
 
-// ListFilter restricts the owner's results before pagination.
+// ListFilter restricts visible results before pagination.
 type ListFilter struct {
 	IncludeArchived, IncludeDeleted bool
 }
@@ -102,9 +102,16 @@ func (r Repository) writable() error {
 
 // Edit requires explicit consent before publishing history and isolates the Git write from metadata edits.
 func (s *Service) Edit(ctx context.Context, a Scope, repo string, patch RepositoryPatch) (Repository, error) {
-	r, err := s.owned(ctx, a, repo, s.access.CanWriteWorkspace)
+	action := ActionAdmin
+	if patch.Visibility != nil {
+		action = ActionPublish
+	}
+	r, perms, err := s.repoAccess(ctx, a, repo, action, false)
 	if err != nil {
 		return Repository{}, err
+	}
+	if (patch.Name != nil || patch.Description != nil || patch.DefaultBranch != nil) && !perms[ActionAdmin] {
+		return Repository{}, forbidden()
 	}
 	if err := r.writable(); err != nil {
 		return Repository{}, err
@@ -114,7 +121,11 @@ func (s *Service) Edit(ctx context.Context, a Scope, repo string, patch Reposito
 		if metadata || !ValidBranch(*patch.DefaultBranch) {
 			return Repository{}, apperr.InvalidArgument("INVALID_DEFAULT_BRANCH", "Specify an existing branch in a separate request.")
 		}
-		if err := s.host.SetDefaultBranch(ctx, r, *patch.DefaultBranch); err != nil {
+		// The private v1 HEAD request calls its principal ownerId. Send the actor
+		// on a copy so the host can recheck admin rights and audit the actual user.
+		request := r
+		request.OwnerID = a.User.String()
+		if err := s.host.SetDefaultBranch(ctx, request, *patch.DefaultBranch); err != nil {
 			return Repository{}, hostError(err)
 		}
 		return s.Get(ctx, a, repo)
@@ -135,12 +146,12 @@ func (s *Service) Edit(ctx context.Context, a Scope, repo string, patch Reposito
 			return Repository{}, apperr.InvalidArgument("INVALID_VISIBILITY", "Public history must be explicitly confirmed.")
 		}
 	}
-	return s.store.Edit(ctx, r, next)
+	return s.store.Edit(ctx, r, a.User.String(), next)
 }
 
 // SetArchived switches write admission without moving the repository.
 func (s *Service) SetArchived(ctx context.Context, a Scope, repo string, archive bool) (Repository, error) {
-	r, err := s.owned(ctx, a, repo, s.access.CanWriteWorkspace)
+	r, err := s.authorizeRepo(ctx, a, repo, ActionAdmin)
 	if err != nil {
 		return Repository{}, err
 	}
@@ -150,7 +161,7 @@ func (s *Service) SetArchived(ctx context.Context, a Scope, repo string, archive
 	if (r.ArchivedAt != nil) == archive {
 		return r, nil
 	}
-	return s.store.SetArchived(ctx, r, archive)
+	return s.store.SetArchived(ctx, r, a.User.String(), archive)
 }
 
 // Stats requests live counts only for an accessible, published repository.
@@ -168,7 +179,7 @@ func (s *Service) Stats(ctx context.Context, a Scope, repo string) (RepositorySt
 
 // PreviewDeletion reports the database impact even when hosting is unavailable.
 func (s *Service) PreviewDeletion(ctx context.Context, a Scope, repo string) (DeletePreview, error) {
-	r, err := s.owned(ctx, a, repo, s.access.CanWriteWorkspace)
+	r, err := s.authorizeRepo(ctx, a, repo, ActionAdmin)
 	if err != nil {
 		return DeletePreview{}, err
 	}
@@ -194,7 +205,7 @@ func (s *Service) PreviewDeletion(ctx context.Context, a Scope, repo string) (De
 
 // Delete requires the current name so a stale preview cannot delete a renamed repository.
 func (s *Service) Delete(ctx context.Context, a Scope, repo, confirmName string) error {
-	r, err := s.owned(ctx, a, repo, s.access.CanWriteWorkspace)
+	r, err := s.authorizeRepo(ctx, a, repo, ActionAdmin)
 	if err != nil {
 		return err
 	}
@@ -204,12 +215,12 @@ func (s *Service) Delete(ctx context.Context, a Scope, repo, confirmName string)
 	if confirmName != r.Name {
 		return apperr.InvalidArgument("INVALID_CONFIRMATION", "Confirm the current repository name.")
 	}
-	return s.store.Delete(ctx, r)
+	return s.store.Delete(ctx, r, a.User.String())
 }
 
 // Restore only reopens a deleted repository and leaves all credentials revoked.
 func (s *Service) Restore(ctx context.Context, a Scope, repo string, name *string) (Repository, error) {
-	r, err := s.owned(ctx, a, repo, s.access.CanWriteWorkspace)
+	r, _, err := s.repoAccess(ctx, a, repo, ActionAdmin, true)
 	if err != nil {
 		return Repository{}, err
 	}
@@ -222,5 +233,5 @@ func (s *Service) Restore(ctx context.Context, a Scope, repo string, name *strin
 	if !ValidName(*name) {
 		return Repository{}, apperr.InvalidArgument("INVALID_REPOSITORY", "Invalid repository name.")
 	}
-	return s.store.Restore(ctx, r, *name)
+	return s.store.Restore(ctx, r, a.User.String(), *name)
 }

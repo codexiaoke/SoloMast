@@ -12,6 +12,7 @@ import (
 	"solomast/internal/access"
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/pgstore/dbgen"
+	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/id"
 	"solomast/internal/platform/pgdb"
 )
@@ -72,10 +73,10 @@ func (s *Store) Reserve(ctx context.Context, r delivery.Repository) (delivery.Re
 	return delivery.Repository(row), err
 }
 
-// List filters out other owners before pagination.
+// List filters out inaccessible repositories before pagination.
 func (s *Store) List(ctx context.Context, ws, user string, limit, offset int32, filter delivery.ListFilter) ([]delivery.Repository, error) {
-	rows, err := s.q.OwnedRepositories(ctx, dbgen.OwnedRepositoriesParams{
-		WorkspaceID: ws, OwnerID: user, PageLimit: limit, PageOffset: offset,
+	rows, err := s.q.VisibleRepositories(ctx, dbgen.VisibleRepositoriesParams{
+		WorkspaceID: ws, ActorID: user, PageLimit: limit, PageOffset: offset,
 		IncludeArchived: filter.IncludeArchived, IncludeDeleted: filter.IncludeDeleted,
 	})
 	if err != nil {
@@ -121,20 +122,20 @@ func (s *Store) mutate(ctx context.Context, r delivery.Repository, actor, op, ac
 }
 
 // Publish makes a prepared directory reachable only after its audit is durable.
-func (s *Store) Publish(ctx context.Context, r delivery.Repository) error {
-	return s.mutate(ctx, r, r.OwnerID, id.NewOperation().String(), "git.create", nil, func(q *dbgen.Queries) (int64, error) {
-		return q.Publish(ctx, dbgen.PublishParams{WorkspaceID: r.WorkspaceID, ID: r.ID, OwnerID: r.OwnerID})
+func (s *Store) Publish(ctx context.Context, r delivery.Repository, actor string) error {
+	return s.mutate(ctx, r, actor, id.NewOperation().String(), "git.create", nil, func(q *dbgen.Queries) (int64, error) {
+		return q.Publish(ctx, dbgen.PublishParams{WorkspaceID: r.WorkspaceID, ID: r.ID, OwnerID: actor})
 	})
 }
 
 // Issue stores only the digest or public key fingerprint.
-func (s *Store) Issue(ctx context.Context, r delivery.Repository, c delivery.Credential) error {
-	return s.mutate(ctx, r, r.OwnerID, id.NewOperation().String(), "git.credential.issue", map[string]any{"credentialId": c.ID, "kind": c.Kind, "writable": c.Writable}, func(q *dbgen.Queries) (int64, error) {
+func (s *Store) Issue(ctx context.Context, r delivery.Repository, actor string, c delivery.Credential) error {
+	return s.mutate(ctx, r, actor, id.NewOperation().String(), "git.credential.issue", map[string]any{"credentialId": c.ID, "kind": c.Kind, "writable": c.Writable}, func(q *dbgen.Queries) (int64, error) {
 		_, err := q.InsertCredential(ctx, dbgen.InsertCredentialParams{
 			ID:           c.ID,
 			WorkspaceID:  r.WorkspaceID,
 			RepositoryID: r.ID,
-			UserID:       r.OwnerID,
+			UserID:       actor,
 			Kind:         c.Kind,
 			Fingerprint:  c.Fingerprint,
 			Writable:     c.Writable,
@@ -146,8 +147,8 @@ func (s *Store) Issue(ctx context.Context, r delivery.Repository, c delivery.Cre
 }
 
 // Credentials lists non-revoked credentials for the selected repository.
-func (s *Store) Credentials(ctx context.Context, r delivery.Repository) ([]delivery.Credential, error) {
-	rows, err := s.q.Credentials(ctx, dbgen.CredentialsParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID})
+func (s *Store) Credentials(ctx context.Context, r delivery.Repository, actor string, admin bool) ([]delivery.Credential, error) {
+	rows, err := s.q.Credentials(ctx, dbgen.CredentialsParams{ActorID: actor, IsAdmin: admin, WorkspaceID: r.WorkspaceID, RepositoryID: r.ID})
 	if err != nil {
 		return nil, err
 	}
@@ -159,13 +160,23 @@ func (s *Store) Credentials(ctx context.Context, r delivery.Repository) ([]deliv
 }
 
 // Revoke is safe to repeat after a lost acknowledgement.
-func (s *Store) Revoke(ctx context.Context, r delivery.Repository, credential string) error {
-	return s.mutate(ctx, r, r.OwnerID, id.NewOperation().String(), "git.credential.revoke", map[string]any{"credentialId": credential}, func(q *dbgen.Queries) (int64, error) {
-		return q.RevokeCredential(ctx, dbgen.RevokeCredentialParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: credential})
+func (s *Store) Revoke(ctx context.Context, r delivery.Repository, actor string, admin bool, credential string) error {
+	return s.mutate(ctx, r, actor, id.NewOperation().String(), "git.credential.revoke", map[string]any{"credentialId": credential}, func(q *dbgen.Queries) (int64, error) {
+		out, err := q.RevokeCredential(ctx, dbgen.RevokeCredentialParams{ActorID: actor, IsAdmin: admin, WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: credential})
+		if err != nil {
+			return 0, err
+		}
+		if out.Denied {
+			return 0, apperr.Forbidden("GIT_PERMISSION_DENIED", "Only an administrator can revoke another member's credential.")
+		}
+		if !out.Changed {
+			return 0, nil
+		}
+		return 1, nil
 	})
 }
 
-// Authorize rechecks membership, account state, scope, expiry and revocation in one statement.
+// Authorize intersects the current grant union with a live credential at each transport check.
 func (s *Store) Authorize(ctx context.Context, r delivery.Repository, kind, fp string, writing bool) (delivery.AuthorizedCredential, error) {
 	credential, err := s.q.Authorize(ctx, dbgen.AuthorizeParams{
 		WorkspaceID:    r.WorkspaceID,
@@ -178,7 +189,23 @@ func (s *Store) Authorize(ctx context.Context, r delivery.Repository, kind, fp s
 	if errors.Is(err, pgx.ErrNoRows) {
 		return delivery.AuthorizedCredential{}, nil
 	}
-	return delivery.AuthorizedCredential(credential), err
+	if err != nil {
+		return delivery.AuthorizedCredential{}, err
+	}
+	// A hook may receive a snapshot from before a change to the default branch.
+	if writing && r.DefaultBranch != credential.DefaultBranch {
+		return delivery.AuthorizedCredential{}, nil
+	}
+	r.OwnerID, r.ArchivedAt = credential.OwnerID, credential.ArchivedAt
+	perms, err := delivery.RepositoryPermissions(ctx, s, r, credential.UserID)
+	if err != nil {
+		return delivery.AuthorizedCredential{}, err
+	}
+	perms = delivery.IntersectCredential(perms, credential.Writable)
+	if !perms[delivery.ActionRead] || writing && !perms[delivery.ActionWrite] {
+		return delivery.AuthorizedCredential{}, nil
+	}
+	return delivery.AuthorizedCredential{ID: credential.ID, UserID: credential.UserID}, nil
 }
 
 // BeginPush durably records the intended updates before Git can write refs.

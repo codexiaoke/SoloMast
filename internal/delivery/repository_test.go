@@ -40,6 +40,10 @@ func (s repositoryStub) ByID(context.Context, string, string) (delivery.Reposito
 	return s.repo, nil
 }
 
+func (s repositoryStub) Grants(context.Context, delivery.Repository, string) ([]delivery.RepositoryGrant, error) {
+	return nil, nil
+}
+
 func (s repositoryStub) List(_ context.Context, ws, owner string, _, _ int32, _ delivery.ListFilter) ([]delivery.Repository, error) {
 	if ws != s.repo.WorkspaceID || owner != s.repo.OwnerID {
 		return nil, nil
@@ -85,9 +89,6 @@ func TestOwnerReadScope(t *testing.T) {
 	}
 	if _, _, err := s.Issue(t.Context(), a, r.ID, "token", "", true, 1); !errors.Is(err, stub.writeErr) {
 		t.Fatalf("issue bypassed write check: %v", err)
-	}
-	if err := s.Revoke(t.Context(), a, r.ID, id.NewGitCredential()); !errors.Is(err, stub.writeErr) {
-		t.Fatalf("revoke bypassed write check: %v", err)
 	}
 	a.User = id.NewUser()
 	_, err := s.Refs(t.Context(), a, r.ID)

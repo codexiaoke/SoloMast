@@ -159,16 +159,26 @@ paths:
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials/{credentialId}:
     $ref: "./paths/git.yaml#/credential"
 
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/grants:
+    $ref: "./paths/git-collaboration.yaml#/grants"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/grants/{grantId}:
+    $ref: "./paths/git-collaboration.yaml#/grant"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/protection-rules:
+    $ref: "./paths/git-collaboration.yaml#/protectionRules"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/protection-rules/{ruleId}:
+    $ref: "./paths/git-collaboration.yaml#/protectionRule"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/cherry-pick:
+    $ref: "./paths/git-collaboration.yaml#/cherryPick"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/branches:
-    $ref: "./paths/git-browse.yaml#/listGitBranches"
+    $ref: "./paths/git-collaboration.yaml#/branches"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags:
-    $ref: "./paths/git-browse.yaml#/listGitTags"
+    $ref: "./paths/git-collaboration.yaml#/tags"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tree:
     $ref: "./paths/git-browse.yaml#/getGitTree"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blobs:
     $ref: "./paths/git-browse.yaml#/getGitBlob"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits:
-    $ref: "./paths/git-browse.yaml#/listGitCommits"
+    $ref: "./paths/git-collaboration.yaml#/commits"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits/{ref}:
     $ref: "./paths/git-browse.yaml#/getGitCommit"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/compare:
