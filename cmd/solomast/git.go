@@ -33,15 +33,22 @@ func runGit(ctx context.Context, args []string) error {
 	if len(args) > 0 && args[0] == "hook" {
 		return gitexec.RunHook(ctx, args[1:], os.Stdin)
 	}
+	if len(args) == 2 && args[0] == "backup-verify" {
+		return gitBackupVerify(ctx, root, args[1])
+	}
 	if len(args) != 1 {
-		return errors.New("usage: solomast git init|serve")
+		return errors.New(gitUsage)
 	}
 	switch args[0] {
 	case "init":
 		return gitexec.Initialize(root)
+	case "doctor":
+		return gitDoctor(ctx, root)
+	case "status":
+		return gitStatus(ctx)
 	case "serve":
 	default:
-		return errors.New("usage: solomast git init|serve")
+		return errors.New(gitUsage)
 	}
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGTERM, os.Interrupt)
 	defer stop()

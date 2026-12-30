@@ -1841,6 +1841,25 @@ paths:
           $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/apps/solomast-git/diagnostics:
+    get:
+      operationId: getGitDiagnostics
+      summary: Inspect Git host health as a host administrator
+      tags:
+        - git
+      responses:
+        '200':
+          description: Inspect Git host health as a host administrator
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitHostDiagnostics'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/apps/solomast-git/operations:
     post:
       operationId: controlGitService
@@ -4319,6 +4338,303 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GitLfsGcResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups:
+    get:
+      operationId: listGitBackups
+      summary: List repository recovery points, newest first
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 1000000
+            default: 0
+      responses:
+        '200':
+          description: List repository recovery points, newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitBackupList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createGitBackup
+      summary: Capture and verify a manual recovery point
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      responses:
+        '201':
+          description: Capture and verify a manual recovery point
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitBackup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}:
+    get:
+      operationId: getGitBackup
+      summary: Read a recovery point with its inventory
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/BackupId'
+      responses:
+        '200':
+          description: Read a recovery point with its inventory
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitBackup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}/verify:
+    post:
+      operationId: verifyGitBackup
+      summary: Check integrity and perform a disposable restore drill
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/BackupId'
+      responses:
+        '200':
+          description: Check integrity and perform a disposable restore drill
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitBackupVerification'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}/restore-preview:
+    post:
+      operationId: previewGitBackupRestore
+      summary: Compare a verified recovery point to the intended target
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/BackupId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitBackupRestoreRequest'
+      responses:
+        '200':
+          description: Compare a verified recovery point to the intended target
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitBackupRestorePreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}/restore:
+    post:
+      operationId: restoreGitBackup
+      summary: Restore privately or explicitly replace the original repository
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/BackupId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitBackupRestoreRequest'
+      responses:
+        '200':
+          description: Restore privately or explicitly replace the original repository
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backup-schedule:
+    get:
+      operationId: getGitBackupSchedule
+      summary: Read the repository backup schedule
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      responses:
+        '200':
+          description: Read the repository backup schedule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitBackupSchedule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: putGitBackupSchedule
+      summary: Replace the repository backup schedule
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitBackupScheduleInput'
+      responses:
+        '200':
+          description: Replace the repository backup schedule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitBackupSchedule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/export:
+    get:
+      operationId: exportGitRepository
+      summary: Stream a portable tar.gz archive with collaboration summaries
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      responses:
+        '200':
+          description: Stream a portable tar.gz archive with collaboration summaries
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7748,6 +8064,49 @@ components:
           type: boolean
         lfsEnabled:
           type: boolean
+    GitHostDiagnostics:
+      type: object
+      required:
+        - state
+        - gitVersion
+        - httpEnabled
+        - sshEnabled
+        - lfsEnabled
+        - activeTransfers
+        - pendingPushes
+        - storageTotalBytes
+        - storageAvailableBytes
+        - hooksHealthy
+        - checkedAt
+      properties:
+        state:
+          type: string
+        gitVersion:
+          type: string
+        httpEnabled:
+          type: boolean
+        sshEnabled:
+          type: boolean
+        lfsEnabled:
+          type: boolean
+        activeTransfers:
+          type: integer
+        pendingPushes:
+          type: integer
+          format: int64
+        storageTotalBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        storageAvailableBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        hooksHealthy:
+          type: boolean
+        checkedAt:
+          type: string
+          format: date-time
     GitServiceOperation:
       type: object
       required:
@@ -9711,6 +10070,291 @@ components:
         reclaimedBytes:
           type: integer
           format: int64
+    GitBackupFile:
+      type: object
+      required:
+        - relativePath
+        - size
+        - sha256
+      properties:
+        relativePath:
+          type: string
+        oid:
+          type: string
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        sha256:
+          type: string
+    GitBackupManifest:
+      type: object
+      required:
+        - version
+        - backupId
+        - workspaceId
+        - repositoryId
+        - repositoryName
+        - defaultBranch
+        - objectFormat
+        - createdAt
+        - refs
+        - bundleSha256
+        - bundleSize
+        - emptyRepository
+        - lfsObjects
+        - attachments
+        - notes
+      properties:
+        version:
+          type: string
+        backupId:
+          type: string
+        workspaceId:
+          type: string
+        repositoryId:
+          type: string
+        repositoryName:
+          type: string
+        defaultBranch:
+          type: string
+        objectFormat:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitRef'
+        bundleSha256:
+          type: string
+        bundleSize:
+          type: integer
+          format: int64
+          minimum: 0
+        emptyRepository:
+          type: boolean
+        metadataSha256:
+          type: string
+        lfsObjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitBackupFile'
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitBackupFile'
+        notes:
+          type: array
+          items:
+            type: string
+    GitBackupVerification:
+      type: object
+      required:
+        - backupId
+        - valid
+        - fsckPassed
+        - refCount
+        - sampledBlobCount
+        - checksumMatches
+        - errors
+      properties:
+        backupId:
+          type: string
+        valid:
+          type: boolean
+        fsckPassed:
+          type: boolean
+        refCount:
+          type: integer
+        sampledBlobCount:
+          type: integer
+        checksumMatches:
+          type: boolean
+        errors:
+          type: array
+          items:
+            type: string
+    GitBackup:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - repositoryId
+        - triggerKind
+        - status
+        - operationId
+        - sizeBytes
+        - createdBy
+        - createdAt
+        - errorCode
+        - errorMessage
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        repositoryId:
+          type: string
+        triggerKind:
+          type: string
+          enum:
+            - manual
+            - scheduled
+            - pre_restore
+        status:
+          type: string
+          enum:
+            - queued
+            - running
+            - ready
+            - corrupted
+            - failed
+        operationId:
+          type: string
+        manifest:
+          $ref: '#/components/schemas/GitBackupManifest'
+        verification:
+          $ref: '#/components/schemas/GitBackupVerification'
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        verifiedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        errorCode:
+          type: string
+        errorMessage:
+          type: string
+    GitBackupList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitBackup'
+    GitBackupRestoreRequest:
+      type: object
+      description: Restore into a fresh private repository by default. Only execution of an overwrite requires both confirmations.
+      properties:
+        overwrite:
+          type: boolean
+          default: false
+        targetName:
+          type: string
+          minLength: 1
+          maxLength: 63
+        confirmName:
+          type: string
+          maxLength: 63
+        confirmOverwrite:
+          type: boolean
+    GitBackupRefDiff:
+      type: object
+      required:
+        - name
+        - currentOid
+        - backupOid
+      properties:
+        name:
+          type: string
+        currentOid:
+          type: string
+        backupOid:
+          type: string
+    GitBackupRestorePreview:
+      type: object
+      required:
+        - backupId
+        - targetRepositoryId
+        - overwrite
+        - addedRefs
+        - updatedRefs
+        - removedRefs
+        - objectFormatMismatch
+      properties:
+        backupId:
+          type: string
+        targetRepositoryId:
+          type: string
+          description: A provisional identifier for a new repository.
+        overwrite:
+          type: boolean
+        addedRefs:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitRef'
+        updatedRefs:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitBackupRefDiff'
+        removedRefs:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitRef'
+        objectFormatMismatch:
+          type: boolean
+    GitBackupSchedule:
+      type: object
+      required:
+        - enabled
+        - intervalHours
+        - retainCount
+      properties:
+        enabled:
+          type: boolean
+        intervalHours:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 720
+        retainCount:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+        lastBackupAt:
+          type: string
+          format: date-time
+        nextBackupAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    GitBackupScheduleInput:
+      type: object
+      required:
+        - enabled
+        - intervalHours
+        - retainCount
+      properties:
+        enabled:
+          type: boolean
+        intervalHours:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 720
+        retainCount:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
     GitWebhookEvent:
       type: string
       enum:
@@ -10963,6 +11607,13 @@ components:
       schema:
         type: string
         pattern: ^mir_[0-9a-z]{26}$
+    BackupId:
+      name: backupId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^bkp_[0-9a-z]{26}$
     WebhookId:
       name: webhookId
       in: path

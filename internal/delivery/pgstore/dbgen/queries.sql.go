@@ -78,6 +78,36 @@ func (q *Queries) ActiveMirror(ctx context.Context, arg ActiveMirrorParams) (Del
 	return i, err
 }
 
+const advanceBackupSchedule = `-- name: AdvanceBackupSchedule :execrows
+UPDATE delivery.repository_backup_schedules SET scheduled_operation_id = $5, next_backup_at = $6
+WHERE workspace_id = $1 AND repository_id = $2 AND scheduled_operation_id = $3 AND updated_by = $4
+    AND enabled AND next_backup_at <= now()
+`
+
+type AdvanceBackupScheduleParams struct {
+	WorkspaceID          string
+	RepositoryID         string
+	ScheduledOperationID string
+	UpdatedBy            string
+	NextOperationID      string
+	NextBackupAt         *time.Time
+}
+
+func (q *Queries) AdvanceBackupSchedule(ctx context.Context, arg AdvanceBackupScheduleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, advanceBackupSchedule,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ScheduledOperationID,
+		arg.UpdatedBy,
+		arg.NextOperationID,
+		arg.NextBackupAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const advancePolicyVersion = `-- name: AdvancePolicyVersion :exec
 UPDATE delivery.repositories SET policy_version = policy_version + 1 WHERE workspace_id = $1 AND id = $2
 `
@@ -145,6 +175,40 @@ func (q *Queries) Authorize(ctx context.Context, arg AuthorizeParams) (Authorize
 		&i.PullMirror,
 	)
 	return i, err
+}
+
+const backupMetadata = `-- name: BackupMetadata :one
+SELECT metadata::jsonb FROM delivery.repository_backup_metadata
+WHERE workspace_id = $1 AND repository_id = $2
+`
+
+type BackupMetadataParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+func (q *Queries) BackupMetadata(ctx context.Context, arg BackupMetadataParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, backupMetadata, arg.WorkspaceID, arg.RepositoryID)
+	var metadata []byte
+	err := row.Scan(&metadata)
+	return metadata, err
+}
+
+const backupTargetTaken = `-- name: BackupTargetTaken :one
+SELECT EXISTS (SELECT 1 FROM delivery.repository_paths p WHERE p.workspace_id = $1 AND p.name = $2)
+    OR EXISTS (SELECT 1 FROM delivery.repositories r WHERE r.workspace_id = $1 AND r.name = $2) AS taken
+`
+
+type BackupTargetTakenParams struct {
+	WorkspaceID string
+	Name        string
+}
+
+func (q *Queries) BackupTargetTaken(ctx context.Context, arg BackupTargetTakenParams) (pgtype.Bool, error) {
+	row := q.db.QueryRow(ctx, backupTargetTaken, arg.WorkspaceID, arg.Name)
+	var taken pgtype.Bool
+	err := row.Scan(&taken)
+	return taken, err
 }
 
 const beginPRMerge = `-- name: BeginPRMerge :execrows
@@ -421,6 +485,23 @@ func (q *Queries) CompletePRMerge(ctx context.Context, arg CompletePRMergeParams
 	return i, err
 }
 
+const completeScheduledBackup = `-- name: CompleteScheduledBackup :one
+UPDATE delivery.repository_backup_schedules SET last_backup_at = now()
+WHERE workspace_id = $1 AND repository_id = $2 RETURNING retain_count
+`
+
+type CompleteScheduledBackupParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+func (q *Queries) CompleteScheduledBackup(ctx context.Context, arg CompleteScheduledBackupParams) (int32, error) {
+	row := q.db.QueryRow(ctx, completeScheduledBackup, arg.WorkspaceID, arg.RepositoryID)
+	var retain_count int32
+	err := row.Scan(&retain_count)
+	return retain_count, err
+}
+
 const countPRMembers = `-- name: CountPRMembers :one
 SELECT count(*) FROM access.git_principals
 WHERE workspace_id = $1 AND user_id = ANY($2::text[])
@@ -433,6 +514,20 @@ type CountPRMembersParams struct {
 
 func (q *Queries) CountPRMembers(ctx context.Context, arg CountPRMembersParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countPRMembers, arg.WorkspaceID, arg.Members)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPendingPushes = `-- name: CountPendingPushes :one
+SELECT count(*) FROM delivery.git_pushes p JOIN delivery.repositories r
+    ON p.workspace_id = r.workspace_id AND p.repository_id = r.id
+WHERE p.finished_at IS NULL
+`
+
+// Only the host administrator sees this aggregate across the host's repositories.
+func (q *Queries) CountPendingPushes(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingPushes)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -1037,6 +1132,24 @@ func (q *Queries) DeleteWebhook(ctx context.Context, arg DeleteWebhookParams) (s
 	return id, err
 }
 
+const disableBackupSchedule = `-- name: DisableBackupSchedule :exec
+UPDATE delivery.repository_backup_schedules
+SET enabled = false, scheduled_operation_id = '', next_backup_at = NULL, updated_at = now()
+WHERE workspace_id = $1 AND repository_id = $2 AND enabled
+    AND ($3::text = '' OR scheduled_operation_id = $3)
+`
+
+type DisableBackupScheduleParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	TimerID      string
+}
+
+func (q *Queries) DisableBackupSchedule(ctx context.Context, arg DisableBackupScheduleParams) error {
+	_, err := q.db.Exec(ctx, disableBackupSchedule, arg.WorkspaceID, arg.RepositoryID, arg.TimerID)
+	return err
+}
+
 const dismissPRReview = `-- name: DismissPRReview :execrows
 UPDATE delivery.pr_reviews SET dismissed_at = now(), dismissed_by = $5::text
 WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND id = $4
@@ -1123,6 +1236,27 @@ func (q *Queries) EditRepository(ctx context.Context, arg EditRepositoryParams) 
 	return i, err
 }
 
+const expireBackups = `-- name: ExpireBackups :exec
+UPDATE delivery.repository_backups AS old SET expired_at = now()
+WHERE old.workspace_id = $1 AND old.repository_id = $2 AND old.id IN (
+    SELECT b.id FROM delivery.repository_backups b
+    WHERE b.workspace_id = $1 AND b.repository_id = $2 AND b.trigger_kind = 'scheduled'
+      AND b.status = 'ready' AND b.expired_at IS NULL
+    ORDER BY b.created_at DESC, b.id DESC OFFSET $3::int
+)
+`
+
+type ExpireBackupsParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	RetainCount  int32
+}
+
+func (q *Queries) ExpireBackups(ctx context.Context, arg ExpireBackupsParams) error {
+	_, err := q.db.Exec(ctx, expireBackups, arg.WorkspaceID, arg.RepositoryID, arg.RetainCount)
+	return err
+}
+
 const fenceImportPublication = `-- name: FenceImportPublication :execrows
 UPDATE delivery.repository_imports AS i SET verification = $5, updated_at = now()
 WHERE i.workspace_id = $1 AND owner_id = $2 AND id = $3 AND operation_id = $4
@@ -1152,6 +1286,62 @@ func (q *Queries) FenceImportPublication(ctx context.Context, arg FenceImportPub
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const finishBackup = `-- name: FinishBackup :one
+UPDATE delivery.repository_backups
+SET status = $4, manifest = $5, verification = $6, size_bytes = $7, error_code = $8, error_message = $9,
+    finished_at = now(), verified_at = CASE WHEN $6::jsonb IS NOT NULL THEN now() END
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND operation_id = $10 AND status = 'running'
+RETURNING id, workspace_id, repository_id, trigger_kind, status, operation_id, manifest, verification, size_bytes, error_code, error_message, created_by, verified_at, created_at, finished_at, expired_at
+`
+
+type FinishBackupParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ID           string
+	Status       string
+	Manifest     []byte
+	Verification []byte
+	SizeBytes    int64
+	ErrorCode    string
+	ErrorMessage string
+	OperationID  string
+}
+
+func (q *Queries) FinishBackup(ctx context.Context, arg FinishBackupParams) (DeliveryRepositoryBackup, error) {
+	row := q.db.QueryRow(ctx, finishBackup,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.Status,
+		arg.Manifest,
+		arg.Verification,
+		arg.SizeBytes,
+		arg.ErrorCode,
+		arg.ErrorMessage,
+		arg.OperationID,
+	)
+	var i DeliveryRepositoryBackup
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.TriggerKind,
+		&i.Status,
+		&i.OperationID,
+		&i.Manifest,
+		&i.Verification,
+		&i.SizeBytes,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.CreatedBy,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.ExpiredAt,
+	)
+	return i, err
 }
 
 const finishImport = `-- name: FinishImport :one
@@ -1330,6 +1520,68 @@ func (q *Queries) FinishWebhookAttempt(ctx context.Context, arg FinishWebhookAtt
 	return result.RowsAffected(), nil
 }
 
+const getBackup = `-- name: GetBackup :one
+SELECT id, workspace_id, repository_id, trigger_kind, status, operation_id, manifest, verification, size_bytes, error_code, error_message, created_by, verified_at, created_at, finished_at, expired_at FROM delivery.repository_backups
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND expired_at IS NULL
+`
+
+type GetBackupParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ID           string
+}
+
+func (q *Queries) GetBackup(ctx context.Context, arg GetBackupParams) (DeliveryRepositoryBackup, error) {
+	row := q.db.QueryRow(ctx, getBackup, arg.WorkspaceID, arg.RepositoryID, arg.ID)
+	var i DeliveryRepositoryBackup
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.TriggerKind,
+		&i.Status,
+		&i.OperationID,
+		&i.Manifest,
+		&i.Verification,
+		&i.SizeBytes,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.CreatedBy,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.ExpiredAt,
+	)
+	return i, err
+}
+
+const getBackupSchedule = `-- name: GetBackupSchedule :one
+SELECT workspace_id, repository_id, enabled, interval_hours, retain_count, scheduled_operation_id, last_backup_at, next_backup_at, updated_by, updated_at FROM delivery.repository_backup_schedules WHERE workspace_id = $1 AND repository_id = $2
+`
+
+type GetBackupScheduleParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+func (q *Queries) GetBackupSchedule(ctx context.Context, arg GetBackupScheduleParams) (DeliveryRepositoryBackupSchedule, error) {
+	row := q.db.QueryRow(ctx, getBackupSchedule, arg.WorkspaceID, arg.RepositoryID)
+	var i DeliveryRepositoryBackupSchedule
+	err := row.Scan(
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Enabled,
+		&i.IntervalHours,
+		&i.RetainCount,
+		&i.ScheduledOperationID,
+		&i.LastBackupAt,
+		&i.NextBackupAt,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getImport = `-- name: GetImport :one
 SELECT id, workspace_id, owner_id, repository_id, operation_id, task_id, target_name, default_branch, description, source_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, selected_branches, selected_tags, preview_snapshot, status, verification, error_code, error_message, created_at, updated_at, finished_at FROM delivery.repository_imports WHERE workspace_id = $1 AND owner_id = $2 AND id = $3
 `
@@ -1411,6 +1663,52 @@ func (q *Queries) ImportForRepository(ctx context.Context, arg ImportForReposito
 	row := q.db.QueryRow(ctx, importForRepository, arg.WorkspaceID, arg.RepositoryID)
 	var i ImportForRepositoryRow
 	err := row.Scan(&i.OperationID, &i.Status, &i.Verification)
+	return i, err
+}
+
+const insertBackup = `-- name: InsertBackup :one
+INSERT INTO delivery.repository_backups (workspace_id, repository_id, id, operation_id, trigger_kind, status, created_by)
+VALUES ($1, $2, $3, $4, $5, 'running', $6)
+RETURNING id, workspace_id, repository_id, trigger_kind, status, operation_id, manifest, verification, size_bytes, error_code, error_message, created_by, verified_at, created_at, finished_at, expired_at
+`
+
+type InsertBackupParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ID           string
+	OperationID  string
+	TriggerKind  string
+	CreatedBy    string
+}
+
+func (q *Queries) InsertBackup(ctx context.Context, arg InsertBackupParams) (DeliveryRepositoryBackup, error) {
+	row := q.db.QueryRow(ctx, insertBackup,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.OperationID,
+		arg.TriggerKind,
+		arg.CreatedBy,
+	)
+	var i DeliveryRepositoryBackup
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.TriggerKind,
+		&i.Status,
+		&i.OperationID,
+		&i.Manifest,
+		&i.Verification,
+		&i.SizeBytes,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.CreatedBy,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.ExpiredAt,
+	)
 	return i, err
 }
 
@@ -1828,6 +2126,78 @@ func (q *Queries) IsGitPrincipal(ctx context.Context, arg IsGitPrincipalParams) 
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const isRestoreTarget = `-- name: IsRestoreTarget :one
+SELECT NOT EXISTS (SELECT 1 FROM delivery.repository_paths WHERE workspace_id = $1 AND repository_id = $2) AS reserved
+`
+
+type IsRestoreTargetParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+// Other provisioning workflows claim the clone path immediately.
+func (q *Queries) IsRestoreTarget(ctx context.Context, arg IsRestoreTargetParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isRestoreTarget, arg.WorkspaceID, arg.RepositoryID)
+	var reserved bool
+	err := row.Scan(&reserved)
+	return reserved, err
+}
+
+const listBackups = `-- name: ListBackups :many
+SELECT id, workspace_id, repository_id, trigger_kind, status, operation_id, manifest, verification, size_bytes, error_code, error_message, created_by, verified_at, created_at, finished_at, expired_at FROM delivery.repository_backups
+WHERE workspace_id = $1 AND repository_id = $2 AND expired_at IS NULL
+ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4
+`
+
+type ListBackupsParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	PageLimit    int32
+	PageOffset   int32
+}
+
+func (q *Queries) ListBackups(ctx context.Context, arg ListBackupsParams) ([]DeliveryRepositoryBackup, error) {
+	rows, err := q.db.Query(ctx, listBackups,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.PageLimit,
+		arg.PageOffset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeliveryRepositoryBackup
+	for rows.Next() {
+		var i DeliveryRepositoryBackup
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.RepositoryID,
+			&i.TriggerKind,
+			&i.Status,
+			&i.OperationID,
+			&i.Manifest,
+			&i.Verification,
+			&i.SizeBytes,
+			&i.ErrorCode,
+			&i.ErrorMessage,
+			&i.CreatedBy,
+			&i.VerifiedAt,
+			&i.CreatedAt,
+			&i.FinishedAt,
+			&i.ExpiredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listForks = `-- name: ListForks :many
@@ -2762,6 +3132,55 @@ func (q *Queries) PullRevision(ctx context.Context, arg PullRevisionParams) (Del
 	return i, err
 }
 
+const putBackupSchedule = `-- name: PutBackupSchedule :one
+INSERT INTO delivery.repository_backup_schedules (workspace_id, repository_id, enabled, interval_hours, retain_count,
+    scheduled_operation_id, next_backup_at, updated_by)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+ON CONFLICT (workspace_id,repository_id) DO UPDATE SET
+    enabled = excluded.enabled, interval_hours = excluded.interval_hours, retain_count = excluded.retain_count,
+    scheduled_operation_id = excluded.scheduled_operation_id, next_backup_at = excluded.next_backup_at,
+    updated_by = excluded.updated_by, updated_at = now()
+RETURNING workspace_id, repository_id, enabled, interval_hours, retain_count, scheduled_operation_id, last_backup_at, next_backup_at, updated_by, updated_at
+`
+
+type PutBackupScheduleParams struct {
+	WorkspaceID          string
+	RepositoryID         string
+	Enabled              bool
+	IntervalHours        int32
+	RetainCount          int32
+	ScheduledOperationID string
+	NextBackupAt         *time.Time
+	UpdatedBy            string
+}
+
+func (q *Queries) PutBackupSchedule(ctx context.Context, arg PutBackupScheduleParams) (DeliveryRepositoryBackupSchedule, error) {
+	row := q.db.QueryRow(ctx, putBackupSchedule,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.Enabled,
+		arg.IntervalHours,
+		arg.RetainCount,
+		arg.ScheduledOperationID,
+		arg.NextBackupAt,
+		arg.UpdatedBy,
+	)
+	var i DeliveryRepositoryBackupSchedule
+	err := row.Scan(
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Enabled,
+		&i.IntervalHours,
+		&i.RetainCount,
+		&i.ScheduledOperationID,
+		&i.LastBackupAt,
+		&i.NextBackupAt,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const queueMirror = `-- name: QueueMirror :one
 UPDATE delivery.repository_mirrors
 SET active_operation_id = $4, operation_actor = $5, approved_force_refs = $6, status = 'queued',
@@ -3008,6 +3427,23 @@ func (q *Queries) ReleaseAttachments(ctx context.Context, arg ReleaseAttachments
 		return nil, err
 	}
 	return items, nil
+}
+
+const releaseRestoreTarget = `-- name: ReleaseRestoreTarget :exec
+DELETE FROM delivery.repositories r WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3
+    AND r.state = 'provisioning' AND NOT EXISTS (
+        SELECT 1 FROM delivery.repository_paths p WHERE p.workspace_id = $1 AND p.repository_id = $2)
+`
+
+type ReleaseRestoreTargetParams struct {
+	WorkspaceID string
+	ID          string
+	OwnerID     string
+}
+
+func (q *Queries) ReleaseRestoreTarget(ctx context.Context, arg ReleaseRestoreTargetParams) error {
+	_, err := q.db.Exec(ctx, releaseRestoreTarget, arg.WorkspaceID, arg.ID, arg.OwnerID)
+	return err
 }
 
 const repositoryByID = `-- name: RepositoryByID :one
@@ -3936,6 +4372,37 @@ func (q *Queries) UpsertPRCheck(ctx context.Context, arg UpsertPRCheckParams) (D
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const verifyBackup = `-- name: VerifyBackup :execrows
+UPDATE delivery.repository_backups SET status = $4, verification = $5, verified_at = now(), error_code = $6, error_message = $7
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND expired_at IS NULL AND status IN ('ready','corrupted')
+`
+
+type VerifyBackupParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ID           string
+	Status       string
+	Verification []byte
+	ErrorCode    string
+	ErrorMessage string
+}
+
+func (q *Queries) VerifyBackup(ctx context.Context, arg VerifyBackupParams) (int64, error) {
+	result, err := q.db.Exec(ctx, verifyBackup,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.Status,
+		arg.Verification,
+		arg.ErrorCode,
+		arg.ErrorMessage,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const visibleRepositories = `-- name: VisibleRepositories :many

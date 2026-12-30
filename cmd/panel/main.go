@@ -118,6 +118,8 @@ func run(parent context.Context) error {
 
 		gitStore := deliverypg.New(pool, accessStore.InsertAuditLogTx)
 		gitSvc = delivery.New(gitStore, accessSvc, gitHost)
+		gitStore.BindBackupQueue(bgWorker.EnqueueGitBackupTx)
+		bgWorker.BindGitBackupHandler(gitSvc)
 		gitMirrors = delivery.NewMirrorService(gitSvc, deliverypg.NewMirrorStore(gitStore, bgWorker.EnqueueGitMirrorTx), accessSvc, gitHost)
 		bgWorker.BindGitMirrorHandler(gitMirrors)
 		gitWebhooks = delivery.NewWebhookService(gitSvc, deliverypg.NewWebhookStore(gitStore, bgWorker.EnqueueGitWebhookTx), accessSvc, func(kind string) {

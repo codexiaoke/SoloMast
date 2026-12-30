@@ -26,6 +26,7 @@ const (
 	KindResearch   = "research"
 	KindNotify     = "notify"
 	KindTask       = "task"
+	KindGitBackup  = "git.backup"
 	KindGitMirror  = "git.mirror"
 	KindGitImport  = "git.import"
 	KindGitWebhook = "git.webhook"
@@ -301,6 +302,42 @@ func (w *gitMirrorWorker) Work(ctx context.Context, job *river.Job[GitMirrorJobA
 	}
 	if err := w.service.ExecuteMirrorSync(ctx, t); err != nil {
 		return errors.New("mirror receipt pending")
+	}
+	return nil
+}
+
+// GitBackupJobArgs carries only the durable timer binding.
+type GitBackupJobArgs delivery.BackupTask
+
+// Kind routes repository backup timers to their dedicated handler.
+func (GitBackupJobArgs) Kind() string { return KindGitBackup }
+
+// InsertOpts shares the bounded Git pool with imports and mirrors.
+func (GitBackupJobArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: QueueGit, MaxAttempts: 3}
+}
+
+type gitBackupWorker struct {
+	river.WorkerDefaults[GitBackupJobArgs]
+	service *delivery.Service
+}
+
+func (w *gitBackupWorker) Timeout(*river.Job[GitBackupJobArgs]) time.Duration {
+	return 32 * time.Minute
+}
+
+func (w *gitBackupWorker) Work(ctx context.Context, job *river.Job[GitBackupJobArgs]) error {
+	t := delivery.BackupTask(job.Args)
+	_, wsErr := id.ParseWorkspace(t.WorkspaceID)
+	_, opErr := id.ParseOperation(t.OperationID)
+	if wsErr != nil || opErr != nil || !id.ValidRepository(t.RepositoryID) {
+		return river.JobCancel(errors.New("invalid Git backup job"))
+	}
+	if w.service == nil {
+		return errors.New("repository backup service unavailable")
+	}
+	if err := w.service.ExecuteBackup(ctx, t); err != nil {
+		return errors.New("repository backup receipt pending")
 	}
 	return nil
 }

@@ -906,6 +906,20 @@ export type GitServiceStatus = {
     lfsEnabled: boolean;
 };
 
+export type GitHostDiagnostics = {
+    state: string;
+    gitVersion: string;
+    httpEnabled: boolean;
+    sshEnabled: boolean;
+    lfsEnabled: boolean;
+    activeTransfers: number;
+    pendingPushes: number;
+    storageTotalBytes: number;
+    storageAvailableBytes: number;
+    hooksHealthy: boolean;
+    checkedAt: string;
+};
+
 export type GitServiceOperation = {
     action: 'start' | 'stop' | 'restart';
     confirmInterruption?: boolean;
@@ -1744,6 +1758,109 @@ export type GitLfsGcResult = {
     reclaimedBytes: number;
 };
 
+export type GitBackupFile = {
+    relativePath: string;
+    oid?: string;
+    size: number;
+    sha256: string;
+};
+
+export type GitBackupManifest = {
+    version: string;
+    backupId: string;
+    workspaceId: string;
+    repositoryId: string;
+    repositoryName: string;
+    defaultBranch: string;
+    objectFormat: string;
+    createdAt: string;
+    refs: Array<GitRef>;
+    bundleSha256: string;
+    bundleSize: number;
+    emptyRepository: boolean;
+    metadataSha256?: string;
+    lfsObjects: Array<GitBackupFile>;
+    attachments: Array<GitBackupFile>;
+    notes: Array<string>;
+};
+
+export type GitBackupVerification = {
+    backupId: string;
+    valid: boolean;
+    fsckPassed: boolean;
+    refCount: number;
+    sampledBlobCount: number;
+    checksumMatches: boolean;
+    errors: Array<string>;
+};
+
+export type GitBackup = {
+    id: string;
+    workspaceId: string;
+    repositoryId: string;
+    triggerKind: 'manual' | 'scheduled' | 'pre_restore';
+    status: 'queued' | 'running' | 'ready' | 'corrupted' | 'failed';
+    operationId: string;
+    manifest?: GitBackupManifest;
+    verification?: GitBackupVerification;
+    sizeBytes: number;
+    createdBy: string;
+    createdAt: string;
+    verifiedAt?: string;
+    finishedAt?: string;
+    errorCode: string;
+    errorMessage: string;
+};
+
+export type GitBackupList = {
+    items: Array<GitBackup>;
+};
+
+/**
+ * Restore into a fresh private repository by default. Only execution of an overwrite requires both confirmations.
+ */
+export type GitBackupRestoreRequest = {
+    overwrite?: boolean;
+    targetName?: string;
+    confirmName?: string;
+    confirmOverwrite?: boolean;
+};
+
+export type GitBackupRefDiff = {
+    name: string;
+    currentOid: string;
+    backupOid: string;
+};
+
+export type GitBackupRestorePreview = {
+    backupId: string;
+    /**
+     * A provisional identifier for a new repository.
+     */
+    targetRepositoryId: string;
+    overwrite: boolean;
+    addedRefs: Array<GitRef>;
+    updatedRefs: Array<GitBackupRefDiff>;
+    removedRefs: Array<GitRef>;
+    objectFormatMismatch: boolean;
+};
+
+export type GitBackupSchedule = {
+    enabled: boolean;
+    intervalHours: number;
+    retainCount: number;
+    lastBackupAt?: string;
+    nextBackupAt?: string;
+    updatedBy?: string;
+    updatedAt?: string;
+};
+
+export type GitBackupScheduleInput = {
+    enabled: boolean;
+    intervalHours: number;
+    retainCount: number;
+};
+
 export type GitWebhookEvent = 'push' | 'pull_request' | 'release';
 
 export type GitWebhook = {
@@ -2237,6 +2354,8 @@ export type Public = boolean;
 export type AttachmentId = string;
 
 export type MirrorId = string;
+
+export type BackupId = string;
 
 export type WebhookId = string;
 
@@ -5216,6 +5335,39 @@ export type GetGitServiceResponses = {
 };
 
 export type GetGitServiceResponse = GetGitServiceResponses[keyof GetGitServiceResponses];
+
+export type GetGitDiagnosticsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/apps/solomast-git/diagnostics';
+};
+
+export type GetGitDiagnosticsErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitDiagnosticsError = GetGitDiagnosticsErrors[keyof GetGitDiagnosticsErrors];
+
+export type GetGitDiagnosticsResponses = {
+    /**
+     * Inspect Git host health as a host administrator
+     */
+    200: GitHostDiagnostics;
+};
+
+export type GetGitDiagnosticsResponse = GetGitDiagnosticsResponses[keyof GetGitDiagnosticsResponses];
 
 export type ControlGitServiceData = {
     body: GitServiceOperation;
@@ -9225,6 +9377,472 @@ export type RunGitLfsGcResponses = {
 };
 
 export type RunGitLfsGcResponse = RunGitLfsGcResponses[keyof RunGitLfsGcResponses];
+
+export type ListGitBackupsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: {
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups';
+};
+
+export type ListGitBackupsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitBackupsError = ListGitBackupsErrors[keyof ListGitBackupsErrors];
+
+export type ListGitBackupsResponses = {
+    /**
+     * List repository recovery points, newest first
+     */
+    200: GitBackupList;
+};
+
+export type ListGitBackupsResponse = ListGitBackupsResponses[keyof ListGitBackupsResponses];
+
+export type CreateGitBackupData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups';
+};
+
+export type CreateGitBackupErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitBackupError = CreateGitBackupErrors[keyof CreateGitBackupErrors];
+
+export type CreateGitBackupResponses = {
+    /**
+     * Capture and verify a manual recovery point
+     */
+    201: GitBackup;
+};
+
+export type CreateGitBackupResponse = CreateGitBackupResponses[keyof CreateGitBackupResponses];
+
+export type GetGitBackupData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        backupId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}';
+};
+
+export type GetGitBackupErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitBackupError = GetGitBackupErrors[keyof GetGitBackupErrors];
+
+export type GetGitBackupResponses = {
+    /**
+     * Read a recovery point with its inventory
+     */
+    200: GitBackup;
+};
+
+export type GetGitBackupResponse = GetGitBackupResponses[keyof GetGitBackupResponses];
+
+export type VerifyGitBackupData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        backupId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}/verify';
+};
+
+export type VerifyGitBackupErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type VerifyGitBackupError = VerifyGitBackupErrors[keyof VerifyGitBackupErrors];
+
+export type VerifyGitBackupResponses = {
+    /**
+     * Check integrity and perform a disposable restore drill
+     */
+    200: GitBackupVerification;
+};
+
+export type VerifyGitBackupResponse = VerifyGitBackupResponses[keyof VerifyGitBackupResponses];
+
+export type PreviewGitBackupRestoreData = {
+    body: GitBackupRestoreRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        backupId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}/restore-preview';
+};
+
+export type PreviewGitBackupRestoreErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type PreviewGitBackupRestoreError = PreviewGitBackupRestoreErrors[keyof PreviewGitBackupRestoreErrors];
+
+export type PreviewGitBackupRestoreResponses = {
+    /**
+     * Compare a verified recovery point to the intended target
+     */
+    200: GitBackupRestorePreview;
+};
+
+export type PreviewGitBackupRestoreResponse = PreviewGitBackupRestoreResponses[keyof PreviewGitBackupRestoreResponses];
+
+export type RestoreGitBackupData = {
+    body: GitBackupRestoreRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        backupId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}/restore';
+};
+
+export type RestoreGitBackupErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type RestoreGitBackupError = RestoreGitBackupErrors[keyof RestoreGitBackupErrors];
+
+export type RestoreGitBackupResponses = {
+    /**
+     * Restore privately or explicitly replace the original repository
+     */
+    200: GitRepository;
+};
+
+export type RestoreGitBackupResponse = RestoreGitBackupResponses[keyof RestoreGitBackupResponses];
+
+export type GetGitBackupScheduleData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backup-schedule';
+};
+
+export type GetGitBackupScheduleErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitBackupScheduleError = GetGitBackupScheduleErrors[keyof GetGitBackupScheduleErrors];
+
+export type GetGitBackupScheduleResponses = {
+    /**
+     * Read the repository backup schedule
+     */
+    200: GitBackupSchedule;
+};
+
+export type GetGitBackupScheduleResponse = GetGitBackupScheduleResponses[keyof GetGitBackupScheduleResponses];
+
+export type PutGitBackupScheduleData = {
+    body: GitBackupScheduleInput;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backup-schedule';
+};
+
+export type PutGitBackupScheduleErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type PutGitBackupScheduleError = PutGitBackupScheduleErrors[keyof PutGitBackupScheduleErrors];
+
+export type PutGitBackupScheduleResponses = {
+    /**
+     * Replace the repository backup schedule
+     */
+    200: GitBackupSchedule;
+};
+
+export type PutGitBackupScheduleResponse = PutGitBackupScheduleResponses[keyof PutGitBackupScheduleResponses];
+
+export type ExportGitRepositoryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/export';
+};
+
+export type ExportGitRepositoryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ExportGitRepositoryError = ExportGitRepositoryErrors[keyof ExportGitRepositoryErrors];
+
+export type ExportGitRepositoryResponses = {
+    /**
+     * Stream a portable tar.gz archive with collaboration summaries
+     */
+    200: Blob | File;
+};
+
+export type ExportGitRepositoryResponse = ExportGitRepositoryResponses[keyof ExportGitRepositoryResponses];
 
 export type ListGitWebhooksData = {
     body?: never;

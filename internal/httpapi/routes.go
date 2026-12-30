@@ -67,6 +67,10 @@ func NewServer(deps Deps) http.Handler {
 	// The generated decoder allocates the items slice before the batch limit is checked.
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasSuffix(r.URL.Path, "/solomast-git/diagnostics") || strings.Contains(r.URL.Path, "/repositories/") && (strings.Contains(r.URL.Path, "/backups") || strings.HasSuffix(r.URL.Path, "/backup-schedule")) {
+				w.Header().Set("Cache-Control", "no-store")
+				r.Body = http.MaxBytesReader(w, r.Body, 4096)
+			}
 			if strings.Contains(r.URL.Path, "/repositories/") && (strings.Contains(r.URL.Path, "/releases") || strings.Contains(r.URL.Path, "/webhooks")) {
 				w.Header().Set("Cache-Control", "no-store")
 				if r.Method == http.MethodPatch || r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, "/attachments") {

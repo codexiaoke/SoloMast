@@ -1,6 +1,6 @@
 # SoloMast Git 后端开发与运行
 
-本工作区提供独立托管进程、私有收发、仓库生命周期管理、Fork、同仓与跨仓 PR 评审合并、一次性迁入、单向镜像、Git LFS、版本发布和仓库 Webhook。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
+本工作区提供独立托管进程、私有收发、仓库生命周期管理、Fork、同仓与跨仓 PR 评审合并、一次性迁入、单向镜像、Git LFS、版本发布、仓库 Webhook、仓库备份恢复与标准迁出。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
 
 仓库所有者与获授权的空间成员可使用限定到仓库的访问令牌或 SSH 密钥。短操作同步完成，建仓先登记再由托管服务创建裸仓库，失败重试沿用原编号。第三方仓库迁入由面板通过独立的 River 队列执行。公开仅开放匿名读取，通过 Git 客户端推送仍需本仓库的有效写凭证。
 
@@ -25,7 +25,8 @@ SOLOMAST_TEST_DATABASE_URL='postgres://solomast:solomast@127.0.0.1:5440/solomast
 GRANT USAGE ON SCHEMA access, delivery TO solomast_git;
 GRANT SELECT ON access.git_principals, delivery.repositories,
     delivery.repository_paths, delivery.repository_credentials, delivery.git_pushes,
-    delivery.repository_grants, delivery.protection_rules, delivery.repository_mirrors TO solomast_git;
+    delivery.repository_grants, delivery.protection_rules, delivery.repository_mirrors,
+    delivery.repository_backup_metadata TO solomast_git;
 GRANT SELECT (workspace_id, repository_id, operation_id, status, verification)
     ON delivery.repository_imports TO solomast_git;
 GRANT SELECT (workspace_id, repository_id, id, merge_operation_id, merge_actor_id, merge_strategy,
@@ -39,7 +40,7 @@ GRANT UPDATE (applied, finished_at) ON delivery.git_pushes TO solomast_git;
 
 以上授权已包含凭证的 `user_id` 和推送的 `actor_id`。托管进程通过 `access.git_principals` 复核凭证所属账户及其空间成员身份，无需直接读取用户表。补记推送回执时沿用推送登记的操作者。
 
-升级前执行迁移至 `000108` 并补齐上述列权限，面板和托管进程需一起升级。迁移按仓库和指纹保留最新有效 SSH 登记，其余重复记录标记为已撤销。同一仓库的 SSH 指纹只能有一条未撤销登记，重复登记返回 409 `SSH_KEY_ALREADY_REGISTERED`。过期后仍须先撤销才能重新登记。不同仓库可以使用同一把公钥。
+升级前执行迁移至 `000109` 并补齐上述列权限，面板和托管进程需一起升级。迁移按仓库和指纹保留最新有效 SSH 登记，其余重复记录标记为已撤销。同一仓库的 SSH 指纹只能有一条未撤销登记，重复登记返回 409 `SSH_KEY_ALREADY_REGISTERED`。过期后仍须先撤销才能重新登记。不同仓库可以使用同一把公钥。
 
 首次设置时选择一个尚不存在的新目录。面板和托管进程当前在同一普通系统账户下分进程运行，本机通道同时校验私有目录和对端 UID。Git 数据和 SSH 主机私钥放在持久存储，控制套接字的父目录权限用 `0700`。以下仅为本地示例，先通过进程管理器或安全的环境文件提供数据库连接。
 
@@ -236,7 +237,7 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 - 同仓写入互斥，客户端可新建分支和标签、正常推送及删除非默认分支。禁止非快进、改写或删除已有标签和直接删除默认分支。单次更新最多 1024 个引用，推送包上限 1 GiB。管理接口读取的引用清单上限 4 MiB。
 - 收发使用原生 `upload-pack` 和 `receive-pack`。托管进程在接收前和实际提交前复核授权。客户端推送的写入意图与最终回执分开保存。如果 Git 已更新但审计落库中断，下一次写入前按真实引用补记，不能确定时阻止后续写入。禁止直接在服务器目录运行写操作。
-- 暂未接入工作台 UI、自动安装配置、完整停服影响预演和备份恢复。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。
+- 暂未接入工作台 UI、自动安装配置和完整停服影响预演。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。
 
 ## 单向镜像与大文件
 
@@ -247,3 +248,31 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 - `syncIntervalMinutes` 为 0 时只手动同步，5 到 10080 表示定时间隔。调用 `POST /mirrors/{mirrorId}/sync` 后轮询列表中的状态和 `lastResult`。队列只携带空间、镜像和操作编号。定时任务以镜像创建者的身份执行，手动任务使用触发人的身份。正常完成后按间隔安排下一次，暂停或失败需人工检查。对已阻断的引用，用 `approvedForceRefs` 将完整引用名映射到已复核的目标旧 OID，仅本次操作生效。目标再变动时重新暂停。镜像只同步 Git 引用与历史，不在两个服务器间复制 LFS 实体。
 - 为托管进程配置 `SOLOMAST_GIT_LFS_BASE_URL=https://git.example.com`，指向客户端可用的 Git HTTPS 入口，同时启用 HTTP 监听。SSH 客户端通过 `git-lfs-authenticate` 获取五分钟有效的授权，实际传输走 HTTPS。可用正整数 `SOLOMAST_GIT_LFS_MAX_OBJECT_BYTES` 调整默认 2 GiB 单对象上限。未配置地址时普通 Git 仍可用，LFS 接口返回 503。下载仅允许分支和标签历史引用的对象。当前普通 Git 推送允许提交缺少实体的指针，需通过状态接口排查，缺少实体会暂停相应的镜像外发。
 - 有读取权限的成员可以通过仓库下的 `GET /lfs/status` 查看启用状态、已存对象统计和缺失清单。管理员通过 `POST /lfs/gc` 清理孤儿，默认保留 24 小时，`graceHours` 取 0 到 8760。设为 0 会立即删除尚未被历史引用的已上传对象，包括等待客户端推送指针的文件。回收时与推送、上传及镜像同步互斥。
+
+## 仓库备份与恢复
+
+升级至迁移 `000109` 后，面板账户需要读写 `delivery.repository_backups` 和 `delivery.repository_backup_schedules`，面板和托管账户都需要读取 `delivery.repository_backup_metadata` 视图。托管账户只读脱敏后的协作摘要，沿用第 2 节的其他授权。下面所有 `R` 接口均要求本仓库的管理权限。完整请求和响应见[备份与运维契约](../contracts/openapi/v1/paths/git-backups-ops.yaml)。
+
+- `POST R/backups` 同步创建手动备份，成功返回 201。用 `GET R/backups?limit=30&offset=0` 从新到旧查询，用 `GET R/backups/{backupId}` 查询单条记录、清单和最近的校验报告。列表每页最多 100 条。`sizeBytes` 统计 Git 包、LFS 和附件的有效载荷。
+- 面板用一条查询取得保护规则、开放和历史 PR、评审状态、讨论数量、发布与附件摘要。托管端排除并发写入，核实待定推送并复核协作摘要。期间若摘要已变，重新请求。备份和迁出均不打包凭证、密钥库引用、外发配置、PR 评论正文或发布正文。仓库历史和附件本身可能含敏感内容，下载后仍需妥善保管。
+- `POST R/backups/{backupId}/verify` 核对登记的清单、文件校验和、引用和对象，在临时目录恢复，执行 `git fsck --full --strict` 并抽查历史文件。请检查响应里的 `valid`、`fsckPassed` 和 `checksumMatches`。损坏时记录为 `corrupted`，修复文件并重新通过校验后才能恢复。归档仓库仍可备份、验证和迁出。
+- `GET R/backup-schedule` 返回当前策略，初始关闭。用 `PUT R/backup-schedule` 提交 `{"enabled":true,"intervalHours":24,"retainCount":7}`。间隔为 1 到 720 小时，保留数为 1 到 100。任务在 River 的 `git` 队列运行，只传空间、仓库和操作编号。每次重设都会替换定时操作编号。删除仓库或任务执行时发现策略负责人已失权，会停用对应定时器。
+- 新定时备份校验成功后，超过保留数的旧定时恢复点会标记过期并从 API 隐藏。手动备份和覆盖前快照单独保留。标记过期不会释放磁盘空间。请按实际容量管理独立介质和过期目录，勿在任务运行时移动文件。
+
+### 演练和覆盖
+
+1. 先向 `POST R/backups/{backupId}/restore-preview` 提交 `{"targetName":"shop-drill"}`，查看引用清单。再向同一备份的 `POST /restore` 提交相同参数。预演不占用名称，执行时在本空间分配新的私有仓库编号和路径，重名将返回 409。成功后用返回的 `clonePath` 克隆，需为新仓另发凭证。
+2. 新仓恢复分支、标签、默认分支、Git 历史、LFS 和附件文件。协作摘要留作核对，不自动写回 PR、保护规则、发布或附件登记，也不会带回旧授权、令牌、SSH 公钥、镜像、定时策略或 Webhook。覆盖原仓时保留当前协作配置，原仓的授权和外发策略仍然生效。
+3. 如需回退原仓，先以 `{"overwrite":true}` 预演，逐项检查 `addedRefs`、`updatedRefs`、`removedRefs` 和 `objectFormatMismatch`。确认后执行 `{"overwrite":true,"confirmOverwrite":true,"confirmName":"shop"}`，将 `shop` 改为当前仓名。执行时会再次预演，拒绝归档仓、已删除仓、启用拉取镜像的仓库和对象格式不同的仓库。并发传输未结束时请稍后重试。
+4. 覆盖前引擎会自动备份当前 Git、LFS 和附件，成功后通过原子目录交换替换裸仓。列表中 `triggerKind=pre_restore` 的快照支持再次预演和还原。手动与定时备份存于 `backups/<backupId>`，自动快照存于 `backups/pre-restore-<operationId>`。API 和离线校验统一使用 `bkp_` 编号。若主机在交换目录和面板登记之间宕机，先停写，按操作编号核对磁盘快照、实际 HEAD、数据库和审计，再决定如何处理，避免直接重复覆盖。
+
+### 标准迁出
+
+`GET R/export` 流式下载 `.tar.gz`，包含 `export-manifest.json`、`metadata.json`、普通分支和标签的 `repo.bundle`，以及存在的 `lfs/` 和 `attachments/` 文件。空仓没有 Git 包。解压后，可在独立环境用 `git clone repo.bundle restored` 和 `git -C restored fsck --full --strict` 验证 Git 历史。LFS 和附件需按目标服务要求另行导入。单次控制请求最长约 30 分钟，协作快照请求上限 32 MiB，迁出流上限 1 TiB。中断后丢弃残包并重新下载。
+
+## 主机诊断与离线校验
+
+- 仅 `super_admin` 可访问 `GET /api/v1/apps/solomast-git/diagnostics`。返回当前进程状态、原生 Git 版本、HTTP、SSH 与 LFS 开关、活动传输数、待核实推送数、卷总容量和可用字节数、钩子健康状态及检查时间。
+- `solomast git status` 使用 `SOLOMAST_GIT_SOCKET` 读取同一份脱敏 JSON。无法连接时返回非零退出码。
+- `solomast git doctor` 检查 Git 路径和版本、`SOLOMAST_GIT_ROOT` 的 `0700` 权限、存储标记、受管钩子、可用空间、已配置 SSH 主机私钥的 `0600` 权限和控制套接字。离线检查可取消设置 `SOLOMAST_GIT_SOCKET`，清单会明确标记跳过套接字。任一阻断项失败时返回非零退出码。
+- `solomast git backup-verify <backupId>` 直接读取 `SOLOMAST_GIT_ROOT`，无需数据库或运行中的托管进程。校验会占用临时恢复空间。输出 JSON，完整性校验或恢复演练失败时返回非零退出码。独立备份介质请同时保留清单与校验文件。

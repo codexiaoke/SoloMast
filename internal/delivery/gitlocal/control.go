@@ -69,6 +69,10 @@ func (c *Client) openStream(ctx context.Context, method, path string, body io.Re
 }
 
 func (c *Client) openAs(ctx context.Context, method, path string, body io.Reader, contentType, actor string) (io.ReadCloser, http.Header, error) {
+	return c.openLimited(ctx, method, path, body, contentType, actor, 1<<30)
+}
+
+func (c *Client) openLimited(ctx context.Context, method, path string, body io.Reader, contentType, actor string, limit int64) (io.ReadCloser, http.Header, error) {
 	req, err := http.NewRequestWithContext(ctx, method, "http://git-local"+path, body)
 	if err != nil {
 		return nil, nil, err
@@ -84,7 +88,7 @@ func (c *Client) openAs(ctx context.Context, method, path string, body io.Reader
 		return nil, nil, err
 	}
 	if res.StatusCode == http.StatusOK {
-		return http.MaxBytesReader(nil, res.Body, 1<<30), res.Header, nil
+		return http.MaxBytesReader(nil, res.Body, limit), res.Header, nil
 	}
 	defer func() { _ = res.Body.Close() }()
 	rejected := &Error{StatusCode: res.StatusCode}

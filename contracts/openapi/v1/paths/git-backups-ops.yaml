@@ -1,0 +1,285 @@
+diagnostics:
+  get:
+    operationId: getGitDiagnostics
+    summary: Inspect Git host health as a host administrator
+    tags: [git]
+    responses:
+      "200":
+        description: Inspect Git host health as a host administrator
+        content:
+          application/json:
+            schema: { $ref: "../components/git-backups-ops.yaml#/schemas/GitHostDiagnostics" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+backups:
+  get:
+    operationId: listGitBackups
+    summary: List repository recovery points, newest first
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - name: limit
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+      - name: offset
+        in: query
+        schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
+    responses:
+      "200":
+        description: List repository recovery points, newest first
+        content:
+          application/json:
+            schema: { $ref: "../components/git-backups-ops.yaml#/schemas/GitBackupList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  post:
+    operationId: createGitBackup
+    summary: Capture and verify a manual recovery point
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    responses:
+      "201":
+        description: Capture and verify a manual recovery point
+        content:
+          application/json:
+            schema: { $ref: "../components/git-backups-ops.yaml#/schemas/GitBackup" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+backup:
+  get:
+    operationId: getGitBackup
+    summary: Read a recovery point with its inventory
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-backups-ops.yaml#/parameters/BackupId"
+    responses:
+      "200":
+        description: Read a recovery point with its inventory
+        content:
+          application/json:
+            schema: { $ref: "../components/git-backups-ops.yaml#/schemas/GitBackup" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+verify:
+  post:
+    operationId: verifyGitBackup
+    summary: Check integrity and perform a disposable restore drill
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-backups-ops.yaml#/parameters/BackupId"
+    responses:
+      "200":
+        description: Check integrity and perform a disposable restore drill
+        content:
+          application/json:
+            schema: { $ref: "../components/git-backups-ops.yaml#/schemas/GitBackupVerification" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+preview:
+  post:
+    operationId: previewGitBackupRestore
+    summary: Compare a verified recovery point to the intended target
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-backups-ops.yaml#/parameters/BackupId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-backups-ops.yaml#/schemas/GitBackupRestoreRequest" }
+    responses:
+      "200":
+        description: Compare a verified recovery point to the intended target
+        content:
+          application/json:
+            schema: { $ref: "../components/git-backups-ops.yaml#/schemas/GitBackupRestorePreview" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+restore:
+  post:
+    operationId: restoreGitBackup
+    summary: Restore privately or explicitly replace the original repository
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-backups-ops.yaml#/parameters/BackupId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-backups-ops.yaml#/schemas/GitBackupRestoreRequest" }
+    responses:
+      "200":
+        description: Restore privately or explicitly replace the original repository
+        content:
+          application/json:
+            schema: { $ref: "../components/git.yaml#/schemas/GitRepository" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+schedule:
+  get:
+    operationId: getGitBackupSchedule
+    summary: Read the repository backup schedule
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    responses:
+      "200":
+        description: Read the repository backup schedule
+        content:
+          application/json:
+            schema: { $ref: "../components/git-backups-ops.yaml#/schemas/GitBackupSchedule" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  put:
+    operationId: putGitBackupSchedule
+    summary: Replace the repository backup schedule
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-backups-ops.yaml#/schemas/GitBackupScheduleInput" }
+    responses:
+      "200":
+        description: Replace the repository backup schedule
+        content:
+          application/json:
+            schema: { $ref: "../components/git-backups-ops.yaml#/schemas/GitBackupSchedule" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+export:
+  get:
+    operationId: exportGitRepository
+    summary: Stream a portable tar.gz archive with collaboration summaries
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    responses:
+      "200":
+        description: Stream a portable tar.gz archive with collaboration summaries
+        headers:
+          Content-Disposition: { schema: { type: string } }
+          Cache-Control: { schema: { type: string } }
+          X-Content-Type-Options: { schema: { type: string } }
+        content:
+          application/gzip:
+            schema: { type: string, format: binary }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"

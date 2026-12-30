@@ -95,3 +95,9 @@ func NewGitMirror() string { return mustGenerate("mir") }
 
 // ValidGitMirror rejects identifiers from other resource types.
 func ValidGitMirror(raw string) bool { return validate(raw, "mir") == nil }
+
+// NewGitBackup identifies one repository recovery point.
+func NewGitBackup() string { return mustGenerate("bkp") }
+
+// ValidGitBackup rejects malformed and unrelated resource identifiers.
+func ValidGitBackup(raw string) bool { return validate(raw, "bkp") == nil }

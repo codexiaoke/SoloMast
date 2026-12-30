@@ -25,7 +25,7 @@ func withGitBrowseResponse(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Binding errors precede strict authentication and must not be cached either.
 		public := strings.HasPrefix(r.URL.Path, publicGitPrefix)
-		download := r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/archives") &&
+		download := r.Method == http.MethodGet && (strings.HasSuffix(r.URL.Path, "/archives") || strings.HasSuffix(r.URL.Path, "/export")) &&
 			(public || strings.HasPrefix(r.URL.Path, "/api/v1/workspaces/") && strings.Contains(r.URL.Path, "/repositories/"))
 		if download || public {
 			w.Header().Set("Cache-Control", "no-store")

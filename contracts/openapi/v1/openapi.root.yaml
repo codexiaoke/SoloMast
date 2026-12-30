@@ -126,6 +126,8 @@ paths:
 
   /api/v1/apps/solomast-git:
     $ref: "./paths/git.yaml#/service"
+  /api/v1/apps/solomast-git/diagnostics:
+    $ref: "./paths/git-backups-ops.yaml#/diagnostics"
   /api/v1/apps/solomast-git/operations:
     $ref: "./paths/git.yaml#/control"
   /api/v1/workspaces/{workspaceId}/repository-imports/preview:
@@ -245,6 +247,20 @@ paths:
     $ref: "./paths/git-mirrors-lfs.yaml#/lfsStatus"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/lfs/gc:
     $ref: "./paths/git-mirrors-lfs.yaml#/lfsGc"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups:
+    $ref: "./paths/git-backups-ops.yaml#/backups"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}:
+    $ref: "./paths/git-backups-ops.yaml#/backup"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}/verify:
+    $ref: "./paths/git-backups-ops.yaml#/verify"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}/restore-preview:
+    $ref: "./paths/git-backups-ops.yaml#/preview"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}/restore:
+    $ref: "./paths/git-backups-ops.yaml#/restore"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backup-schedule:
+    $ref: "./paths/git-backups-ops.yaml#/schedule"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/export:
+    $ref: "./paths/git-backups-ops.yaml#/export"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks:
     $ref: "./paths/git-releases-webhooks.yaml#/webhooks"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}:

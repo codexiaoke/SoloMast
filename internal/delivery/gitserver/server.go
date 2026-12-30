@@ -28,6 +28,8 @@ import (
 // Store restricts hosting to lookups, default-branch changes, authorization and write receipts.
 type Store interface {
 	delivery.GrantReader
+	CountPendingPushes(context.Context) (int64, error)
+	BackupMetadata(context.Context, delivery.Repository) (json.RawMessage, error)
 	HasPullMirror(context.Context, delivery.Repository) (bool, error)
 	ActiveMirror(context.Context, delivery.MirrorTask) (delivery.RepositoryMirror, error)
 	IsGitPrincipal(context.Context, string, string) (bool, error)
@@ -48,6 +50,8 @@ type Server struct {
 	disk             *gitexec.Storage
 	mu               sync.Mutex
 	writers          map[string]bool
+	readers          map[string]int
+	restoring        map[string]bool
 	stableReads      map[string]int
 	lfsBaseURL       string
 	lfsMaxObjectSize int64
@@ -75,6 +79,8 @@ func NewWithOutboundPolicy(store Store, disk *gitexec.Storage, policy delivery.O
 		stages:      make(map[string]activeStage),
 		disk:        disk,
 		writers:     map[string]bool{},
+		readers:     map[string]int{},
+		restoring:   map[string]bool{},
 		stableReads: map[string]int{},
 		status:      gitlocal.Status{State: "running"},
 		readGrace:   5 * time.Second,
@@ -128,6 +134,15 @@ func (s *Server) enterRepos(repos []string, write bool) bool {
 			s.writers[repo] = true
 		}
 		s.writes.Add(1)
+	} else {
+		for _, repo := range repos {
+			if s.restoring[repo] {
+				return false
+			}
+		}
+		for _, repo := range repos {
+			s.readers[repo]++
+		}
 	}
 	s.status.ActiveTransfers++
 	return true
@@ -143,8 +158,16 @@ func (s *Server) leaveRepos(repos []string, write bool) {
 	if write {
 		for _, repo := range slices.Backward(repos) {
 			delete(s.writers, repo)
+			delete(s.restoring, repo)
 		}
 		s.writes.Done()
+	} else {
+		for _, repo := range repos {
+			s.readers[repo]--
+			if s.readers[repo] == 0 {
+				delete(s.readers, repo)
+			}
+		}
 	}
 	s.status.ActiveTransfers--
 }
@@ -215,6 +238,13 @@ func (s *Server) ControlHandler() http.Handler {
 		var result any = true
 		switch op {
 		case "prepare":
+			if reservations, ok := s.store.(restoreReservations); ok && r.State == "provisioning" {
+				reserved, e := reservations.IsRestoreTarget(ctx, r)
+				if e != nil || reserved {
+					controlError(w, 409, "REPOSITORY_NOT_READY", "Repository is reserved.")
+					return
+				}
+			}
 			if r.ForkParentRepositoryID != nil {
 				controlError(w, http.StatusConflict, "REPOSITORY_NOT_READY", "Repository is reserved for a fork.")
 				return
@@ -288,6 +318,7 @@ func (s *Server) ControlHandler() http.Handler {
 	s.RegisterBrowseControl(mux)
 	s.RegisterImportControl(mux)
 	s.registerMirrorControl(mux)
+	s.registerBackupControl(mux)
 	s.RegisterWriteControl(mux)
 	s.RegisterAttachmentControl(mux)
 	s.RegisterForkControl(mux)

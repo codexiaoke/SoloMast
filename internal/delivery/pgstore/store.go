@@ -23,13 +23,16 @@ type AuditWriter func(context.Context, pgx.Tx, access.AuditEntry) error
 
 // Store uses a single pool and binds audited writes to short transactions.
 type Store struct {
-	pool  *pgxpool.Pool
-	q     *dbgen.Queries
-	audit AuditWriter
+	pool          *pgxpool.Pool
+	q             *dbgen.Queries
+	audit         AuditWriter
+	enqueueBackup BackupEnqueuer
 }
 
 // New creates a Git store with an access-domain audit hook.
-func New(pool *pgxpool.Pool, audit AuditWriter) *Store { return &Store{pool, dbgen.New(pool), audit} }
+func New(pool *pgxpool.Pool, audit AuditWriter) *Store {
+	return &Store{pool: pool, q: dbgen.New(pool), audit: audit}
+}
 
 func repository(row dbgen.DeliveryRepository, err error) (delivery.Repository, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -147,6 +150,12 @@ func (s *Store) mutate(ctx context.Context, r delivery.Repository, actor, op, ac
 		}
 		if err != nil || n == 0 {
 			return err
+		}
+		if action == "git.delete" {
+			// A later undelete must not reactivate an old administrator's timer.
+			if err := s.q.WithTx(tx).DisableBackupSchedule(ctx, dbgen.DisableBackupScheduleParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID}); err != nil {
+				return err
+			}
 		}
 		if action == "git.archive" || action == "git.unarchive" {
 			request := entry

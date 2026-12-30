@@ -47,6 +47,7 @@ type Runner struct {
 	notifyWorkers   *notifyWorker
 	genericWorkers  *genericTaskWorker
 	gitWorker       *gitImportWorker
+	backupWorker    *gitBackupWorker
 	mirrorWorker    *gitMirrorWorker
 	webhookWorker   *gitWebhookWorker
 	reserveImport   func(context.Context, pgx.Tx, delivery.RepositoryImport, string) error
@@ -82,6 +83,8 @@ func New(cfg Config) (*Runner, error) {
 
 	gitWorker := &gitImportWorker{taskWorkerBase: taskWorkerBase{logger: logger}}
 	workers := river.NewWorkers()
+	backupWorker := &gitBackupWorker{}
+	river.AddWorker(workers, backupWorker)
 	mirrorWorker := &gitMirrorWorker{}
 	river.AddWorker(workers, mirrorWorker)
 	webhookWorker := &gitWebhookWorker{}
@@ -113,6 +116,7 @@ func New(cfg Config) (*Runner, error) {
 		notifyWorkers:   nWorker,
 		genericWorkers:  gWorker,
 		gitWorker:       gitWorker,
+		backupWorker:    backupWorker,
 		mirrorWorker:    mirrorWorker,
 		webhookWorker:   webhookWorker,
 	}, nil
@@ -290,6 +294,27 @@ func (r *Runner) EnqueueGitMirrorTx(ctx context.Context, tx pgx.Tx, t delivery.M
 	opts.ScheduledAt = at
 	if _, err := r.client.InsertTx(ctx, tx, args, &opts); err != nil {
 		return fmt.Errorf("insert mirror job: %w", err)
+	}
+	return nil
+}
+
+// BindGitBackupHandler connects the repository service before the pool starts.
+func (r *Runner) BindGitBackupHandler(service *delivery.Service) {
+	if r.backupWorker != nil {
+		r.backupWorker.service = service
+	}
+}
+
+// EnqueueGitBackupTx keeps the timer and the schedule's operation ID inseparable.
+func (r *Runner) EnqueueGitBackupTx(ctx context.Context, tx pgx.Tx, t delivery.BackupTask, at time.Time) error {
+	if r.client == nil || r.backupWorker.service == nil {
+		return errors.New("repository backup worker unavailable")
+	}
+	args := GitBackupJobArgs(t)
+	opts := args.InsertOpts()
+	opts.ScheduledAt = at
+	if _, err := r.client.InsertTx(ctx, tx, args, &opts); err != nil {
+		return fmt.Errorf("insert backup job: %w", err)
 	}
 	return nil
 }

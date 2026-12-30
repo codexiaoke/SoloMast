@@ -602,3 +602,88 @@ SET status = $4, last_baseline = $5, last_result = $6, last_error_code = $7, las
     scheduled_operation_id = $9, next_sync_at = $10, updated_at = clock_timestamp(),
     active_operation_id = '', operation_actor = NULL, approved_force_refs = '{}'
 WHERE workspace_id = $1 AND id = $2 AND active_operation_id = $3 AND status = 'syncing';
+
+-- name: BackupMetadata :one
+SELECT metadata::jsonb FROM delivery.repository_backup_metadata
+WHERE workspace_id = $1 AND repository_id = $2;
+
+-- name: CountPendingPushes :one
+-- Only the host administrator sees this aggregate across the host's repositories.
+SELECT count(*) FROM delivery.git_pushes p JOIN delivery.repositories r
+    ON p.workspace_id = r.workspace_id AND p.repository_id = r.id
+WHERE p.finished_at IS NULL;
+
+-- name: InsertBackup :one
+INSERT INTO delivery.repository_backups (workspace_id, repository_id, id, operation_id, trigger_kind, status, created_by)
+VALUES ($1, $2, $3, $4, $5, 'running', $6)
+RETURNING *;
+
+-- name: ListBackups :many
+SELECT * FROM delivery.repository_backups
+WHERE workspace_id = $1 AND repository_id = $2 AND expired_at IS NULL
+ORDER BY created_at DESC, id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+
+-- name: GetBackup :one
+SELECT * FROM delivery.repository_backups
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND expired_at IS NULL;
+
+-- name: FinishBackup :one
+UPDATE delivery.repository_backups
+SET status = $4, manifest = $5, verification = $6, size_bytes = $7, error_code = $8, error_message = $9,
+    finished_at = now(), verified_at = CASE WHEN $6::jsonb IS NOT NULL THEN now() END
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND operation_id = $10 AND status = 'running'
+RETURNING *;
+
+-- name: VerifyBackup :execrows
+UPDATE delivery.repository_backups SET status = $4, verification = $5, verified_at = now(), error_code = $6, error_message = $7
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND expired_at IS NULL AND status IN ('ready','corrupted');
+
+-- name: GetBackupSchedule :one
+SELECT * FROM delivery.repository_backup_schedules WHERE workspace_id = $1 AND repository_id = $2;
+
+-- name: PutBackupSchedule :one
+INSERT INTO delivery.repository_backup_schedules (workspace_id, repository_id, enabled, interval_hours, retain_count,
+    scheduled_operation_id, next_backup_at, updated_by)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+ON CONFLICT (workspace_id,repository_id) DO UPDATE SET
+    enabled = excluded.enabled, interval_hours = excluded.interval_hours, retain_count = excluded.retain_count,
+    scheduled_operation_id = excluded.scheduled_operation_id, next_backup_at = excluded.next_backup_at,
+    updated_by = excluded.updated_by, updated_at = now()
+RETURNING *;
+
+-- name: AdvanceBackupSchedule :execrows
+UPDATE delivery.repository_backup_schedules SET scheduled_operation_id = sqlc.arg(next_operation_id), next_backup_at = sqlc.arg(next_backup_at)
+WHERE workspace_id = $1 AND repository_id = $2 AND scheduled_operation_id = $3 AND updated_by = $4
+    AND enabled AND next_backup_at <= now();
+
+-- name: CompleteScheduledBackup :one
+UPDATE delivery.repository_backup_schedules SET last_backup_at = now()
+WHERE workspace_id = $1 AND repository_id = $2 RETURNING retain_count;
+
+-- name: ExpireBackups :exec
+UPDATE delivery.repository_backups AS old SET expired_at = now()
+WHERE old.workspace_id = $1 AND old.repository_id = $2 AND old.id IN (
+    SELECT b.id FROM delivery.repository_backups b
+    WHERE b.workspace_id = $1 AND b.repository_id = $2 AND b.trigger_kind = 'scheduled'
+      AND b.status = 'ready' AND b.expired_at IS NULL
+    ORDER BY b.created_at DESC, b.id DESC OFFSET sqlc.arg(retain_count)::int
+);
+
+-- name: BackupTargetTaken :one
+SELECT EXISTS (SELECT 1 FROM delivery.repository_paths p WHERE p.workspace_id = $1 AND p.name = $2)
+    OR EXISTS (SELECT 1 FROM delivery.repositories r WHERE r.workspace_id = $1 AND r.name = $2) AS taken;
+
+-- name: IsRestoreTarget :one
+-- Other provisioning workflows claim the clone path immediately.
+SELECT NOT EXISTS (SELECT 1 FROM delivery.repository_paths WHERE workspace_id = $1 AND repository_id = $2) AS reserved;
+
+-- name: ReleaseRestoreTarget :exec
+DELETE FROM delivery.repositories r WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3
+    AND r.state = 'provisioning' AND NOT EXISTS (
+        SELECT 1 FROM delivery.repository_paths p WHERE p.workspace_id = $1 AND p.repository_id = $2);
+
+-- name: DisableBackupSchedule :exec
+UPDATE delivery.repository_backup_schedules
+SET enabled = false, scheduled_operation_id = '', next_backup_at = NULL, updated_at = now()
+WHERE workspace_id = $1 AND repository_id = $2 AND enabled
+    AND (sqlc.arg(timer_id)::text = '' OR scheduled_operation_id = sqlc.arg(timer_id));

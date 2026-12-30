@@ -55,6 +55,7 @@ type Push struct {
 
 // Store holds panel-side repository metadata and audited mutations.
 type Store interface {
+	BackupStore
 	HasPullMirror(context.Context, Repository) (bool, error)
 	ReleaseStore
 	ListForks(ctx context.Context, parent Repository, actor string, limit, offset int32) ([]Repository, error)
@@ -77,6 +78,7 @@ type Store interface {
 
 // Hosting is the restricted control channel to the independent Git process.
 type Hosting interface {
+	BackupHosting
 	LFSHosting
 	AttachmentHosting
 	ForkHosting
@@ -167,6 +169,8 @@ func hostError(err error) error {
 			return apperr.Forbidden("FORBIDDEN", "You do not have permission for this repository action.")
 		case http.StatusNotFound:
 			switch code {
+			case "GIT_BACKUP_NOT_FOUND":
+				return BackupMissing()
 			case "EMPTY_REPOSITORY":
 				return apperr.NotFound(code, "Repository is empty.")
 			case "REF_NOT_FOUND":
@@ -184,6 +188,10 @@ func hostError(err error) error {
 			}
 		case http.StatusConflict:
 			switch code {
+			case "GIT_BACKUP_NOT_READY":
+				return unavailableBackup()
+			case "GIT_OBJECT_FORMAT_MISMATCH":
+				return apperr.Conflict(code, "The backup and repository use different Git object formats.")
 			case "REPOSITORY_PULL_MIRROR_READONLY":
 				return PullMirrorReadOnly()
 			case "PULL_REQUEST_REQUIRED":

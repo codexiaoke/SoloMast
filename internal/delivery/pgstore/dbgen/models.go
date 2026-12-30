@@ -196,6 +196,38 @@ type DeliveryRepository struct {
 	PolicyVersion          int64
 }
 
+type DeliveryRepositoryBackup struct {
+	ID           string
+	WorkspaceID  string
+	RepositoryID string
+	TriggerKind  string
+	Status       string
+	OperationID  string
+	Manifest     []byte
+	Verification []byte
+	SizeBytes    int64
+	ErrorCode    string
+	ErrorMessage string
+	CreatedBy    string
+	VerifiedAt   *time.Time
+	CreatedAt    time.Time
+	FinishedAt   *time.Time
+	ExpiredAt    *time.Time
+}
+
+type DeliveryRepositoryBackupSchedule struct {
+	WorkspaceID          string
+	RepositoryID         string
+	Enabled              bool
+	IntervalHours        int32
+	RetainCount          int32
+	ScheduledOperationID string
+	LastBackupAt         *time.Time
+	NextBackupAt         *time.Time
+	UpdatedBy            string
+	UpdatedAt            time.Time
+}
+
 type DeliveryRepositoryCredential struct {
 	ID           string
 	WorkspaceID  string
