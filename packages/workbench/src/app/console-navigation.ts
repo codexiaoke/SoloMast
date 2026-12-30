@@ -127,9 +127,17 @@ export function buildCommandItems({
       id: 'nav-overview',
       group: '工作台',
       title: '概览',
-      subtitle: '工作区项目统计、近 7 日活动与后台任务',
+      subtitle: '今日待办、活跃项目与近 7 日活动',
       shortcut: 'G O',
       onSelect: () => onNavigateTarget('/'),
+    },
+    {
+      id: 'nav-mywork',
+      group: '工作台',
+      title: '我的日程',
+      subtitle: '跨项目待办、今日计划与个人收集箱',
+      shortcut: 'G W',
+      onSelect: () => onNavigateTarget('/my-work'),
     },
     {
       id: 'nav-tasks',

@@ -87,6 +87,12 @@ type ReportID string
 // MemoryID uniquely identifies a project memory record.
 type MemoryID string
 
+// WorkItemID uniquely identifies a project task, personal task, or inbox entry.
+type WorkItemID string
+
+// ProjectSourceID uniquely identifies a linked Git repository, local directory, or service source.
+type ProjectSourceID string
+
 // NewWorkspace generates a new prefixed workspace identifier.
 func NewWorkspace() WorkspaceID { return WorkspaceID(mustGenerate("wks")) }
 
@@ -143,6 +149,12 @@ func NewReport() ReportID { return ReportID(mustGenerate("rpt")) }
 
 // NewMemory generates a new prefixed project memory identifier.
 func NewMemory() MemoryID { return MemoryID(mustGenerate("mem")) }
+
+// NewWorkItem generates a new prefixed work item identifier.
+func NewWorkItem() WorkItemID { return WorkItemID(mustGenerate("wit")) }
+
+// NewProjectSource generates a new prefixed project source identifier.
+func NewProjectSource() ProjectSourceID { return ProjectSourceID(mustGenerate("psrc")) }
 
 // ParseWorkspace validates that raw is a well-formed workspace TypeID.
 func ParseWorkspace(raw string) (WorkspaceID, error) {
@@ -288,6 +300,22 @@ func ParseMemory(raw string) (MemoryID, error) {
 	return MemoryID(raw), nil
 }
 
+// ParseWorkItem validates that raw is a well-formed work item TypeID.
+func ParseWorkItem(raw string) (WorkItemID, error) {
+	if err := validate(raw, "wit"); err != nil {
+		return "", err
+	}
+	return WorkItemID(raw), nil
+}
+
+// ParseProjectSource validates that raw is a well-formed project source TypeID.
+func ParseProjectSource(raw string) (ProjectSourceID, error) {
+	if err := validate(raw, "psrc"); err != nil {
+		return "", err
+	}
+	return ProjectSourceID(raw), nil
+}
+
 // String returns the canonical string representation.
 func (v WorkspaceID) String() string { return string(v) }
 
@@ -401,6 +429,18 @@ func (v MemoryID) String() string { return string(v) }
 
 // IsZero reports whether the identifier is empty.
 func (v MemoryID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v WorkItemID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v WorkItemID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v ProjectSourceID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v ProjectSourceID) IsZero() bool { return v == "" }
 
 func mustGenerate(prefix string) string {
 	u, err := uuid.NewV7()

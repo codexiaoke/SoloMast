@@ -2,11 +2,14 @@ import type { ProjectStage } from '@solomast/api-client';
 
 import { PROJECT_STAGE_OPTIONS } from '../../../../core/project-adapter';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
+import { Button } from '../../../../shared/components/ui/button';
 import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
 import { PopoverSelect } from '../../../../shared/components/ui/popover-select';
 import { DetailPanelSkeleton } from '../../../../shared/components/ui/skeleton';
 import { EmptyState, SegmentedControl } from '../../../../shared/components/ui/surface-card';
+import { EditProjectDialog } from './dialogs/edit-project-dialog';
 import { HandoverSection } from './sections/handover-section';
+import { TasksSection } from './sections/tasks-section';
 import { type ProjectDetailTab, useProjectDetailPage } from './use-project-detail-page';
 
 export interface ProjectDetailPageProps {
@@ -14,7 +17,7 @@ export interface ProjectDetailPageProps {
   initialTab?: ProjectDetailTab;
 }
 
-/** Focused project detail page leading with project name, stage control, and persisted handover memories. */
+/** Focused project detail workbench with live handover memories, project tasks, and source bindings. */
 export function ProjectDetailPage({ projectId, initialTab = 'handover' }: ProjectDetailPageProps) {
   const state = useProjectDetailPage(projectId, initialTab);
 
@@ -41,14 +44,19 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
       title={project.name}
       description={project.goal}
       actions={
-        <PopoverSelect
-          ariaLabel="切换项目交付阶段"
-          prefixLabel="阶段"
-          compact
-          value={apiProject.stage}
-          options={PROJECT_STAGE_OPTIONS}
-          onChange={(next) => state.handleStageChange(next as ProjectStage)}
-        />
+        <>
+          <Button variant="secondary" size="sm" onClick={() => state.setEditOpen(true)}>
+            编辑
+          </Button>
+          <PopoverSelect
+            ariaLabel="切换项目交付阶段"
+            prefixLabel="阶段"
+            compact
+            value={apiProject.stage}
+            options={PROJECT_STAGE_OPTIONS}
+            onChange={(next) => state.handleStageChange(next as ProjectStage)}
+          />
+        </>
       }
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -58,7 +66,7 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
           onChange={state.setTab}
           options={[
             { id: 'handover', label: '交接与记忆', count: state.memories.length },
-            { id: 'tasks', label: '任务清单' },
+            { id: 'tasks', label: '任务清单', count: state.tasks.length },
             { id: 'agents', label: 'Agent 权限' },
             { id: 'envs', label: '部署与环境' },
           ]}
@@ -76,6 +84,12 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
           ) : (
             <span>未绑定仓库</span>
           )}
+          {state.sources.length > 0 ? (
+            <>
+              <span>·</span>
+              <span>已关联 {state.sources.length} 个来源</span>
+            </>
+          ) : null}
           <span>·</span>
           <span className="sm-mono">{project.updatedAt}</span>
         </div>
@@ -89,20 +103,34 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
           savingMemory={state.savingMemory}
           onAddMemory={state.handleAddMemory}
         />
+      ) : state.tab === 'tasks' ? (
+        <TasksSection
+          tasks={state.tasks}
+          loading={state.loadingTasks}
+          creating={state.creatingTask}
+          onCreateTask={state.handleCreateTask}
+          onToggleDone={state.handleToggleTaskDone}
+          onChangeStatus={state.handleChangeTaskStatus}
+          onChangePriority={state.handleChangeTaskPriority}
+          onChangeDueDate={state.handleChangeTaskDueDate}
+          onDeleteTask={state.handleDeleteTask}
+        />
       ) : (
         <NotConnectedState
-          title={
-            state.tab === 'tasks'
-              ? '项目任务清单暂未接入'
-              : state.tab === 'agents'
-                ? '项目 Agent 权限暂未接入'
-                : '部署与环境暂未接入'
-          }
-          description="该子模块尚未接入后端，当前可使用「交接与记忆」记录项目进展与架构决策。"
-          actionLabel="返回交接与记忆"
-          onAction={() => state.setTab('handover')}
+          title={state.tab === 'agents' ? '项目 Agent 权限暂未接入' : '部署与环境暂未接入'}
+          description="该子模块将在后续里程碑接入，当前可使用「交接与记忆」与「任务清单」。"
+          actionLabel="前往任务清单"
+          onAction={() => state.setTab('tasks')}
         />
       )}
+
+      <EditProjectDialog
+        open={state.editOpen}
+        project={apiProject}
+        submitting={state.updatingProject}
+        onClose={() => state.setEditOpen(false)}
+        onSubmit={state.handleUpdateProject}
+      />
     </PageShell>
   );
 }

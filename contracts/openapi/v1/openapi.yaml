@@ -650,6 +650,211 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/sources:
+    get:
+      operationId: listProjectSources
+      summary: List Git repos, local directories, and service bindings attached to a project
+      tags:
+        - projects
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Linked project sources
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSourceListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/import/preview:
+    post:
+      operationId: previewProjectImport
+      summary: Preview batch import candidates and detect duplicate repositories or directories
+      tags:
+        - projects
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewProjectImportRequest'
+      responses:
+        '200':
+          description: Deduplicated import preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewProjectImportResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/projects/import/commit:
+    post:
+      operationId: commitProjectImport
+      summary: Commit user-confirmed batch project creations and source merges atomically
+      tags:
+        - projects
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommitProjectImportRequest'
+      responses:
+        '200':
+          description: Batch import execution summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommitProjectImportResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/work-items:
+    get:
+      operationId: listWorkItems
+      summary: List project tasks, personal tasks, or inbox items visible to the caller
+      tags:
+        - work-items
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/WorkItemStatus'
+        - name: priority
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/WorkItemPriority'
+        - name: scope
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/WorkItemScope'
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Workspace work item list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkItemListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createWorkItem
+      summary: Create a project task, personal task, or quick inbox entry
+      tags:
+        - work-items
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkItemRequest'
+      responses:
+        '201':
+          description: Created work item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/work-items/{workItemId}:
+    patch:
+      operationId: updateWorkItem
+      summary: Update work item status, schedule, priority, or project assignment
+      tags:
+        - work-items
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/WorkItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkItemRequest'
+      responses:
+        '200':
+          description: Updated work item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteWorkItem
+      summary: Delete a work item from the workspace
+      tags:
+        - work-items
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/WorkItemId'
+      responses:
+        '204':
+          description: Work item deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/workspaces/{workspaceId}/timeline:
     get:
       operationId: listTimelineEvents
@@ -2133,6 +2338,434 @@ components:
         metadata:
           type: object
           additionalProperties: true
+    ProjectSourceKind:
+      type: string
+      enum:
+        - git_repo
+        - local_dir
+        - service
+    ProjectSourceSyncState:
+      type: string
+      enum:
+        - clean
+        - dirty
+        - ahead
+        - behind
+        - unknown
+    ProjectSource:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - projectId
+        - kind
+        - label
+        - locator
+        - normalizedLocator
+        - branch
+        - deviceLabel
+        - syncState
+        - createdBy
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        projectId:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ProjectSourceKind'
+        label:
+          type: string
+        locator:
+          type: string
+        normalizedLocator:
+          type: string
+        branch:
+          type: string
+        deviceLabel:
+          type: string
+        syncState:
+          $ref: '#/components/schemas/ProjectSourceSyncState'
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ProjectSourceListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectSource'
+    ImportCandidateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - locator
+      properties:
+        kind:
+          $ref: '#/components/schemas/ProjectSourceKind'
+        name:
+          type: string
+          maxLength: 120
+        locator:
+          type: string
+          minLength: 1
+          maxLength: 512
+        branch:
+          type: string
+          maxLength: 120
+        deviceLabel:
+          type: string
+          maxLength: 120
+        summary:
+          type: string
+          maxLength: 1000
+    PreviewProjectImportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - candidates
+      properties:
+        candidates:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/ImportCandidateInput'
+    ImportCandidatePreview:
+      type: object
+      additionalProperties: false
+      required:
+        - index
+        - kind
+        - suggestedName
+        - locator
+        - normalizedLocator
+        - branch
+        - deviceLabel
+        - summary
+        - suggestedAction
+        - duplicateOfProjectId
+        - duplicateOfProjectName
+        - duplicateReason
+      properties:
+        index:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/ProjectSourceKind'
+        suggestedName:
+          type: string
+        locator:
+          type: string
+        normalizedLocator:
+          type: string
+        branch:
+          type: string
+        deviceLabel:
+          type: string
+        summary:
+          type: string
+        suggestedAction:
+          type: string
+          enum:
+            - create
+            - merge
+        duplicateOfProjectId:
+          type: string
+          nullable: true
+        duplicateOfProjectName:
+          type: string
+          nullable: true
+        duplicateReason:
+          type: string
+    PreviewProjectImportResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportCandidatePreview'
+    CommitProjectImportItem:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+        - kind
+        - locator
+      properties:
+        action:
+          type: string
+          enum:
+            - create
+            - merge
+            - skip
+        kind:
+          $ref: '#/components/schemas/ProjectSourceKind'
+        name:
+          type: string
+          maxLength: 120
+        locator:
+          type: string
+          minLength: 1
+          maxLength: 512
+        branch:
+          type: string
+          maxLength: 120
+        deviceLabel:
+          type: string
+          maxLength: 120
+        summary:
+          type: string
+          maxLength: 1000
+        targetProjectId:
+          type: string
+          nullable: true
+    CommitProjectImportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/CommitProjectImportItem'
+    CommitProjectImportResult:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+        - projectId
+        - projectName
+        - sourceId
+        - locator
+      properties:
+        action:
+          type: string
+          enum:
+            - created
+            - merged
+            - skipped
+        projectId:
+          type: string
+          nullable: true
+        projectName:
+          type: string
+        sourceId:
+          type: string
+          nullable: true
+        locator:
+          type: string
+    CommitProjectImportResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - results
+        - createdCount
+        - mergedCount
+        - skippedCount
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommitProjectImportResult'
+        createdCount:
+          type: integer
+        mergedCount:
+          type: integer
+        skippedCount:
+          type: integer
+    WorkItemStatus:
+      type: string
+      enum:
+        - inbox
+        - todo
+        - doing
+        - review
+        - done
+        - canceled
+    WorkItemPriority:
+      type: string
+      enum:
+        - low
+        - medium
+        - high
+        - urgent
+    WorkItemScope:
+      type: string
+      enum:
+        - my
+        - inbox
+        - all
+    WorkItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - projectId
+        - title
+        - description
+        - status
+        - priority
+        - assigneeId
+        - dueDate
+        - plannedDate
+        - personalOnly
+        - tags
+        - createdBy
+        - completedAt
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          example: wit_01j9abc0000000000000000000
+        workspaceId:
+          type: string
+        projectId:
+          type: string
+          nullable: true
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/WorkItemStatus'
+        priority:
+          $ref: '#/components/schemas/WorkItemPriority'
+        assigneeId:
+          type: string
+          nullable: true
+        dueDate:
+          type: string
+          nullable: true
+          description: Optional ISO calendar date (YYYY-MM-DD) for project delivery deadline
+        plannedDate:
+          type: string
+          nullable: true
+          description: Optional ISO calendar date (YYYY-MM-DD) for personal schedule independent of dueDate
+        personalOnly:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        createdBy:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    WorkItemListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkItem'
+        total:
+          type: integer
+    CreateWorkItemRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 5000
+        projectId:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/WorkItemStatus'
+        priority:
+          $ref: '#/components/schemas/WorkItemPriority'
+        dueDate:
+          type: string
+          nullable: true
+        plannedDate:
+          type: string
+          nullable: true
+        personalOnly:
+          type: boolean
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 40
+    UpdateWorkItemRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 5000
+        projectId:
+          type: string
+          nullable: true
+        clearProject:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/WorkItemStatus'
+        priority:
+          $ref: '#/components/schemas/WorkItemPriority'
+        dueDate:
+          type: string
+          nullable: true
+        clearDueDate:
+          type: boolean
+        plannedDate:
+          type: string
+          nullable: true
+        clearPlannedDate:
+          type: boolean
+        personalOnly:
+          type: boolean
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 40
     TimelineEvent:
       type: object
       additionalProperties: false
@@ -3218,6 +3851,13 @@ components:
       in: path
       required: true
       description: Project TypeID (prj_...)
+      schema:
+        type: string
+    WorkItemId:
+      name: workItemId
+      in: path
+      required: true
+      description: Work item TypeID (wit_...)
       schema:
         type: string
     SecretId:

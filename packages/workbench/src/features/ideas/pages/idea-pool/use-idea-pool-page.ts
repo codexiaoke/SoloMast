@@ -1,4 +1,8 @@
-import { formatApiError } from '@solomast/api-client';
+import {
+  formatApiError,
+  type MutableIdeaStatus,
+  type UpdateIdeaRequest,
+} from '@solomast/api-client';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 
@@ -18,6 +22,7 @@ import {
   useIdeasList,
   useToggleIdeaStar,
   useTriggerIdeaResearch,
+  useUpdateIdea,
   useUpdateIdeaCategory,
 } from '../../api/use-ideas';
 
@@ -36,6 +41,7 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
   const [reportIndex, setReportIndex] = useState(0);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [researchOpen, setResearchOpen] = useState(false);
   const [updatingCategoryId, setUpdatingCategoryId] = useState<string | null>(null);
@@ -45,6 +51,7 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
   const categoriesQuery = useIdeaCategories(workspace.id);
   const modelsQuery = useIdeaResearchModels(workspace.id);
   const createIdea = useCreateIdea(workspace.id);
+  const updateIdea = useUpdateIdea(workspace.id);
   const createCategory = useCreateIdeaCategory(workspace.id);
   const updateCategory = useUpdateIdeaCategory(workspace.id);
   const deleteCategory = useDeleteIdeaCategory(workspace.id);
@@ -145,6 +152,29 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
     );
   };
 
+  const handleUpdateIdea = (ideaId: string, body: UpdateIdeaRequest) => {
+    updateIdea.mutate(
+      { ideaId, body },
+      {
+        onSuccess: () => {
+          setEditOpen(false);
+          showToast('已更新想法内容');
+        },
+        onError: (err) => showToast(formatApiError(err, '更新想法失败')),
+      },
+    );
+  };
+
+  const handleSetIdeaStatus = (idea: IdeaViewItem, nextStatus: MutableIdeaStatus) => {
+    updateIdea.mutate(
+      { ideaId: idea.id, body: { status: nextStatus } },
+      {
+        onSuccess: () => showToast(nextStatus === 'active' ? '已恢复为待评估想法' : '已搁置该想法'),
+        onError: (err) => showToast(formatApiError(err, '更新想法状态失败')),
+      },
+    );
+  };
+
   const handleStartResearch = (input: StartResearchFormInput) => {
     triggerResearch.mutate(input, {
       onSuccess: (res) => {
@@ -222,6 +252,9 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
     setMobileDetailOpen,
     createOpen,
     setCreateOpen,
+    editOpen,
+    setEditOpen,
+    updatingIdea: updateIdea.isPending,
     categoriesOpen,
     setCategoriesOpen,
     researchOpen,
@@ -230,6 +263,8 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
     converting: convertToProject.isPending,
     selectIdea,
     handleCreate,
+    handleUpdateIdea,
+    handleSetIdeaStatus,
     handleCreateCategory,
     handleRenameCategory,
     handleDeleteCategory,

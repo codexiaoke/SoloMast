@@ -6,6 +6,7 @@ import {
   type Idea,
   type ResearchMode,
   startIdeaResearch,
+  type UpdateIdeaRequest,
   updateIdea,
   updateIdeaCategory,
 } from '@solomast/api-client';
@@ -215,6 +216,24 @@ export function useToggleIdeaStar(workspaceId: string) {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ideasKeys.list(workspaceId) });
+    },
+  });
+}
+
+/** Updates an idea's title, summary, category, tags, or shelved/archived status. */
+export function useUpdateIdea(workspaceId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ideaId, body }: { ideaId: string; body: UpdateIdeaRequest }) =>
+      updateIdea({
+        client,
+        path: { workspaceId, ideaId },
+        body,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ideasKeys.all(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
     },
   });
 }

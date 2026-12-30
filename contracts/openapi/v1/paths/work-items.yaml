@@ -1,0 +1,126 @@
+workItems:
+  get:
+    operationId: listWorkItems
+    summary: List project tasks, personal tasks, or inbox items visible to the caller
+    tags:
+      - work-items
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: "../components/work-items.yaml#/schemas/WorkItemStatus"
+      - name: priority
+        in: query
+        required: false
+        schema:
+          $ref: "../components/work-items.yaml#/schemas/WorkItemPriority"
+      - name: scope
+        in: query
+        required: false
+        schema:
+          $ref: "../components/work-items.yaml#/schemas/WorkItemScope"
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: "../components/common.yaml#/parameters/Limit"
+      - $ref: "../components/common.yaml#/parameters/Offset"
+    responses:
+      "200":
+        description: Workspace work item list
+        content:
+          application/json:
+            schema:
+              $ref: "../components/work-items.yaml#/schemas/WorkItemListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+  post:
+    operationId: createWorkItem
+    summary: Create a project task, personal task, or quick inbox entry
+    tags:
+      - work-items
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/work-items.yaml#/schemas/CreateWorkItemRequest"
+    responses:
+      "201":
+        description: Created work item
+        content:
+          application/json:
+            schema:
+              $ref: "../components/work-items.yaml#/schemas/WorkItem"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+workItemById:
+  patch:
+    operationId: updateWorkItem
+    summary: Update work item status, schedule, priority, or project assignment
+    tags:
+      - work-items
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/WorkItemId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/work-items.yaml#/schemas/UpdateWorkItemRequest"
+    responses:
+      "200":
+        description: Updated work item
+        content:
+          application/json:
+            schema:
+              $ref: "../components/work-items.yaml#/schemas/WorkItem"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+  delete:
+    operationId: deleteWorkItem
+    summary: Delete a work item from the workspace
+    tags:
+      - work-items
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/WorkItemId"
+    responses:
+      "204":
+        description: Work item deleted
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"

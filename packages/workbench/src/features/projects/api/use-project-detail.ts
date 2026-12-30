@@ -3,6 +3,7 @@ import {
   createProjectMemory,
   type Project,
   type ProjectStage,
+  type UpdateProjectRequest,
   updateProject,
 } from '@solomast/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import type { ProjectRecord } from '../../../core/workbench-store';
 import {
   projectDetailQueryOptions,
   projectMemoriesQueryOptions,
+  projectSourcesQueryOptions,
   projectsListQueryOptions,
 } from './projects.queries';
 import { projectKeys } from './query-keys';
@@ -36,6 +38,32 @@ export function useProjectDetail(workspaceId: string, projectId: string) {
 export function useProjectMemories(workspaceId: string, projectId: string) {
   const client = useApiClient();
   return useQuery(projectMemoriesQueryOptions(client, workspaceId, projectId));
+}
+
+/** Reads persisted repositories, local directories, and service bindings attached to a project. */
+export function useProjectSources(workspaceId: string, projectId: string) {
+  const client = useApiClient();
+  return useQuery(projectSourcesQueryOptions(client, workspaceId, projectId));
+}
+
+/** Updates a persisted project's name, summary, stage, or repository URL. */
+export function useUpdateProject(workspaceId: string, projectId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: UpdateProjectRequest) =>
+      updateProject({
+        client,
+        path: { workspaceId, projectId },
+        body,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: projectKeys.all(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'shell'] });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'overview'] });
+    },
+  });
 }
 
 /** Appends a persisted manual handover note, architectural decision, or note to project_memories. */

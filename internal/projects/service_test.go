@@ -58,6 +58,8 @@ type memoryStore struct {
 	ideas           map[id.IdeaID]projects.Idea
 	categories      map[id.CategoryID]projects.IdeaCategory
 	projects        map[id.ProjectID]projects.Project
+	workItems       map[id.WorkItemID]projects.WorkItem
+	sources         map[id.ProjectSourceID]projects.ProjectSource
 	memories        []projects.ProjectMemory
 	carryOverByIdea map[id.IdeaID][]projects.ResearchCarryOver
 	timelines       []projects.TimelineRecord
@@ -71,6 +73,8 @@ func newMemoryStore() *memoryStore {
 		ideas:           make(map[id.IdeaID]projects.Idea),
 		categories:      make(map[id.CategoryID]projects.IdeaCategory),
 		projects:        make(map[id.ProjectID]projects.Project),
+		workItems:       make(map[id.WorkItemID]projects.WorkItem),
+		sources:         make(map[id.ProjectSourceID]projects.ProjectSource),
 		carryOverByIdea: make(map[id.IdeaID][]projects.ResearchCarryOver),
 	}
 }
@@ -83,6 +87,8 @@ func (m *memoryStore) InTx(_ context.Context, fn func(projects.Tx) error) error 
 		ideas:           make(map[id.IdeaID]projects.Idea, len(m.ideas)),
 		categories:      make(map[id.CategoryID]projects.IdeaCategory, len(m.categories)),
 		projects:        make(map[id.ProjectID]projects.Project, len(m.projects)),
+		workItems:       make(map[id.WorkItemID]projects.WorkItem, len(m.workItems)),
+		sources:         make(map[id.ProjectSourceID]projects.ProjectSource, len(m.sources)),
 		memories:        append([]projects.ProjectMemory(nil), m.memories...),
 		carryOverByIdea: m.carryOverByIdea,
 		timelines:       append([]projects.TimelineRecord(nil), m.timelines...),
@@ -93,6 +99,8 @@ func (m *memoryStore) InTx(_ context.Context, fn func(projects.Tx) error) error 
 	maps.Copy(tx.ideas, m.ideas)
 	maps.Copy(tx.categories, m.categories)
 	maps.Copy(tx.projects, m.projects)
+	maps.Copy(tx.workItems, m.workItems)
+	maps.Copy(tx.sources, m.sources)
 
 	if err := fn(tx); err != nil {
 		return err
@@ -100,6 +108,8 @@ func (m *memoryStore) InTx(_ context.Context, fn func(projects.Tx) error) error 
 	m.ideas = tx.ideas
 	m.categories = tx.categories
 	m.projects = tx.projects
+	m.workItems = tx.workItems
+	m.sources = tx.sources
 	m.memories = tx.memories
 	m.timelines = tx.timelines
 	m.audits = tx.audits
@@ -113,6 +123,8 @@ func (m *memoryStore) view(fn func(*memoryTx) error) error {
 		ideas:           m.ideas,
 		categories:      m.categories,
 		projects:        m.projects,
+		workItems:       m.workItems,
+		sources:         m.sources,
 		memories:        m.memories,
 		carryOverByIdea: m.carryOverByIdea,
 		timelines:       m.timelines,
@@ -248,6 +260,55 @@ func (m *memoryStore) LoadIdeaResearchCarryOvers(ctx context.Context, wsID id.Wo
 	return out, err
 }
 
+func (m *memoryStore) CreateWorkItem(ctx context.Context, item projects.WorkItem) (projects.WorkItem, error) {
+	var out projects.WorkItem
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.CreateWorkItem(ctx, item); return e })
+	return out, err
+}
+
+func (m *memoryStore) GetWorkItem(ctx context.Context, wsID id.WorkspaceID, itemID id.WorkItemID) (projects.WorkItem, error) {
+	var out projects.WorkItem
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.GetWorkItem(ctx, wsID, itemID); return e })
+	return out, err
+}
+
+func (m *memoryStore) UpdateWorkItem(ctx context.Context, item projects.WorkItem) (projects.WorkItem, error) {
+	var out projects.WorkItem
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.UpdateWorkItem(ctx, item); return e })
+	return out, err
+}
+
+func (m *memoryStore) DeleteWorkItem(ctx context.Context, wsID id.WorkspaceID, itemID id.WorkItemID) (int64, error) {
+	var rows int64
+	err := m.view(func(tx *memoryTx) error { var e error; rows, e = tx.DeleteWorkItem(ctx, wsID, itemID); return e })
+	return rows, err
+}
+
+func (m *memoryStore) ListWorkItems(ctx context.Context, filter projects.ListWorkItemsFilter) ([]projects.WorkItem, int64, error) {
+	var items []projects.WorkItem
+	var total int64
+	err := m.view(func(tx *memoryTx) error { var e error; items, total, e = tx.ListWorkItems(ctx, filter); return e })
+	return items, total, err
+}
+
+func (m *memoryStore) UpsertProjectSource(ctx context.Context, src projects.ProjectSource) (projects.ProjectSource, error) {
+	var out projects.ProjectSource
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.UpsertProjectSource(ctx, src); return e })
+	return out, err
+}
+
+func (m *memoryStore) ListProjectSources(ctx context.Context, wsID id.WorkspaceID, prjID id.ProjectID) ([]projects.ProjectSource, error) {
+	var out []projects.ProjectSource
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.ListProjectSources(ctx, wsID, prjID); return e })
+	return out, err
+}
+
+func (m *memoryStore) ListWorkspaceProjectSources(ctx context.Context, wsID id.WorkspaceID) ([]projects.ProjectSource, error) {
+	var out []projects.ProjectSource
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.ListWorkspaceProjectSources(ctx, wsID); return e })
+	return out, err
+}
+
 func (m *memoryStore) RecordTimeline(ctx context.Context, rec projects.TimelineRecord) error {
 	return m.view(func(tx *memoryTx) error { return tx.RecordTimeline(ctx, rec) })
 }
@@ -260,6 +321,8 @@ type memoryTx struct {
 	ideas           map[id.IdeaID]projects.Idea
 	categories      map[id.CategoryID]projects.IdeaCategory
 	projects        map[id.ProjectID]projects.Project
+	workItems       map[id.WorkItemID]projects.WorkItem
+	sources         map[id.ProjectSourceID]projects.ProjectSource
 	memories        []projects.ProjectMemory
 	carryOverByIdea map[id.IdeaID][]projects.ResearchCarryOver
 	timelines       []projects.TimelineRecord
@@ -481,6 +544,89 @@ func (t *memoryTx) ListProjectMemories(_ context.Context, wsID id.WorkspaceID, p
 
 func (t *memoryTx) LoadIdeaResearchCarryOvers(_ context.Context, _ id.WorkspaceID, ideaID id.IdeaID) ([]projects.ResearchCarryOver, error) {
 	return append([]projects.ResearchCarryOver(nil), t.carryOverByIdea[ideaID]...), nil
+}
+
+func (t *memoryTx) CreateWorkItem(_ context.Context, item projects.WorkItem) (projects.WorkItem, error) {
+	t.workItems[item.ID] = item
+	return item, nil
+}
+
+func (t *memoryTx) GetWorkItem(_ context.Context, wsID id.WorkspaceID, itemID id.WorkItemID) (projects.WorkItem, error) {
+	item, ok := t.workItems[itemID]
+	if !ok || item.WorkspaceID != wsID {
+		return projects.WorkItem{}, projects.ErrNotFound
+	}
+	return item, nil
+}
+
+func (t *memoryTx) UpdateWorkItem(_ context.Context, item projects.WorkItem) (projects.WorkItem, error) {
+	existing, ok := t.workItems[item.ID]
+	if !ok || existing.WorkspaceID != item.WorkspaceID {
+		return projects.WorkItem{}, projects.ErrNotFound
+	}
+	t.workItems[item.ID] = item
+	return item, nil
+}
+
+func (t *memoryTx) DeleteWorkItem(_ context.Context, wsID id.WorkspaceID, itemID id.WorkItemID) (int64, error) {
+	item, ok := t.workItems[itemID]
+	if !ok || item.WorkspaceID != wsID {
+		return 0, nil
+	}
+	delete(t.workItems, itemID)
+	return 1, nil
+}
+
+func (t *memoryTx) ListWorkItems(_ context.Context, filter projects.ListWorkItemsFilter) ([]projects.WorkItem, int64, error) {
+	var out []projects.WorkItem
+	for _, item := range t.workItems {
+		if item.WorkspaceID != filter.WorkspaceID {
+			continue
+		}
+		if item.PersonalOnly && item.CreatedBy != filter.ActorID {
+			continue
+		}
+		if filter.ProjectID != nil && item.ProjectID != *filter.ProjectID {
+			continue
+		}
+		if filter.Status != nil && item.Status != *filter.Status {
+			continue
+		}
+		out = append(out, item)
+	}
+	return out, int64(len(out)), nil
+}
+
+func (t *memoryTx) UpsertProjectSource(_ context.Context, src projects.ProjectSource) (projects.ProjectSource, error) {
+	for existingID, existing := range t.sources {
+		if existing.WorkspaceID == src.WorkspaceID && existing.ProjectID == src.ProjectID && existing.Kind == src.Kind && existing.NormalizedLocator == src.NormalizedLocator {
+			src.ID = existingID
+			t.sources[existingID] = src
+			return src, nil
+		}
+	}
+	t.sources[src.ID] = src
+	return src, nil
+}
+
+func (t *memoryTx) ListProjectSources(_ context.Context, wsID id.WorkspaceID, prjID id.ProjectID) ([]projects.ProjectSource, error) {
+	var out []projects.ProjectSource
+	for _, src := range t.sources {
+		if src.WorkspaceID == wsID && src.ProjectID == prjID {
+			out = append(out, src)
+		}
+	}
+	return out, nil
+}
+
+func (t *memoryTx) ListWorkspaceProjectSources(_ context.Context, wsID id.WorkspaceID) ([]projects.ProjectSource, error) {
+	var out []projects.ProjectSource
+	for _, src := range t.sources {
+		if src.WorkspaceID == wsID {
+			out = append(out, src)
+		}
+	}
+	return out, nil
 }
 
 func (t *memoryTx) RecordTimeline(_ context.Context, rec projects.TimelineRecord) error {

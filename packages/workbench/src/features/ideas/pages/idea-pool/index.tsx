@@ -2,6 +2,7 @@ import { SplitWorkbench } from '../../../../shared/components/layout/page-shell'
 import { Button } from '../../../../shared/components/ui/button';
 import { Drawer } from '../../../../shared/components/ui/dialog-shells';
 import { CreateIdeaDialog } from './dialogs/create-idea-dialog';
+import { EditIdeaDialog } from './dialogs/edit-idea-dialog';
 import { ManageCategoriesDialog } from './dialogs/manage-categories-dialog';
 import { StartResearchDialog } from './dialogs/start-research-dialog';
 import { IdeaListSection } from './sections/idea-list-section';
@@ -63,6 +64,10 @@ export function IdeaPoolPage({ initialIdeaId }: IdeaPoolPageProps) {
             reportIndex={state.reportIndex}
             onReportIndexChange={state.setReportIndex}
             onOpenResearchDialog={() => state.setResearchOpen(true)}
+            onEditIdea={() => state.setEditOpen(true)}
+            onToggleShelve={(idea) =>
+              state.handleSetIdeaStatus(idea, idea.status === 'active' ? 'shelved' : 'active')
+            }
             onConvert={state.handleConvert}
             onOpenProject={state.openLinkedProject}
           />
@@ -84,6 +89,10 @@ export function IdeaPoolPage({ initialIdeaId }: IdeaPoolPageProps) {
             reportIndex={state.reportIndex}
             onReportIndexChange={state.setReportIndex}
             onOpenResearchDialog={() => state.setResearchOpen(true)}
+            onEditIdea={() => state.setEditOpen(true)}
+            onToggleShelve={(idea) =>
+              state.handleSetIdeaStatus(idea, idea.status === 'active' ? 'shelved' : 'active')
+            }
             onConvert={state.handleConvert}
             onOpenProject={(projectId) => {
               state.setMobileDetailOpen(false);
@@ -105,6 +114,16 @@ export function IdeaPoolPage({ initialIdeaId }: IdeaPoolPageProps) {
           state.setCategoriesOpen(true);
         }}
         onSubmit={state.handleCreate}
+      />
+
+      <EditIdeaDialog
+        open={state.editOpen}
+        idea={state.selectedIdea}
+        categories={state.categories}
+        existingTags={state.existingTags}
+        submitting={state.updatingIdea}
+        onClose={() => state.setEditOpen(false)}
+        onSubmit={state.handleUpdateIdea}
       />
 
       <ManageCategoriesDialog

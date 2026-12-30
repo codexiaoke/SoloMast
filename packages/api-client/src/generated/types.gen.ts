@@ -297,6 +297,155 @@ export type UpdateProjectRequest = {
     };
 };
 
+export type ProjectSourceKind = 'git_repo' | 'local_dir' | 'service';
+
+export type ProjectSourceSyncState = 'clean' | 'dirty' | 'ahead' | 'behind' | 'unknown';
+
+export type ProjectSource = {
+    id: string;
+    workspaceId: string;
+    projectId: string;
+    kind: ProjectSourceKind;
+    label: string;
+    locator: string;
+    normalizedLocator: string;
+    branch: string;
+    deviceLabel: string;
+    syncState: ProjectSourceSyncState;
+    createdBy: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type ProjectSourceListResponse = {
+    items: Array<ProjectSource>;
+};
+
+export type ImportCandidateInput = {
+    kind: ProjectSourceKind;
+    name?: string;
+    locator: string;
+    branch?: string;
+    deviceLabel?: string;
+    summary?: string;
+};
+
+export type PreviewProjectImportRequest = {
+    candidates: Array<ImportCandidateInput>;
+};
+
+export type ImportCandidatePreview = {
+    index: number;
+    kind: ProjectSourceKind;
+    suggestedName: string;
+    locator: string;
+    normalizedLocator: string;
+    branch: string;
+    deviceLabel: string;
+    summary: string;
+    suggestedAction: 'create' | 'merge';
+    duplicateOfProjectId: string | null;
+    duplicateOfProjectName: string | null;
+    duplicateReason: string;
+};
+
+export type PreviewProjectImportResponse = {
+    items: Array<ImportCandidatePreview>;
+};
+
+export type CommitProjectImportItem = {
+    action: 'create' | 'merge' | 'skip';
+    kind: ProjectSourceKind;
+    name?: string;
+    locator: string;
+    branch?: string;
+    deviceLabel?: string;
+    summary?: string;
+    targetProjectId?: string | null;
+};
+
+export type CommitProjectImportRequest = {
+    items: Array<CommitProjectImportItem>;
+};
+
+export type CommitProjectImportResult = {
+    action: 'created' | 'merged' | 'skipped';
+    projectId: string | null;
+    projectName: string;
+    sourceId: string | null;
+    locator: string;
+};
+
+export type CommitProjectImportResponse = {
+    results: Array<CommitProjectImportResult>;
+    createdCount: number;
+    mergedCount: number;
+    skippedCount: number;
+};
+
+export type WorkItemStatus = 'inbox' | 'todo' | 'doing' | 'review' | 'done' | 'canceled';
+
+export type WorkItemPriority = 'low' | 'medium' | 'high' | 'urgent';
+
+export type WorkItemScope = 'my' | 'inbox' | 'all';
+
+export type WorkItem = {
+    id: string;
+    workspaceId: string;
+    projectId: string | null;
+    title: string;
+    description: string;
+    status: WorkItemStatus;
+    priority: WorkItemPriority;
+    assigneeId: string | null;
+    /**
+     * Optional ISO calendar date (YYYY-MM-DD) for project delivery deadline
+     */
+    dueDate: string | null;
+    /**
+     * Optional ISO calendar date (YYYY-MM-DD) for personal schedule independent of dueDate
+     */
+    plannedDate: string | null;
+    personalOnly: boolean;
+    tags: Array<string>;
+    createdBy: string;
+    completedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type WorkItemListResponse = {
+    items: Array<WorkItem>;
+    total: number;
+};
+
+export type CreateWorkItemRequest = {
+    title: string;
+    description?: string;
+    projectId?: string | null;
+    status?: WorkItemStatus;
+    priority?: WorkItemPriority;
+    dueDate?: string | null;
+    plannedDate?: string | null;
+    personalOnly?: boolean;
+    tags?: Array<string>;
+};
+
+export type UpdateWorkItemRequest = {
+    title?: string;
+    description?: string;
+    projectId?: string | null;
+    clearProject?: boolean;
+    status?: WorkItemStatus;
+    priority?: WorkItemPriority;
+    dueDate?: string | null;
+    clearDueDate?: boolean;
+    plannedDate?: string | null;
+    clearPlannedDate?: boolean;
+    personalOnly?: boolean;
+    tags?: Array<string>;
+};
+
 export type TimelineEvent = {
     id: string;
     workspaceId: string;
@@ -686,6 +835,11 @@ export type CategoryId = string;
  * Project TypeID (prj_...)
  */
 export type ProjectId = string;
+
+/**
+ * Work item TypeID (wit_...)
+ */
+export type WorkItemId = string;
 
 /**
  * Secret TypeID (sec_...)
@@ -1703,6 +1857,318 @@ export type UpdateProjectResponses = {
 };
 
 export type UpdateProjectResponse = UpdateProjectResponses[keyof UpdateProjectResponses];
+
+export type ListProjectSourcesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/sources';
+};
+
+export type ListProjectSourcesErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type ListProjectSourcesError = ListProjectSourcesErrors[keyof ListProjectSourcesErrors];
+
+export type ListProjectSourcesResponses = {
+    /**
+     * Linked project sources
+     */
+    200: ProjectSourceListResponse;
+};
+
+export type ListProjectSourcesResponse = ListProjectSourcesResponses[keyof ListProjectSourcesResponses];
+
+export type PreviewProjectImportData = {
+    body: PreviewProjectImportRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/import/preview';
+};
+
+export type PreviewProjectImportErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type PreviewProjectImportError = PreviewProjectImportErrors[keyof PreviewProjectImportErrors];
+
+export type PreviewProjectImportResponses = {
+    /**
+     * Deduplicated import preview
+     */
+    200: PreviewProjectImportResponse;
+};
+
+export type PreviewProjectImportResponse2 = PreviewProjectImportResponses[keyof PreviewProjectImportResponses];
+
+export type CommitProjectImportData = {
+    body: CommitProjectImportRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/import/commit';
+};
+
+export type CommitProjectImportErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type CommitProjectImportError = CommitProjectImportErrors[keyof CommitProjectImportErrors];
+
+export type CommitProjectImportResponses = {
+    /**
+     * Batch import execution summary
+     */
+    200: CommitProjectImportResponse;
+};
+
+export type CommitProjectImportResponse2 = CommitProjectImportResponses[keyof CommitProjectImportResponses];
+
+export type ListWorkItemsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: {
+        projectId?: string;
+        status?: WorkItemStatus;
+        priority?: WorkItemPriority;
+        scope?: WorkItemScope;
+        q?: string;
+        /**
+         * Maximum number of records to return (1-100)
+         */
+        limit?: number;
+        /**
+         * Number of records to skip for offset pagination
+         */
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/work-items';
+};
+
+export type ListWorkItemsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListWorkItemsError = ListWorkItemsErrors[keyof ListWorkItemsErrors];
+
+export type ListWorkItemsResponses = {
+    /**
+     * Workspace work item list
+     */
+    200: WorkItemListResponse;
+};
+
+export type ListWorkItemsResponse = ListWorkItemsResponses[keyof ListWorkItemsResponses];
+
+export type CreateWorkItemData = {
+    body: CreateWorkItemRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/work-items';
+};
+
+export type CreateWorkItemErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type CreateWorkItemError = CreateWorkItemErrors[keyof CreateWorkItemErrors];
+
+export type CreateWorkItemResponses = {
+    /**
+     * Created work item
+     */
+    201: WorkItem;
+};
+
+export type CreateWorkItemResponse = CreateWorkItemResponses[keyof CreateWorkItemResponses];
+
+export type DeleteWorkItemData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Work item TypeID (wit_...)
+         */
+        workItemId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/work-items/{workItemId}';
+};
+
+export type DeleteWorkItemErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteWorkItemError = DeleteWorkItemErrors[keyof DeleteWorkItemErrors];
+
+export type DeleteWorkItemResponses = {
+    /**
+     * Work item deleted
+     */
+    204: void;
+};
+
+export type DeleteWorkItemResponse = DeleteWorkItemResponses[keyof DeleteWorkItemResponses];
+
+export type UpdateWorkItemData = {
+    body: UpdateWorkItemRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Work item TypeID (wit_...)
+         */
+        workItemId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/work-items/{workItemId}';
+};
+
+export type UpdateWorkItemErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpdateWorkItemError = UpdateWorkItemErrors[keyof UpdateWorkItemErrors];
+
+export type UpdateWorkItemResponses = {
+    /**
+     * Updated work item
+     */
+    200: WorkItem;
+};
+
+export type UpdateWorkItemResponse = UpdateWorkItemResponses[keyof UpdateWorkItemResponses];
 
 export type ListTimelineEventsData = {
     body?: never;

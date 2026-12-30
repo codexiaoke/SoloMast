@@ -39,6 +39,7 @@ export function getDomainSidebarItems(
   if (domain === 'workspace') {
     return [
       { key: 'overview', label: '概览', to: '/', icon: OverviewIcon },
+      { key: 'my-work', label: '我的日程', to: '/my-work', icon: CalendarIcon },
       {
         key: 'tasks',
         label: '后台任务',
@@ -48,13 +49,6 @@ export function getDomainSidebarItems(
         badgeTone: pausedTaskCount > 0 ? 'alert' : 'neutral',
       },
       { key: 'timeline', label: '操作时间线', to: '/timeline', icon: TimelineIcon },
-      {
-        key: 'my-work',
-        label: '我的日程',
-        to: '/my-work',
-        icon: CalendarIcon,
-        unconnected: true,
-      },
       {
         key: 'approvals',
         label: '审批中心',

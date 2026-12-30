@@ -1,5 +1,10 @@
 import { ActivityBarChart } from '../../../../shared/components/charts/activity-bar-chart';
-import { AlertIcon, ClockIcon, PlusIcon } from '../../../../shared/components/icons/glyphs';
+import {
+  AlertIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  PlusIcon,
+} from '../../../../shared/components/icons/glyphs';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { StatusDot } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
@@ -9,7 +14,7 @@ import { healthTone } from '../../model/status';
 import { ProjectMatrixSection } from './sections/project-matrix-section';
 import { useHomePage } from './use-home-page';
 
-/** Focused workspace overview: active alerts first, projects front-and-center, activity secondary below. */
+/** Focused workspace overview: today's tasks and active projects lead, activity chart secondary below. */
 export function OverviewHomePage() {
   const {
     dashboard,
@@ -17,18 +22,20 @@ export function OverviewHomePage() {
     stageFilter,
     setStageFilter,
     filteredProjects,
+    projectNameMap,
+    todayItems,
+    handleToggleTodayItem,
     openTask,
     openProject,
     openTimelineDay,
+    openMyWork,
     openIdeas,
     openNewProject,
   } = useHomePage();
 
   const data = dashboard.data;
   const allProjects = data?.projects ?? [];
-  const activeTasks = data?.activeTasks ?? [];
-  const failedTasks = data?.pausedTasks ?? [];
-  const attentionTasks = [...failedTasks, ...activeTasks];
+  const attentionTasks = [...(data?.pausedTasks ?? []), ...(data?.activeTasks ?? [])];
   const apiTone = healthTone(health.data?.status);
 
   return (
@@ -51,45 +58,82 @@ export function OverviewHomePage() {
       }
     >
       {attentionTasks.length > 0 ? (
-        <div className="rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-elevated)] px-4 py-3">
-          <div className="flex items-center justify-between gap-2 pb-2">
-            <span className="text-[12px] font-semibold text-[var(--sm-text)]">需要关注的任务</span>
+        <div className="rounded-[var(--sm-radius-lg)] border border-[var(--sm-tint-amber-border)] bg-[var(--sm-tint-amber-bg)] px-4 py-2.5">
+          {attentionTasks.slice(0, 2).map((task) => {
+            const isFailed = task.status === 'paused_error';
+            return (
+              <button
+                key={task.id}
+                type="button"
+                onClick={() => openTask(task.id)}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 py-1 text-left"
+              >
+                <span className="flex min-w-0 items-center gap-2 text-[12.5px] font-medium text-[var(--sm-tint-amber-fg)]">
+                  {isFailed ? (
+                    <AlertIcon size={14} className="shrink-0" />
+                  ) : (
+                    <ClockIcon size={14} className="shrink-0" />
+                  )}
+                  <span className="truncate">{task.title}</span>
+                </span>
+                <span className="shrink-0 text-[11.5px] text-[var(--sm-tint-amber-fg)] opacity-85">
+                  {task.statusLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {todayItems.length > 0 ? (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[14px] font-semibold text-[var(--sm-text)]">今日待办</h2>
             <button
               type="button"
-              onClick={() => openTask()}
-              className="cursor-pointer text-[11.5px] text-[var(--sm-text-muted)] hover:text-[var(--sm-text)]"
+              onClick={openMyWork}
+              className="cursor-pointer text-[12px] text-[var(--sm-text-muted)] hover:text-[var(--sm-text)]"
             >
-              查看全部 ({data?.allTasksCount ?? 0})
+              全部日程 →
             </button>
           </div>
-          <div className="divide-y divide-[var(--sm-hairline)]">
-            {attentionTasks.slice(0, 3).map((task) => {
-              const isFailed = task.status === 'paused_error';
-              return (
-                <button
-                  key={task.id}
-                  type="button"
-                  onClick={() => openTask(task.id)}
-                  className="flex w-full cursor-pointer items-center justify-between gap-3 py-2 text-left transition-colors hover:text-[var(--sm-text)]"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    {isFailed ? (
-                      <AlertIcon size={14} className="shrink-0 text-[var(--sm-tint-amber-fg)]" />
-                    ) : (
-                      <ClockIcon size={14} className="shrink-0 text-[var(--sm-tint-indigo-fg)]" />
-                    )}
-                    <span className="truncate text-[13px] font-medium text-[var(--sm-text)]">
-                      {task.title}
-                    </span>
+          <div className="divide-y divide-[var(--sm-hairline)] rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-elevated)]">
+            {todayItems.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--sm-bg-hover)]"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <button
+                    type="button"
+                    aria-label={`完成「${item.title}」`}
+                    onClick={() => handleToggleTodayItem(item)}
+                    className="inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--sm-hairline-strong)] text-transparent hover:border-[var(--sm-focus-ring)] hover:text-[var(--sm-tint-emerald-fg)]"
+                  >
+                    <CheckCircleIcon size={11} />
+                  </button>
+                  <span className="truncate text-[13px] font-medium text-[var(--sm-text)]">
+                    {item.title}
                   </span>
-                  <span className="shrink-0 text-[11.5px] text-[var(--sm-text-muted)]">
-                    {task.statusLabel} · {task.updatedAt}
-                  </span>
-                </button>
-              );
-            })}
+                </div>
+                <div className="flex shrink-0 items-center gap-2.5 text-[11.5px] text-[var(--sm-text-muted)]">
+                  {item.projectId && projectNameMap.get(item.projectId) ? (
+                    <button
+                      type="button"
+                      onClick={() => openProject(item.projectId ?? '')}
+                      className="cursor-pointer hover:text-[var(--sm-text)] hover:underline"
+                    >
+                      {projectNameMap.get(item.projectId)}
+                    </button>
+                  ) : null}
+                  {item.plannedDate ? (
+                    <span className="sm-mono">{item.plannedDate.slice(5)}</span>
+                  ) : null}
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
+        </section>
       ) : null}
 
       {dashboard.isLoading ? (

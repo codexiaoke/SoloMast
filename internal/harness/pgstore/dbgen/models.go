@@ -6,6 +6,8 @@ package dbgen
 
 import (
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type AiModel struct {
@@ -213,6 +215,22 @@ type ProjectMemory struct {
 	UpdatedAt   time.Time
 }
 
+type ProjectSource struct {
+	ID                string
+	WorkspaceID       string
+	ProjectID         string
+	Kind              string
+	Label             string
+	Locator           string
+	NormalizedLocator string
+	Branch            string
+	DeviceLabel       string
+	SyncState         string
+	CreatedBy         string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
 type Secret struct {
 	ID          string
 	WorkspaceID string
@@ -285,6 +303,25 @@ type UserTotp struct {
 	ConfirmedAt       *time.Time
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+}
+
+type WorkItem struct {
+	ID           string
+	WorkspaceID  string
+	ProjectID    *string
+	Title        string
+	Description  string
+	Status       string
+	Priority     string
+	AssigneeID   *string
+	DueDate      pgtype.Date
+	PlannedDate  pgtype.Date
+	PersonalOnly bool
+	Tags         []string
+	CreatedBy    string
+	CompletedAt  *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 type Workspace struct {

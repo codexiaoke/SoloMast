@@ -252,3 +252,135 @@ WHERE workspace_id = $1 AND category_id = $2;
 -- name: DeleteIdeaCategory :execrows
 DELETE FROM idea_categories
 WHERE workspace_id = $1 AND id = $2;
+
+-- Work items queries (strictly scoped by workspace_id = $1; personal_only items restricted to creator).
+
+-- name: CreateWorkItem :one
+INSERT INTO work_items (
+    id,
+    workspace_id,
+    project_id,
+    title,
+    description,
+    status,
+    priority,
+    assignee_id,
+    due_date,
+    planned_date,
+    personal_only,
+    tags,
+    created_by,
+    completed_at
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at;
+
+-- name: GetWorkItem :one
+SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+FROM work_items
+WHERE workspace_id = $1 AND id = $2;
+
+-- name: UpdateWorkItem :one
+UPDATE work_items
+SET
+    project_id = $3,
+    title = $4,
+    description = $5,
+    status = $6,
+    priority = $7,
+    assignee_id = $8,
+    due_date = $9,
+    planned_date = $10,
+    personal_only = $11,
+    tags = $12,
+    completed_at = $13,
+    updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at;
+
+-- name: DeleteWorkItem :execrows
+DELETE FROM work_items
+WHERE workspace_id = $1 AND id = $2;
+
+-- name: ListWorkItems :many
+SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+FROM work_items
+WHERE workspace_id = $1
+  AND (NOT personal_only OR created_by = sqlc.arg('actor_id')::text)
+  AND (sqlc.narg('project_id')::text IS NULL OR project_id = sqlc.narg('project_id')::text)
+  AND (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status')::text)
+  AND (sqlc.narg('priority')::text IS NULL OR priority = sqlc.narg('priority')::text)
+  AND (
+      sqlc.narg('scope')::text IS NULL
+      OR sqlc.narg('scope')::text = 'all'
+      OR (sqlc.narg('scope')::text = 'inbox' AND status = 'inbox' AND created_by = sqlc.arg('actor_id')::text)
+      OR (sqlc.narg('scope')::text = 'my' AND (assignee_id = sqlc.arg('actor_id')::text OR created_by = sqlc.arg('actor_id')::text))
+  )
+  AND (
+      sqlc.narg('query')::text IS NULL
+      OR strpos(LOWER(title), LOWER(sqlc.narg('query')::text)) > 0
+      OR strpos(LOWER(description), LOWER(sqlc.narg('query')::text)) > 0
+  )
+ORDER BY
+    CASE status WHEN 'done' THEN 1 WHEN 'canceled' THEN 2 ELSE 0 END ASC,
+    CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END ASC,
+    COALESCE(planned_date, due_date) ASC NULLS LAST,
+    updated_at DESC,
+    id DESC
+LIMIT sqlc.arg('limit_rows')::int
+OFFSET sqlc.arg('offset_rows')::int;
+
+-- name: CountWorkItems :one
+SELECT COUNT(*)::bigint
+FROM work_items
+WHERE workspace_id = $1
+  AND (NOT personal_only OR created_by = sqlc.arg('actor_id')::text)
+  AND (sqlc.narg('project_id')::text IS NULL OR project_id = sqlc.narg('project_id')::text)
+  AND (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status')::text)
+  AND (sqlc.narg('priority')::text IS NULL OR priority = sqlc.narg('priority')::text)
+  AND (
+      sqlc.narg('scope')::text IS NULL
+      OR sqlc.narg('scope')::text = 'all'
+      OR (sqlc.narg('scope')::text = 'inbox' AND status = 'inbox' AND created_by = sqlc.arg('actor_id')::text)
+      OR (sqlc.narg('scope')::text = 'my' AND (assignee_id = sqlc.arg('actor_id')::text OR created_by = sqlc.arg('actor_id')::text))
+  )
+  AND (
+      sqlc.narg('query')::text IS NULL
+      OR strpos(LOWER(title), LOWER(sqlc.narg('query')::text)) > 0
+      OR strpos(LOWER(description), LOWER(sqlc.narg('query')::text)) > 0
+  );
+
+-- Project sources queries (strictly scoped by workspace_id = $1).
+
+-- name: UpsertProjectSource :one
+INSERT INTO project_sources (
+    id,
+    workspace_id,
+    project_id,
+    kind,
+    label,
+    locator,
+    normalized_locator,
+    branch,
+    device_label,
+    sync_state,
+    created_by
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (workspace_id, project_id, kind, normalized_locator)
+DO UPDATE SET
+    label = CASE WHEN EXCLUDED.label <> '' THEN EXCLUDED.label ELSE project_sources.label END,
+    branch = CASE WHEN EXCLUDED.branch <> '' THEN EXCLUDED.branch ELSE project_sources.branch END,
+    device_label = CASE WHEN EXCLUDED.device_label <> '' THEN EXCLUDED.device_label ELSE project_sources.device_label END,
+    updated_at = NOW()
+RETURNING id, workspace_id, project_id, kind, label, locator, normalized_locator, branch, device_label, sync_state, created_by, created_at, updated_at;
+
+-- name: ListProjectSources :many
+SELECT id, workspace_id, project_id, kind, label, locator, normalized_locator, branch, device_label, sync_state, created_by, created_at, updated_at
+FROM project_sources
+WHERE workspace_id = $1 AND project_id = $2
+ORDER BY created_at ASC, id ASC;
+
+-- name: ListWorkspaceProjectSources :many
+SELECT id, workspace_id, project_id, kind, label, locator, normalized_locator, branch, device_label, sync_state, created_by, created_at, updated_at
+FROM project_sources
+WHERE workspace_id = $1
+ORDER BY created_at ASC, id ASC;

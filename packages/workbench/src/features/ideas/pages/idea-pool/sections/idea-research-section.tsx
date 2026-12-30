@@ -31,6 +31,8 @@ export interface IdeaResearchSectionProps {
   reportIndex: number;
   onReportIndexChange: (index: number) => void;
   onOpenResearchDialog: () => void;
+  onEditIdea: () => void;
+  onToggleShelve: (idea: IdeaViewItem) => void;
   onConvert: (ideaId: string) => void;
   onOpenProject: (projectId: string) => void;
   /** Hides redundant header title when embedded inside the mobile Drawer shell. */
@@ -46,6 +48,8 @@ export function IdeaResearchSection({
   reportIndex,
   onReportIndexChange,
   onOpenResearchDialog,
+  onEditIdea,
+  onToggleShelve,
   onConvert,
   onOpenProject,
   hideHeaderTitle = false,
@@ -122,6 +126,16 @@ export function IdeaResearchSection({
                 ? '发起新一轮调研'
                 : '发起云端调研'}
           </Button>
+
+          <Button variant="ghost" size="md" onClick={onEditIdea}>
+            编辑
+          </Button>
+
+          {!idea.convertedProjectId ? (
+            <Button variant="ghost" size="md" onClick={() => onToggleShelve(idea)}>
+              {idea.status === 'active' ? '搁置' : '恢复'}
+            </Button>
+          ) : null}
         </div>
       </header>
 

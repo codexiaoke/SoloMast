@@ -1,12 +1,13 @@
-import { createProject } from '@solomast/api-client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type CommitProjectImportItem,
+  commitProjectImport,
+  createProject,
+  type ImportCandidateInput,
+  previewProjectImport,
+} from '@solomast/api-client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../core/api-context';
-import {
-  type ImportCandidateRecord,
-  readPlatformV1Dataset,
-  updatePlatformV1Dataset,
-} from '../../../core/platform-store';
 import { projectKeys } from './query-keys';
 
 export interface ManualProjectInput {
@@ -16,43 +17,30 @@ export interface ManualProjectInput {
   sourceMode: 'git' | 'local' | 'standalone';
 }
 
-/** Preview candidate discovery list until M2 host agent directory/container scanning lands. */
-export function useImportCandidates(workspaceId: string) {
-  return useQuery<ImportCandidateRecord[]>({
-    queryKey: [...projectKeys.all(workspaceId), 'import-candidates'] as const,
-    enabled: Boolean(workspaceId),
-    queryFn: async () => readPlatformV1Dataset().importCandidates,
+/** Previews a batch of Git repository or directory candidates with server-side duplicate detection. */
+export function usePreviewProjectImport(workspaceId: string) {
+  const client = useApiClient();
+  return useMutation({
+    mutationFn: (candidates: ImportCandidateInput[]) =>
+      previewProjectImport({
+        client,
+        path: { workspaceId },
+        body: { candidates },
+      }),
   });
 }
 
-/** Imports a preview discovered candidate by registering a real persisted project in PostgreSQL. */
-export function useConfirmCandidateImport(workspaceId: string) {
+/** Commits user-confirmed batch project creations and duplicate merges atomically. */
+export function useCommitProjectImport(workspaceId: string) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (candidateId: string) => {
-      const candidate = readPlatformV1Dataset().importCandidates.find((c) => c.id === candidateId);
-      if (!candidate) {
-        return { targetProjectId: '', merged: false };
-      }
-
-      const created = await createProject({
+    mutationFn: (items: CommitProjectImportItem[]) =>
+      commitProjectImport({
         client,
         path: { workspaceId },
-        body: {
-          name: candidate.name,
-          summary: `通过「${candidate.sourceKind}」登记（${candidate.location}）`,
-          repoUrl: candidate.location.startsWith('http') ? candidate.location : undefined,
-          stage: 'planning',
-        },
-      });
-
-      updatePlatformV1Dataset((draft) => {
-        const target = draft.importCandidates.find((c) => c.id === candidateId);
-        if (target) target.imported = true;
-      });
-      return { targetProjectId: created.id, merged: false };
-    },
+        body: { items },
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: projectKeys.all(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });

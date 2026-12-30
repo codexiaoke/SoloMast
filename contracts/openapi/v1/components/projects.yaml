@@ -140,3 +140,270 @@ schemas:
       metadata:
         type: object
         additionalProperties: true
+
+  ProjectSourceKind:
+    type: string
+    enum:
+      - git_repo
+      - local_dir
+      - service
+
+  ProjectSourceSyncState:
+    type: string
+    enum:
+      - clean
+      - dirty
+      - ahead
+      - behind
+      - unknown
+
+  ProjectSource:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - projectId
+      - kind
+      - label
+      - locator
+      - normalizedLocator
+      - branch
+      - deviceLabel
+      - syncState
+      - createdBy
+      - createdAt
+      - updatedAt
+    properties:
+      id:
+        type: string
+      workspaceId:
+        type: string
+      projectId:
+        type: string
+      kind:
+        $ref: "#/schemas/ProjectSourceKind"
+      label:
+        type: string
+      locator:
+        type: string
+      normalizedLocator:
+        type: string
+      branch:
+        type: string
+      deviceLabel:
+        type: string
+      syncState:
+        $ref: "#/schemas/ProjectSourceSyncState"
+      createdBy:
+        type: string
+      createdAt:
+        type: string
+        format: date-time
+      updatedAt:
+        type: string
+        format: date-time
+
+  ProjectSourceListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/ProjectSource"
+
+  ImportCandidateInput:
+    type: object
+    additionalProperties: false
+    required:
+      - kind
+      - locator
+    properties:
+      kind:
+        $ref: "#/schemas/ProjectSourceKind"
+      name:
+        type: string
+        maxLength: 120
+      locator:
+        type: string
+        minLength: 1
+        maxLength: 512
+      branch:
+        type: string
+        maxLength: 120
+      deviceLabel:
+        type: string
+        maxLength: 120
+      summary:
+        type: string
+        maxLength: 1000
+
+  PreviewProjectImportRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - candidates
+    properties:
+      candidates:
+        type: array
+        minItems: 1
+        maxItems: 50
+        items:
+          $ref: "#/schemas/ImportCandidateInput"
+
+  ImportCandidatePreview:
+    type: object
+    additionalProperties: false
+    required:
+      - index
+      - kind
+      - suggestedName
+      - locator
+      - normalizedLocator
+      - branch
+      - deviceLabel
+      - summary
+      - suggestedAction
+      - duplicateOfProjectId
+      - duplicateOfProjectName
+      - duplicateReason
+    properties:
+      index:
+        type: integer
+      kind:
+        $ref: "#/schemas/ProjectSourceKind"
+      suggestedName:
+        type: string
+      locator:
+        type: string
+      normalizedLocator:
+        type: string
+      branch:
+        type: string
+      deviceLabel:
+        type: string
+      summary:
+        type: string
+      suggestedAction:
+        type: string
+        enum:
+          - create
+          - merge
+      duplicateOfProjectId:
+        type: string
+        nullable: true
+      duplicateOfProjectName:
+        type: string
+        nullable: true
+      duplicateReason:
+        type: string
+
+  PreviewProjectImportResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/ImportCandidatePreview"
+
+  CommitProjectImportItem:
+    type: object
+    additionalProperties: false
+    required:
+      - action
+      - kind
+      - locator
+    properties:
+      action:
+        type: string
+        enum:
+          - create
+          - merge
+          - skip
+      kind:
+        $ref: "#/schemas/ProjectSourceKind"
+      name:
+        type: string
+        maxLength: 120
+      locator:
+        type: string
+        minLength: 1
+        maxLength: 512
+      branch:
+        type: string
+        maxLength: 120
+      deviceLabel:
+        type: string
+        maxLength: 120
+      summary:
+        type: string
+        maxLength: 1000
+      targetProjectId:
+        type: string
+        nullable: true
+
+  CommitProjectImportRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        minItems: 1
+        maxItems: 50
+        items:
+          $ref: "#/schemas/CommitProjectImportItem"
+
+  CommitProjectImportResult:
+    type: object
+    additionalProperties: false
+    required:
+      - action
+      - projectId
+      - projectName
+      - sourceId
+      - locator
+    properties:
+      action:
+        type: string
+        enum:
+          - created
+          - merged
+          - skipped
+      projectId:
+        type: string
+        nullable: true
+      projectName:
+        type: string
+      sourceId:
+        type: string
+        nullable: true
+      locator:
+        type: string
+
+  CommitProjectImportResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - results
+      - createdCount
+      - mergedCount
+      - skippedCount
+    properties:
+      results:
+        type: array
+        items:
+          $ref: "#/schemas/CommitProjectImportResult"
+      createdCount:
+        type: integer
+      mergedCount:
+        type: integer
+      skippedCount:
+        type: integer

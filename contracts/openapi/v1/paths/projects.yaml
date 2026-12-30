@@ -116,3 +116,86 @@ projectById:
         $ref: "../components/common.yaml#/responses/NotFound"
       "409":
         $ref: "../components/common.yaml#/responses/Conflict"
+
+projectSources:
+  get:
+    operationId: listProjectSources
+    summary: List Git repos, local directories, and service bindings attached to a project
+    tags:
+      - projects
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    responses:
+      "200":
+        description: Linked project sources
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/schemas/ProjectSourceListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+projectImportPreview:
+  post:
+    operationId: previewProjectImport
+    summary: Preview batch import candidates and detect duplicate repositories or directories
+    tags:
+      - projects
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/schemas/PreviewProjectImportRequest"
+    responses:
+      "200":
+        description: Deduplicated import preview
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/schemas/PreviewProjectImportResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+projectImportCommit:
+  post:
+    operationId: commitProjectImport
+    summary: Commit user-confirmed batch project creations and source merges atomically
+    tags:
+      - projects
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/schemas/CommitProjectImportRequest"
+    responses:
+      "200":
+        description: Batch import execution summary
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/schemas/CommitProjectImportResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"

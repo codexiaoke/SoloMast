@@ -437,3 +437,127 @@ func TestPGIdeaCategoryCRUDAndIdeaSync(t *testing.T) {
 		t.Fatalf("expected cleared category after delete, got id=%q name=%q", clearedIdea.CategoryID, clearedIdea.Category)
 	}
 }
+
+func TestPGWorkItemsPrivacyAndSchedule(t *testing.T) {
+	t.Parallel()
+
+	prjSvc, _, _, userID, wsID, _ := setupProjectsPGStack(t, "")
+	ctx := t.Context()
+
+	prj, err := prjSvc.CreateProject(ctx, projects.CreateProjectInput{
+		ActorID:     userID,
+		WorkspaceID: wsID,
+		Name:        "Work Item Project",
+	})
+	if err != nil {
+		t.Fatalf("CreateProject: %v", err)
+	}
+
+	task, err := prjSvc.CreateWorkItem(ctx, projects.CreateWorkItemInput{
+		ActorID:     userID,
+		WorkspaceID: wsID,
+		ProjectID:   prj.ID,
+		Title:       "Ship v1.0 installer",
+		Priority:    projects.WorkItemPriorityHigh,
+		DueDate:     "2026-12-31",
+		PlannedDate: "2026-12-30",
+	})
+	if err != nil {
+		t.Fatalf("CreateWorkItem project task: %v", err)
+	}
+	if task.DueDate != "2026-12-31" || task.PlannedDate != "2026-12-30" {
+		t.Fatalf("unexpected dates: due=%q planned=%q", task.DueDate, task.PlannedDate)
+	}
+
+	// Rescheduling personal plannedDate must leave project dueDate intact.
+	newPlanned := "2026-12-29"
+	doneStatus := projects.WorkItemStatusDone
+	updated, err := prjSvc.UpdateWorkItem(ctx, projects.UpdateWorkItemInput{
+		ActorID:     userID,
+		WorkspaceID: wsID,
+		WorkItemID:  task.ID,
+		PlannedDate: &newPlanned,
+		Status:      &doneStatus,
+	})
+	if err != nil {
+		t.Fatalf("UpdateWorkItem: %v", err)
+	}
+	if updated.DueDate != "2026-12-31" || updated.PlannedDate != "2026-12-29" || updated.CompletedAt == nil {
+		t.Fatalf("unexpected updated item: %+v", updated)
+	}
+
+	page, err := prjSvc.ListWorkItems(ctx, userID, projects.ListWorkItemsFilter{
+		WorkspaceID: wsID,
+		ProjectID:   &prj.ID,
+	})
+	if err != nil || page.Total != 1 {
+		t.Fatalf("ListWorkItems: total=%d err=%v", page.Total, err)
+	}
+
+	if err := prjSvc.DeleteWorkItem(ctx, userID, wsID, task.ID, "127.0.0.1"); err != nil {
+		t.Fatalf("DeleteWorkItem: %v", err)
+	}
+}
+
+func TestPGProjectImportPreviewDedupeAndCommit(t *testing.T) {
+	t.Parallel()
+
+	prjSvc, _, _, userID, wsID, _ := setupProjectsPGStack(t, "")
+	ctx := t.Context()
+
+	existing, err := prjSvc.CreateProject(ctx, projects.CreateProjectInput{
+		ActorID:     userID,
+		WorkspaceID: wsID,
+		Name:        "ClipNote",
+		RepoURL:     "https://github.com/xiaoke/clipnote",
+	})
+	if err != nil {
+		t.Fatalf("CreateProject existing: %v", err)
+	}
+
+	previews, err := prjSvc.PreviewProjectImport(ctx, userID, wsID, []projects.ImportCandidateInput{
+		{Kind: projects.ProjectSourceGitRepo, Locator: "git@github.com:Xiaoke/ClipNote.git", Branch: "main"},
+		{Kind: projects.ProjectSourceLocalDir, Locator: "~/code/brand-new-tool", DeviceLabel: "MacBook Pro"},
+	})
+	if err != nil {
+		t.Fatalf("PreviewProjectImport: %v", err)
+	}
+	if len(previews) != 2 {
+		t.Fatalf("expected 2 previews, got %d", len(previews))
+	}
+	if previews[0].SuggestedAction != "merge" || previews[0].DuplicateOfProjectID != existing.ID {
+		t.Fatalf("expected SSH URL to detect duplicate of %s, got %+v", existing.ID, previews[0])
+	}
+	if previews[1].SuggestedAction != "create" {
+		t.Fatalf("expected new local dir to suggest create, got %+v", previews[1])
+	}
+
+	summary, err := prjSvc.CommitProjectImport(ctx, userID, wsID, []projects.CommitProjectImportItem{
+		{
+			Action:          "merge",
+			Kind:            projects.ProjectSourceGitRepo,
+			Name:            "SSH Mirror",
+			Locator:         "git@github.com:Xiaoke/ClipNote.git",
+			Branch:          "main",
+			TargetProjectID: existing.ID,
+		},
+		{
+			Action:      "create",
+			Kind:        projects.ProjectSourceLocalDir,
+			Name:        "Brand New Tool",
+			Locator:     "~/code/brand-new-tool",
+			DeviceLabel: "MacBook Pro",
+		},
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("CommitProjectImport: %v", err)
+	}
+	if summary.MergedCount != 1 || summary.CreatedCount != 1 {
+		t.Fatalf("unexpected import summary: %+v", summary)
+	}
+
+	sources, err := prjSvc.ListProjectSources(ctx, userID, wsID, existing.ID)
+	if err != nil || len(sources) != 1 {
+		t.Fatalf("expected 1 merged source on existing project, got %d err=%v", len(sources), err)
+	}
+}

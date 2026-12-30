@@ -8,6 +8,8 @@ package dbgen
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const clearIdeasCategory = `-- name: ClearIdeasCategory :exec
@@ -88,6 +90,52 @@ type CountProjectsParams struct {
 
 func (q *Queries) CountProjects(ctx context.Context, arg CountProjectsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countProjects, arg.WorkspaceID, arg.Stage, arg.Query)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countWorkItems = `-- name: CountWorkItems :one
+SELECT COUNT(*)::bigint
+FROM work_items
+WHERE workspace_id = $1
+  AND (NOT personal_only OR created_by = $2::text)
+  AND ($3::text IS NULL OR project_id = $3::text)
+  AND ($4::text IS NULL OR status = $4::text)
+  AND ($5::text IS NULL OR priority = $5::text)
+  AND (
+      $6::text IS NULL
+      OR $6::text = 'all'
+      OR ($6::text = 'inbox' AND status = 'inbox' AND created_by = $2::text)
+      OR ($6::text = 'my' AND (assignee_id = $2::text OR created_by = $2::text))
+  )
+  AND (
+      $7::text IS NULL
+      OR strpos(LOWER(title), LOWER($7::text)) > 0
+      OR strpos(LOWER(description), LOWER($7::text)) > 0
+  )
+`
+
+type CountWorkItemsParams struct {
+	WorkspaceID string
+	ActorID     string
+	ProjectID   *string
+	Status      *string
+	Priority    *string
+	Scope       *string
+	Query       *string
+}
+
+func (q *Queries) CountWorkItems(ctx context.Context, arg CountWorkItemsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countWorkItems,
+		arg.WorkspaceID,
+		arg.ActorID,
+		arg.ProjectID,
+		arg.Status,
+		arg.Priority,
+		arg.Scope,
+		arg.Query,
+	)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -263,6 +311,84 @@ func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (P
 	return i, err
 }
 
+const createWorkItem = `-- name: CreateWorkItem :one
+
+INSERT INTO work_items (
+    id,
+    workspace_id,
+    project_id,
+    title,
+    description,
+    status,
+    priority,
+    assignee_id,
+    due_date,
+    planned_date,
+    personal_only,
+    tags,
+    created_by,
+    completed_at
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+`
+
+type CreateWorkItemParams struct {
+	WorkspaceID  string
+	ID           string
+	ProjectID    *string
+	Title        string
+	Description  string
+	Status       string
+	Priority     string
+	AssigneeID   *string
+	DueDate      pgtype.Date
+	PlannedDate  pgtype.Date
+	PersonalOnly bool
+	Tags         []string
+	CreatedBy    string
+	CompletedAt  *time.Time
+}
+
+// Work items queries (strictly scoped by workspace_id = $1; personal_only items restricted to creator).
+func (q *Queries) CreateWorkItem(ctx context.Context, arg CreateWorkItemParams) (WorkItem, error) {
+	row := q.db.QueryRow(ctx, createWorkItem,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.ProjectID,
+		arg.Title,
+		arg.Description,
+		arg.Status,
+		arg.Priority,
+		arg.AssigneeID,
+		arg.DueDate,
+		arg.PlannedDate,
+		arg.PersonalOnly,
+		arg.Tags,
+		arg.CreatedBy,
+		arg.CompletedAt,
+	)
+	var i WorkItem
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.Title,
+		&i.Description,
+		&i.Status,
+		&i.Priority,
+		&i.AssigneeID,
+		&i.DueDate,
+		&i.PlannedDate,
+		&i.PersonalOnly,
+		&i.Tags,
+		&i.CreatedBy,
+		&i.CompletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const deleteIdeaCategory = `-- name: DeleteIdeaCategory :execrows
 DELETE FROM idea_categories
 WHERE workspace_id = $1 AND id = $2
@@ -275,6 +401,24 @@ type DeleteIdeaCategoryParams struct {
 
 func (q *Queries) DeleteIdeaCategory(ctx context.Context, arg DeleteIdeaCategoryParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteIdeaCategory, arg.WorkspaceID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteWorkItem = `-- name: DeleteWorkItem :execrows
+DELETE FROM work_items
+WHERE workspace_id = $1 AND id = $2
+`
+
+type DeleteWorkItemParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+func (q *Queries) DeleteWorkItem(ctx context.Context, arg DeleteWorkItemParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteWorkItem, arg.WorkspaceID, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -448,6 +592,41 @@ func (q *Queries) GetProjectBySourceIdea(ctx context.Context, arg GetProjectBySo
 		&i.Metadata,
 		&i.SourceIdeaID,
 		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getWorkItem = `-- name: GetWorkItem :one
+SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+FROM work_items
+WHERE workspace_id = $1 AND id = $2
+`
+
+type GetWorkItemParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+func (q *Queries) GetWorkItem(ctx context.Context, arg GetWorkItemParams) (WorkItem, error) {
+	row := q.db.QueryRow(ctx, getWorkItem, arg.WorkspaceID, arg.ID)
+	var i WorkItem
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.Title,
+		&i.Description,
+		&i.Status,
+		&i.Priority,
+		&i.AssigneeID,
+		&i.DueDate,
+		&i.PlannedDate,
+		&i.PersonalOnly,
+		&i.Tags,
+		&i.CreatedBy,
+		&i.CompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -743,6 +922,52 @@ func (q *Queries) ListProjectMemories(ctx context.Context, arg ListProjectMemori
 	return items, nil
 }
 
+const listProjectSources = `-- name: ListProjectSources :many
+SELECT id, workspace_id, project_id, kind, label, locator, normalized_locator, branch, device_label, sync_state, created_by, created_at, updated_at
+FROM project_sources
+WHERE workspace_id = $1 AND project_id = $2
+ORDER BY created_at ASC, id ASC
+`
+
+type ListProjectSourcesParams struct {
+	WorkspaceID string
+	ProjectID   string
+}
+
+func (q *Queries) ListProjectSources(ctx context.Context, arg ListProjectSourcesParams) ([]ProjectSource, error) {
+	rows, err := q.db.Query(ctx, listProjectSources, arg.WorkspaceID, arg.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProjectSource
+	for rows.Next() {
+		var i ProjectSource
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.Kind,
+			&i.Label,
+			&i.Locator,
+			&i.NormalizedLocator,
+			&i.Branch,
+			&i.DeviceLabel,
+			&i.SyncState,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProjects = `-- name: ListProjects :many
 SELECT id, workspace_id, name, slug, summary, stage, visibility, repo_url, metadata, source_idea_id, created_by, created_at, updated_at
 FROM projects
@@ -793,6 +1018,135 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]P
 			&i.RepoUrl,
 			&i.Metadata,
 			&i.SourceIdeaID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkItems = `-- name: ListWorkItems :many
+SELECT id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+FROM work_items
+WHERE workspace_id = $1
+  AND (NOT personal_only OR created_by = $2::text)
+  AND ($3::text IS NULL OR project_id = $3::text)
+  AND ($4::text IS NULL OR status = $4::text)
+  AND ($5::text IS NULL OR priority = $5::text)
+  AND (
+      $6::text IS NULL
+      OR $6::text = 'all'
+      OR ($6::text = 'inbox' AND status = 'inbox' AND created_by = $2::text)
+      OR ($6::text = 'my' AND (assignee_id = $2::text OR created_by = $2::text))
+  )
+  AND (
+      $7::text IS NULL
+      OR strpos(LOWER(title), LOWER($7::text)) > 0
+      OR strpos(LOWER(description), LOWER($7::text)) > 0
+  )
+ORDER BY
+    CASE status WHEN 'done' THEN 1 WHEN 'canceled' THEN 2 ELSE 0 END ASC,
+    CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END ASC,
+    COALESCE(planned_date, due_date) ASC NULLS LAST,
+    updated_at DESC,
+    id DESC
+LIMIT $8::int
+OFFSET $9::int
+`
+
+type ListWorkItemsParams struct {
+	WorkspaceID string
+	ActorID     string
+	ProjectID   *string
+	Status      *string
+	Priority    *string
+	Scope       *string
+	Query       *string
+	LimitRows   int32
+	OffsetRows  int32
+}
+
+func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([]WorkItem, error) {
+	rows, err := q.db.Query(ctx, listWorkItems,
+		arg.WorkspaceID,
+		arg.ActorID,
+		arg.ProjectID,
+		arg.Status,
+		arg.Priority,
+		arg.Scope,
+		arg.Query,
+		arg.LimitRows,
+		arg.OffsetRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkItem
+	for rows.Next() {
+		var i WorkItem
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.Title,
+			&i.Description,
+			&i.Status,
+			&i.Priority,
+			&i.AssigneeID,
+			&i.DueDate,
+			&i.PlannedDate,
+			&i.PersonalOnly,
+			&i.Tags,
+			&i.CreatedBy,
+			&i.CompletedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkspaceProjectSources = `-- name: ListWorkspaceProjectSources :many
+SELECT id, workspace_id, project_id, kind, label, locator, normalized_locator, branch, device_label, sync_state, created_by, created_at, updated_at
+FROM project_sources
+WHERE workspace_id = $1
+ORDER BY created_at ASC, id ASC
+`
+
+func (q *Queries) ListWorkspaceProjectSources(ctx context.Context, workspaceID string) ([]ProjectSource, error) {
+	rows, err := q.db.Query(ctx, listWorkspaceProjectSources, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProjectSource
+	for rows.Next() {
+		var i ProjectSource
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.Kind,
+			&i.Label,
+			&i.Locator,
+			&i.NormalizedLocator,
+			&i.Branch,
+			&i.DeviceLabel,
+			&i.SyncState,
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -1008,6 +1362,151 @@ func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) (P
 		&i.RepoUrl,
 		&i.Metadata,
 		&i.SourceIdeaID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateWorkItem = `-- name: UpdateWorkItem :one
+UPDATE work_items
+SET
+    project_id = $3,
+    title = $4,
+    description = $5,
+    status = $6,
+    priority = $7,
+    assignee_id = $8,
+    due_date = $9,
+    planned_date = $10,
+    personal_only = $11,
+    tags = $12,
+    completed_at = $13,
+    updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, project_id, title, description, status, priority, assignee_id, due_date, planned_date, personal_only, tags, created_by, completed_at, created_at, updated_at
+`
+
+type UpdateWorkItemParams struct {
+	WorkspaceID  string
+	ID           string
+	ProjectID    *string
+	Title        string
+	Description  string
+	Status       string
+	Priority     string
+	AssigneeID   *string
+	DueDate      pgtype.Date
+	PlannedDate  pgtype.Date
+	PersonalOnly bool
+	Tags         []string
+	CompletedAt  *time.Time
+}
+
+func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) (WorkItem, error) {
+	row := q.db.QueryRow(ctx, updateWorkItem,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.ProjectID,
+		arg.Title,
+		arg.Description,
+		arg.Status,
+		arg.Priority,
+		arg.AssigneeID,
+		arg.DueDate,
+		arg.PlannedDate,
+		arg.PersonalOnly,
+		arg.Tags,
+		arg.CompletedAt,
+	)
+	var i WorkItem
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.Title,
+		&i.Description,
+		&i.Status,
+		&i.Priority,
+		&i.AssigneeID,
+		&i.DueDate,
+		&i.PlannedDate,
+		&i.PersonalOnly,
+		&i.Tags,
+		&i.CreatedBy,
+		&i.CompletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertProjectSource = `-- name: UpsertProjectSource :one
+
+INSERT INTO project_sources (
+    id,
+    workspace_id,
+    project_id,
+    kind,
+    label,
+    locator,
+    normalized_locator,
+    branch,
+    device_label,
+    sync_state,
+    created_by
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (workspace_id, project_id, kind, normalized_locator)
+DO UPDATE SET
+    label = CASE WHEN EXCLUDED.label <> '' THEN EXCLUDED.label ELSE project_sources.label END,
+    branch = CASE WHEN EXCLUDED.branch <> '' THEN EXCLUDED.branch ELSE project_sources.branch END,
+    device_label = CASE WHEN EXCLUDED.device_label <> '' THEN EXCLUDED.device_label ELSE project_sources.device_label END,
+    updated_at = NOW()
+RETURNING id, workspace_id, project_id, kind, label, locator, normalized_locator, branch, device_label, sync_state, created_by, created_at, updated_at
+`
+
+type UpsertProjectSourceParams struct {
+	WorkspaceID       string
+	ID                string
+	ProjectID         string
+	Kind              string
+	Label             string
+	Locator           string
+	NormalizedLocator string
+	Branch            string
+	DeviceLabel       string
+	SyncState         string
+	CreatedBy         string
+}
+
+// Project sources queries (strictly scoped by workspace_id = $1).
+func (q *Queries) UpsertProjectSource(ctx context.Context, arg UpsertProjectSourceParams) (ProjectSource, error) {
+	row := q.db.QueryRow(ctx, upsertProjectSource,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.ProjectID,
+		arg.Kind,
+		arg.Label,
+		arg.Locator,
+		arg.NormalizedLocator,
+		arg.Branch,
+		arg.DeviceLabel,
+		arg.SyncState,
+		arg.CreatedBy,
+	)
+	var i ProjectSource
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.Kind,
+		&i.Label,
+		&i.Locator,
+		&i.NormalizedLocator,
+		&i.Branch,
+		&i.DeviceLabel,
+		&i.SyncState,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,

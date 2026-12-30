@@ -52,6 +52,17 @@ paths:
     $ref: "./paths/projects.yaml#/projects"
   /api/v1/workspaces/{workspaceId}/projects/{projectId}:
     $ref: "./paths/projects.yaml#/projectById"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/sources:
+    $ref: "./paths/projects.yaml#/projectSources"
+  /api/v1/workspaces/{workspaceId}/projects/import/preview:
+    $ref: "./paths/projects.yaml#/projectImportPreview"
+  /api/v1/workspaces/{workspaceId}/projects/import/commit:
+    $ref: "./paths/projects.yaml#/projectImportCommit"
+
+  /api/v1/workspaces/{workspaceId}/work-items:
+    $ref: "./paths/work-items.yaml#/workItems"
+  /api/v1/workspaces/{workspaceId}/work-items/{workItemId}:
+    $ref: "./paths/work-items.yaml#/workItemById"
 
   /api/v1/workspaces/{workspaceId}/timeline:
     $ref: "./paths/timeline.yaml#/timeline"

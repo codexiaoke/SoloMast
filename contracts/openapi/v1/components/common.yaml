@@ -27,6 +27,13 @@ parameters:
     description: Project TypeID (prj_...)
     schema:
       type: string
+  WorkItemId:
+    name: workItemId
+    in: path
+    required: true
+    description: Work item TypeID (wit_...)
+    schema:
+      type: string
   SecretId:
     name: secretId
     in: path

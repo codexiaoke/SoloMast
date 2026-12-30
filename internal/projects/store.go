@@ -298,6 +298,225 @@ type CreateProjectMemoryInput struct {
 	IPAddr      string
 }
 
+// WorkItemStatus tracks a task or inbox item's lifecycle state.
+type WorkItemStatus string
+
+const (
+	// WorkItemStatusInbox holds quick unscheduled captures visible only to the creator.
+	WorkItemStatusInbox WorkItemStatus = "inbox"
+	// WorkItemStatusTodo marks a queued task ready to start.
+	WorkItemStatusTodo WorkItemStatus = "todo"
+	// WorkItemStatusDoing marks an actively progressing task.
+	WorkItemStatusDoing WorkItemStatus = "doing"
+	// WorkItemStatusReview marks a task awaiting verification or acceptance.
+	WorkItemStatusReview WorkItemStatus = "review"
+	// WorkItemStatusDone marks a completed task.
+	WorkItemStatusDone WorkItemStatus = "done"
+	// WorkItemStatusCanceled marks an abandoned task retained for history.
+	WorkItemStatusCanceled WorkItemStatus = "canceled"
+)
+
+// WorkItemPriority expresses scheduling urgency for a work item.
+type WorkItemPriority string
+
+const (
+	// WorkItemPriorityLow marks low-urgency background work.
+	WorkItemPriorityLow WorkItemPriority = "low"
+	// WorkItemPriorityMedium is the default normal priority.
+	WorkItemPriorityMedium WorkItemPriority = "medium"
+	// WorkItemPriorityHigh highlights important near-term work.
+	WorkItemPriorityHigh WorkItemPriority = "high"
+	// WorkItemPriorityUrgent highlights immediate blockers or deadlines.
+	WorkItemPriorityUrgent WorkItemPriority = "urgent"
+)
+
+// WorkItemScope controls which subset of workspace work items a query returns.
+type WorkItemScope string
+
+const (
+	// WorkItemScopeMy returns items assigned to or created by the caller.
+	WorkItemScopeMy WorkItemScope = "my"
+	// WorkItemScopeInbox returns the caller's quick inbox captures.
+	WorkItemScopeInbox WorkItemScope = "inbox"
+	// WorkItemScopeAll returns all non-private workspace work items plus the caller's private items.
+	WorkItemScopeAll WorkItemScope = "all"
+)
+
+// WorkItem represents a project task, personal task, or quick inbox capture.
+type WorkItem struct {
+	ID           id.WorkItemID
+	WorkspaceID  id.WorkspaceID
+	ProjectID    id.ProjectID
+	Title        string
+	Description  string
+	Status       WorkItemStatus
+	Priority     WorkItemPriority
+	AssigneeID   id.UserID
+	DueDate      string
+	PlannedDate  string
+	PersonalOnly bool
+	Tags         []string
+	CreatedBy    id.UserID
+	CompletedAt  *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// ListWorkItemsFilter filters workspace-scoped work item queries.
+type ListWorkItemsFilter struct {
+	WorkspaceID id.WorkspaceID
+	ActorID     id.UserID
+	ProjectID   *id.ProjectID
+	Status      *WorkItemStatus
+	Priority    *WorkItemPriority
+	Scope       *WorkItemScope
+	Query       *string
+	Limit       int
+	Offset      int
+}
+
+// WorkItemPage holds matching work items and total count.
+type WorkItemPage struct {
+	Items []WorkItem
+	Total int64
+}
+
+// CreateWorkItemInput holds validated parameters for creating a work item.
+type CreateWorkItemInput struct {
+	ActorID      id.UserID
+	WorkspaceID  id.WorkspaceID
+	ProjectID    id.ProjectID
+	Title        string
+	Description  string
+	Status       WorkItemStatus
+	Priority     WorkItemPriority
+	DueDate      string
+	PlannedDate  string
+	PersonalOnly bool
+	Tags         []string
+	IPAddr       string
+}
+
+// UpdateWorkItemInput holds partial patch fields for updating a work item.
+type UpdateWorkItemInput struct {
+	ActorID          id.UserID
+	WorkspaceID      id.WorkspaceID
+	WorkItemID       id.WorkItemID
+	Title            *string
+	Description      *string
+	ProjectID        *id.ProjectID
+	ClearProject     bool
+	Status           *WorkItemStatus
+	Priority         *WorkItemPriority
+	DueDate          *string
+	ClearDueDate     bool
+	PlannedDate      *string
+	ClearPlannedDate bool
+	PersonalOnly     *bool
+	Tags             *[]string
+	IPAddr           string
+}
+
+// ProjectSourceKind classifies a repository, local directory, or running service bound to a project.
+type ProjectSourceKind string
+
+const (
+	// ProjectSourceGitRepo links a remote Git repository URL.
+	ProjectSourceGitRepo ProjectSourceKind = "git_repo"
+	// ProjectSourceLocalDir links a local workstation directory path.
+	ProjectSourceLocalDir ProjectSourceKind = "local_dir"
+	// ProjectSourceService links a deployed container or service identifier.
+	ProjectSourceService ProjectSourceKind = "service"
+)
+
+// ProjectSourceSyncState tracks known sync status for a project source.
+type ProjectSourceSyncState string
+
+const (
+	// ProjectSourceSyncClean marks a clean, pushed workspace copy.
+	ProjectSourceSyncClean ProjectSourceSyncState = "clean"
+	// ProjectSourceSyncDirty marks uncommitted local edits.
+	ProjectSourceSyncDirty ProjectSourceSyncState = "dirty"
+	// ProjectSourceSyncAhead marks unpushed local commits.
+	ProjectSourceSyncAhead ProjectSourceSyncState = "ahead"
+	// ProjectSourceSyncBehind marks unpulled remote commits.
+	ProjectSourceSyncBehind ProjectSourceSyncState = "behind"
+	// ProjectSourceSyncUnknown marks an unverified sync state.
+	ProjectSourceSyncUnknown ProjectSourceSyncState = "unknown"
+)
+
+// ProjectSource binds a Git repository, local directory, or service to a managed project.
+type ProjectSource struct {
+	ID                id.ProjectSourceID
+	WorkspaceID       id.WorkspaceID
+	ProjectID         id.ProjectID
+	Kind              ProjectSourceKind
+	Label             string
+	Locator           string
+	NormalizedLocator string
+	Branch            string
+	DeviceLabel       string
+	SyncState         ProjectSourceSyncState
+	CreatedBy         id.UserID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+// ImportCandidateInput carries a single raw import candidate submitted for duplicate detection.
+type ImportCandidateInput struct {
+	Kind        ProjectSourceKind
+	Name        string
+	Locator     string
+	Branch      string
+	DeviceLabel string
+	Summary     string
+}
+
+// ImportCandidatePreview describes a deduplicated import candidate awaiting user confirmation.
+type ImportCandidatePreview struct {
+	Index                  int
+	Kind                   ProjectSourceKind
+	SuggestedName          string
+	Locator                string
+	NormalizedLocator      string
+	Branch                 string
+	DeviceLabel            string
+	Summary                string
+	SuggestedAction        string
+	DuplicateOfProjectID   id.ProjectID
+	DuplicateOfProjectName string
+	DuplicateReason        string
+}
+
+// CommitProjectImportItem carries one user-confirmed import decision.
+type CommitProjectImportItem struct {
+	Action          string
+	Kind            ProjectSourceKind
+	Name            string
+	Locator         string
+	Branch          string
+	DeviceLabel     string
+	Summary         string
+	TargetProjectID id.ProjectID
+}
+
+// CommitProjectImportResult reports the outcome of one committed import item.
+type CommitProjectImportResult struct {
+	Action      string
+	ProjectID   id.ProjectID
+	ProjectName string
+	SourceID    id.ProjectSourceID
+	Locator     string
+}
+
+// CommitProjectImportSummary aggregates outcomes of a batch import commit.
+type CommitProjectImportSummary struct {
+	Results      []CommitProjectImportResult
+	CreatedCount int
+	MergedCount  int
+	SkippedCount int
+}
+
 // ResearchCarryOver carries a summarized idea research report into project memory during conversion.
 type ResearchCarryOver struct {
 	ReportID     string
@@ -375,6 +594,16 @@ type Tx interface {
 	InsertProjectMemory(ctx context.Context, mem ProjectMemory) (ProjectMemory, error)
 	ListProjectMemories(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID) ([]ProjectMemory, error)
 	LoadIdeaResearchCarryOvers(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID) ([]ResearchCarryOver, error)
+
+	CreateWorkItem(ctx context.Context, item WorkItem) (WorkItem, error)
+	GetWorkItem(ctx context.Context, workspaceID id.WorkspaceID, workItemID id.WorkItemID) (WorkItem, error)
+	UpdateWorkItem(ctx context.Context, item WorkItem) (WorkItem, error)
+	DeleteWorkItem(ctx context.Context, workspaceID id.WorkspaceID, workItemID id.WorkItemID) (int64, error)
+	ListWorkItems(ctx context.Context, filter ListWorkItemsFilter) ([]WorkItem, int64, error)
+
+	UpsertProjectSource(ctx context.Context, src ProjectSource) (ProjectSource, error)
+	ListProjectSources(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID) ([]ProjectSource, error)
+	ListWorkspaceProjectSources(ctx context.Context, workspaceID id.WorkspaceID) ([]ProjectSource, error)
 
 	RecordTimeline(ctx context.Context, rec TimelineRecord) error
 	RecordAudit(ctx context.Context, rec AuditRecord) error

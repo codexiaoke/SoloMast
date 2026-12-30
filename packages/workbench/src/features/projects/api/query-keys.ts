@@ -6,4 +6,6 @@ export const projectKeys = {
     [workspaceId, 'projects', 'detail', projectId] as const,
   memories: (workspaceId: string, projectId: string) =>
     [workspaceId, 'projects', 'detail', projectId, 'memories'] as const,
+  sources: (workspaceId: string, projectId: string) =>
+    [workspaceId, 'projects', 'detail', projectId, 'sources'] as const,
 };

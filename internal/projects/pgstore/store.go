@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"solomast/internal/platform/id"
@@ -544,6 +546,196 @@ func (s *txStore) LoadIdeaResearchCarryOvers(ctx context.Context, workspaceID id
 	return s.hooks.LoadIdeaResearch(ctx, s.tx, workspaceID, ideaID)
 }
 
+func (s *txStore) CreateWorkItem(ctx context.Context, item projects.WorkItem) (projects.WorkItem, error) {
+	due, err := toPgDate(item.DueDate)
+	if err != nil {
+		return projects.WorkItem{}, fmt.Errorf("parse work item due date: %w", err)
+	}
+	planned, err := toPgDate(item.PlannedDate)
+	if err != nil {
+		return projects.WorkItem{}, fmt.Errorf("parse work item planned date: %w", err)
+	}
+	row, err := s.q.CreateWorkItem(ctx, dbgen.CreateWorkItemParams{
+		WorkspaceID:  item.WorkspaceID.String(),
+		ID:           item.ID.String(),
+		ProjectID:    optProjectID(item.ProjectID),
+		Title:        item.Title,
+		Description:  item.Description,
+		Status:       string(item.Status),
+		Priority:     string(item.Priority),
+		AssigneeID:   optUserID(item.AssigneeID),
+		DueDate:      due,
+		PlannedDate:  planned,
+		PersonalOnly: item.PersonalOnly,
+		Tags:         nonNilStrings(item.Tags),
+		CreatedBy:    item.CreatedBy.String(),
+		CompletedAt:  item.CompletedAt,
+	})
+	if err != nil {
+		return projects.WorkItem{}, err
+	}
+	return toWorkItem(row), nil
+}
+
+func (s *txStore) GetWorkItem(ctx context.Context, workspaceID id.WorkspaceID, workItemID id.WorkItemID) (projects.WorkItem, error) {
+	row, err := s.q.GetWorkItem(ctx, dbgen.GetWorkItemParams{
+		WorkspaceID: workspaceID.String(),
+		ID:          workItemID.String(),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return projects.WorkItem{}, projects.ErrNotFound
+		}
+		return projects.WorkItem{}, err
+	}
+	return toWorkItem(row), nil
+}
+
+func (s *txStore) UpdateWorkItem(ctx context.Context, item projects.WorkItem) (projects.WorkItem, error) {
+	due, err := toPgDate(item.DueDate)
+	if err != nil {
+		return projects.WorkItem{}, fmt.Errorf("parse work item due date: %w", err)
+	}
+	planned, err := toPgDate(item.PlannedDate)
+	if err != nil {
+		return projects.WorkItem{}, fmt.Errorf("parse work item planned date: %w", err)
+	}
+	row, err := s.q.UpdateWorkItem(ctx, dbgen.UpdateWorkItemParams{
+		WorkspaceID:  item.WorkspaceID.String(),
+		ID:           item.ID.String(),
+		ProjectID:    optProjectID(item.ProjectID),
+		Title:        item.Title,
+		Description:  item.Description,
+		Status:       string(item.Status),
+		Priority:     string(item.Priority),
+		AssigneeID:   optUserID(item.AssigneeID),
+		DueDate:      due,
+		PlannedDate:  planned,
+		PersonalOnly: item.PersonalOnly,
+		Tags:         nonNilStrings(item.Tags),
+		CompletedAt:  item.CompletedAt,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return projects.WorkItem{}, projects.ErrNotFound
+		}
+		return projects.WorkItem{}, err
+	}
+	return toWorkItem(row), nil
+}
+
+func (s *txStore) DeleteWorkItem(ctx context.Context, workspaceID id.WorkspaceID, workItemID id.WorkItemID) (int64, error) {
+	return s.q.DeleteWorkItem(ctx, dbgen.DeleteWorkItemParams{
+		WorkspaceID: workspaceID.String(),
+		ID:          workItemID.String(),
+	})
+}
+
+func (s *txStore) ListWorkItems(ctx context.Context, filter projects.ListWorkItemsFilter) ([]projects.WorkItem, int64, error) {
+	wsID := filter.WorkspaceID.String()
+	actorID := filter.ActorID.String()
+	var prjPtr, statusPtr, prioPtr, scopePtr *string
+	if filter.ProjectID != nil && !filter.ProjectID.IsZero() {
+		v := filter.ProjectID.String()
+		prjPtr = &v
+	}
+	if filter.Status != nil {
+		v := string(*filter.Status)
+		statusPtr = &v
+	}
+	if filter.Priority != nil {
+		v := string(*filter.Priority)
+		prioPtr = &v
+	}
+	if filter.Scope != nil {
+		v := string(*filter.Scope)
+		scopePtr = &v
+	}
+
+	total, err := s.q.CountWorkItems(ctx, dbgen.CountWorkItemsParams{
+		WorkspaceID: wsID,
+		ActorID:     actorID,
+		ProjectID:   prjPtr,
+		Status:      statusPtr,
+		Priority:    prioPtr,
+		Scope:       scopePtr,
+		Query:       filter.Query,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	if total == 0 {
+		return nil, 0, nil
+	}
+
+	rows, err := s.q.ListWorkItems(ctx, dbgen.ListWorkItemsParams{
+		WorkspaceID: wsID,
+		ActorID:     actorID,
+		ProjectID:   prjPtr,
+		Status:      statusPtr,
+		Priority:    prioPtr,
+		Scope:       scopePtr,
+		Query:       filter.Query,
+		LimitRows:   int32(filter.Limit),  //nolint:gosec // limit is bounded to <= 100 in service layer
+		OffsetRows:  int32(filter.Offset), //nolint:gosec // offset is bounded to <= 1_000_000 in service layer
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]projects.WorkItem, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toWorkItem(row))
+	}
+	return out, total, nil
+}
+
+func (s *txStore) UpsertProjectSource(ctx context.Context, src projects.ProjectSource) (projects.ProjectSource, error) {
+	row, err := s.q.UpsertProjectSource(ctx, dbgen.UpsertProjectSourceParams{
+		WorkspaceID:       src.WorkspaceID.String(),
+		ID:                src.ID.String(),
+		ProjectID:         src.ProjectID.String(),
+		Kind:              string(src.Kind),
+		Label:             src.Label,
+		Locator:           src.Locator,
+		NormalizedLocator: src.NormalizedLocator,
+		Branch:            src.Branch,
+		DeviceLabel:       src.DeviceLabel,
+		SyncState:         string(src.SyncState),
+		CreatedBy:         src.CreatedBy.String(),
+	})
+	if err != nil {
+		return projects.ProjectSource{}, err
+	}
+	return toProjectSource(row), nil
+}
+
+func (s *txStore) ListProjectSources(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID) ([]projects.ProjectSource, error) {
+	rows, err := s.q.ListProjectSources(ctx, dbgen.ListProjectSourcesParams{
+		WorkspaceID: workspaceID.String(),
+		ProjectID:   projectID.String(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]projects.ProjectSource, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toProjectSource(row))
+	}
+	return out, nil
+}
+
+func (s *txStore) ListWorkspaceProjectSources(ctx context.Context, workspaceID id.WorkspaceID) ([]projects.ProjectSource, error) {
+	rows, err := s.q.ListWorkspaceProjectSources(ctx, workspaceID.String())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]projects.ProjectSource, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toProjectSource(row))
+	}
+	return out, nil
+}
+
 func toProjectMemory(row dbgen.ProjectMemory) (projects.ProjectMemory, error) {
 	meta := map[string]any{}
 	if len(row.Metadata) > 0 {
@@ -653,6 +845,91 @@ func optCategoryID(v id.CategoryID) *string {
 	}
 	s := v.String()
 	return &s
+}
+
+func optProjectID(v id.ProjectID) *string {
+	if v.IsZero() {
+		return nil
+	}
+	s := v.String()
+	return &s
+}
+
+func optUserID(v id.UserID) *string {
+	if v.IsZero() {
+		return nil
+	}
+	s := v.String()
+	return &s
+}
+
+func toPgDate(raw string) (pgtype.Date, error) {
+	if raw == "" {
+		return pgtype.Date{Valid: false}, nil
+	}
+	parsed, err := time.Parse("2006-01-02", raw)
+	if err != nil {
+		return pgtype.Date{}, err
+	}
+	return pgtype.Date{Time: parsed, Valid: true}, nil
+}
+
+func fromPgDate(d pgtype.Date) string {
+	if !d.Valid {
+		return ""
+	}
+	return d.Time.Format("2006-01-02")
+}
+
+func toWorkItem(row dbgen.WorkItem) projects.WorkItem {
+	var prjID id.ProjectID
+	if row.ProjectID != nil {
+		prjID = id.ProjectID(*row.ProjectID)
+	}
+	var assigneeID id.UserID
+	if row.AssigneeID != nil {
+		assigneeID = id.UserID(*row.AssigneeID)
+	}
+	tags := row.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	return projects.WorkItem{
+		ID:           id.WorkItemID(row.ID),
+		WorkspaceID:  id.WorkspaceID(row.WorkspaceID),
+		ProjectID:    prjID,
+		Title:        row.Title,
+		Description:  row.Description,
+		Status:       projects.WorkItemStatus(row.Status),
+		Priority:     projects.WorkItemPriority(row.Priority),
+		AssigneeID:   assigneeID,
+		DueDate:      fromPgDate(row.DueDate),
+		PlannedDate:  fromPgDate(row.PlannedDate),
+		PersonalOnly: row.PersonalOnly,
+		Tags:         tags,
+		CreatedBy:    id.UserID(row.CreatedBy),
+		CompletedAt:  row.CompletedAt,
+		CreatedAt:    row.CreatedAt,
+		UpdatedAt:    row.UpdatedAt,
+	}
+}
+
+func toProjectSource(row dbgen.ProjectSource) projects.ProjectSource {
+	return projects.ProjectSource{
+		ID:                id.ProjectSourceID(row.ID),
+		WorkspaceID:       id.WorkspaceID(row.WorkspaceID),
+		ProjectID:         id.ProjectID(row.ProjectID),
+		Kind:              projects.ProjectSourceKind(row.Kind),
+		Label:             row.Label,
+		Locator:           row.Locator,
+		NormalizedLocator: row.NormalizedLocator,
+		Branch:            row.Branch,
+		DeviceLabel:       row.DeviceLabel,
+		SyncState:         projects.ProjectSourceSyncState(row.SyncState),
+		CreatedBy:         id.UserID(row.CreatedBy),
+		CreatedAt:         row.CreatedAt,
+		UpdatedAt:         row.UpdatedAt,
+	}
 }
 
 func nonNilStrings(in []string) []string {

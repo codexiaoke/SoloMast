@@ -12,7 +12,7 @@ export interface TimelineFeedPayload {
 
 function classifyPerspective(eventType: string): TimelineEventRecord['type'] {
   if (eventType.startsWith('idea') || eventType.startsWith('research.')) return 'approval';
-  if (eventType.startsWith('project.')) return 'deploy';
+  if (eventType.startsWith('project.') || eventType.startsWith('work_item.')) return 'deploy';
   if (
     eventType.startsWith('auth.') ||
     eventType.startsWith('secret.') ||
@@ -28,7 +28,9 @@ function labelEventCategory(eventType: string): string {
   if (eventType.startsWith('idea_category.')) return '想法分类';
   if (eventType.startsWith('idea.')) return '想法';
   if (eventType.startsWith('research.')) return '云端调研';
+  if (eventType.startsWith('work_item.')) return '项目任务';
   if (eventType.startsWith('project.memory')) return '项目记忆';
+  if (eventType.startsWith('project.imported')) return '项目接入';
   if (eventType.startsWith('project.')) return '项目';
   if (eventType.startsWith('model.')) return 'AI 模型';
   if (eventType.startsWith('secret.')) return '密钥';

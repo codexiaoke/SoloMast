@@ -1,23 +1,27 @@
 import { PageShell } from '../../../../shared/components/layout/page-shell';
-import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
+import { BatchImportSection } from './sections/batch-import-section';
 import { ManualRegisterSection } from './sections/manual-register-section';
 import { useImportProjectsPage } from './use-import-projects-page';
 
-/** Project creation page combining real manual registration with an unconnected discovery placeholder. */
+/** Real project onboarding page combining manual creation with server-deduplicated batch import. */
 export function ImportProjectsPage() {
-  const { handleManualSubmit } = useImportProjectsPage();
+  const state = useImportProjectsPage();
 
   return (
     <PageShell
-      eyebrow="项目登记"
-      title="新建项目"
-      description="填写基础信息立即创建项目档案，后续可在项目详情里持续维护阶段与交接记忆。"
+      title="新建与接入项目"
+      description="支持手动登记单个项目，或粘贴多个 Git 仓库 / 本地目录自动检测重复并合并。"
     >
-      <ManualRegisterSection onSubmit={handleManualSubmit} />
-      <NotConnectedState
-        title="自动发现本机项目与容器暂未接入"
-        description="扫描本地代码目录与运行中容器并自动去重接入尚未接入后端，目前请使用上方表单直接创建项目。"
+      <BatchImportSection
+        previews={state.previews}
+        previewing={state.previewing}
+        committing={state.committing}
+        onPreview={state.handlePreviewBatch}
+        onCommit={state.handleCommitBatch}
+        onOpenExisting={state.openProject}
+        onResetPreview={state.resetPreviews}
       />
+      <ManualRegisterSection onSubmit={state.handleManualSubmit} />
     </PageShell>
   );
 }
