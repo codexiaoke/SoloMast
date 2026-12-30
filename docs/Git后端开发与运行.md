@@ -1,8 +1,8 @@
 # SoloMast Git 后端开发与运行
 
-本工作区按 Git 方案第一阶段提供独立托管进程、私有收发和仓库生命周期管理。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
+本工作区提供独立托管进程、私有收发、仓库生命周期管理和一次性迁入。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
 
-本阶段使用仓库所有者授权和限定到仓库的访问令牌或 SSH 密钥，尚不推断项目成员权限。短操作同步完成，建仓先登记再由托管服务创建裸仓库，失败重试沿用原编号。未引入异步任务或新的队列。公开仅开放匿名读取，写入仍需本仓库的有效写凭证。
+本阶段使用仓库所有者授权和限定到仓库的访问令牌或 SSH 密钥，尚不推断项目成员权限。短操作同步完成，建仓先登记再由托管服务创建裸仓库，失败重试沿用原编号。第三方仓库迁入由面板通过独立的 River 队列执行。公开仅开放匿名读取，写入仍需本仓库的有效写凭证。
 
 ## 1. 先用隔离测试验证
 
@@ -25,6 +25,8 @@ SOLOMAST_TEST_DATABASE_URL='postgres://solomast:solomast@127.0.0.1:5440/solomast
 GRANT USAGE ON SCHEMA access, delivery TO solomast_git;
 GRANT SELECT ON access.git_principals, delivery.repositories,
     delivery.repository_paths, delivery.repository_credentials, delivery.git_pushes TO solomast_git;
+GRANT SELECT (workspace_id, repository_id, operation_id, status, verification)
+    ON delivery.repository_imports TO solomast_git;
 GRANT UPDATE (default_branch, updated_at) ON delivery.repositories TO solomast_git;
 GRANT INSERT ON delivery.git_pushes, access.audit_logs TO solomast_git;
 GRANT UPDATE (applied, finished_at) ON delivery.git_pushes TO solomast_git;
@@ -109,8 +111,33 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 查询参数 `ref` 默认指向 HEAD，可传分支、标签或当前分支和标签可达的提交。提交详情路径中的分支名若带斜杠，需将斜杠编码为 `%2F`。空仓、找不到版本或路径分别返回 404 和 `EMPTY_REPOSITORY`、`REF_NOT_FOUND`、`PATH_NOT_FOUND`。文件类型不符、参数无效或数据超出读取限制时面板返回 400，其中 `FILE_TOO_LARGE` 对应本机控制通道的 413。托管不可用时返回 503。
 
-## 6. 本阶段的边界
+## 6. 第三方仓库一次性迁入
+
+升级时先执行迁移 `000102`，按第 2 节给托管角色补授导入表的五列读取权限，再升级 Git 服务和面板。托管角色无需读取密钥库。面板配置密钥库加密主密钥，并保持原有密钥可解密。一次迁入只创建一个私有仓库，不关联项目，也不定时同步。
+
+### 6.1 来源与凭据
+
+- 使用无密码的 HTTPS、SSH 地址或 `git@host:owner/repo.git`。HTTPS 可匿名读取。需要认证时使用密钥库中的 `secretId`，令牌作为密码，`authUsername` 缺省为 `git`。SSH 使用密钥库中的私钥，并提供经核对的 `sshKnownHost` 或 `sshHostFingerprint`。私钥需支持非交互认证。
+- 托管进程默认拒绝未授权的内网、回环和特殊网段。确需访问自建服务时，由管理员在托管进程环境中设置 `SOLOMAST_GIT_ALLOWED_IMPORT_HOSTS`（精确主机或主机加端口）或 `SOLOMAST_GIT_ALLOWED_IMPORT_CIDRS`（网段），多个条目用逗号分隔。两者任一匹配即放行。主机名授权覆盖该名称解析出的地址，优先使用可信主机和明确端口。修改后重启托管进程。TLS 证书仍须受信。
+- 面板仅通过校验对端 UID 的私有套接字调用 `POST /v1/imports/probe`、`POST /v1/repos/{workspace}/{repo}/imports/stage`，两者按次传递解析出的凭据，最长分别等待 60 秒和 30 分钟。发布和清理使用 `POST /v1/repos/{workspace}/{repo}/imports/publish` 和 `POST /v1/imports/cleanup`，各自最长等待 30 秒，无需传凭据。控制通道不记录凭据。底层 SSH 客户端目前在私有临时目录使用权限为 `0600` 的临时私钥文件，命令退出时删除。
+- 导入记录只存规范化的来源地址和密钥编号。任务与 River 参数仅含编号。排队后会重新核验空间和密钥权限。密钥删除后，原任务不能退回匿名访问，也不能用原凭据重试。
+
+### 6.2 管理接口
+
+用 `I` 表示 `W/repository-imports`。单条请求和批量请求都使用 `items`，每批 1 至 20 项，响应按原顺序返回。单项失败查看 `errorCode`、`errorMessage`，其余项继续执行。完整字段见[迁入契约](../contracts/openapi/v1/paths/git-imports.yaml)。
+
+1. 向 `POST I/preview` 提交来源，例如 `{"items":[{"sourceUrl":"https://git.example.org/team/shop.git"}]}`。读取 `items[0].preview` 的 `previewId`、默认分支、对象格式、分支、标签和被过滤的内部引用数。带注释标签同时给出标签对象与最终目标的 OID。
+2. 向 `POST I` 确认，例如 `{"items":[{"sourceUrl":"https://git.example.org/team/shop.git","targetName":"shop","previewId":"<上一步的编号>","selectedBranches":["main"],"selectedTags":["v1"]}]}`。认证来源须再次传相同的连接选项。确认时重新探测，携带 `previewId` 可拒绝已经变化的快照，返回 `REF_CHANGED` 时重新预览。省略该编号时以确认时的探测为准。分支和标签都未选时迁入全部普通引用。指定任一类时只迁入列出的引用。省略默认分支时优先采用已选的源默认分支，再选第一个已选分支。空仓允许没有引用。
+3. 响应为 `202`。成功入队的项包含 `importId`、`operationId`、`repositoryId`、`taskId`、`status` 和 `statusUrl`。仓名、私有仓库、导入记录、任务、审计、时间线和 River 作业在同一事务中提交。已有仓库不会被覆盖。面板的 `git` 队列同时执行最多两个任务。
+4. 使用 `GET I?limit=20&offset=0` 或 `GET I/{importId}` 查看本人的导入。通过 `currentStep` 区分等待、获取与校验、发布和终态。成功时 `verification` 包含已导入的引用、完整性检查和子模块清单。子模块仅登记，不递归获取。通过 `GET R` 读取新仓库的克隆路径，为目标私库另发凭证。
+5. 发现缺少 LFS 实体或确认后的源端引用变化时，状态为 `partial`。查看 `verification.missingLfs` 和 `verification.driftedRefs`。原始提交、文件路径、对象编号和大小可用于核对缺件。任务中心用 `GIT_IMPORT_PARTIAL` 提示需处理，仓库保持 `provisioning`，暂存区保留在 `staging/<operationId>`。本阶段仅检测 LFS 指针，不下载实体。
+6. `POST I/{importId}/cancel` 可取消等待中、获取中或部分完成的任务，清理本次暂存。校验结果被确认用于发布后进入不可取消阶段，已发布的仓库也返回 409。磁盘发布采用同卷原子改名，数据库事务同时开放仓库、写入结果和审计。改名后回执中断时，工作进程可重新核对仓库身份和引用，再补记结果。
+7. 对 `failed`、`canceled` 或 `partial` 使用 `POST I/{importId}/retry`。先清理旧暂存，保留原仓名和仓库编号，生成新操作编号和任务编号。重试沿用原始快照。若想改用源端的新提交，需重新预览并以可用的新仓名确认。取消仅清理暂存，保留预留仓名供重试。
+
+`TestGitImports` 以构建覆盖文件只向测试用的 `solomast git serve` 注入回环许可和测试 CA。它通过真实 HTTPS 源站、Unix 套接字、独立测试数据库和 River 验证迁入，还会模拟改名后的审计写入失败。生产构建没有用于指定测试 CA 的配置开关。
+
+## 7. 本阶段的边界
 
 - 同仓写入互斥，客户端可新建分支和标签、正常推送及删除非默认分支。禁止非快进、改写或删除已有标签和直接删除默认分支。单次更新最多 1024 个引用，推送包上限 1 GiB。管理接口读取的引用清单上限 4 MiB。
 - 收发使用原生 `upload-pack` 和 `receive-pack`。托管进程在接收前和实际提交前复核授权。写入意图与最终回执分开保存。如果 Git 已更新但审计落库中断，下一次写入前按真实引用补记，不能确定时阻止后续写入。禁止直接在服务器目录运行写操作。
-- 暂未接入工作台 UI、自动安装配置、完整停服影响预演、成员细粒度授权、导入、镜像、LFS、PR、在线编辑和备份恢复。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。
+- 暂未接入工作台 UI、自动安装配置、完整停服影响预演、成员细粒度授权、镜像、LFS 实体传输、PR、在线编辑和备份恢复。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。

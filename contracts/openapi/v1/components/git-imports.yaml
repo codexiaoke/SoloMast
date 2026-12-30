@@ -1,0 +1,158 @@
+parameters:
+  ImportId:
+    name: importId
+    in: path
+    required: true
+    schema: { type: string }
+schemas:
+  GitImportSource:
+    type: object
+    required: [sourceUrl]
+    properties:
+      sourceUrl: { type: string, maxLength: 4096, description: HTTPS or SSH address without credentials. }
+      secretId: { type: string }
+      authUsername: { type: string, maxLength: 256 }
+      sshKnownHost: { type: string, maxLength: 16384 }
+      sshHostFingerprint: { type: string }
+  GitImportInput:
+    allOf:
+      - $ref: "#/schemas/GitImportSource"
+      - type: object
+        required: [targetName]
+        properties:
+          targetName: { type: string, maxLength: 63 }
+          description: { type: string, maxLength: 1000 }
+          defaultBranch: { type: string }
+          previewId: { type: string, description: Reject a changed source snapshot when confirming a preview. }
+          selectedBranches: { type: array, items: { type: string } }
+          selectedTags: { type: array, items: { type: string } }
+  GitImportPreviewRequest:
+    type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        minItems: 1
+        maxItems: 20
+        items: { $ref: "#/schemas/GitImportSource" }
+  GitImportStartRequest:
+    type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        minItems: 1
+        maxItems: 20
+        items: { $ref: "#/schemas/GitImportInput" }
+  GitImportRef:
+    type: object
+    required: [name, oid, peeledOid, isAnnotatedTag]
+    properties:
+      name: { type: string }
+      oid: { type: string }
+      peeledOid: { type: string }
+      isAnnotatedTag: { type: boolean }
+  GitImportSnapshot:
+    type: object
+    required: [sourceUrl, previewId, defaultBranch, objectFormat, branches, tags, skippedInternalRefCount]
+    properties:
+      sourceUrl: { type: string }
+      previewId: { type: string }
+      defaultBranch: { type: string }
+      objectFormat: { type: string }
+      branches: { type: array, items: { $ref: "#/schemas/GitImportRef" } }
+      tags: { type: array, items: { $ref: "#/schemas/GitImportRef" } }
+      skippedInternalRefCount: { type: integer }
+  GitImportPreviewResult:
+    type: object
+    properties:
+      preview: { $ref: "#/schemas/GitImportSnapshot" }
+      errorCode: { type: string }
+      errorMessage: { type: string }
+  GitImportPreviews:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitImportPreviewResult" } }
+  GitImportResult:
+    type: object
+    properties:
+      importId: { type: string }
+      operationId: { type: string }
+      repositoryId: { type: string }
+      taskId: { type: string }
+      status: { type: string }
+      statusUrl: { type: string }
+      errorCode: { type: string }
+      errorMessage: { type: string }
+  GitImportResults:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitImportResult" } }
+  GitMissingLfs:
+    type: object
+    required: [commitOid, path, oid, size]
+    properties:
+      commitOid: { type: string }
+      path: { type: string }
+      oid: { type: string }
+      size: { type: integer, format: int64 }
+  GitImportSubmodule:
+    type: object
+    required: [commitOid, path, url]
+    properties:
+      commitOid: { type: string }
+      path: { type: string }
+      url: { type: string }
+  GitDriftedRef:
+    type: object
+    required: [name, expectedOid, currentOid]
+    properties:
+      name: { type: string }
+      expectedOid: { type: string }
+      currentOid: { type: string }
+  GitImportVerification:
+    type: object
+    required: [operationId, objectFormat, importedBranches, importedTags, fsckPassed, missingLfs, submodules, driftedRefs, readyToPublish]
+    properties:
+      operationId: { type: string }
+      objectFormat: { type: string }
+      importedBranches: { type: array, items: { $ref: "#/schemas/GitImportRef" } }
+      importedTags: { type: array, items: { $ref: "#/schemas/GitImportRef" } }
+      fsckPassed: { type: boolean }
+      missingLfs: { type: array, items: { $ref: "#/schemas/GitMissingLfs" } }
+      submodules: { type: array, items: { $ref: "#/schemas/GitImportSubmodule" } }
+      driftedRefs: { type: array, items: { $ref: "#/schemas/GitDriftedRef" } }
+      readyToPublish: { type: boolean }
+  GitImport:
+    type: object
+    required: [importId, workspaceId, operationId, repositoryId, taskId, targetName, defaultBranch, description, sourceUrl, selectedBranches, selectedTags, status, statusUrl, currentStep, errorCode, errorMessage, createdAt, updatedAt]
+    properties:
+      importId: { type: string }
+      workspaceId: { type: string }
+      operationId: { type: string }
+      repositoryId: { type: string }
+      taskId: { type: string }
+      targetName: { type: string }
+      defaultBranch: { type: string }
+      description: { type: string }
+      sourceUrl: { type: string }
+      selectedBranches: { type: array, items: { type: string } }
+      selectedTags: { type: array, items: { type: string } }
+      status: { type: string, enum: [queued, running, partial, succeeded, failed, canceled] }
+      statusUrl: { type: string }
+      currentStep: { type: string }
+      verification: { $ref: "#/schemas/GitImportVerification" }
+      errorCode: { type: string }
+      errorMessage: { type: string }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+      finishedAt: { type: string, format: date-time }
+  GitImportList:
+    type: object
+    required: [items, limit, offset]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitImport" } }
+      limit: { type: integer }
+      offset: { type: integer }

@@ -1,0 +1,172 @@
+preview:
+  post:
+    operationId: previewGitImports
+    summary: Probe one to twenty Git sources in request order
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/git-imports.yaml#/schemas/GitImportPreviewRequest"
+    responses:
+      "200":
+        description: Probe one to twenty Git sources in request order
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git-imports.yaml#/schemas/GitImportPreviews"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+imports:
+  post:
+    operationId: startGitImports
+    summary: Reserve and enqueue each valid private import independently
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/git-imports.yaml#/schemas/GitImportStartRequest"
+    responses:
+      "202":
+        description: Reserve and enqueue each valid private import independently
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git-imports.yaml#/schemas/GitImportResults"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  get:
+    operationId: listGitImports
+    summary: List imports owned by the current user
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/Limit"
+      - $ref: "../components/common.yaml#/parameters/Offset"
+    responses:
+      "200":
+        description: List imports owned by the current user
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git-imports.yaml#/schemas/GitImportList"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+detail:
+  get:
+    operationId: getGitImport
+    summary: Inspect an import and its verification report
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-imports.yaml#/parameters/ImportId"
+    responses:
+      "200":
+        description: Inspect an import and its verification report
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git-imports.yaml#/schemas/GitImport"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+cancel:
+  post:
+    operationId: cancelGitImport
+    summary: Cancel an unpublished import and discard its staging area
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-imports.yaml#/parameters/ImportId"
+    responses:
+      "200":
+        description: Cancel an unpublished import and discard its staging area
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git-imports.yaml#/schemas/GitImport"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+retry:
+  post:
+    operationId: retryGitImport
+    summary: Retry a failed, canceled or partial import using the reviewed snapshot
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-imports.yaml#/parameters/ImportId"
+    responses:
+      "202":
+        description: Retry a failed, canceled or partial import using the reviewed snapshot
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git-imports.yaml#/schemas/GitImport"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"

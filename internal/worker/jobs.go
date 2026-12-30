@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/riverqueue/river"
 
+	"solomast/internal/delivery"
 	"solomast/internal/platform/id"
 	"solomast/internal/system"
 )
@@ -14,15 +16,17 @@ import (
 // Queue names partition concurrency so heavy research jobs never starve fast notifications.
 const (
 	QueueDefault  = "default"
+	QueueGit      = "git"
 	QueueResearch = "research"
 	QueueNotify   = "notify"
 )
 
 // Job kind identifiers persisted in River's job table.
 const (
-	KindResearch = "research"
-	KindNotify   = "notify"
-	KindTask     = "task"
+	KindResearch  = "research"
+	KindNotify    = "notify"
+	KindTask      = "task"
+	KindGitImport = "git.import"
 )
 
 // TaskHandler executes the domain workload for a tracked background task.
@@ -158,4 +162,75 @@ type genericTaskWorker struct {
 
 func (w *genericTaskWorker) Work(ctx context.Context, job *river.Job[GenericTaskJobArgs]) error {
 	return w.execute(ctx, job.Args.WorkspaceID, job.Args.TaskID)
+}
+
+// GitImportJobArgs contains only task routing identifiers.
+type GitImportJobArgs GenericTaskJobArgs
+
+// Kind separates repository migrations from the generic job handler.
+func (GitImportJobArgs) Kind() string { return KindGitImport }
+
+// InsertOpts permits receipt recovery after a worker interruption.
+func (GitImportJobArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: QueueGit, MaxAttempts: 3}
+}
+
+type gitImportWorker struct {
+	river.WorkerDefaults[GitImportJobArgs]
+	taskWorkerBase
+}
+
+func (w *gitImportWorker) Timeout(*river.Job[GitImportJobArgs]) time.Duration {
+	return 33 * time.Minute
+}
+
+func (w *gitImportWorker) Work(ctx context.Context, job *river.Job[GitImportJobArgs]) error {
+	ws, err := id.ParseWorkspace(job.Args.WorkspaceID)
+	if err != nil {
+		return river.JobCancel(errors.New("invalid Git workspace"))
+	}
+	key, err := id.ParseTask(job.Args.TaskID)
+	if err != nil {
+		return river.JobCancel(errors.New("invalid Git task"))
+	}
+	if w.tasks == nil || w.handler == nil {
+		return errors.New("repository import handler unavailable")
+	}
+	task, err := w.tasks.MarkTaskRunning(ctx, ws, key, "starting")
+	if errors.Is(err, system.ErrTaskCanceled) {
+		return river.JobCancel(err)
+	}
+	if err != nil {
+		return errors.New("cannot start Git task")
+	}
+	if task.Status.IsTerminal() {
+		return nil
+	}
+	if task.Kind != KindGitImport || task.OperationID.String() != job.Args.OperationID || task.ResourceType != "repository_import" {
+		return river.JobCancel(errors.New("invalid Git task binding"))
+	}
+	result, err := w.handler(ctx, task)
+	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	switch {
+	case errors.Is(err, system.ErrTaskCanceled):
+		if _, e := w.tasks.MarkTaskCanceled(finish, ws, key, "canceled"); e != nil {
+			return errors.New("cannot cancel Git task")
+		}
+		return river.JobCancel(system.ErrTaskCanceled)
+	case err != nil:
+		if !errors.Is(err, delivery.ErrImportFailed) && job.Attempt < job.MaxAttempts {
+			return errors.New("repository import attempt incomplete")
+		}
+		w.logger.Error("Git import failed", "task_id", task.ID.String(), "operation_id", task.OperationID.String())
+		_, err = w.tasks.MarkTaskFailed(finish, ws, key, "GIT_IMPORT_FAILED", "Git import failed.")
+	case result["status"] == "partial":
+		_, err = w.tasks.MarkTaskFailed(finish, ws, key, "GIT_IMPORT_PARTIAL", "Import requires attention. See the verification report.")
+	default:
+		_, err = w.tasks.MarkTaskSucceeded(finish, ws, key, result)
+	}
+	if err != nil {
+		return errors.New("cannot finalize Git task")
+	}
+	return nil
 }

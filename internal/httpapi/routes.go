@@ -24,6 +24,7 @@ import (
 // Deps bundles explicit HTTP transport dependencies constructed in cmd/panel.
 type Deps struct {
 	Git               *delivery.Service
+	GitImports        *delivery.ImportService
 	GitHost           *gitlocal.Client
 	Version           string
 	Logger            *slog.Logger
@@ -61,6 +62,15 @@ func NewServer(deps Deps) http.Handler {
 	r.Use(withGitBrowseResponse)
 	r.Use(recoverPanic(logger))
 	r.Use(requestLogger(logger))
+	// The generated decoder allocates the items slice before the batch limit is checked.
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/repository-imports") || strings.HasSuffix(r.URL.Path, "/repository-imports/preview")) {
+				r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
+			}
+			next.ServeHTTP(w, r)
+		})
+	})
 
 	authCfg := authMiddlewareConfig{
 		access:            deps.Access,
@@ -71,20 +81,21 @@ func NewServer(deps Deps) http.Handler {
 
 	// OpenAPI v1 contract-driven routes.
 	strictImpl := &apiHandler{
-		git:      deps.Git,
-		gitHost:  deps.GitHost,
-		version:  version,
-		db:       deps.DB,
-		clock:    clk,
-		access:   deps.Access,
-		agents:   deps.Agents,
-		projects: deps.Projects,
-		system:   deps.System,
-		harness:  deps.Harness,
+		git:        deps.Git,
+		gitImports: deps.GitImports,
+		gitHost:    deps.GitHost,
+		version:    version,
+		db:         deps.DB,
+		clock:      clk,
+		access:     deps.Access,
+		agents:     deps.Agents,
+		projects:   deps.Projects,
+		system:     deps.System,
+		harness:    deps.Harness,
 	}
 	strictHandler := generated.NewStrictHandlerWithOptions(
 		strictImpl,
-		[]generated.StrictMiddlewareFunc{strictAuthMiddleware(authCfg)},
+		[]generated.StrictMiddlewareFunc{strictImpl.importTaskCancellation, strictAuthMiddleware(authCfg)},
 		generated.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 				writeError(w, r, logger, apperr.InvalidArgument("INVALID_REQUEST", err.Error()))

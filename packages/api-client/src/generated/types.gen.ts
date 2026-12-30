@@ -910,6 +910,139 @@ export type GitServiceOperation = {
     confirmInterruption?: boolean;
 };
 
+export type GitImportSource = {
+    /**
+     * HTTPS or SSH address without credentials.
+     */
+    sourceUrl: string;
+    secretId?: string;
+    authUsername?: string;
+    sshKnownHost?: string;
+    sshHostFingerprint?: string;
+};
+
+export type GitImportPreviewRequest = {
+    items: Array<GitImportSource>;
+};
+
+export type GitImportRef = {
+    name: string;
+    oid: string;
+    peeledOid: string;
+    isAnnotatedTag: boolean;
+};
+
+export type GitImportSnapshot = {
+    sourceUrl: string;
+    previewId: string;
+    defaultBranch: string;
+    objectFormat: string;
+    branches: Array<GitImportRef>;
+    tags: Array<GitImportRef>;
+    skippedInternalRefCount: number;
+};
+
+export type GitImportPreviewResult = {
+    preview?: GitImportSnapshot;
+    errorCode?: string;
+    errorMessage?: string;
+};
+
+export type GitImportPreviews = {
+    items: Array<GitImportPreviewResult>;
+};
+
+export type GitMissingLfs = {
+    commitOid: string;
+    path: string;
+    oid: string;
+    size: number;
+};
+
+export type GitImportSubmodule = {
+    commitOid: string;
+    path: string;
+    url: string;
+};
+
+export type GitDriftedRef = {
+    name: string;
+    expectedOid: string;
+    currentOid: string;
+};
+
+export type GitImportVerification = {
+    operationId: string;
+    objectFormat: string;
+    importedBranches: Array<GitImportRef>;
+    importedTags: Array<GitImportRef>;
+    fsckPassed: boolean;
+    missingLfs: Array<GitMissingLfs>;
+    submodules: Array<GitImportSubmodule>;
+    driftedRefs: Array<GitDriftedRef>;
+    readyToPublish: boolean;
+};
+
+export type GitImport = {
+    importId: string;
+    workspaceId: string;
+    operationId: string;
+    repositoryId: string;
+    taskId: string;
+    targetName: string;
+    defaultBranch: string;
+    description: string;
+    sourceUrl: string;
+    selectedBranches: Array<string>;
+    selectedTags: Array<string>;
+    status: 'queued' | 'running' | 'partial' | 'succeeded' | 'failed' | 'canceled';
+    statusUrl: string;
+    currentStep: string;
+    verification?: GitImportVerification;
+    errorCode: string;
+    errorMessage: string;
+    createdAt: string;
+    updatedAt: string;
+    finishedAt?: string;
+};
+
+export type GitImportList = {
+    items: Array<GitImport>;
+    limit: number;
+    offset: number;
+};
+
+export type GitImportInput = GitImportSource & {
+    targetName: string;
+    description?: string;
+    defaultBranch?: string;
+    /**
+     * Reject a changed source snapshot when confirming a preview.
+     */
+    previewId?: string;
+    selectedBranches?: Array<string>;
+    selectedTags?: Array<string>;
+};
+
+export type GitImportStartRequest = {
+    items: Array<GitImportInput>;
+};
+
+export type GitImportResult = {
+    importId?: string;
+    operationId?: string;
+    repositoryId?: string;
+    taskId?: string;
+    status?: string;
+    statusUrl?: string;
+    errorCode?: string;
+    errorMessage?: string;
+};
+
+export type GitImportResults = {
+    items: Array<GitImportResult>;
+};
+
 export type GitSetupHints = {
     clonePath: string;
     /**
@@ -1230,6 +1363,8 @@ export type ConversationId = string;
  * External agent TypeID (agt_...)
  */
 export type AgentId = string;
+
+export type ImportId = string;
 
 export type RepositoryId = string;
 
@@ -4289,6 +4424,318 @@ export type ControlGitServiceResponses = {
 };
 
 export type ControlGitServiceResponse = ControlGitServiceResponses[keyof ControlGitServiceResponses];
+
+export type PreviewGitImportsData = {
+    body: GitImportPreviewRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repository-imports/preview';
+};
+
+export type PreviewGitImportsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type PreviewGitImportsError = PreviewGitImportsErrors[keyof PreviewGitImportsErrors];
+
+export type PreviewGitImportsResponses = {
+    /**
+     * Probe one to twenty Git sources in request order
+     */
+    200: GitImportPreviews;
+};
+
+export type PreviewGitImportsResponse = PreviewGitImportsResponses[keyof PreviewGitImportsResponses];
+
+export type ListGitImportsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: {
+        /**
+         * Maximum number of records to return (1-100)
+         */
+        limit?: number;
+        /**
+         * Number of records to skip for offset pagination
+         */
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repository-imports';
+};
+
+export type ListGitImportsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitImportsError = ListGitImportsErrors[keyof ListGitImportsErrors];
+
+export type ListGitImportsResponses = {
+    /**
+     * List imports owned by the current user
+     */
+    200: GitImportList;
+};
+
+export type ListGitImportsResponse = ListGitImportsResponses[keyof ListGitImportsResponses];
+
+export type StartGitImportsData = {
+    body: GitImportStartRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repository-imports';
+};
+
+export type StartGitImportsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type StartGitImportsError = StartGitImportsErrors[keyof StartGitImportsErrors];
+
+export type StartGitImportsResponses = {
+    /**
+     * Reserve and enqueue each valid private import independently
+     */
+    202: GitImportResults;
+};
+
+export type StartGitImportsResponse = StartGitImportsResponses[keyof StartGitImportsResponses];
+
+export type GetGitImportData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        importId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repository-imports/{importId}';
+};
+
+export type GetGitImportErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitImportError = GetGitImportErrors[keyof GetGitImportErrors];
+
+export type GetGitImportResponses = {
+    /**
+     * Inspect an import and its verification report
+     */
+    200: GitImport;
+};
+
+export type GetGitImportResponse = GetGitImportResponses[keyof GetGitImportResponses];
+
+export type CancelGitImportData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        importId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repository-imports/{importId}/cancel';
+};
+
+export type CancelGitImportErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CancelGitImportError = CancelGitImportErrors[keyof CancelGitImportErrors];
+
+export type CancelGitImportResponses = {
+    /**
+     * Cancel an unpublished import and discard its staging area
+     */
+    200: GitImport;
+};
+
+export type CancelGitImportResponse = CancelGitImportResponses[keyof CancelGitImportResponses];
+
+export type RetryGitImportData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        importId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repository-imports/{importId}/retry';
+};
+
+export type RetryGitImportErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type RetryGitImportError = RetryGitImportErrors[keyof RetryGitImportErrors];
+
+export type RetryGitImportResponses = {
+    /**
+     * Retry a failed, canceled or partial import using the reviewed snapshot
+     */
+    202: GitImport;
+};
+
+export type RetryGitImportResponse = RetryGitImportResponses[keyof RetryGitImportResponses];
 
 export type ListGitRepositoriesData = {
     body?: never;

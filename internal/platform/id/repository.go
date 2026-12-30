@@ -11,3 +11,9 @@ func NewGitCredential() string { return mustGenerate("gcr") }
 
 // ValidGitCredential checks a repository credential identifier.
 func ValidGitCredential(raw string) bool { return validate(raw, "gcr") == nil }
+
+// NewGitImport identifies a repository migration across execution attempts.
+func NewGitImport() string { return mustGenerate("imp") }
+
+// ValidGitImport checks the public import identifier.
+func ValidGitImport(raw string) bool { return validate(raw, "imp") == nil }

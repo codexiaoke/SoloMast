@@ -41,6 +41,8 @@ type Server struct {
 	disk          *gitexec.Storage
 	mu            sync.Mutex
 	writers       map[string]bool
+	policy        delivery.OutboundPolicy
+	stages        map[string]activeStage
 	status        gitlocal.Status
 	reads, writes sync.WaitGroup
 	readGrace     time.Duration
@@ -50,9 +52,16 @@ type Server struct {
 
 // New constructs a single-instance Git host.
 func New(store Store, disk *gitexec.Storage) *Server {
+	return NewWithOutboundPolicy(store, disk, delivery.OutboundPolicy{})
+}
+
+// NewWithOutboundPolicy keeps administrator exceptions out of caller-controlled requests.
+func NewWithOutboundPolicy(store Store, disk *gitexec.Storage, policy delivery.OutboundPolicy) *Server {
 	readCtx, cancel := context.WithCancel(context.Background())
 	return &Server{
 		store:       store,
+		policy:      policy,
+		stages:      make(map[string]activeStage),
 		disk:        disk,
 		writers:     map[string]bool{},
 		status:      gitlocal.Status{State: "running"},
@@ -174,6 +183,13 @@ func (s *Server) ControlHandler() http.Handler {
 		var result any = true
 		switch op {
 		case "prepare":
+			if imports, ok := s.store.(importStore); ok && r.State == "provisioning" {
+				op, _, _, e := imports.ImportForRepository(ctx, r)
+				if e != nil || op != "" {
+					controlError(w, http.StatusConflict, "REPOSITORY_NOT_READY", "Repository is reserved.")
+					return
+				}
+			}
 			var templates delivery.Templates
 			if !decodeControl(w, req, &templates, true) || !templates.Valid() {
 				controlError(w, http.StatusBadRequest, "INVALID_GIT_REQUEST", "Invalid initialization options.")
@@ -220,6 +236,7 @@ func (s *Server) ControlHandler() http.Handler {
 	mux.HandleFunc("GET /v1/repos/{workspace}/{repo}/stats", operation)
 	mux.HandleFunc("GET /v1/repos/{workspace}/{repo}/refs", operation)
 	s.RegisterBrowseControl(mux)
+	s.RegisterImportControl(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		controlError(w, http.StatusNotFound, "NOT_FOUND", "Unknown control operation.")
 	})

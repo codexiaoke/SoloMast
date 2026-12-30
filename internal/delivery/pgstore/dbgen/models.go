@@ -51,3 +51,32 @@ type DeliveryRepositoryCredential struct {
 	RevokedAt    *time.Time
 	CreatedAt    time.Time
 }
+
+type DeliveryRepositoryImport struct {
+	ID                 string
+	WorkspaceID        string
+	OwnerID            string
+	RepositoryID       *string
+	OperationID        string
+	TaskID             *string
+	TargetName         string
+	DefaultBranch      string
+	Description        string
+	SourceUrl          string
+	CanonicalKey       string
+	SecretID           *string
+	RequiresSecret     bool
+	AuthUsername       string
+	SshKnownHost       string
+	SshHostFingerprint string
+	SelectedBranches   []byte
+	SelectedTags       []byte
+	PreviewSnapshot    []byte
+	Status             string
+	Verification       []byte
+	ErrorCode          string
+	ErrorMessage       string
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	FinishedAt         *time.Time
+}

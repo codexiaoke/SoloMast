@@ -94,6 +94,32 @@ func (q *Queries) BeginPush(ctx context.Context, arg BeginPushParams) error {
 	return err
 }
 
+const claimImport = `-- name: ClaimImport :execrows
+UPDATE delivery.repository_imports SET status = 'running', updated_at = now()
+WHERE workspace_id = $1 AND owner_id = $2 AND id = $3 AND operation_id = $4
+AND status = 'queued'
+`
+
+type ClaimImportParams struct {
+	WorkspaceID string
+	OwnerID     string
+	ID          string
+	OperationID string
+}
+
+func (q *Queries) ClaimImport(ctx context.Context, arg ClaimImportParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimImport,
+		arg.WorkspaceID,
+		arg.OwnerID,
+		arg.ID,
+		arg.OperationID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const claimPath = `-- name: ClaimPath :execrows
 INSERT INTO delivery.repository_paths (workspace_id, name, repository_id)
 VALUES ($1, $2, $3)
@@ -251,6 +277,105 @@ func (q *Queries) EditRepository(ctx context.Context, arg EditRepositoryParams) 
 	return i, err
 }
 
+const fenceImportPublication = `-- name: FenceImportPublication :execrows
+UPDATE delivery.repository_imports AS i SET verification = $5, updated_at = now()
+WHERE i.workspace_id = $1 AND owner_id = $2 AND id = $3 AND operation_id = $4
+AND status = 'running' AND verification IS NULL
+AND (NOT requires_secret OR secret_id IS NOT NULL)
+AND EXISTS (SELECT 1 FROM access.git_principals WHERE workspace_id = $1 AND user_id = $2)
+`
+
+type FenceImportPublicationParams struct {
+	WorkspaceID  string
+	OwnerID      string
+	ID           string
+	OperationID  string
+	Verification []byte
+}
+
+// Cancellation and publication compete for the same row before the filesystem rename.
+func (q *Queries) FenceImportPublication(ctx context.Context, arg FenceImportPublicationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, fenceImportPublication,
+		arg.WorkspaceID,
+		arg.OwnerID,
+		arg.ID,
+		arg.OperationID,
+		arg.Verification,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const finishImport = `-- name: FinishImport :one
+UPDATE delivery.repository_imports
+SET status = $5, verification = COALESCE($8::jsonb, verification),
+    error_code = $6, error_message = $7, updated_at = now(), finished_at = now()
+WHERE workspace_id = $1 AND owner_id = $2 AND id = $3 AND operation_id = $4
+AND (
+    ($5 = 'canceled' AND (status IN ('queued','partial') OR (status = 'running' AND verification IS NULL)))
+    OR ($5 = 'partial' AND status = 'running' AND verification IS NULL)
+    OR ($5 = 'failed' AND status = 'running')
+    OR ($5 = 'succeeded' AND status = 'running' AND verification IS NOT NULL)
+)
+RETURNING id, workspace_id, owner_id, repository_id, operation_id, task_id, target_name, default_branch, description, source_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, selected_branches, selected_tags, preview_snapshot, status, verification, error_code, error_message, created_at, updated_at, finished_at
+`
+
+type FinishImportParams struct {
+	WorkspaceID  string
+	OwnerID      string
+	ID           string
+	OperationID  string
+	Status       string
+	ErrorCode    string
+	ErrorMessage string
+	Report       []byte
+}
+
+func (q *Queries) FinishImport(ctx context.Context, arg FinishImportParams) (DeliveryRepositoryImport, error) {
+	row := q.db.QueryRow(ctx, finishImport,
+		arg.WorkspaceID,
+		arg.OwnerID,
+		arg.ID,
+		arg.OperationID,
+		arg.Status,
+		arg.ErrorCode,
+		arg.ErrorMessage,
+		arg.Report,
+	)
+	var i DeliveryRepositoryImport
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OwnerID,
+		&i.RepositoryID,
+		&i.OperationID,
+		&i.TaskID,
+		&i.TargetName,
+		&i.DefaultBranch,
+		&i.Description,
+		&i.SourceUrl,
+		&i.CanonicalKey,
+		&i.SecretID,
+		&i.RequiresSecret,
+		&i.AuthUsername,
+		&i.SshKnownHost,
+		&i.SshHostFingerprint,
+		&i.SelectedBranches,
+		&i.SelectedTags,
+		&i.PreviewSnapshot,
+		&i.Status,
+		&i.Verification,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
 const finishPush = `-- name: FinishPush :execrows
 UPDATE delivery.git_pushes SET finished_at = now(), applied = $4
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND actor_id = $5 AND finished_at IS NULL
@@ -276,6 +401,73 @@ func (q *Queries) FinishPush(ctx context.Context, arg FinishPushParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const getImport = `-- name: GetImport :one
+SELECT id, workspace_id, owner_id, repository_id, operation_id, task_id, target_name, default_branch, description, source_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, selected_branches, selected_tags, preview_snapshot, status, verification, error_code, error_message, created_at, updated_at, finished_at FROM delivery.repository_imports WHERE workspace_id = $1 AND owner_id = $2 AND id = $3
+`
+
+type GetImportParams struct {
+	WorkspaceID string
+	OwnerID     string
+	ID          string
+}
+
+func (q *Queries) GetImport(ctx context.Context, arg GetImportParams) (DeliveryRepositoryImport, error) {
+	row := q.db.QueryRow(ctx, getImport, arg.WorkspaceID, arg.OwnerID, arg.ID)
+	var i DeliveryRepositoryImport
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OwnerID,
+		&i.RepositoryID,
+		&i.OperationID,
+		&i.TaskID,
+		&i.TargetName,
+		&i.DefaultBranch,
+		&i.Description,
+		&i.SourceUrl,
+		&i.CanonicalKey,
+		&i.SecretID,
+		&i.RequiresSecret,
+		&i.AuthUsername,
+		&i.SshKnownHost,
+		&i.SshHostFingerprint,
+		&i.SelectedBranches,
+		&i.SelectedTags,
+		&i.PreviewSnapshot,
+		&i.Status,
+		&i.Verification,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const importForRepository = `-- name: ImportForRepository :one
+SELECT operation_id, status, verification FROM delivery.repository_imports
+WHERE workspace_id = $1 AND repository_id = $2
+`
+
+type ImportForRepositoryParams struct {
+	WorkspaceID  string
+	RepositoryID *string
+}
+
+type ImportForRepositoryRow struct {
+	OperationID  string
+	Status       string
+	Verification []byte
+}
+
+func (q *Queries) ImportForRepository(ctx context.Context, arg ImportForRepositoryParams) (ImportForRepositoryRow, error) {
+	row := q.db.QueryRow(ctx, importForRepository, arg.WorkspaceID, arg.RepositoryID)
+	var i ImportForRepositoryRow
+	err := row.Scan(&i.OperationID, &i.Status, &i.Verification)
+	return i, err
 }
 
 const insertCredential = `-- name: InsertCredential :one
@@ -331,6 +523,126 @@ func (q *Queries) InsertCredential(ctx context.Context, arg InsertCredentialPara
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const insertImport = `-- name: InsertImport :exec
+INSERT INTO delivery.repository_imports (
+    id, workspace_id, owner_id, repository_id, operation_id, task_id, target_name,
+    default_branch, description, source_url, canonical_key, secret_id, requires_secret,
+    auth_username, ssh_known_host, ssh_host_fingerprint, selected_branches, selected_tags,
+    preview_snapshot, status
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'queued')
+`
+
+type InsertImportParams struct {
+	ID                 string
+	WorkspaceID        string
+	OwnerID            string
+	RepositoryID       *string
+	OperationID        string
+	TaskID             *string
+	TargetName         string
+	DefaultBranch      string
+	Description        string
+	SourceUrl          string
+	CanonicalKey       string
+	SecretID           *string
+	RequiresSecret     bool
+	AuthUsername       string
+	SshKnownHost       string
+	SshHostFingerprint string
+	SelectedBranches   []byte
+	SelectedTags       []byte
+	PreviewSnapshot    []byte
+}
+
+func (q *Queries) InsertImport(ctx context.Context, arg InsertImportParams) error {
+	_, err := q.db.Exec(ctx, insertImport,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.OwnerID,
+		arg.RepositoryID,
+		arg.OperationID,
+		arg.TaskID,
+		arg.TargetName,
+		arg.DefaultBranch,
+		arg.Description,
+		arg.SourceUrl,
+		arg.CanonicalKey,
+		arg.SecretID,
+		arg.RequiresSecret,
+		arg.AuthUsername,
+		arg.SshKnownHost,
+		arg.SshHostFingerprint,
+		arg.SelectedBranches,
+		arg.SelectedTags,
+		arg.PreviewSnapshot,
+	)
+	return err
+}
+
+const listImports = `-- name: ListImports :many
+SELECT id, workspace_id, owner_id, repository_id, operation_id, task_id, target_name, default_branch, description, source_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, selected_branches, selected_tags, preview_snapshot, status, verification, error_code, error_message, created_at, updated_at, finished_at FROM delivery.repository_imports WHERE workspace_id = $1 AND owner_id = $2
+ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4
+`
+
+type ListImportsParams struct {
+	WorkspaceID string
+	OwnerID     string
+	PageLimit   int32
+	PageOffset  int32
+}
+
+func (q *Queries) ListImports(ctx context.Context, arg ListImportsParams) ([]DeliveryRepositoryImport, error) {
+	rows, err := q.db.Query(ctx, listImports,
+		arg.WorkspaceID,
+		arg.OwnerID,
+		arg.PageLimit,
+		arg.PageOffset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeliveryRepositoryImport
+	for rows.Next() {
+		var i DeliveryRepositoryImport
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.OwnerID,
+			&i.RepositoryID,
+			&i.OperationID,
+			&i.TaskID,
+			&i.TargetName,
+			&i.DefaultBranch,
+			&i.Description,
+			&i.SourceUrl,
+			&i.CanonicalKey,
+			&i.SecretID,
+			&i.RequiresSecret,
+			&i.AuthUsername,
+			&i.SshKnownHost,
+			&i.SshHostFingerprint,
+			&i.SelectedBranches,
+			&i.SelectedTags,
+			&i.PreviewSnapshot,
+			&i.Status,
+			&i.Verification,
+			&i.ErrorCode,
+			&i.ErrorMessage,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ownedRepositories = `-- name: OwnedRepositories :many
@@ -423,6 +735,7 @@ const publish = `-- name: Publish :execrows
 UPDATE delivery.repositories AS r SET state = 'ready', updated_at = now()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND state = 'provisioning'
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND NOT EXISTS (SELECT 1 FROM delivery.repository_imports i WHERE i.workspace_id = $1 AND i.repository_id = $2)
 `
 
 type PublishParams struct {
@@ -433,6 +746,35 @@ type PublishParams struct {
 
 func (q *Queries) Publish(ctx context.Context, arg PublishParams) (int64, error) {
 	result, err := q.db.Exec(ctx, publish, arg.WorkspaceID, arg.ID, arg.OwnerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const publishImportedRepository = `-- name: PublishImportedRepository :execrows
+UPDATE delivery.repositories AS r SET state = 'ready', default_branch = i.default_branch, updated_at = now()
+FROM delivery.repository_imports i
+WHERE r.workspace_id = $1 AND r.owner_id = $2 AND r.state = 'provisioning' AND r.visibility = 'private'
+AND i.workspace_id = $1 AND i.owner_id = $2 AND i.id = $3 AND i.operation_id = $4
+AND i.repository_id = r.id AND i.status = 'succeeded'
+`
+
+type PublishImportedRepositoryParams struct {
+	WorkspaceID string
+	OwnerID     string
+	ID          string
+	OperationID string
+}
+
+// Admission is already sealed. A retry after rename must finish the original receipt.
+func (q *Queries) PublishImportedRepository(ctx context.Context, arg PublishImportedRepositoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, publishImportedRepository,
+		arg.WorkspaceID,
+		arg.OwnerID,
+		arg.ID,
+		arg.OperationID,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -475,7 +817,9 @@ const repositoryByName = `-- name: RepositoryByName :one
 SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template FROM delivery.repositories r
 JOIN delivery.repository_paths p ON p.workspace_id = r.workspace_id AND p.repository_id = r.id AND p.name = r.name
 WHERE p.workspace_id = $1 AND p.name = $2 AND p.retired_at IS NULL AND r.deleted_at IS NULL
-AND (r.state = 'ready' OR $3::boolean)
+AND (r.state = 'ready' OR ($3::boolean AND NOT EXISTS (
+    SELECT 1 FROM delivery.repository_imports i WHERE i.workspace_id = $1 AND i.repository_id = r.id
+)))
 `
 
 type RepositoryByNameParams struct {
@@ -621,6 +965,46 @@ type RetirePathParams struct {
 
 func (q *Queries) RetirePath(ctx context.Context, arg RetirePathParams) (int64, error) {
 	result, err := q.db.Exec(ctx, retirePath, arg.WorkspaceID, arg.Name, arg.RepositoryID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const retryImport = `-- name: RetryImport :execrows
+UPDATE delivery.repository_imports AS i
+SET operation_id = $4, task_id = $5, status = 'queued', verification = NULL,
+    error_code = '', error_message = '', finished_at = NULL, updated_at = now()
+WHERE i.workspace_id = $1 AND i.owner_id = $2 AND i.id = $3
+AND i.operation_id = $6 AND i.status IN ('failed','partial','canceled')
+AND (NOT i.requires_secret OR i.secret_id IS NOT NULL)
+AND EXISTS (
+    SELECT 1 FROM delivery.repositories r JOIN access.git_principals p
+    ON p.workspace_id = r.workspace_id AND p.user_id = r.owner_id
+    WHERE r.workspace_id = $1 AND r.id = i.repository_id AND r.owner_id = $2
+    AND r.state = 'provisioning' AND r.visibility = 'private' AND r.name = i.target_name
+    AND r.deleted_at IS NULL AND r.archived_at IS NULL
+)
+`
+
+type RetryImportParams struct {
+	WorkspaceID       string
+	OwnerID           string
+	ID                string
+	OperationID       string
+	TaskID            *string
+	PreviousOperation string
+}
+
+func (q *Queries) RetryImport(ctx context.Context, arg RetryImportParams) (int64, error) {
+	result, err := q.db.Exec(ctx, retryImport,
+		arg.WorkspaceID,
+		arg.OwnerID,
+		arg.ID,
+		arg.OperationID,
+		arg.TaskID,
+		arg.PreviousOperation,
+	)
 	if err != nil {
 		return 0, err
 	}

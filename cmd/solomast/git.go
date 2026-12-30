@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	accesspg "solomast/internal/access/pgstore"
+	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitexec"
 	"solomast/internal/delivery/gitserver"
 	deliverypg "solomast/internal/delivery/pgstore"
@@ -71,7 +74,11 @@ func runGit(ctx context.Context, args []string) error {
 		return errors.New("git database migration or grants required")
 	}
 	store := deliverypg.New(pool, accesspg.New(pool).InsertAuditLogTx)
-	host := gitserver.New(store, disk)
+	policy, err := importPolicy()
+	if err != nil {
+		return err
+	}
+	host := gitserver.NewWithOutboundPolicy(store, disk, policy)
 	var listeners gitserver.Listeners
 	if addr := os.Getenv("SOLOMAST_GIT_HTTP_ADDR"); addr != "" {
 		listeners.HTTP, err = listenGitHTTP(ctx, addr)
@@ -186,4 +193,24 @@ func (l controlListener) Accept() (net.Conn, error) {
 		}
 		_ = conn.Close()
 	}
+}
+
+func importPolicy() (delivery.OutboundPolicy, error) {
+	var policy delivery.OutboundPolicy
+	for raw := range strings.SplitSeq(os.Getenv("SOLOMAST_GIT_ALLOWED_IMPORT_CIDRS"), ",") {
+		if raw = strings.TrimSpace(raw); raw == "" {
+			continue
+		}
+		prefix, err := netip.ParsePrefix(raw)
+		if err != nil {
+			return policy, errors.New("invalid Git import network")
+		}
+		policy.AllowedCIDRs = append(policy.AllowedCIDRs, prefix)
+	}
+	for raw := range strings.SplitSeq(os.Getenv("SOLOMAST_GIT_ALLOWED_IMPORT_HOSTS"), ",") {
+		if host := strings.TrimSpace(raw); host != "" {
+			policy.AllowedHosts = append(policy.AllowedHosts, host)
+		}
+	}
+	return policy, nil
 }

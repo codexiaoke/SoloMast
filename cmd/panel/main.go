@@ -62,6 +62,7 @@ func run(parent context.Context) error {
 
 	gitHost := gitlocal.New(os.Getenv("SOLOMAST_GIT_SOCKET"))
 	var gitSvc *delivery.Service
+	var gitImports *delivery.ImportService
 	var pool *pgxpool.Pool
 	if dsn := strings.TrimSpace(os.Getenv("SOLOMAST_DATABASE_URL")); dsn != "" {
 		var err error
@@ -113,7 +114,8 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init access service: %w", err)
 		}
 
-		gitSvc = delivery.New(deliverypg.New(pool, accessStore.InsertAuditLogTx), accessSvc, gitHost)
+		gitStore := deliverypg.New(pool, accessStore.InsertAuditLogTx)
+		gitSvc = delivery.New(gitStore, accessSvc, gitHost)
 		systemStore := systempg.New(pool, bgWorker.EnqueueTaskJobTx)
 		systemSvc, err = system.New(
 			systemStore,
@@ -126,6 +128,8 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init system service: %w", err)
 		}
 		bgWorker.BindSystemService(systemSvc)
+		gitImports = delivery.NewImportService(gitStore, accessSvc, accessSvc, gitHost, systemSvc, bgWorker.EnqueueGitImport)
+		bgWorker.BindGitImportHandler(gitImports.ExecuteImport, gitStore.ReserveImportTx)
 
 		harnessStore := harnesspg.New(pool)
 
@@ -260,6 +264,7 @@ func run(parent context.Context) error {
 	handler := httpapi.NewServer(httpapi.Deps{
 		Version:           panelVersion,
 		Git:               gitSvc,
+		GitImports:        gitImports,
 		GitHost:           gitHost,
 		Logger:            logger,
 		DB:                pinger,

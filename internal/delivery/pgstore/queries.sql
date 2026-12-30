@@ -8,7 +8,9 @@ ON CONFLICT (workspace_id, name) DO NOTHING;
 SELECT r.* FROM delivery.repositories r
 JOIN delivery.repository_paths p ON p.workspace_id = r.workspace_id AND p.repository_id = r.id AND p.name = r.name
 WHERE p.workspace_id = $1 AND p.name = $2 AND p.retired_at IS NULL AND r.deleted_at IS NULL
-AND (r.state = 'ready' OR sqlc.arg(include_provisioning)::boolean);
+AND (r.state = 'ready' OR (sqlc.arg(include_provisioning)::boolean AND NOT EXISTS (
+    SELECT 1 FROM delivery.repository_imports i WHERE i.workspace_id = $1 AND i.repository_id = r.id
+)));
 
 -- name: ClaimPath :execrows
 INSERT INTO delivery.repository_paths (workspace_id, name, repository_id)
@@ -35,7 +37,8 @@ ORDER BY created_at DESC, id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(pag
 -- name: Publish :execrows
 UPDATE delivery.repositories AS r SET state = 'ready', updated_at = now()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND state = 'provisioning'
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3);
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+AND NOT EXISTS (SELECT 1 FROM delivery.repository_imports i WHERE i.workspace_id = $1 AND i.repository_id = $2);
 
 -- name: EditRepository :one
 UPDATE delivery.repositories AS r
@@ -125,3 +128,71 @@ SELECT * FROM delivery.git_pushes WHERE workspace_id = $1 AND repository_id = $2
 -- name: FinishPush :execrows
 UPDATE delivery.git_pushes SET finished_at = now(), applied = $4
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND actor_id = $5 AND finished_at IS NULL;
+
+-- name: ImportForRepository :one
+SELECT operation_id, status, verification FROM delivery.repository_imports
+WHERE workspace_id = $1 AND repository_id = $2;
+
+-- name: InsertImport :exec
+INSERT INTO delivery.repository_imports (
+    id, workspace_id, owner_id, repository_id, operation_id, task_id, target_name,
+    default_branch, description, source_url, canonical_key, secret_id, requires_secret,
+    auth_username, ssh_known_host, ssh_host_fingerprint, selected_branches, selected_tags,
+    preview_snapshot, status
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'queued');
+
+-- name: RetryImport :execrows
+UPDATE delivery.repository_imports AS i
+SET operation_id = $4, task_id = $5, status = 'queued', verification = NULL,
+    error_code = '', error_message = '', finished_at = NULL, updated_at = now()
+WHERE i.workspace_id = $1 AND i.owner_id = $2 AND i.id = $3
+AND i.operation_id = sqlc.arg(previous_operation) AND i.status IN ('failed','partial','canceled')
+AND (NOT i.requires_secret OR i.secret_id IS NOT NULL)
+AND EXISTS (
+    SELECT 1 FROM delivery.repositories r JOIN access.git_principals p
+    ON p.workspace_id = r.workspace_id AND p.user_id = r.owner_id
+    WHERE r.workspace_id = $1 AND r.id = i.repository_id AND r.owner_id = $2
+    AND r.state = 'provisioning' AND r.visibility = 'private' AND r.name = i.target_name
+    AND r.deleted_at IS NULL AND r.archived_at IS NULL
+);
+
+-- name: GetImport :one
+SELECT * FROM delivery.repository_imports WHERE workspace_id = $1 AND owner_id = $2 AND id = $3;
+
+-- name: ListImports :many
+SELECT * FROM delivery.repository_imports WHERE workspace_id = $1 AND owner_id = $2
+ORDER BY created_at DESC, id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+
+-- name: ClaimImport :execrows
+UPDATE delivery.repository_imports SET status = 'running', updated_at = now()
+WHERE workspace_id = $1 AND owner_id = $2 AND id = $3 AND operation_id = $4
+AND status = 'queued';
+
+-- name: FenceImportPublication :execrows
+-- Cancellation and publication compete for the same row before the filesystem rename.
+UPDATE delivery.repository_imports AS i SET verification = $5, updated_at = now()
+WHERE i.workspace_id = $1 AND owner_id = $2 AND id = $3 AND operation_id = $4
+AND status = 'running' AND verification IS NULL
+AND (NOT requires_secret OR secret_id IS NOT NULL)
+AND EXISTS (SELECT 1 FROM access.git_principals WHERE workspace_id = $1 AND user_id = $2);
+
+-- name: FinishImport :one
+UPDATE delivery.repository_imports
+SET status = $5, verification = COALESCE(sqlc.narg(report)::jsonb, verification),
+    error_code = $6, error_message = $7, updated_at = now(), finished_at = now()
+WHERE workspace_id = $1 AND owner_id = $2 AND id = $3 AND operation_id = $4
+AND (
+    ($5 = 'canceled' AND (status IN ('queued','partial') OR (status = 'running' AND verification IS NULL)))
+    OR ($5 = 'partial' AND status = 'running' AND verification IS NULL)
+    OR ($5 = 'failed' AND status = 'running')
+    OR ($5 = 'succeeded' AND status = 'running' AND verification IS NOT NULL)
+)
+RETURNING *;
+
+-- name: PublishImportedRepository :execrows
+-- Admission is already sealed. A retry after rename must finish the original receipt.
+UPDATE delivery.repositories AS r SET state = 'ready', default_branch = i.default_branch, updated_at = now()
+FROM delivery.repository_imports i
+WHERE r.workspace_id = $1 AND r.owner_id = $2 AND r.state = 'provisioning' AND r.visibility = 'private'
+AND i.workspace_id = $1 AND i.owner_id = $2 AND i.id = $3 AND i.operation_id = $4
+AND i.repository_id = r.id AND i.status = 'succeeded';

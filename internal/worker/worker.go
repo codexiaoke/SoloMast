@@ -14,6 +14,8 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
+	"solomast/internal/delivery"
+	"solomast/internal/platform/id"
 	"solomast/internal/system"
 )
 
@@ -44,6 +46,8 @@ type Runner struct {
 	researchWorkers *researchWorker
 	notifyWorkers   *notifyWorker
 	genericWorkers  *genericTaskWorker
+	gitWorker       *gitImportWorker
+	reserveImport   func(context.Context, pgx.Tx, delivery.RepositoryImport, string) error
 }
 
 // New constructs a River-backed Runner when cfg.Pool is provided, or an idle
@@ -74,7 +78,9 @@ func New(cfg Config) (*Runner, error) {
 	nWorker := &notifyWorker{taskWorkerBase: taskWorkerBase{logger: logger, handler: cfg.NotifyHandler}}
 	gWorker := &genericTaskWorker{taskWorkerBase: taskWorkerBase{logger: logger, handler: cfg.DefaultHandler}}
 
+	gitWorker := &gitImportWorker{taskWorkerBase: taskWorkerBase{logger: logger}}
 	workers := river.NewWorkers()
+	river.AddWorker(workers, gitWorker)
 	river.AddWorker(workers, rWorker)
 	river.AddWorker(workers, nWorker)
 	river.AddWorker(workers, gWorker)
@@ -84,6 +90,7 @@ func New(cfg Config) (*Runner, error) {
 		Schema: riverSchema,
 		Queues: map[string]river.QueueConfig{
 			QueueDefault:  {MaxWorkers: defLimit},
+			QueueGit:      {MaxWorkers: 2},
 			QueueResearch: {MaxWorkers: resLimit},
 			QueueNotify:   {MaxWorkers: notLimit},
 		},
@@ -99,12 +106,16 @@ func New(cfg Config) (*Runner, error) {
 		researchWorkers: rWorker,
 		notifyWorkers:   nWorker,
 		genericWorkers:  gWorker,
+		gitWorker:       gitWorker,
 	}, nil
 }
 
 // BindSystemService attaches the system Service after construction so River workers
 // can update background_tasks state and emit SSE progress events without circular init.
 func (r *Runner) BindSystemService(svc *system.Service) {
+	if r.gitWorker != nil {
+		r.gitWorker.tasks = svc
+	}
 	if r.researchWorkers != nil {
 		r.researchWorkers.tasks = svc
 	}
@@ -132,6 +143,18 @@ func (r *Runner) EnqueueTaskJobTx(ctx context.Context, tx pgx.Tx, spec system.Jo
 
 	var args river.JobArgs
 	switch spec.Kind {
+	case KindGitImport:
+		// system.EnqueueTask allocates the task ID and owns this transaction. Fail
+		// closed if a generic caller tries to enqueue without the corresponding reservation.
+		plan, ok := ctx.Value(importPlanKey{}).(importPlan)
+		if !ok || r.reserveImport == nil || plan.job.OperationID != spec.OperationID.String() || plan.job.WorkspaceID != spec.WorkspaceID.String() || spec.Queue != QueueGit {
+			return 0, errors.New("missing Git import reservation")
+		}
+		plan.job.TaskID = spec.TaskID.String()
+		if err := r.reserveImport(ctx, tx, plan.job, plan.previous); err != nil {
+			return 0, err
+		}
+		args = GitImportJobArgs{WorkspaceID: plan.job.WorkspaceID, TaskID: plan.job.TaskID, OperationID: plan.job.OperationID}
 	case KindResearch:
 		args = ResearchJobArgs{
 			WorkspaceID: spec.WorkspaceID.String(),
@@ -192,4 +215,33 @@ func (r *Runner) Start(ctx context.Context) error {
 		return fmt.Errorf("stop river client: %w", err)
 	}
 	return nil
+}
+
+// BindGitImportHandler installs both sides of the transactional import workflow before Start.
+func (r *Runner) BindGitImportHandler(handler TaskHandler, reserve func(context.Context, pgx.Tx, delivery.RepositoryImport, string) error) {
+	if r.gitWorker != nil {
+		r.gitWorker.handler = handler
+		r.reserveImport = reserve
+	}
+}
+
+type importPlanKey struct{}
+type importPlan struct {
+	job      delivery.RepositoryImport
+	previous string
+}
+
+// EnqueueGitImport keeps the full plan in process until the transactional enqueue callback.
+// The River payload and task center never receive the source or its vault reference.
+func (r *Runner) EnqueueGitImport(ctx context.Context, job delivery.RepositoryImport, previous string) (system.BackgroundTask, error) {
+	if r.gitWorker == nil || r.gitWorker.tasks == nil || r.gitWorker.handler == nil {
+		return system.BackgroundTask{}, errors.New("repository import worker unavailable")
+	}
+	ctx = context.WithValue(ctx, importPlanKey{}, importPlan{job, previous})
+	return r.gitWorker.tasks.EnqueueTask(ctx, system.EnqueueTaskInput{
+		ActorID: id.UserID(job.OwnerID), WorkspaceID: id.WorkspaceID(job.WorkspaceID), OperationID: id.OperationID(job.OperationID),
+		Kind: KindGitImport, Queue: QueueGit, Title: "Import Git repository", CurrentStep: "queued",
+		ResourceType: "repository_import", ResourceID: job.ID,
+		Payload: map[string]any{"importId": job.ID, "repositoryId": job.RepositoryID},
+	})
 }

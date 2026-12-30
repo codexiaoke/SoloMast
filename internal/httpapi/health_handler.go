@@ -23,16 +23,17 @@ type DatabasePinger interface {
 // apiHandler implements generated.StrictServerInterface by delegating each
 // OpenAPI operation to domain services.
 type apiHandler struct {
-	git      *delivery.Service
-	gitHost  *gitlocal.Client
-	version  string
-	db       DatabasePinger
-	clock    clock.Clock
-	access   *access.Service
-	agents   *agents.Service
-	projects *projects.Service
-	system   *system.Service
-	harness  *harness.Service
+	git        *delivery.Service
+	gitImports *delivery.ImportService
+	gitHost    *gitlocal.Client
+	version    string
+	db         DatabasePinger
+	clock      clock.Clock
+	access     *access.Service
+	agents     *agents.Service
+	projects   *projects.Service
+	system     *system.Service
+	harness    *harness.Service
 }
 
 // GetHealth returns the panel health snapshot and dedicated database status.
