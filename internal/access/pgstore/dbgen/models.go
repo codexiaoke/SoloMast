@@ -103,6 +103,37 @@ type BackgroundTask struct {
 	UpdatedAt         time.Time
 }
 
+type HarnessMessage struct {
+	ID            string
+	WorkspaceID   string
+	SessionID     string
+	Seq           int32
+	Role          string
+	Content       string
+	ToolName      string
+	ToolCallID    string
+	ModelID       *string
+	Pinned        bool
+	TokenEstimate int32
+	Metadata      []byte
+	CreatedAt     time.Time
+}
+
+type HarnessSession struct {
+	ID                 string
+	WorkspaceID        string
+	OwnerUserID        string
+	Title              string
+	ModelID            string
+	IdeaID             *string
+	ProjectID          *string
+	CompactedSummary   string
+	CompactedBeforeSeq int32
+	TotalTokens        int64
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
 type Idea struct {
 	ID          string
 	WorkspaceID string
@@ -119,6 +150,26 @@ type Idea struct {
 	UpdatedAt   time.Time
 }
 
+type IdeaResearchReport struct {
+	ID            string
+	WorkspaceID   string
+	IdeaID        string
+	SessionID     *string
+	TaskID        *string
+	OperationID   *string
+	ActorID       string
+	ModelID       string
+	Mode          string
+	Topic         string
+	Question      string
+	Summary       string
+	MarkdownBody  string
+	Sources       []byte
+	OpenQuestions []byte
+	StopReason    string
+	CreatedAt     time.Time
+}
+
 type Project struct {
 	ID           string
 	WorkspaceID  string
@@ -133,6 +184,22 @@ type Project struct {
 	CreatedBy    string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+}
+
+type ProjectMemory struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   string
+	Kind        string
+	Title       string
+	Content     string
+	SourceType  string
+	SourceID    string
+	Confirmed   bool
+	Metadata    []byte
+	CreatedBy   string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type Secret struct {

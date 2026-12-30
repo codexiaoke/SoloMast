@@ -24,6 +24,7 @@ import (
 	"solomast/internal/mcp"
 	"solomast/internal/platform/clock"
 	"solomast/internal/platform/crypto"
+	"solomast/internal/platform/id"
 	"solomast/internal/platform/pgdb"
 	"solomast/internal/platform/redact"
 	"solomast/internal/projects"
@@ -116,13 +117,10 @@ func run(parent context.Context) error {
 		}
 		bgWorker.BindSystemService(systemSvc)
 
-		harnessSvc, err = harness.New(harnesspg.New(pool), accessSvc, accessSvc, clk)
-		if err != nil {
-			return fmt.Errorf("init harness service: %w", err)
-		}
+		harnessStore := harnesspg.New(pool)
 
-		// Compose cross-domain timeline and audit hooks at the process boundary so
-		// projects/pgstore stays decoupled from access/pgstore and system/pgstore.
+		// Compose cross-domain timeline, audit, and research carry-over hooks at the process
+		// boundary so projects/pgstore stays decoupled from access, system, and harness pgstores.
 		projectsStore := projectspg.New(pool, projectspg.TxHooks{
 			OnTimeline: func(txCtx context.Context, tx pgx.Tx, rec projects.TimelineRecord) error {
 				return systemStore.InsertTimelineEventTx(txCtx, tx, system.TimelineEvent{
@@ -154,11 +152,50 @@ func run(parent context.Context) error {
 					Details:     rec.Details,
 				})
 			},
+			LoadIdeaResearch: func(txCtx context.Context, tx pgx.Tx, workspaceID id.WorkspaceID, ideaID id.IdeaID) ([]projects.ResearchCarryOver, error) {
+				reports, rErr := harnessStore.ListIdeaResearchReportsTx(txCtx, tx, workspaceID, ideaID)
+				if rErr != nil {
+					return nil, rErr
+				}
+				out := make([]projects.ResearchCarryOver, 0, len(reports))
+				for _, rpt := range reports {
+					out = append(out, projects.ResearchCarryOver{
+						ReportID:     rpt.ID.String(),
+						Topic:        rpt.Topic,
+						Summary:      rpt.Summary,
+						MarkdownBody: rpt.MarkdownBody,
+						StopReason:   string(rpt.StopReason),
+						SourceCount:  len(rpt.Sources),
+					})
+				}
+				return out, nil
+			},
 		})
 		projectsSvc, err = projects.New(projectsStore, accessSvc, clk)
 		if err != nil {
 			return fmt.Errorf("init projects service: %w", err)
 		}
+
+		harnessSvc, err = harness.New(
+			harnessStore,
+			accessSvc,
+			accessSvc,
+			clk,
+			harness.WithIdeaReader(&projectsHarnessAdapter{svc: projectsSvc}),
+			harness.WithProjectReader(&projectsHarnessAdapter{svc: projectsSvc}),
+			harness.WithResearchTaskQueue(&systemResearchQueueAdapter{svc: systemSvc}),
+			harness.WithStreamSink(sseBroker),
+		)
+		if err != nil {
+			return fmt.Errorf("init harness service: %w", err)
+		}
+		bgWorker.BindResearchHandler(func(jobCtx context.Context, task system.BackgroundTask) (map[string]any, error) {
+			payload, pErr := harness.ParseResearchJobPayload(task.WorkspaceID, task.ActorID, task.ID, task.OperationID, task.Payload)
+			if pErr != nil {
+				return nil, pErr
+			}
+			return harnessSvc.ExecuteResearchJob(jobCtx, payload)
+		})
 	} else {
 		var err error
 		bgWorker, err = worker.New(worker.Config{Logger: logger})
@@ -270,4 +307,88 @@ func loadEnvelopeCipher(logger *slog.Logger) (*crypto.EnvelopeCipher, error) {
 	}
 	logger.Warn("SOLOMAST_MASTER_KEY not set; using ephemeral master key (encrypted secrets will not persist across restarts)")
 	return crypto.DeriveEnvelopeCipher(ephemeral)
+}
+
+type projectsHarnessAdapter struct {
+	svc *projects.Service
+}
+
+func (a *projectsHarnessAdapter) ReadIdeaForHarness(
+	ctx context.Context,
+	actorID id.UserID,
+	workspaceID id.WorkspaceID,
+	ideaID id.IdeaID,
+) (harness.IdeaSnapshot, error) {
+	idea, err := a.svc.GetIdea(ctx, actorID, workspaceID, ideaID)
+	if err != nil {
+		return harness.IdeaSnapshot{}, err
+	}
+	return harness.IdeaSnapshot{
+		ID:       idea.ID,
+		Title:    idea.Title,
+		Summary:  idea.Summary,
+		Category: idea.Category,
+		Tags:     idea.Tags,
+		Status:   string(idea.Status),
+	}, nil
+}
+
+func (a *projectsHarnessAdapter) ReadProjectForHarness(
+	ctx context.Context,
+	actorID id.UserID,
+	workspaceID id.WorkspaceID,
+	projectID id.ProjectID,
+) (harness.ProjectSnapshot, error) {
+	prj, err := a.svc.GetProject(ctx, actorID, workspaceID, projectID)
+	if err != nil {
+		return harness.ProjectSnapshot{}, err
+	}
+	return harness.ProjectSnapshot{
+		ID:      prj.ID,
+		Name:    prj.Name,
+		Slug:    prj.Slug,
+		Summary: prj.Summary,
+		Stage:   string(prj.Stage),
+		RepoURL: prj.RepoURL,
+	}, nil
+}
+
+type systemResearchQueueAdapter struct {
+	svc *system.Service
+}
+
+func (a *systemResearchQueueAdapter) EnqueueResearchTask(
+	ctx context.Context,
+	req harness.EnqueueResearchTaskRequest,
+) (harness.QueuedResearchTask, error) {
+	task, err := a.svc.EnqueueTask(ctx, system.EnqueueTaskInput{
+		ActorID:      req.ActorID,
+		WorkspaceID:  req.WorkspaceID,
+		Kind:         worker.KindResearch,
+		Queue:        worker.QueueResearch,
+		Title:        req.Title,
+		CurrentStep:  "queued for research",
+		ResourceType: "idea",
+		ResourceID:   req.IdeaID.String(),
+		IdeaID:       req.IdeaID,
+		Payload:      req.Payload,
+	})
+	if err != nil {
+		return harness.QueuedResearchTask{}, err
+	}
+	return harness.QueuedResearchTask{
+		TaskID:      task.ID,
+		OperationID: task.OperationID,
+	}, nil
+}
+
+func (a *systemResearchQueueAdapter) UpdateResearchProgress(
+	ctx context.Context,
+	workspaceID id.WorkspaceID,
+	taskID id.TaskID,
+	step string,
+	progress *int16,
+) error {
+	_, err := a.svc.UpdateTaskProgress(ctx, workspaceID, taskID, step, progress)
+	return err
 }

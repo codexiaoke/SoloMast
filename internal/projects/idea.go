@@ -384,6 +384,57 @@ func (s *Service) ConvertIdea(ctx context.Context, in ConvertIdeaInput) (Convert
 			return fmt.Errorf("link idea to project: %w", txErr)
 		}
 
+		// Record the originating idea as confirmed project memory.
+		originContent := idea.Title
+		if idea.Summary != "" {
+			originContent = idea.Title + "\n\n" + idea.Summary
+		}
+		if _, txErr = tx.InsertProjectMemory(ctx, ProjectMemory{
+			ID:          id.NewMemory(),
+			WorkspaceID: in.WorkspaceID,
+			ProjectID:   created.ID,
+			Kind:        MemoryKindIdeaOrigin,
+			Title:       "Originating Idea: " + idea.Title,
+			Content:     originContent,
+			SourceType:  "idea",
+			SourceID:    idea.ID.String(),
+			Confirmed:   true,
+			Metadata: map[string]any{
+				"category": idea.Category,
+				"tags":     idea.Tags,
+			},
+			CreatedBy: in.ActorID,
+		}); txErr != nil {
+			return fmt.Errorf("record idea origin memory: %w", txErr)
+		}
+
+		// Carry over all prior research reports as unconfirmed reference material per PRD 3.1.
+		reports, carryErr := tx.LoadIdeaResearchCarryOvers(ctx, in.WorkspaceID, idea.ID)
+		if carryErr != nil {
+			return fmt.Errorf("load idea research reports for carry-over: %w", carryErr)
+		}
+		for _, rpt := range reports {
+			if _, memErr := tx.InsertProjectMemory(ctx, ProjectMemory{
+				ID:          id.NewMemory(),
+				WorkspaceID: in.WorkspaceID,
+				ProjectID:   created.ID,
+				Kind:        MemoryKindResearchReport,
+				Title:       "Research Report: " + rpt.Topic,
+				Content:     rpt.MarkdownBody,
+				SourceType:  "research_report",
+				SourceID:    rpt.ReportID,
+				Confirmed:   false,
+				Metadata: map[string]any{
+					"summary":     rpt.Summary,
+					"stopReason":  rpt.StopReason,
+					"sourceCount": rpt.SourceCount,
+				},
+				CreatedBy: in.ActorID,
+			}); memErr != nil {
+				return fmt.Errorf("carry over research report %s: %w", rpt.ReportID, memErr)
+			}
+		}
+
 		opID := id.NewOperation()
 		if txErr = tx.RecordTimeline(ctx, TimelineRecord{
 			ID:           id.NewEvent(),

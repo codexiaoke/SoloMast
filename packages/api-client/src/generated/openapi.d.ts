@@ -471,6 +471,160 @@ export interface paths {
         patch: operations["updateAIModel"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enqueue a background read-only cloud research job for an idea */
+        post: operations["startIdeaResearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List saved Markdown research reports attached to an idea */
+        get: operations["listIdeaResearchReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports/{reportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a single cited Markdown research report for an idea */
+        get: operations["getIdeaResearchReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/harness/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the caller's private cloud harness sessions in a workspace */
+        get: operations["listHarnessSessions"];
+        put?: never;
+        /** Create a private cloud harness session bound to a manually selected model */
+        post: operations["createHarnessSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a private harness session and its persisted conversation messages */
+        get: operations["getHarnessSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a message in a harness session using restricted read-only tools */
+        post: operations["sendHarnessMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Manually switch the active model on a harness session while preserving context */
+        patch: operations["switchHarnessSessionModel"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/compact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Manually compact earlier unpinned messages into a session summary */
+        post: operations["compactHarnessSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/projects/{projectId}/memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List project memory records including idea origin and carried-over research reports */
+        get: operations["listProjectMemories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -920,6 +1074,150 @@ export interface components {
             monthlyBudgetUsd?: number | null;
             maxTokensPerRequest?: number;
         };
+        /** @enum {string} */
+        ResearchMode: "focused" | "comprehensive";
+        StartIdeaResearchRequest: {
+            /** @description Manually selected AI model profile ID (mdl_...). */
+            modelId: string;
+            /** @description Optional existing harness session ID to continue in the same thread. */
+            sessionId?: string | null;
+            mode?: components["schemas"]["ResearchMode"];
+            topic?: string;
+            question: string;
+            maxSteps?: number;
+            maxTokens?: number;
+            timeoutSeconds?: number;
+        };
+        StartIdeaResearchResponse: {
+            taskId: string;
+            operationId: string;
+            sessionId: string;
+            statusUrl: string;
+        };
+        ResearchSource: {
+            title: string;
+            url: string;
+            snippet: string;
+        };
+        /** @enum {string} */
+        ResearchStopReason: "completed" | "step_limit" | "token_budget" | "timeout" | "canceled";
+        IdeaResearchReport: {
+            /** @example rpt_01j9abc0000000000000000000 */
+            id: string;
+            workspaceId: string;
+            ideaId: string;
+            sessionId: string | null;
+            taskId: string | null;
+            operationId: string | null;
+            actorId: string;
+            modelId: string;
+            mode: components["schemas"]["ResearchMode"];
+            topic: string;
+            question: string;
+            summary: string;
+            markdownBody: string;
+            sources: components["schemas"]["ResearchSource"][];
+            openQuestions: string[];
+            stopReason: components["schemas"]["ResearchStopReason"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        IdeaResearchReportListResponse: {
+            items: components["schemas"]["IdeaResearchReport"][];
+        };
+        HarnessSession: {
+            /** @example cnv_01j9abc0000000000000000000 */
+            id: string;
+            workspaceId: string;
+            ownerUserId: string;
+            title: string;
+            modelId: string;
+            ideaId: string | null;
+            projectId: string | null;
+            compactedSummary: string;
+            compactedBeforeSeq: number;
+            totalTokens: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        HarnessSessionListResponse: {
+            items: components["schemas"]["HarnessSession"][];
+        };
+        CreateHarnessSessionRequest: {
+            title?: string;
+            modelId: string;
+            ideaId?: string | null;
+            projectId?: string | null;
+        };
+        /** @enum {string} */
+        HarnessMessageRole: "system" | "user" | "assistant" | "tool";
+        HarnessMessage: {
+            id: string;
+            sessionId: string;
+            seq: number;
+            role: components["schemas"]["HarnessMessageRole"];
+            content: string;
+            toolName: string;
+            toolCallId: string;
+            modelId: string | null;
+            pinned: boolean;
+            tokenEstimate: number;
+            metadata: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt: string;
+        };
+        HarnessSessionDetailResponse: {
+            session: components["schemas"]["HarnessSession"];
+            messages: components["schemas"]["HarnessMessage"][];
+        };
+        SendHarnessMessageRequest: {
+            content: string;
+            pinned?: boolean;
+            maxSteps?: number;
+            maxTokens?: number;
+        };
+        SendHarnessMessageResponse: {
+            session: components["schemas"]["HarnessSession"];
+            userMessage: components["schemas"]["HarnessMessage"];
+            assistantMessage: components["schemas"]["HarnessMessage"];
+            stopReason: components["schemas"]["ResearchStopReason"];
+            autoCompacted: boolean;
+        };
+        SwitchHarnessModelRequest: {
+            modelId: string;
+        };
+        CompactHarnessSessionRequest: {
+            keepRecentMessages?: number;
+        };
+        /** @enum {string} */
+        ProjectMemoryKind: "idea_origin" | "research_report" | "decision" | "handoff" | "note";
+        ProjectMemory: {
+            /** @example mem_01j9abc0000000000000000000 */
+            id: string;
+            workspaceId: string;
+            projectId: string;
+            kind: components["schemas"]["ProjectMemoryKind"];
+            title: string;
+            content: string;
+            sourceType: string;
+            sourceId: string;
+            confirmed: boolean;
+            metadata: {
+                [key: string]: unknown;
+            };
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ProjectMemoryListResponse: {
+            items: components["schemas"]["ProjectMemory"][];
+        };
     };
     responses: {
         /** @description Panel dependency degraded or temporarily unavailable */
@@ -1012,6 +1310,10 @@ export interface components {
         TaskId: string;
         /** @description AI model profile TypeID (mdl_...) */
         ModelId: string;
+        /** @description Idea research report TypeID (rpt_...) */
+        ReportId: string;
+        /** @description Harness conversation session TypeID (cnv_...) */
+        ConversationId: string;
     };
     requestBodies: never;
     headers: never;
@@ -2016,6 +2318,316 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AIModel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startIdeaResearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Idea TypeID (idea_...) */
+                ideaId: components["parameters"]["IdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartIdeaResearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Background research task accepted and queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartIdeaResearchResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listIdeaResearchReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Idea TypeID (idea_...) */
+                ideaId: components["parameters"]["IdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved research reports ordered newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaResearchReportListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getIdeaResearchReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Idea TypeID (idea_...) */
+                ideaId: components["parameters"]["IdeaId"];
+                /** @description Idea research report TypeID (rpt_...) */
+                reportId: components["parameters"]["ReportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Research report detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaResearchReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listHarnessSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Caller's harness sessions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarnessSessionListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createHarnessSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHarnessSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created harness session */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarnessSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getHarnessSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Harness conversation session TypeID (cnv_...) */
+                sessionId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session detail and ordered messages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarnessSessionDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sendHarnessMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Harness conversation session TypeID (cnv_...) */
+                sessionId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendHarnessMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Assistant response and updated session state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendHarnessMessageResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    switchHarnessSessionModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Harness conversation session TypeID (cnv_...) */
+                sessionId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchHarnessModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated harness session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarnessSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    compactHarnessSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Harness conversation session TypeID (cnv_...) */
+                sessionId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CompactHarnessSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Compacted harness session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarnessSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listProjectMemories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace TypeID (wks_...) */
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Project TypeID (prj_...) */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Project memory records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMemoryListResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

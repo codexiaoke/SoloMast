@@ -190,6 +190,160 @@ type SecretAuthorizer interface {
 	CanUseSecret(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, secretID id.SecretID) error
 }
 
+// SecretResolver extends SecretAuthorizer with internal-only decryption at LLM call time.
+type SecretResolver interface {
+	SecretAuthorizer
+	ResolveSecretValue(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, secretID id.SecretID) (string, error)
+}
+
+// ResearchMode distinguishes targeted investigation from comprehensive feasibility analysis.
+type ResearchMode string
+
+const (
+	// ResearchModeFocused investigates a specific user question.
+	ResearchModeFocused ResearchMode = "focused"
+	// ResearchModeComprehensive evaluates market, competitors, feasibility, and open questions.
+	ResearchModeComprehensive ResearchMode = "comprehensive"
+)
+
+// StopReason explains why a harness run or research loop terminated.
+type StopReason string
+
+const (
+	// StopReasonCompleted indicates the model finished naturally.
+	StopReasonCompleted StopReason = "completed"
+	// StopReasonStepLimit indicates the hard per-run step limit halted execution.
+	StopReasonStepLimit StopReason = "step_limit"
+	// StopReasonTokenBudget indicates the hard per-run token budget halted execution.
+	StopReasonTokenBudget StopReason = "token_budget"
+	// StopReasonTimeout indicates the run deadline expired.
+	StopReasonTimeout StopReason = "timeout"
+	// StopReasonCanceled indicates the caller canceled the background task.
+	StopReasonCanceled StopReason = "canceled"
+)
+
+// ResearchSource cites a public web source consulted during research.
+type ResearchSource struct {
+	Title   string `json:"title"`
+	URL     string `json:"url"`
+	Snippet string `json:"snippet"`
+}
+
+// Session represents a private user-owned cloud Agent Harness conversation.
+type Session struct {
+	ID                 id.ConversationID
+	WorkspaceID        id.WorkspaceID
+	OwnerUserID        id.UserID
+	Title              string
+	ModelID            id.ModelID
+	IdeaID             id.IdeaID
+	ProjectID          id.ProjectID
+	CompactedSummary   string
+	CompactedBeforeSeq int32
+	TotalTokens        int64
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+// SessionMessage represents one persisted turn inside a harness Session.
+type SessionMessage struct {
+	ID            id.MessageID
+	WorkspaceID   id.WorkspaceID
+	SessionID     id.ConversationID
+	Seq           int32
+	Role          string
+	Content       string
+	ToolName      string
+	ToolCallID    string
+	ModelID       id.ModelID
+	Pinned        bool
+	TokenEstimate int32
+	Metadata      map[string]any
+	CreatedAt     time.Time
+}
+
+// ResearchReport represents a versioned cited Markdown research report attached to an idea.
+type ResearchReport struct {
+	ID            id.ReportID
+	WorkspaceID   id.WorkspaceID
+	IdeaID        id.IdeaID
+	SessionID     id.ConversationID
+	TaskID        id.TaskID
+	OperationID   id.OperationID
+	ActorID       id.UserID
+	ModelID       id.ModelID
+	Mode          ResearchMode
+	Topic         string
+	Question      string
+	Summary       string
+	MarkdownBody  string
+	Sources       []ResearchSource
+	OpenQuestions []string
+	StopReason    StopReason
+	CreatedAt     time.Time
+}
+
+// IdeaSnapshot provides sanitized read-only idea fields to the harness tool gateway.
+type IdeaSnapshot struct {
+	ID       id.IdeaID
+	Title    string
+	Summary  string
+	Category string
+	Tags     []string
+	Status   string
+}
+
+// ProjectSnapshot provides sanitized read-only project fields to the harness tool gateway.
+type ProjectSnapshot struct {
+	ID      id.ProjectID
+	Name    string
+	Slug    string
+	Summary string
+	Stage   string
+	RepoURL string
+}
+
+// IdeaReader fetches authorized workspace ideas for read-only harness inspection.
+type IdeaReader interface {
+	ReadIdeaForHarness(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, ideaID id.IdeaID) (IdeaSnapshot, error)
+}
+
+// ProjectReader fetches authorized workspace projects for read-only harness inspection.
+type ProjectReader interface {
+	ReadProjectForHarness(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, projectID id.ProjectID) (ProjectSnapshot, error)
+}
+
+// WebSearcher performs public web searches using only sanitized public keywords.
+type WebSearcher interface {
+	Search(ctx context.Context, query string, maxResults int) ([]ResearchSource, error)
+}
+
+// EnqueueResearchTaskRequest carries non-sensitive task parameters to enqueue via River.
+type EnqueueResearchTaskRequest struct {
+	ActorID     id.UserID
+	WorkspaceID id.WorkspaceID
+	IdeaID      id.IdeaID
+	Title       string
+	Payload     map[string]any
+}
+
+// QueuedResearchTask identifies the persisted background task created for a research run.
+type QueuedResearchTask struct {
+	TaskID      id.TaskID
+	OperationID id.OperationID
+}
+
+// ResearchTaskQueue bridges harness background research scheduling to the system task center.
+type ResearchTaskQueue interface {
+	EnqueueResearchTask(ctx context.Context, req EnqueueResearchTaskRequest) (QueuedResearchTask, error)
+	UpdateResearchProgress(ctx context.Context, workspaceID id.WorkspaceID, taskID id.TaskID, step string, progress *int16) error
+}
+
+// StreamSink broadcasts live harness token deltas to authorized workspace SSE subscribers.
+type StreamSink interface {
+	PublishWorkspaceEvent(workspaceID id.WorkspaceID, eventType string, payload any)
+}
+
 // Store defines the persistence boundary owned by the harness domain.
 type Store interface {
 	CreateAIModel(ctx context.Context, model AIModel) (AIModel, error)
@@ -201,4 +355,18 @@ type Store interface {
 	InsertAIUsageRecord(ctx context.Context, rec UsageRecord) (UsageRecord, error)
 	SumModelSpendMicrosSince(ctx context.Context, workspaceID id.WorkspaceID, modelID id.ModelID, since time.Time) (int64, error)
 	SummarizeAIUsageByModel(ctx context.Context, filter UsageFilter) ([]ModelUsageBreakdown, error)
+
+	CreateHarnessSession(ctx context.Context, session Session) (Session, error)
+	GetHarnessSession(ctx context.Context, workspaceID id.WorkspaceID, sessionID id.ConversationID) (Session, error)
+	ListHarnessSessionsForOwner(ctx context.Context, workspaceID id.WorkspaceID, ownerID id.UserID) ([]Session, error)
+	UpdateHarnessSessionModel(ctx context.Context, workspaceID id.WorkspaceID, sessionID id.ConversationID, modelID id.ModelID) (Session, error)
+	UpdateHarnessSessionCompaction(ctx context.Context, workspaceID id.WorkspaceID, sessionID id.ConversationID, summary string, beforeSeq int32) (Session, error)
+	AddHarnessSessionTokens(ctx context.Context, workspaceID id.WorkspaceID, sessionID id.ConversationID, delta int64) (Session, error)
+
+	AppendHarnessMessage(ctx context.Context, msg SessionMessage) (SessionMessage, error)
+	ListHarnessMessages(ctx context.Context, workspaceID id.WorkspaceID, sessionID id.ConversationID) ([]SessionMessage, error)
+
+	InsertIdeaResearchReport(ctx context.Context, report ResearchReport) (ResearchReport, error)
+	GetIdeaResearchReport(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID, reportID id.ReportID) (ResearchReport, error)
+	ListIdeaResearchReports(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID) ([]ResearchReport, error)
 }

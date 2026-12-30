@@ -298,6 +298,74 @@ func (q *Queries) GetProjectBySourceIdea(ctx context.Context, arg GetProjectBySo
 	return i, err
 }
 
+const insertProjectMemory = `-- name: InsertProjectMemory :one
+
+INSERT INTO project_memories (
+    id,
+    workspace_id,
+    project_id,
+    kind,
+    title,
+    content,
+    source_type,
+    source_id,
+    confirmed,
+    metadata,
+    created_by
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (workspace_id, project_id, source_type, source_id) WHERE source_id <> ''
+DO UPDATE SET updated_at = NOW()
+RETURNING id, workspace_id, project_id, kind, title, content, source_type, source_id, confirmed, metadata, created_by, created_at, updated_at
+`
+
+type InsertProjectMemoryParams struct {
+	WorkspaceID string
+	ID          string
+	ProjectID   string
+	Kind        string
+	Title       string
+	Content     string
+	SourceType  string
+	SourceID    string
+	Confirmed   bool
+	Metadata    []byte
+	CreatedBy   string
+}
+
+// Project memory queries (strictly scoped by workspace_id = $1).
+func (q *Queries) InsertProjectMemory(ctx context.Context, arg InsertProjectMemoryParams) (ProjectMemory, error) {
+	row := q.db.QueryRow(ctx, insertProjectMemory,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.ProjectID,
+		arg.Kind,
+		arg.Title,
+		arg.Content,
+		arg.SourceType,
+		arg.SourceID,
+		arg.Confirmed,
+		arg.Metadata,
+		arg.CreatedBy,
+	)
+	var i ProjectMemory
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.Kind,
+		&i.Title,
+		&i.Content,
+		&i.SourceType,
+		&i.SourceID,
+		&i.Confirmed,
+		&i.Metadata,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const linkIdeaToProject = `-- name: LinkIdeaToProject :one
 UPDATE ideas
 SET
@@ -396,6 +464,52 @@ func (q *Queries) ListIdeas(ctx context.Context, arg ListIdeasParams) ([]Idea, e
 			&i.Starred,
 			&i.Pinned,
 			&i.ProjectID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectMemories = `-- name: ListProjectMemories :many
+SELECT id, workspace_id, project_id, kind, title, content, source_type, source_id, confirmed, metadata, created_by, created_at, updated_at
+FROM project_memories
+WHERE workspace_id = $1 AND project_id = $2
+ORDER BY created_at ASC, id ASC
+`
+
+type ListProjectMemoriesParams struct {
+	WorkspaceID string
+	ProjectID   string
+}
+
+func (q *Queries) ListProjectMemories(ctx context.Context, arg ListProjectMemoriesParams) ([]ProjectMemory, error) {
+	rows, err := q.db.Query(ctx, listProjectMemories, arg.WorkspaceID, arg.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProjectMemory
+	for rows.Next() {
+		var i ProjectMemory
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.Kind,
+			&i.Title,
+			&i.Content,
+			&i.SourceType,
+			&i.SourceID,
+			&i.Confirmed,
+			&i.Metadata,
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,

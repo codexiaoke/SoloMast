@@ -149,3 +149,29 @@ WHERE workspace_id = $1
       OR strpos(LOWER(slug), LOWER(sqlc.narg('query')::text)) > 0
       OR strpos(LOWER(summary), LOWER(sqlc.narg('query')::text)) > 0
   );
+
+-- Project memory queries (strictly scoped by workspace_id = $1).
+
+-- name: InsertProjectMemory :one
+INSERT INTO project_memories (
+    id,
+    workspace_id,
+    project_id,
+    kind,
+    title,
+    content,
+    source_type,
+    source_id,
+    confirmed,
+    metadata,
+    created_by
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (workspace_id, project_id, source_type, source_id) WHERE source_id <> ''
+DO UPDATE SET updated_at = NOW()
+RETURNING id, workspace_id, project_id, kind, title, content, source_type, source_id, confirmed, metadata, created_by, created_at, updated_at;
+
+-- name: ListProjectMemories :many
+SELECT id, workspace_id, project_id, kind, title, content, source_type, source_id, confirmed, metadata, created_by, created_at, updated_at
+FROM project_memories
+WHERE workspace_id = $1 AND project_id = $2
+ORDER BY created_at ASC, id ASC;

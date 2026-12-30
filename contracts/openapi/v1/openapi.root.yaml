@@ -71,6 +71,27 @@ paths:
   /api/v1/workspaces/{workspaceId}/models/{modelId}:
     $ref: "./paths/models.yaml#/modelById"
 
+  /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research:
+    $ref: "./paths/harness.yaml#/ideaResearch"
+  /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports:
+    $ref: "./paths/harness.yaml#/ideaResearchReports"
+  /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports/{reportId}:
+    $ref: "./paths/harness.yaml#/ideaResearchReportById"
+
+  /api/v1/workspaces/{workspaceId}/harness/sessions:
+    $ref: "./paths/harness.yaml#/harnessSessions"
+  /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}:
+    $ref: "./paths/harness.yaml#/harnessSessionById"
+  /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/messages:
+    $ref: "./paths/harness.yaml#/harnessSessionMessages"
+  /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/model:
+    $ref: "./paths/harness.yaml#/harnessSessionModel"
+  /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/compact:
+    $ref: "./paths/harness.yaml#/harnessSessionCompact"
+
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories:
+    $ref: "./paths/harness.yaml#/projectMemories"
+
 components:
   securitySchemes:
     sessionCookie:

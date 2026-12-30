@@ -72,6 +72,18 @@ type ModelID string
 // UsageID uniquely identifies an AI token and cost usage record.
 type UsageID string
 
+// ConversationID uniquely identifies a cloud Agent Harness session.
+type ConversationID string
+
+// MessageID uniquely identifies a persisted turn inside a harness session.
+type MessageID string
+
+// ReportID uniquely identifies a versioned Markdown research report attached to an idea.
+type ReportID string
+
+// MemoryID uniquely identifies a project memory record.
+type MemoryID string
+
 // NewWorkspace generates a new prefixed workspace identifier.
 func NewWorkspace() WorkspaceID { return WorkspaceID(mustGenerate("wks")) }
 
@@ -113,6 +125,18 @@ func NewModel() ModelID { return ModelID(mustGenerate("mdl")) }
 
 // NewUsage generates a new prefixed AI usage record identifier.
 func NewUsage() UsageID { return UsageID(mustGenerate("usg")) }
+
+// NewConversation generates a new prefixed harness conversation identifier.
+func NewConversation() ConversationID { return ConversationID(mustGenerate("cnv")) }
+
+// NewMessage generates a new prefixed harness message identifier.
+func NewMessage() MessageID { return MessageID(mustGenerate("msg")) }
+
+// NewReport generates a new prefixed research report identifier.
+func NewReport() ReportID { return ReportID(mustGenerate("rpt")) }
+
+// NewMemory generates a new prefixed project memory identifier.
+func NewMemory() MemoryID { return MemoryID(mustGenerate("mem")) }
 
 // ParseWorkspace validates that raw is a well-formed workspace TypeID.
 func ParseWorkspace(raw string) (WorkspaceID, error) {
@@ -218,6 +242,38 @@ func ParseUsage(raw string) (UsageID, error) {
 	return UsageID(raw), nil
 }
 
+// ParseConversation validates that raw is a well-formed harness conversation TypeID.
+func ParseConversation(raw string) (ConversationID, error) {
+	if err := validate(raw, "cnv"); err != nil {
+		return "", err
+	}
+	return ConversationID(raw), nil
+}
+
+// ParseMessage validates that raw is a well-formed harness message TypeID.
+func ParseMessage(raw string) (MessageID, error) {
+	if err := validate(raw, "msg"); err != nil {
+		return "", err
+	}
+	return MessageID(raw), nil
+}
+
+// ParseReport validates that raw is a well-formed research report TypeID.
+func ParseReport(raw string) (ReportID, error) {
+	if err := validate(raw, "rpt"); err != nil {
+		return "", err
+	}
+	return ReportID(raw), nil
+}
+
+// ParseMemory validates that raw is a well-formed project memory TypeID.
+func ParseMemory(raw string) (MemoryID, error) {
+	if err := validate(raw, "mem"); err != nil {
+		return "", err
+	}
+	return MemoryID(raw), nil
+}
+
 // String returns the canonical string representation.
 func (v WorkspaceID) String() string { return string(v) }
 
@@ -301,6 +357,30 @@ func (v UsageID) String() string { return string(v) }
 
 // IsZero reports whether the identifier is empty.
 func (v UsageID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v ConversationID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v ConversationID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v MessageID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v MessageID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v ReportID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v ReportID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v MemoryID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v MemoryID) IsZero() bool { return v == "" }
 
 func mustGenerate(prefix string) string {
 	u, err := uuid.NewV7()

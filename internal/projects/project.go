@@ -302,3 +302,25 @@ func (s *Service) UpdateProject(ctx context.Context, in UpdateProjectInput) (Pro
 	}
 	return updated, nil
 }
+
+// ListProjectMemories returns workspace-scoped project memory records (origin idea,
+// carried-over research reports, and future decisions) after verifying read access.
+func (s *Service) ListProjectMemories(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, projectID id.ProjectID) ([]ProjectMemory, error) {
+	if workspaceID.IsZero() || projectID.IsZero() {
+		return nil, apperr.InvalidArgument("INVALID_ID", "Workspace ID and project ID are required.")
+	}
+	if err := s.access.CanReadWorkspace(ctx, actorID, workspaceID); err != nil {
+		return nil, err
+	}
+	if _, err := s.store.GetProject(ctx, workspaceID, projectID); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, apperr.NotFound("PROJECT_NOT_FOUND", "Project not found in this workspace.")
+		}
+		return nil, fmt.Errorf("verify project for memories: %w", err)
+	}
+	items, err := s.store.ListProjectMemories(ctx, workspaceID, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("list project memories: %w", err)
+	}
+	return items, nil
+}

@@ -114,6 +114,13 @@ func (r *Runner) BindSystemService(svc *system.Service) {
 	}
 }
 
+// BindResearchHandler attaches the cloud Harness research handler after service assembly.
+func (r *Runner) BindResearchHandler(h TaskHandler) {
+	if r.researchWorkers != nil {
+		r.researchWorkers.handler = h
+	}
+}
+
 // EnqueueTaskJobTx inserts the River job corresponding to spec inside an active
 // pgx transaction so rolling back the transaction prevents the job from ever enqueuing.
 func (r *Runner) EnqueueTaskJobTx(ctx context.Context, tx pgx.Tx, spec system.JobSpec) (int64, error) {

@@ -69,28 +69,52 @@ func (e AIModelProvider) Valid() bool {
 
 // Defines values for BackgroundTaskStatus.
 const (
-	Canceled  BackgroundTaskStatus = "canceled"
-	Canceling BackgroundTaskStatus = "canceling"
-	Failed    BackgroundTaskStatus = "failed"
-	Queued    BackgroundTaskStatus = "queued"
-	Running   BackgroundTaskStatus = "running"
-	Succeeded BackgroundTaskStatus = "succeeded"
+	BackgroundTaskStatusCanceled  BackgroundTaskStatus = "canceled"
+	BackgroundTaskStatusCanceling BackgroundTaskStatus = "canceling"
+	BackgroundTaskStatusFailed    BackgroundTaskStatus = "failed"
+	BackgroundTaskStatusQueued    BackgroundTaskStatus = "queued"
+	BackgroundTaskStatusRunning   BackgroundTaskStatus = "running"
+	BackgroundTaskStatusSucceeded BackgroundTaskStatus = "succeeded"
 )
 
 // Valid indicates whether the value is a known member of the BackgroundTaskStatus enum.
 func (e BackgroundTaskStatus) Valid() bool {
 	switch e {
-	case Canceled:
+	case BackgroundTaskStatusCanceled:
 		return true
-	case Canceling:
+	case BackgroundTaskStatusCanceling:
 		return true
-	case Failed:
+	case BackgroundTaskStatusFailed:
 		return true
-	case Queued:
+	case BackgroundTaskStatusQueued:
 		return true
-	case Running:
+	case BackgroundTaskStatusRunning:
 		return true
-	case Succeeded:
+	case BackgroundTaskStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarnessMessageRole.
+const (
+	Assistant HarnessMessageRole = "assistant"
+	System    HarnessMessageRole = "system"
+	Tool      HarnessMessageRole = "tool"
+	User      HarnessMessageRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the HarnessMessageRole enum.
+func (e HarnessMessageRole) Valid() bool {
+	switch e {
+	case Assistant:
+		return true
+	case System:
+		return true
+	case Tool:
+		return true
+	case User:
 		return true
 	default:
 		return false
@@ -199,6 +223,33 @@ func (e MutableIdeaStatus) Valid() bool {
 	}
 }
 
+// Defines values for ProjectMemoryKind.
+const (
+	Decision       ProjectMemoryKind = "decision"
+	Handoff        ProjectMemoryKind = "handoff"
+	IdeaOrigin     ProjectMemoryKind = "idea_origin"
+	Note           ProjectMemoryKind = "note"
+	ResearchReport ProjectMemoryKind = "research_report"
+)
+
+// Valid indicates whether the value is a known member of the ProjectMemoryKind enum.
+func (e ProjectMemoryKind) Valid() bool {
+	switch e {
+	case Decision:
+		return true
+	case Handoff:
+		return true
+	case IdeaOrigin:
+		return true
+	case Note:
+		return true
+	case ResearchReport:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectStage.
 const (
 	ProjectStageArchived  ProjectStage = "archived"
@@ -247,6 +298,51 @@ func (e ProjectVisibility) Valid() bool {
 	case ProjectVisibilityPrivate:
 		return true
 	case ProjectVisibilityTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResearchMode.
+const (
+	Comprehensive ResearchMode = "comprehensive"
+	Focused       ResearchMode = "focused"
+)
+
+// Valid indicates whether the value is a known member of the ResearchMode enum.
+func (e ResearchMode) Valid() bool {
+	switch e {
+	case Comprehensive:
+		return true
+	case Focused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResearchStopReason.
+const (
+	ResearchStopReasonCanceled    ResearchStopReason = "canceled"
+	ResearchStopReasonCompleted   ResearchStopReason = "completed"
+	ResearchStopReasonStepLimit   ResearchStopReason = "step_limit"
+	ResearchStopReasonTimeout     ResearchStopReason = "timeout"
+	ResearchStopReasonTokenBudget ResearchStopReason = "token_budget"
+)
+
+// Valid indicates whether the value is a known member of the ResearchStopReason enum.
+func (e ResearchStopReason) Valid() bool {
+	switch e {
+	case ResearchStopReasonCanceled:
+		return true
+	case ResearchStopReasonCompleted:
+		return true
+	case ResearchStopReasonStepLimit:
+		return true
+	case ResearchStopReasonTimeout:
+		return true
+	case ResearchStopReasonTokenBudget:
 		return true
 	default:
 		return false
@@ -532,6 +628,11 @@ type BootstrapStatusResponse struct {
 	Bootstrapped         bool `json:"bootstrapped"`
 }
 
+// CompactHarnessSessionRequest defines model for CompactHarnessSessionRequest.
+type CompactHarnessSessionRequest struct {
+	KeepRecentMessages *int `json:"keepRecentMessages,omitempty"`
+}
+
 // ConvertIdeaRequest defines model for ConvertIdeaRequest.
 type ConvertIdeaRequest struct {
 	Name       *string            `json:"name,omitempty"`
@@ -563,6 +664,14 @@ type CreateAIModelRequest struct {
 	OutputCostPer1mUsd  *float64          `json:"outputCostPer1mUsd,omitempty"`
 	Provider            AIModelProvider   `json:"provider"`
 	SecretId            *string           `json:"secretId"`
+}
+
+// CreateHarnessSessionRequest defines model for CreateHarnessSessionRequest.
+type CreateHarnessSessionRequest struct {
+	IdeaId    *string `json:"ideaId"`
+	ModelId   string  `json:"modelId"`
+	ProjectId *string `json:"projectId"`
+	Title     *string `json:"title,omitempty"`
 }
 
 // CreateIdeaRequest defines model for CreateIdeaRequest.
@@ -611,6 +720,54 @@ type ErrorResponse struct {
 	Retryable bool   `json:"retryable"`
 }
 
+// HarnessMessage defines model for HarnessMessage.
+type HarnessMessage struct {
+	Content       string             `json:"content"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	Id            string             `json:"id"`
+	Metadata      map[string]any     `json:"metadata"`
+	ModelId       *string            `json:"modelId"`
+	Pinned        bool               `json:"pinned"`
+	Role          HarnessMessageRole `json:"role"`
+	Seq           int                `json:"seq"`
+	SessionId     string             `json:"sessionId"`
+	TokenEstimate int                `json:"tokenEstimate"`
+	ToolCallId    string             `json:"toolCallId"`
+	ToolName      string             `json:"toolName"`
+}
+
+// HarnessMessageRole defines model for HarnessMessageRole.
+type HarnessMessageRole string
+
+// HarnessSession defines model for HarnessSession.
+type HarnessSession struct {
+	CompactedBeforeSeq int       `json:"compactedBeforeSeq"`
+	CompactedSummary   string    `json:"compactedSummary"`
+	CreatedAt          time.Time `json:"createdAt"`
+
+	// Id Example: cnv_01j9abc0000000000000000000
+	Id          string    `json:"id"`
+	IdeaId      *string   `json:"ideaId"`
+	ModelId     string    `json:"modelId"`
+	OwnerUserId string    `json:"ownerUserId"`
+	ProjectId   *string   `json:"projectId"`
+	Title       string    `json:"title"`
+	TotalTokens int       `json:"totalTokens"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+	WorkspaceId string    `json:"workspaceId"`
+}
+
+// HarnessSessionDetailResponse defines model for HarnessSessionDetailResponse.
+type HarnessSessionDetailResponse struct {
+	Messages []HarnessMessage `json:"messages"`
+	Session  HarnessSession   `json:"session"`
+}
+
+// HarnessSessionListResponse defines model for HarnessSessionListResponse.
+type HarnessSessionListResponse struct {
+	Items []HarnessSession `json:"items"`
+}
+
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
 	Database  HealthResponseDatabase `json:"database"`
@@ -652,6 +809,34 @@ type IdeaListResponse struct {
 	Limit  int    `json:"limit"`
 	Offset int    `json:"offset"`
 	Total  int    `json:"total"`
+}
+
+// IdeaResearchReport defines model for IdeaResearchReport.
+type IdeaResearchReport struct {
+	ActorId   string    `json:"actorId"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Id Example: rpt_01j9abc0000000000000000000
+	Id            string             `json:"id"`
+	IdeaId        string             `json:"ideaId"`
+	MarkdownBody  string             `json:"markdownBody"`
+	Mode          ResearchMode       `json:"mode"`
+	ModelId       string             `json:"modelId"`
+	OpenQuestions []string           `json:"openQuestions"`
+	OperationId   *string            `json:"operationId"`
+	Question      string             `json:"question"`
+	SessionId     *string            `json:"sessionId"`
+	Sources       []ResearchSource   `json:"sources"`
+	StopReason    ResearchStopReason `json:"stopReason"`
+	Summary       string             `json:"summary"`
+	TaskId        *string            `json:"taskId"`
+	Topic         string             `json:"topic"`
+	WorkspaceId   string             `json:"workspaceId"`
+}
+
+// IdeaResearchReportListResponse defines model for IdeaResearchReportListResponse.
+type IdeaResearchReportListResponse struct {
+	Items []IdeaResearchReport `json:"items"`
 }
 
 // IdeaStatus defines model for IdeaStatus.
@@ -716,11 +901,51 @@ type ProjectListResponse struct {
 	Total  int       `json:"total"`
 }
 
+// ProjectMemory defines model for ProjectMemory.
+type ProjectMemory struct {
+	Confirmed bool      `json:"confirmed"`
+	Content   string    `json:"content"`
+	CreatedAt time.Time `json:"createdAt"`
+	CreatedBy string    `json:"createdBy"`
+
+	// Id Example: mem_01j9abc0000000000000000000
+	Id          string            `json:"id"`
+	Kind        ProjectMemoryKind `json:"kind"`
+	Metadata    map[string]any    `json:"metadata"`
+	ProjectId   string            `json:"projectId"`
+	SourceId    string            `json:"sourceId"`
+	SourceType  string            `json:"sourceType"`
+	Title       string            `json:"title"`
+	UpdatedAt   time.Time         `json:"updatedAt"`
+	WorkspaceId string            `json:"workspaceId"`
+}
+
+// ProjectMemoryKind defines model for ProjectMemoryKind.
+type ProjectMemoryKind string
+
+// ProjectMemoryListResponse defines model for ProjectMemoryListResponse.
+type ProjectMemoryListResponse struct {
+	Items []ProjectMemory `json:"items"`
+}
+
 // ProjectStage defines model for ProjectStage.
 type ProjectStage string
 
 // ProjectVisibility defines model for ProjectVisibility.
 type ProjectVisibility string
+
+// ResearchMode defines model for ResearchMode.
+type ResearchMode string
+
+// ResearchSource defines model for ResearchSource.
+type ResearchSource struct {
+	Snippet string `json:"snippet"`
+	Title   string `json:"title"`
+	Url     string `json:"url"`
+}
+
+// ResearchStopReason defines model for ResearchStopReason.
+type ResearchStopReason string
 
 // SecretKind defines model for SecretKind.
 type SecretKind string
@@ -750,6 +975,52 @@ type SecretSummary struct {
 	Scope       SecretScope `json:"scope"`
 	UpdatedAt   time.Time   `json:"updatedAt"`
 	WorkspaceId string      `json:"workspaceId"`
+}
+
+// SendHarnessMessageRequest defines model for SendHarnessMessageRequest.
+type SendHarnessMessageRequest struct {
+	Content   string `json:"content"`
+	MaxSteps  *int   `json:"maxSteps,omitempty"`
+	MaxTokens *int   `json:"maxTokens,omitempty"`
+	Pinned    *bool  `json:"pinned,omitempty"`
+}
+
+// SendHarnessMessageResponse defines model for SendHarnessMessageResponse.
+type SendHarnessMessageResponse struct {
+	AssistantMessage HarnessMessage     `json:"assistantMessage"`
+	AutoCompacted    bool               `json:"autoCompacted"`
+	Session          HarnessSession     `json:"session"`
+	StopReason       ResearchStopReason `json:"stopReason"`
+	UserMessage      HarnessMessage     `json:"userMessage"`
+}
+
+// StartIdeaResearchRequest defines model for StartIdeaResearchRequest.
+type StartIdeaResearchRequest struct {
+	MaxSteps  *int          `json:"maxSteps,omitempty"`
+	MaxTokens *int          `json:"maxTokens,omitempty"`
+	Mode      *ResearchMode `json:"mode,omitempty"`
+
+	// ModelId Manually selected AI model profile ID (mdl_...).
+	ModelId  string `json:"modelId"`
+	Question string `json:"question"`
+
+	// SessionId Optional existing harness session ID to continue in the same thread.
+	SessionId      *string `json:"sessionId"`
+	TimeoutSeconds *int    `json:"timeoutSeconds,omitempty"`
+	Topic          *string `json:"topic,omitempty"`
+}
+
+// StartIdeaResearchResponse defines model for StartIdeaResearchResponse.
+type StartIdeaResearchResponse struct {
+	OperationId string `json:"operationId"`
+	SessionId   string `json:"sessionId"`
+	StatusUrl   string `json:"statusUrl"`
+	TaskId      string `json:"taskId"`
+}
+
+// SwitchHarnessModelRequest defines model for SwitchHarnessModelRequest.
+type SwitchHarnessModelRequest struct {
+	ModelId string `json:"modelId"`
 }
 
 // TimelineEvent defines model for TimelineEvent.
@@ -870,6 +1141,9 @@ type WorkspaceListResponse struct {
 // WorkspaceRole defines model for WorkspaceRole.
 type WorkspaceRole string
 
+// ConversationId defines model for ConversationId.
+type ConversationId = string
+
 // IdeaId defines model for IdeaId.
 type IdeaId = string
 
@@ -884,6 +1158,9 @@ type Offset = int
 
 // ProjectId defines model for ProjectId.
 type ProjectId = string
+
+// ReportId defines model for ReportId.
+type ReportId = string
 
 // SecretId defines model for SecretId.
 type SecretId = string
@@ -1017,6 +1294,18 @@ type DisableTotpJSONRequestBody = TotpDisableRequest
 // ConfirmTotpJSONRequestBody defines body for ConfirmTotp for application/json ContentType.
 type ConfirmTotpJSONRequestBody = TotpConfirmRequest
 
+// CreateHarnessSessionJSONRequestBody defines body for CreateHarnessSession for application/json ContentType.
+type CreateHarnessSessionJSONRequestBody = CreateHarnessSessionRequest
+
+// CompactHarnessSessionJSONRequestBody defines body for CompactHarnessSession for application/json ContentType.
+type CompactHarnessSessionJSONRequestBody = CompactHarnessSessionRequest
+
+// SendHarnessMessageJSONRequestBody defines body for SendHarnessMessage for application/json ContentType.
+type SendHarnessMessageJSONRequestBody = SendHarnessMessageRequest
+
+// SwitchHarnessSessionModelJSONRequestBody defines body for SwitchHarnessSessionModel for application/json ContentType.
+type SwitchHarnessSessionModelJSONRequestBody = SwitchHarnessModelRequest
+
 // CreateIdeaJSONRequestBody defines body for CreateIdea for application/json ContentType.
 type CreateIdeaJSONRequestBody = CreateIdeaRequest
 
@@ -1025,6 +1314,9 @@ type UpdateIdeaJSONRequestBody = UpdateIdeaRequest
 
 // ConvertIdeaToProjectJSONRequestBody defines body for ConvertIdeaToProject for application/json ContentType.
 type ConvertIdeaToProjectJSONRequestBody = ConvertIdeaRequest
+
+// StartIdeaResearchJSONRequestBody defines body for StartIdeaResearch for application/json ContentType.
+type StartIdeaResearchJSONRequestBody = StartIdeaResearchRequest
 
 // CreateAIModelJSONRequestBody defines body for CreateAIModel for application/json ContentType.
 type CreateAIModelJSONRequestBody = CreateAIModelRequest
@@ -1082,6 +1374,24 @@ type ServerInterface interface {
 	// ListWorkspaces List workspaces accessible to the current user
 	// (GET /api/v1/workspaces)
 	ListWorkspaces(w http.ResponseWriter, r *http.Request)
+	// ListHarnessSessions List the caller's private cloud harness sessions in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/harness/sessions)
+	ListHarnessSessions(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// CreateHarnessSession Create a private cloud harness session bound to a manually selected model
+	// (POST /api/v1/workspaces/{workspaceId}/harness/sessions)
+	CreateHarnessSession(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// GetHarnessSession Get a private harness session and its persisted conversation messages
+	// (GET /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId})
+	GetHarnessSession(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId)
+	// CompactHarnessSession Manually compact earlier unpinned messages into a session summary
+	// (POST /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/compact)
+	CompactHarnessSession(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId)
+	// SendHarnessMessage Send a message in a harness session using restricted read-only tools
+	// (POST /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/messages)
+	SendHarnessMessage(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId)
+	// SwitchHarnessSessionModel Manually switch the active model on a harness session while preserving context
+	// (PATCH /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/model)
+	SwitchHarnessSessionModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId)
 	// ListIdeas List and filter ideas in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/ideas)
 	ListIdeas(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListIdeasParams)
@@ -1097,6 +1407,15 @@ type ServerInterface interface {
 	// ConvertIdeaToProject Idempotently convert an idea into a managed project
 	// (POST /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project)
 	ConvertIdeaToProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId)
+	// StartIdeaResearch Enqueue a background read-only cloud research job for an idea
+	// (POST /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research)
+	StartIdeaResearch(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId)
+	// ListIdeaResearchReports List saved Markdown research reports attached to an idea
+	// (GET /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports)
+	ListIdeaResearchReports(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId)
+	// GetIdeaResearchReport Get a single cited Markdown research report for an idea
+	// (GET /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports/{reportId})
+	GetIdeaResearchReport(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId, reportId ReportId)
 	// ListAIModels List AI model profiles visible to the caller in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/models)
 	ListAIModels(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
@@ -1127,6 +1446,9 @@ type ServerInterface interface {
 	// UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
 	// (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
 	UpdateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
+	// ListProjectMemories List project memory records including idea origin and carried-over research reports
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
+	ListProjectMemories(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
 	// ListSecrets List encrypted secret metadata visible to the caller in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/secrets)
 	ListSecrets(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListSecretsParams)
@@ -1231,6 +1553,42 @@ func (_ Unimplemented) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListHarnessSessions List the caller's private cloud harness sessions in a workspace
+// (GET /api/v1/workspaces/{workspaceId}/harness/sessions)
+func (_ Unimplemented) ListHarnessSessions(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateHarnessSession Create a private cloud harness session bound to a manually selected model
+// (POST /api/v1/workspaces/{workspaceId}/harness/sessions)
+func (_ Unimplemented) CreateHarnessSession(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetHarnessSession Get a private harness session and its persisted conversation messages
+// (GET /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId})
+func (_ Unimplemented) GetHarnessSession(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CompactHarnessSession Manually compact earlier unpinned messages into a session summary
+// (POST /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/compact)
+func (_ Unimplemented) CompactHarnessSession(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendHarnessMessage Send a message in a harness session using restricted read-only tools
+// (POST /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/messages)
+func (_ Unimplemented) SendHarnessMessage(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SwitchHarnessSessionModel Manually switch the active model on a harness session while preserving context
+// (PATCH /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/model)
+func (_ Unimplemented) SwitchHarnessSessionModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListIdeas List and filter ideas in a workspace
 // (GET /api/v1/workspaces/{workspaceId}/ideas)
 func (_ Unimplemented) ListIdeas(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListIdeasParams) {
@@ -1258,6 +1616,24 @@ func (_ Unimplemented) UpdateIdea(w http.ResponseWriter, r *http.Request, worksp
 // ConvertIdeaToProject Idempotently convert an idea into a managed project
 // (POST /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project)
 func (_ Unimplemented) ConvertIdeaToProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartIdeaResearch Enqueue a background read-only cloud research job for an idea
+// (POST /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research)
+func (_ Unimplemented) StartIdeaResearch(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListIdeaResearchReports List saved Markdown research reports attached to an idea
+// (GET /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports)
+func (_ Unimplemented) ListIdeaResearchReports(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetIdeaResearchReport Get a single cited Markdown research report for an idea
+// (GET /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports/{reportId})
+func (_ Unimplemented) GetIdeaResearchReport(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId, reportId ReportId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1318,6 +1694,12 @@ func (_ Unimplemented) GetProject(w http.ResponseWriter, r *http.Request, worksp
 // UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
 // (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
 func (_ Unimplemented) UpdateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListProjectMemories List project memory records including idea origin and carried-over research reports
+// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
+func (_ Unimplemented) ListProjectMemories(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1557,6 +1939,198 @@ func (siw *ServerInterfaceWrapper) ListWorkspaces(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListWorkspaces(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListHarnessSessions operation middleware
+func (siw *ServerInterfaceWrapper) ListHarnessSessions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListHarnessSessions(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateHarnessSession operation middleware
+func (siw *ServerInterfaceWrapper) CreateHarnessSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateHarnessSession(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetHarnessSession operation middleware
+func (siw *ServerInterfaceWrapper) GetHarnessSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId ConversationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHarnessSession(w, r, workspaceId, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompactHarnessSession operation middleware
+func (siw *ServerInterfaceWrapper) CompactHarnessSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId ConversationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompactHarnessSession(w, r, workspaceId, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendHarnessMessage operation middleware
+func (siw *ServerInterfaceWrapper) SendHarnessMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId ConversationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendHarnessMessage(w, r, workspaceId, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SwitchHarnessSessionModel operation middleware
+func (siw *ServerInterfaceWrapper) SwitchHarnessSessionModel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId ConversationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SwitchHarnessSessionModel(w, r, workspaceId, sessionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1821,6 +2395,120 @@ func (siw *ServerInterfaceWrapper) ConvertIdeaToProject(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ConvertIdeaToProject(w, r, workspaceId, ideaId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartIdeaResearch operation middleware
+func (siw *ServerInterfaceWrapper) StartIdeaResearch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ideaId" -------------
+	var ideaId IdeaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ideaId", chi.URLParam(r, "ideaId"), &ideaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ideaId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartIdeaResearch(w, r, workspaceId, ideaId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIdeaResearchReports operation middleware
+func (siw *ServerInterfaceWrapper) ListIdeaResearchReports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ideaId" -------------
+	var ideaId IdeaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ideaId", chi.URLParam(r, "ideaId"), &ideaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ideaId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIdeaResearchReports(w, r, workspaceId, ideaId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIdeaResearchReport operation middleware
+func (siw *ServerInterfaceWrapper) GetIdeaResearchReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ideaId" -------------
+	var ideaId IdeaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ideaId", chi.URLParam(r, "ideaId"), &ideaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ideaId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "reportId" -------------
+	var reportId ReportId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reportId", chi.URLParam(r, "reportId"), &reportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIdeaResearchReport(w, r, workspaceId, ideaId, reportId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2249,6 +2937,41 @@ func (siw *ServerInterfaceWrapper) UpdateProject(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateProject(w, r, workspaceId, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProjectMemories operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectMemories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjectMemories(w, r, workspaceId, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2876,6 +3599,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/workspaces/{workspaceId}/models/{modelId}", wrapper.UpdateAIModel)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research", wrapper.StartIdeaResearch)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports", wrapper.ListIdeaResearchReports)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports/{reportId}", wrapper.GetIdeaResearchReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/harness/sessions", wrapper.ListHarnessSessions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/harness/sessions", wrapper.CreateHarnessSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}", wrapper.GetHarnessSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/messages", wrapper.SendHarnessMessage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/model", wrapper.SwitchHarnessSessionModel)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/compact", wrapper.CompactHarnessSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/memories", wrapper.ListProjectMemories)
 	})
 
 	return r
@@ -3522,6 +4275,510 @@ func (response ListWorkspaces401JSONResponse) VisitListWorkspacesResponse(w http
 	return err
 }
 
+type ListHarnessSessionsRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+}
+
+type ListHarnessSessionsResponseObject interface {
+	VisitListHarnessSessionsResponse(w http.ResponseWriter) error
+}
+
+type ListHarnessSessions200JSONResponse HarnessSessionListResponse
+
+func (response ListHarnessSessions200JSONResponse) VisitListHarnessSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListHarnessSessions400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListHarnessSessions400JSONResponse) VisitListHarnessSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListHarnessSessions401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListHarnessSessions401JSONResponse) VisitListHarnessSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListHarnessSessions403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListHarnessSessions403JSONResponse) VisitListHarnessSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateHarnessSessionRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Body        *CreateHarnessSessionJSONRequestBody
+}
+
+type CreateHarnessSessionResponseObject interface {
+	VisitCreateHarnessSessionResponse(w http.ResponseWriter) error
+}
+
+type CreateHarnessSession201JSONResponse HarnessSession
+
+func (response CreateHarnessSession201JSONResponse) VisitCreateHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateHarnessSession400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateHarnessSession400JSONResponse) VisitCreateHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateHarnessSession401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateHarnessSession401JSONResponse) VisitCreateHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateHarnessSession403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateHarnessSession403JSONResponse) VisitCreateHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateHarnessSession404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateHarnessSession404JSONResponse) VisitCreateHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateHarnessSession409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateHarnessSession409JSONResponse) VisitCreateHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHarnessSessionRequestObject struct {
+	WorkspaceId WorkspaceId    `json:"workspaceId"`
+	SessionId   ConversationId `json:"sessionId"`
+}
+
+type GetHarnessSessionResponseObject interface {
+	VisitGetHarnessSessionResponse(w http.ResponseWriter) error
+}
+
+type GetHarnessSession200JSONResponse HarnessSessionDetailResponse
+
+func (response GetHarnessSession200JSONResponse) VisitGetHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHarnessSession400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetHarnessSession400JSONResponse) VisitGetHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHarnessSession401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetHarnessSession401JSONResponse) VisitGetHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHarnessSession403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetHarnessSession403JSONResponse) VisitGetHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHarnessSession404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetHarnessSession404JSONResponse) VisitGetHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompactHarnessSessionRequestObject struct {
+	WorkspaceId WorkspaceId    `json:"workspaceId"`
+	SessionId   ConversationId `json:"sessionId"`
+	Body        *CompactHarnessSessionJSONRequestBody
+}
+
+type CompactHarnessSessionResponseObject interface {
+	VisitCompactHarnessSessionResponse(w http.ResponseWriter) error
+}
+
+type CompactHarnessSession200JSONResponse HarnessSession
+
+func (response CompactHarnessSession200JSONResponse) VisitCompactHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompactHarnessSession400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CompactHarnessSession400JSONResponse) VisitCompactHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompactHarnessSession401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CompactHarnessSession401JSONResponse) VisitCompactHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompactHarnessSession403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CompactHarnessSession403JSONResponse) VisitCompactHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompactHarnessSession404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CompactHarnessSession404JSONResponse) VisitCompactHarnessSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendHarnessMessageRequestObject struct {
+	WorkspaceId WorkspaceId    `json:"workspaceId"`
+	SessionId   ConversationId `json:"sessionId"`
+	Body        *SendHarnessMessageJSONRequestBody
+}
+
+type SendHarnessMessageResponseObject interface {
+	VisitSendHarnessMessageResponse(w http.ResponseWriter) error
+}
+
+type SendHarnessMessage200JSONResponse SendHarnessMessageResponse
+
+func (response SendHarnessMessage200JSONResponse) VisitSendHarnessMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendHarnessMessage400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SendHarnessMessage400JSONResponse) VisitSendHarnessMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendHarnessMessage401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SendHarnessMessage401JSONResponse) VisitSendHarnessMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendHarnessMessage403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SendHarnessMessage403JSONResponse) VisitSendHarnessMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendHarnessMessage404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SendHarnessMessage404JSONResponse) VisitSendHarnessMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendHarnessMessage409JSONResponse struct{ ConflictJSONResponse }
+
+func (response SendHarnessMessage409JSONResponse) VisitSendHarnessMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchHarnessSessionModelRequestObject struct {
+	WorkspaceId WorkspaceId    `json:"workspaceId"`
+	SessionId   ConversationId `json:"sessionId"`
+	Body        *SwitchHarnessSessionModelJSONRequestBody
+}
+
+type SwitchHarnessSessionModelResponseObject interface {
+	VisitSwitchHarnessSessionModelResponse(w http.ResponseWriter) error
+}
+
+type SwitchHarnessSessionModel200JSONResponse HarnessSession
+
+func (response SwitchHarnessSessionModel200JSONResponse) VisitSwitchHarnessSessionModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchHarnessSessionModel400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SwitchHarnessSessionModel400JSONResponse) VisitSwitchHarnessSessionModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchHarnessSessionModel401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SwitchHarnessSessionModel401JSONResponse) VisitSwitchHarnessSessionModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchHarnessSessionModel403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SwitchHarnessSessionModel403JSONResponse) VisitSwitchHarnessSessionModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchHarnessSessionModel404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SwitchHarnessSessionModel404JSONResponse) VisitSwitchHarnessSessionModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchHarnessSessionModel409JSONResponse struct{ ConflictJSONResponse }
+
+func (response SwitchHarnessSessionModel409JSONResponse) VisitSwitchHarnessSessionModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListIdeasRequestObject struct {
 	WorkspaceId WorkspaceId `json:"workspaceId"`
 	Params      ListIdeasParams
@@ -3929,6 +5186,245 @@ func (response ConvertIdeaToProject409JSONResponse) VisitConvertIdeaToProjectRes
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartIdeaResearchRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	IdeaId      IdeaId      `json:"ideaId"`
+	Body        *StartIdeaResearchJSONRequestBody
+}
+
+type StartIdeaResearchResponseObject interface {
+	VisitStartIdeaResearchResponse(w http.ResponseWriter) error
+}
+
+type StartIdeaResearch202JSONResponse StartIdeaResearchResponse
+
+func (response StartIdeaResearch202JSONResponse) VisitStartIdeaResearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartIdeaResearch400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartIdeaResearch400JSONResponse) VisitStartIdeaResearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartIdeaResearch401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartIdeaResearch401JSONResponse) VisitStartIdeaResearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartIdeaResearch403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response StartIdeaResearch403JSONResponse) VisitStartIdeaResearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartIdeaResearch404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartIdeaResearch404JSONResponse) VisitStartIdeaResearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartIdeaResearch409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartIdeaResearch409JSONResponse) VisitStartIdeaResearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeaResearchReportsRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	IdeaId      IdeaId      `json:"ideaId"`
+}
+
+type ListIdeaResearchReportsResponseObject interface {
+	VisitListIdeaResearchReportsResponse(w http.ResponseWriter) error
+}
+
+type ListIdeaResearchReports200JSONResponse IdeaResearchReportListResponse
+
+func (response ListIdeaResearchReports200JSONResponse) VisitListIdeaResearchReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeaResearchReports400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListIdeaResearchReports400JSONResponse) VisitListIdeaResearchReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeaResearchReports401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListIdeaResearchReports401JSONResponse) VisitListIdeaResearchReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeaResearchReports403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListIdeaResearchReports403JSONResponse) VisitListIdeaResearchReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIdeaResearchReportRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	IdeaId      IdeaId      `json:"ideaId"`
+	ReportId    ReportId    `json:"reportId"`
+}
+
+type GetIdeaResearchReportResponseObject interface {
+	VisitGetIdeaResearchReportResponse(w http.ResponseWriter) error
+}
+
+type GetIdeaResearchReport200JSONResponse IdeaResearchReport
+
+func (response GetIdeaResearchReport200JSONResponse) VisitGetIdeaResearchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIdeaResearchReport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetIdeaResearchReport400JSONResponse) VisitGetIdeaResearchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIdeaResearchReport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetIdeaResearchReport401JSONResponse) VisitGetIdeaResearchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIdeaResearchReport403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetIdeaResearchReport403JSONResponse) VisitGetIdeaResearchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIdeaResearchReport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetIdeaResearchReport404JSONResponse) VisitGetIdeaResearchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4690,6 +6186,85 @@ func (response UpdateProject409JSONResponse) VisitUpdateProjectResponse(w http.R
 	return err
 }
 
+type ListProjectMemoriesRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ProjectId   ProjectId   `json:"projectId"`
+}
+
+type ListProjectMemoriesResponseObject interface {
+	VisitListProjectMemoriesResponse(w http.ResponseWriter) error
+}
+
+type ListProjectMemories200JSONResponse ProjectMemoryListResponse
+
+func (response ListProjectMemories200JSONResponse) VisitListProjectMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectMemories400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListProjectMemories400JSONResponse) VisitListProjectMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectMemories401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListProjectMemories401JSONResponse) VisitListProjectMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectMemories403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListProjectMemories403JSONResponse) VisitListProjectMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectMemories404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListProjectMemories404JSONResponse) VisitListProjectMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSecretsRequestObject struct {
 	WorkspaceId WorkspaceId `json:"workspaceId"`
 	Params      ListSecretsParams
@@ -5264,6 +6839,24 @@ type StrictServerInterface interface {
 	// ListWorkspaces List workspaces accessible to the current user
 	// (GET /api/v1/workspaces)
 	ListWorkspaces(ctx context.Context, request ListWorkspacesRequestObject) (ListWorkspacesResponseObject, error)
+	// ListHarnessSessions List the caller's private cloud harness sessions in a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/harness/sessions)
+	ListHarnessSessions(ctx context.Context, request ListHarnessSessionsRequestObject) (ListHarnessSessionsResponseObject, error)
+	// CreateHarnessSession Create a private cloud harness session bound to a manually selected model
+	// (POST /api/v1/workspaces/{workspaceId}/harness/sessions)
+	CreateHarnessSession(ctx context.Context, request CreateHarnessSessionRequestObject) (CreateHarnessSessionResponseObject, error)
+	// GetHarnessSession Get a private harness session and its persisted conversation messages
+	// (GET /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId})
+	GetHarnessSession(ctx context.Context, request GetHarnessSessionRequestObject) (GetHarnessSessionResponseObject, error)
+	// CompactHarnessSession Manually compact earlier unpinned messages into a session summary
+	// (POST /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/compact)
+	CompactHarnessSession(ctx context.Context, request CompactHarnessSessionRequestObject) (CompactHarnessSessionResponseObject, error)
+	// SendHarnessMessage Send a message in a harness session using restricted read-only tools
+	// (POST /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/messages)
+	SendHarnessMessage(ctx context.Context, request SendHarnessMessageRequestObject) (SendHarnessMessageResponseObject, error)
+	// SwitchHarnessSessionModel Manually switch the active model on a harness session while preserving context
+	// (PATCH /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/model)
+	SwitchHarnessSessionModel(ctx context.Context, request SwitchHarnessSessionModelRequestObject) (SwitchHarnessSessionModelResponseObject, error)
 	// ListIdeas List and filter ideas in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/ideas)
 	ListIdeas(ctx context.Context, request ListIdeasRequestObject) (ListIdeasResponseObject, error)
@@ -5279,6 +6872,15 @@ type StrictServerInterface interface {
 	// ConvertIdeaToProject Idempotently convert an idea into a managed project
 	// (POST /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project)
 	ConvertIdeaToProject(ctx context.Context, request ConvertIdeaToProjectRequestObject) (ConvertIdeaToProjectResponseObject, error)
+	// StartIdeaResearch Enqueue a background read-only cloud research job for an idea
+	// (POST /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research)
+	StartIdeaResearch(ctx context.Context, request StartIdeaResearchRequestObject) (StartIdeaResearchResponseObject, error)
+	// ListIdeaResearchReports List saved Markdown research reports attached to an idea
+	// (GET /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports)
+	ListIdeaResearchReports(ctx context.Context, request ListIdeaResearchReportsRequestObject) (ListIdeaResearchReportsResponseObject, error)
+	// GetIdeaResearchReport Get a single cited Markdown research report for an idea
+	// (GET /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports/{reportId})
+	GetIdeaResearchReport(ctx context.Context, request GetIdeaResearchReportRequestObject) (GetIdeaResearchReportResponseObject, error)
 	// ListAIModels List AI model profiles visible to the caller in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/models)
 	ListAIModels(ctx context.Context, request ListAIModelsRequestObject) (ListAIModelsResponseObject, error)
@@ -5309,6 +6911,9 @@ type StrictServerInterface interface {
 	// UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
 	// (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
 	UpdateProject(ctx context.Context, request UpdateProjectRequestObject) (UpdateProjectResponseObject, error)
+	// ListProjectMemories List project memory records including idea origin and carried-over research reports
+	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
+	ListProjectMemories(ctx context.Context, request ListProjectMemoriesRequestObject) (ListProjectMemoriesResponseObject, error)
 	// ListSecrets List encrypted secret metadata visible to the caller in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/secrets)
 	ListSecrets(ctx context.Context, request ListSecretsRequestObject) (ListSecretsResponseObject, error)
@@ -5723,6 +7328,197 @@ func (sh *strictHandler) ListWorkspaces(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
+// ListHarnessSessions operation middleware
+func (sh *strictHandler) ListHarnessSessions(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request ListHarnessSessionsRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListHarnessSessions(ctx, request.(ListHarnessSessionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListHarnessSessions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListHarnessSessionsResponseObject); ok {
+		if err := validResponse.VisitListHarnessSessionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateHarnessSession operation middleware
+func (sh *strictHandler) CreateHarnessSession(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request CreateHarnessSessionRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	var body CreateHarnessSessionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateHarnessSession(ctx, request.(CreateHarnessSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateHarnessSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateHarnessSessionResponseObject); ok {
+		if err := validResponse.VisitCreateHarnessSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHarnessSession operation middleware
+func (sh *strictHandler) GetHarnessSession(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId) {
+	var request GetHarnessSessionRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.SessionId = sessionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHarnessSession(ctx, request.(GetHarnessSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHarnessSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHarnessSessionResponseObject); ok {
+		if err := validResponse.VisitGetHarnessSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CompactHarnessSession operation middleware
+func (sh *strictHandler) CompactHarnessSession(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId) {
+	var request CompactHarnessSessionRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.SessionId = sessionId
+
+	var body CompactHarnessSessionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CompactHarnessSession(ctx, request.(CompactHarnessSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompactHarnessSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompactHarnessSessionResponseObject); ok {
+		if err := validResponse.VisitCompactHarnessSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SendHarnessMessage operation middleware
+func (sh *strictHandler) SendHarnessMessage(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId) {
+	var request SendHarnessMessageRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.SessionId = sessionId
+
+	var body SendHarnessMessageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SendHarnessMessage(ctx, request.(SendHarnessMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendHarnessMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendHarnessMessageResponseObject); ok {
+		if err := validResponse.VisitSendHarnessMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SwitchHarnessSessionModel operation middleware
+func (sh *strictHandler) SwitchHarnessSessionModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId) {
+	var request SwitchHarnessSessionModelRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.SessionId = sessionId
+
+	var body SwitchHarnessSessionModelJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SwitchHarnessSessionModel(ctx, request.(SwitchHarnessSessionModelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SwitchHarnessSessionModel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SwitchHarnessSessionModelResponseObject); ok {
+		if err := validResponse.VisitSwitchHarnessSessionModelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListIdeas operation middleware
 func (sh *strictHandler) ListIdeas(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListIdeasParams) {
 	var request ListIdeasRequestObject
@@ -5874,6 +7670,95 @@ func (sh *strictHandler) ConvertIdeaToProject(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ConvertIdeaToProjectResponseObject); ok {
 		if err := validResponse.VisitConvertIdeaToProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartIdeaResearch operation middleware
+func (sh *strictHandler) StartIdeaResearch(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId) {
+	var request StartIdeaResearchRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.IdeaId = ideaId
+
+	var body StartIdeaResearchJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartIdeaResearch(ctx, request.(StartIdeaResearchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartIdeaResearch")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartIdeaResearchResponseObject); ok {
+		if err := validResponse.VisitStartIdeaResearchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIdeaResearchReports operation middleware
+func (sh *strictHandler) ListIdeaResearchReports(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId) {
+	var request ListIdeaResearchReportsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.IdeaId = ideaId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIdeaResearchReports(ctx, request.(ListIdeaResearchReportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIdeaResearchReports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIdeaResearchReportsResponseObject); ok {
+		if err := validResponse.VisitListIdeaResearchReportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIdeaResearchReport operation middleware
+func (sh *strictHandler) GetIdeaResearchReport(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, ideaId IdeaId, reportId ReportId) {
+	var request GetIdeaResearchReportRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.IdeaId = ideaId
+	request.ReportId = reportId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetIdeaResearchReport(ctx, request.(GetIdeaResearchReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIdeaResearchReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIdeaResearchReportResponseObject); ok {
+		if err := validResponse.VisitGetIdeaResearchReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6176,6 +8061,33 @@ func (sh *strictHandler) UpdateProject(w http.ResponseWriter, r *http.Request, w
 	}
 }
 
+// ListProjectMemories operation middleware
+func (sh *strictHandler) ListProjectMemories(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	var request ListProjectMemoriesRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProjectMemories(ctx, request.(ListProjectMemoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProjectMemories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProjectMemoriesResponseObject); ok {
+		if err := validResponse.VisitListProjectMemoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListSecrets operation middleware
 func (sh *strictHandler) ListSecrets(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListSecretsParams) {
 	var request ListSecretsRequestObject
@@ -6376,112 +8288,139 @@ func (sh *strictHandler) ListTimelineEvents(w http.ResponseWriter, r *http.Reque
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"w8P/BQAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -231,7 +231,7 @@ func TestHTTPM1BSecretsModelsTasksAndSSE(t *testing.T) {
 	}
 	var canceledDTO generated.BackgroundTask
 	decodeJSON(t, cancelRec.Body.Bytes(), &canceledDTO)
-	if canceledDTO.Status != generated.Canceled {
+	if canceledDTO.Status != generated.BackgroundTaskStatusCanceled {
 		t.Fatalf("canceled task status = %q, want canceled", canceledDTO.Status)
 	}
 }

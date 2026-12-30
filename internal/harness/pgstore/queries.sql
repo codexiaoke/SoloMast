@@ -104,3 +104,109 @@ WHERE workspace_id = $1
   AND (sqlc.narg('to_time')::timestamptz IS NULL OR created_at <= sqlc.narg('to_time')::timestamptz)
 GROUP BY model_id, provider, model_name
 ORDER BY total_tokens DESC, model_id ASC;
+
+-- Harness session, message, and idea research report queries (all workspace_id = $1 scoped).
+
+-- name: CreateHarnessSession :one
+INSERT INTO harness_sessions (
+    id,
+    workspace_id,
+    owner_user_id,
+    title,
+    model_id,
+    idea_id,
+    project_id
+) VALUES ($2, $1, $3, $4, $5, $6, $7)
+RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at;
+
+-- name: GetHarnessSession :one
+SELECT id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at
+FROM harness_sessions
+WHERE workspace_id = $1 AND id = $2;
+
+-- name: ListHarnessSessionsForOwner :many
+SELECT id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at
+FROM harness_sessions
+WHERE workspace_id = $1 AND owner_user_id = $2
+ORDER BY updated_at DESC, id DESC;
+
+-- name: UpdateHarnessSessionModel :one
+UPDATE harness_sessions
+SET model_id = $3, updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at;
+
+-- name: UpdateHarnessSessionCompaction :one
+UPDATE harness_sessions
+SET
+    compacted_summary = $3,
+    compacted_before_seq = $4,
+    updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at;
+
+-- name: AddHarnessSessionTokens :one
+UPDATE harness_sessions
+SET total_tokens = total_tokens + $3, updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at;
+
+-- name: NextHarnessMessageSeq :one
+SELECT COALESCE(MAX(seq), 0)::int + 1
+FROM harness_messages
+WHERE workspace_id = $1 AND session_id = $2;
+
+-- name: InsertHarnessMessage :one
+INSERT INTO harness_messages (
+    id,
+    workspace_id,
+    session_id,
+    seq,
+    role,
+    content,
+    tool_name,
+    tool_call_id,
+    model_id,
+    pinned,
+    token_estimate,
+    metadata
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+RETURNING id, workspace_id, session_id, seq, role, content, tool_name, tool_call_id, model_id, pinned, token_estimate, metadata, created_at;
+
+-- name: ListHarnessMessages :many
+SELECT id, workspace_id, session_id, seq, role, content, tool_name, tool_call_id, model_id, pinned, token_estimate, metadata, created_at
+FROM harness_messages
+WHERE workspace_id = $1 AND session_id = $2
+ORDER BY seq ASC;
+
+-- name: InsertIdeaResearchReport :one
+INSERT INTO idea_research_reports (
+    id,
+    workspace_id,
+    idea_id,
+    session_id,
+    task_id,
+    operation_id,
+    actor_id,
+    model_id,
+    mode,
+    topic,
+    question,
+    summary,
+    markdown_body,
+    sources,
+    open_questions,
+    stop_reason
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+RETURNING id, workspace_id, idea_id, session_id, task_id, operation_id, actor_id, model_id, mode, topic, question, summary, markdown_body, sources, open_questions, stop_reason, created_at;
+
+-- name: GetIdeaResearchReport :one
+SELECT id, workspace_id, idea_id, session_id, task_id, operation_id, actor_id, model_id, mode, topic, question, summary, markdown_body, sources, open_questions, stop_reason, created_at
+FROM idea_research_reports
+WHERE workspace_id = $1 AND idea_id = $2 AND id = $3;
+
+-- name: ListIdeaResearchReports :many
+SELECT id, workspace_id, idea_id, session_id, task_id, operation_id, actor_id, model_id, mode, topic, question, summary, markdown_body, sources, open_questions, stop_reason, created_at
+FROM idea_research_reports
+WHERE workspace_id = $1 AND idea_id = $2
+ORDER BY created_at DESC, id DESC;

@@ -54,19 +54,22 @@ func (f *fakeAccess) check(actorID id.UserID, workspaceID id.WorkspaceID) error 
 }
 
 type memoryStore struct {
-	mu            sync.Mutex
-	ideas         map[id.IdeaID]projects.Idea
-	projects      map[id.ProjectID]projects.Project
-	timelines     []projects.TimelineRecord
-	audits        []projects.AuditRecord
-	failTimeline  string
-	onAfterLockFn func()
+	mu              sync.Mutex
+	ideas           map[id.IdeaID]projects.Idea
+	projects        map[id.ProjectID]projects.Project
+	memories        []projects.ProjectMemory
+	carryOverByIdea map[id.IdeaID][]projects.ResearchCarryOver
+	timelines       []projects.TimelineRecord
+	audits          []projects.AuditRecord
+	failTimeline    string
+	onAfterLockFn   func()
 }
 
 func newMemoryStore() *memoryStore {
 	return &memoryStore{
-		ideas:    make(map[id.IdeaID]projects.Idea),
-		projects: make(map[id.ProjectID]projects.Project),
+		ideas:           make(map[id.IdeaID]projects.Idea),
+		projects:        make(map[id.ProjectID]projects.Project),
+		carryOverByIdea: make(map[id.IdeaID][]projects.ResearchCarryOver),
 	}
 }
 
@@ -75,12 +78,14 @@ func (m *memoryStore) InTx(_ context.Context, fn func(projects.Tx) error) error 
 	defer m.mu.Unlock()
 
 	tx := &memoryTx{
-		ideas:         make(map[id.IdeaID]projects.Idea, len(m.ideas)),
-		projects:      make(map[id.ProjectID]projects.Project, len(m.projects)),
-		timelines:     append([]projects.TimelineRecord(nil), m.timelines...),
-		audits:        append([]projects.AuditRecord(nil), m.audits...),
-		failTimeline:  m.failTimeline,
-		onAfterLockFn: m.onAfterLockFn,
+		ideas:           make(map[id.IdeaID]projects.Idea, len(m.ideas)),
+		projects:        make(map[id.ProjectID]projects.Project, len(m.projects)),
+		memories:        append([]projects.ProjectMemory(nil), m.memories...),
+		carryOverByIdea: m.carryOverByIdea,
+		timelines:       append([]projects.TimelineRecord(nil), m.timelines...),
+		audits:          append([]projects.AuditRecord(nil), m.audits...),
+		failTimeline:    m.failTimeline,
+		onAfterLockFn:   m.onAfterLockFn,
 	}
 	maps.Copy(tx.ideas, m.ideas)
 	maps.Copy(tx.projects, m.projects)
@@ -90,6 +95,7 @@ func (m *memoryStore) InTx(_ context.Context, fn func(projects.Tx) error) error 
 	}
 	m.ideas = tx.ideas
 	m.projects = tx.projects
+	m.memories = tx.memories
 	m.timelines = tx.timelines
 	m.audits = tx.audits
 	return nil
@@ -99,13 +105,16 @@ func (m *memoryStore) view(fn func(*memoryTx) error) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	tx := &memoryTx{
-		ideas:        m.ideas,
-		projects:     m.projects,
-		timelines:    m.timelines,
-		audits:       m.audits,
-		failTimeline: m.failTimeline,
+		ideas:           m.ideas,
+		projects:        m.projects,
+		memories:        m.memories,
+		carryOverByIdea: m.carryOverByIdea,
+		timelines:       m.timelines,
+		audits:          m.audits,
+		failTimeline:    m.failTimeline,
 	}
 	err := fn(tx)
+	m.memories = tx.memories
 	m.timelines = tx.timelines
 	m.audits = tx.audits
 	return err
@@ -171,6 +180,24 @@ func (m *memoryStore) ListProjects(ctx context.Context, filter projects.ListProj
 	return items, total, err
 }
 
+func (m *memoryStore) InsertProjectMemory(ctx context.Context, mem projects.ProjectMemory) (projects.ProjectMemory, error) {
+	var out projects.ProjectMemory
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.InsertProjectMemory(ctx, mem); return e })
+	return out, err
+}
+
+func (m *memoryStore) ListProjectMemories(ctx context.Context, wsID id.WorkspaceID, prjID id.ProjectID) ([]projects.ProjectMemory, error) {
+	var out []projects.ProjectMemory
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.ListProjectMemories(ctx, wsID, prjID); return e })
+	return out, err
+}
+
+func (m *memoryStore) LoadIdeaResearchCarryOvers(ctx context.Context, wsID id.WorkspaceID, ideaID id.IdeaID) ([]projects.ResearchCarryOver, error) {
+	var out []projects.ResearchCarryOver
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.LoadIdeaResearchCarryOvers(ctx, wsID, ideaID); return e })
+	return out, err
+}
+
 func (m *memoryStore) RecordTimeline(ctx context.Context, rec projects.TimelineRecord) error {
 	return m.view(func(tx *memoryTx) error { return tx.RecordTimeline(ctx, rec) })
 }
@@ -180,12 +207,14 @@ func (m *memoryStore) RecordAudit(ctx context.Context, rec projects.AuditRecord)
 }
 
 type memoryTx struct {
-	ideas         map[id.IdeaID]projects.Idea
-	projects      map[id.ProjectID]projects.Project
-	timelines     []projects.TimelineRecord
-	audits        []projects.AuditRecord
-	failTimeline  string
-	onAfterLockFn func()
+	ideas           map[id.IdeaID]projects.Idea
+	projects        map[id.ProjectID]projects.Project
+	memories        []projects.ProjectMemory
+	carryOverByIdea map[id.IdeaID][]projects.ResearchCarryOver
+	timelines       []projects.TimelineRecord
+	audits          []projects.AuditRecord
+	failTimeline    string
+	onAfterLockFn   func()
 }
 
 func (t *memoryTx) CreateIdea(_ context.Context, idea projects.Idea) (projects.Idea, error) {
@@ -295,6 +324,25 @@ func (t *memoryTx) ListProjects(_ context.Context, filter projects.ListProjectsF
 	return out, int64(len(out)), nil
 }
 
+func (t *memoryTx) InsertProjectMemory(_ context.Context, mem projects.ProjectMemory) (projects.ProjectMemory, error) {
+	t.memories = append(t.memories, mem)
+	return mem, nil
+}
+
+func (t *memoryTx) ListProjectMemories(_ context.Context, wsID id.WorkspaceID, prjID id.ProjectID) ([]projects.ProjectMemory, error) {
+	var out []projects.ProjectMemory
+	for _, mem := range t.memories {
+		if mem.WorkspaceID == wsID && mem.ProjectID == prjID {
+			out = append(out, mem)
+		}
+	}
+	return out, nil
+}
+
+func (t *memoryTx) LoadIdeaResearchCarryOvers(_ context.Context, _ id.WorkspaceID, ideaID id.IdeaID) ([]projects.ResearchCarryOver, error) {
+	return append([]projects.ResearchCarryOver(nil), t.carryOverByIdea[ideaID]...), nil
+}
+
 func (t *memoryTx) RecordTimeline(_ context.Context, rec projects.TimelineRecord) error {
 	if t.failTimeline != "" && rec.EventType == t.failTimeline {
 		return errors.New("simulated timeline write failure")
@@ -359,6 +407,18 @@ func TestConvertIdeaIdempotencyAccessRecheckAndRollback(t *testing.T) {
 	}
 	store.failTimeline = ""
 
+	// Attach a simulated prior research report so conversion verifies carry-over semantics.
+	store.carryOverByIdea[idea.ID] = []projects.ResearchCarryOver{
+		{
+			ReportID:     id.NewReport().String(),
+			Topic:        "Competitor Matrix",
+			Summary:      "3 comparable self-hosted tools evaluated",
+			MarkdownBody: "# Competitor Matrix\n\n- Tool A\n- Tool B",
+			StopReason:   "completed",
+			SourceCount:  2,
+		},
+	}
+
 	// First conversion succeeds with Created=true.
 	conv1, err := svc.ConvertIdea(ctx, projects.ConvertIdeaInput{
 		ActorID:     userA,
@@ -370,6 +430,35 @@ func TestConvertIdeaIdempotencyAccessRecheckAndRollback(t *testing.T) {
 	}
 	if !conv1.Created || conv1.ProjectID.IsZero() || conv1.Project.SourceIdeaID != idea.ID {
 		t.Fatalf("unexpected ConvertIdea #1 result: %+v", conv1)
+	}
+
+	// Verify idea origin is recorded as confirmed memory and research report as unconfirmed reference.
+	memories, err := svc.ListProjectMemories(ctx, userA, wsA, conv1.ProjectID)
+	if err != nil {
+		t.Fatalf("ListProjectMemories: %v", err)
+	}
+	if len(memories) != 2 {
+		t.Fatalf("expected 2 project memories (origin + research), got %d", len(memories))
+	}
+	var sawOrigin, sawResearch bool
+	for _, mem := range memories {
+		switch mem.Kind {
+		case projects.MemoryKindIdeaOrigin:
+			if !mem.Confirmed {
+				t.Fatalf("idea_origin memory must be confirmed")
+			}
+			sawOrigin = true
+		case projects.MemoryKindResearchReport:
+			if mem.Confirmed {
+				t.Fatalf("carried-over research_report memory must be unconfirmed by default")
+			}
+			sawResearch = true
+		case projects.MemoryKindDecision, projects.MemoryKindHandoff, projects.MemoryKindNote:
+			t.Fatalf("unexpected memory kind %q", mem.Kind)
+		}
+	}
+	if !sawOrigin || !sawResearch {
+		t.Fatalf("expected both idea_origin and research_report memories, got %+v", memories)
 	}
 
 	// Second conversion is idempotent and returns Created=false with the same ProjectID.

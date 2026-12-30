@@ -943,6 +943,278 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research:
+    post:
+      operationId: startIdeaResearch
+      summary: Enqueue a background read-only cloud research job for an idea
+      tags:
+        - harness
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/IdeaId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartIdeaResearchRequest'
+      responses:
+        '202':
+          description: Background research task accepted and queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartIdeaResearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports:
+    get:
+      operationId: listIdeaResearchReports
+      summary: List saved Markdown research reports attached to an idea
+      tags:
+        - harness
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/IdeaId'
+      responses:
+        '200':
+          description: Saved research reports ordered newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdeaResearchReportListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/research-reports/{reportId}:
+    get:
+      operationId: getIdeaResearchReport
+      summary: Get a single cited Markdown research report for an idea
+      tags:
+        - harness
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/IdeaId'
+        - $ref: '#/components/parameters/ReportId'
+      responses:
+        '200':
+          description: Research report detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdeaResearchReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/harness/sessions:
+    get:
+      operationId: listHarnessSessions
+      summary: List the caller's private cloud harness sessions in a workspace
+      tags:
+        - harness
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Caller's harness sessions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarnessSessionListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createHarnessSession
+      summary: Create a private cloud harness session bound to a manually selected model
+      tags:
+        - harness
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHarnessSessionRequest'
+      responses:
+        '201':
+          description: Created harness session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarnessSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}:
+    get:
+      operationId: getHarnessSession
+      summary: Get a private harness session and its persisted conversation messages
+      tags:
+        - harness
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ConversationId'
+      responses:
+        '200':
+          description: Session detail and ordered messages
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarnessSessionDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/messages:
+    post:
+      operationId: sendHarnessMessage
+      summary: Send a message in a harness session using restricted read-only tools
+      tags:
+        - harness
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendHarnessMessageRequest'
+      responses:
+        '200':
+          description: Assistant response and updated session state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendHarnessMessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/model:
+    patch:
+      operationId: switchHarnessSessionModel
+      summary: Manually switch the active model on a harness session while preserving context
+      tags:
+        - harness
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwitchHarnessModelRequest'
+      responses:
+        '200':
+          description: Updated harness session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarnessSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/compact:
+    post:
+      operationId: compactHarnessSession
+      summary: Manually compact earlier unpinned messages into a session summary
+      tags:
+        - harness
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompactHarnessSessionRequest'
+      responses:
+        '200':
+          description: Compacted harness session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarnessSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories:
+    get:
+      operationId: listProjectMemories
+      summary: List project memory records including idea origin and carried-over research reports
+      tags:
+        - projects
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Project memory records
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMemoryListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
     sessionCookie:
@@ -2158,6 +2430,419 @@ components:
           type: integer
           minimum: 64
           maximum: 200000
+    ResearchMode:
+      type: string
+      enum:
+        - focused
+        - comprehensive
+    StartIdeaResearchRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - modelId
+        - question
+      properties:
+        modelId:
+          type: string
+          description: Manually selected AI model profile ID (mdl_...).
+        sessionId:
+          type: string
+          nullable: true
+          description: Optional existing harness session ID to continue in the same thread.
+        mode:
+          $ref: '#/components/schemas/ResearchMode'
+        topic:
+          type: string
+          maxLength: 160
+        question:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        maxSteps:
+          type: integer
+          minimum: 1
+          maximum: 12
+        maxTokens:
+          type: integer
+          minimum: 500
+          maximum: 200000
+        timeoutSeconds:
+          type: integer
+          minimum: 5
+          maximum: 600
+    StartIdeaResearchResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - taskId
+        - operationId
+        - sessionId
+        - statusUrl
+      properties:
+        taskId:
+          type: string
+        operationId:
+          type: string
+        sessionId:
+          type: string
+        statusUrl:
+          type: string
+    ResearchSource:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - url
+        - snippet
+      properties:
+        title:
+          type: string
+        url:
+          type: string
+        snippet:
+          type: string
+    ResearchStopReason:
+      type: string
+      enum:
+        - completed
+        - step_limit
+        - token_budget
+        - timeout
+        - canceled
+    IdeaResearchReport:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - ideaId
+        - sessionId
+        - taskId
+        - operationId
+        - actorId
+        - modelId
+        - mode
+        - topic
+        - question
+        - summary
+        - markdownBody
+        - sources
+        - openQuestions
+        - stopReason
+        - createdAt
+      properties:
+        id:
+          type: string
+          example: rpt_01j9abc0000000000000000000
+        workspaceId:
+          type: string
+        ideaId:
+          type: string
+        sessionId:
+          type: string
+          nullable: true
+        taskId:
+          type: string
+          nullable: true
+        operationId:
+          type: string
+          nullable: true
+        actorId:
+          type: string
+        modelId:
+          type: string
+        mode:
+          $ref: '#/components/schemas/ResearchMode'
+        topic:
+          type: string
+        question:
+          type: string
+        summary:
+          type: string
+        markdownBody:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResearchSource'
+        openQuestions:
+          type: array
+          items:
+            type: string
+        stopReason:
+          $ref: '#/components/schemas/ResearchStopReason'
+        createdAt:
+          type: string
+          format: date-time
+    IdeaResearchReportListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IdeaResearchReport'
+    HarnessSession:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - ownerUserId
+        - title
+        - modelId
+        - ideaId
+        - projectId
+        - compactedSummary
+        - compactedBeforeSeq
+        - totalTokens
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          example: cnv_01j9abc0000000000000000000
+        workspaceId:
+          type: string
+        ownerUserId:
+          type: string
+        title:
+          type: string
+        modelId:
+          type: string
+        ideaId:
+          type: string
+          nullable: true
+        projectId:
+          type: string
+          nullable: true
+        compactedSummary:
+          type: string
+        compactedBeforeSeq:
+          type: integer
+        totalTokens:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    HarnessSessionListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HarnessSession'
+    CreateHarnessSessionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - modelId
+      properties:
+        title:
+          type: string
+          maxLength: 160
+        modelId:
+          type: string
+        ideaId:
+          type: string
+          nullable: true
+        projectId:
+          type: string
+          nullable: true
+    HarnessMessageRole:
+      type: string
+      enum:
+        - system
+        - user
+        - assistant
+        - tool
+    HarnessMessage:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - sessionId
+        - seq
+        - role
+        - content
+        - toolName
+        - toolCallId
+        - modelId
+        - pinned
+        - tokenEstimate
+        - metadata
+        - createdAt
+      properties:
+        id:
+          type: string
+        sessionId:
+          type: string
+        seq:
+          type: integer
+        role:
+          $ref: '#/components/schemas/HarnessMessageRole'
+        content:
+          type: string
+        toolName:
+          type: string
+        toolCallId:
+          type: string
+        modelId:
+          type: string
+          nullable: true
+        pinned:
+          type: boolean
+        tokenEstimate:
+          type: integer
+        metadata:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+    HarnessSessionDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - messages
+      properties:
+        session:
+          $ref: '#/components/schemas/HarnessSession'
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/HarnessMessage'
+    SendHarnessMessageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 12000
+        pinned:
+          type: boolean
+        maxSteps:
+          type: integer
+          minimum: 1
+          maximum: 12
+        maxTokens:
+          type: integer
+          minimum: 500
+          maximum: 200000
+    SendHarnessMessageResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - userMessage
+        - assistantMessage
+        - stopReason
+        - autoCompacted
+      properties:
+        session:
+          $ref: '#/components/schemas/HarnessSession'
+        userMessage:
+          $ref: '#/components/schemas/HarnessMessage'
+        assistantMessage:
+          $ref: '#/components/schemas/HarnessMessage'
+        stopReason:
+          $ref: '#/components/schemas/ResearchStopReason'
+        autoCompacted:
+          type: boolean
+    SwitchHarnessModelRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - modelId
+      properties:
+        modelId:
+          type: string
+    CompactHarnessSessionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        keepRecentMessages:
+          type: integer
+          minimum: 2
+          maximum: 50
+    ProjectMemoryKind:
+      type: string
+      enum:
+        - idea_origin
+        - research_report
+        - decision
+        - handoff
+        - note
+    ProjectMemory:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - projectId
+        - kind
+        - title
+        - content
+        - sourceType
+        - sourceId
+        - confirmed
+        - metadata
+        - createdBy
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          example: mem_01j9abc0000000000000000000
+        workspaceId:
+          type: string
+        projectId:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ProjectMemoryKind'
+        title:
+          type: string
+        content:
+          type: string
+        sourceType:
+          type: string
+        sourceId:
+          type: string
+        confirmed:
+          type: boolean
+        metadata:
+          type: object
+          additionalProperties: true
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ProjectMemoryListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectMemory'
   responses:
     ServiceUnavailable:
       description: Panel dependency degraded or temporarily unavailable
@@ -2267,5 +2952,19 @@ components:
       in: path
       required: true
       description: AI model profile TypeID (mdl_...)
+      schema:
+        type: string
+    ReportId:
+      name: reportId
+      in: path
+      required: true
+      description: Idea research report TypeID (rpt_...)
+      schema:
+        type: string
+    ConversationId:
+      name: sessionId
+      in: path
+      required: true
+      description: Harness conversation session TypeID (cnv_...)
       schema:
         type: string

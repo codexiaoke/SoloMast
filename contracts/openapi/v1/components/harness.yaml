@@ -1,0 +1,433 @@
+schemas:
+  ResearchMode:
+    type: string
+    enum:
+      - focused
+      - comprehensive
+
+  ResearchStopReason:
+    type: string
+    enum:
+      - completed
+      - step_limit
+      - token_budget
+      - timeout
+      - canceled
+
+  ResearchSource:
+    type: object
+    additionalProperties: false
+    required:
+      - title
+      - url
+      - snippet
+    properties:
+      title:
+        type: string
+      url:
+        type: string
+      snippet:
+        type: string
+
+  StartIdeaResearchRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - modelId
+      - question
+    properties:
+      modelId:
+        type: string
+        description: Manually selected AI model profile ID (mdl_...).
+      sessionId:
+        type: string
+        nullable: true
+        description: Optional existing harness session ID to continue in the same thread.
+      mode:
+        $ref: "#/schemas/ResearchMode"
+      topic:
+        type: string
+        maxLength: 160
+      question:
+        type: string
+        minLength: 1
+        maxLength: 4000
+      maxSteps:
+        type: integer
+        minimum: 1
+        maximum: 12
+      maxTokens:
+        type: integer
+        minimum: 500
+        maximum: 200000
+      timeoutSeconds:
+        type: integer
+        minimum: 5
+        maximum: 600
+
+  StartIdeaResearchResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - taskId
+      - operationId
+      - sessionId
+      - statusUrl
+    properties:
+      taskId:
+        type: string
+      operationId:
+        type: string
+      sessionId:
+        type: string
+      statusUrl:
+        type: string
+
+  IdeaResearchReport:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - ideaId
+      - sessionId
+      - taskId
+      - operationId
+      - actorId
+      - modelId
+      - mode
+      - topic
+      - question
+      - summary
+      - markdownBody
+      - sources
+      - openQuestions
+      - stopReason
+      - createdAt
+    properties:
+      id:
+        type: string
+        example: rpt_01j9abc0000000000000000000
+      workspaceId:
+        type: string
+      ideaId:
+        type: string
+      sessionId:
+        type: string
+        nullable: true
+      taskId:
+        type: string
+        nullable: true
+      operationId:
+        type: string
+        nullable: true
+      actorId:
+        type: string
+      modelId:
+        type: string
+      mode:
+        $ref: "#/schemas/ResearchMode"
+      topic:
+        type: string
+      question:
+        type: string
+      summary:
+        type: string
+      markdownBody:
+        type: string
+      sources:
+        type: array
+        items:
+          $ref: "#/schemas/ResearchSource"
+      openQuestions:
+        type: array
+        items:
+          type: string
+      stopReason:
+        $ref: "#/schemas/ResearchStopReason"
+      createdAt:
+        type: string
+        format: date-time
+
+  IdeaResearchReportListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/IdeaResearchReport"
+
+  HarnessMessageRole:
+    type: string
+    enum:
+      - system
+      - user
+      - assistant
+      - tool
+
+  HarnessSession:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - ownerUserId
+      - title
+      - modelId
+      - ideaId
+      - projectId
+      - compactedSummary
+      - compactedBeforeSeq
+      - totalTokens
+      - createdAt
+      - updatedAt
+    properties:
+      id:
+        type: string
+        example: cnv_01j9abc0000000000000000000
+      workspaceId:
+        type: string
+      ownerUserId:
+        type: string
+      title:
+        type: string
+      modelId:
+        type: string
+      ideaId:
+        type: string
+        nullable: true
+      projectId:
+        type: string
+        nullable: true
+      compactedSummary:
+        type: string
+      compactedBeforeSeq:
+        type: integer
+      totalTokens:
+        type: integer
+      createdAt:
+        type: string
+        format: date-time
+      updatedAt:
+        type: string
+        format: date-time
+
+  HarnessMessage:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - sessionId
+      - seq
+      - role
+      - content
+      - toolName
+      - toolCallId
+      - modelId
+      - pinned
+      - tokenEstimate
+      - metadata
+      - createdAt
+    properties:
+      id:
+        type: string
+      sessionId:
+        type: string
+      seq:
+        type: integer
+      role:
+        $ref: "#/schemas/HarnessMessageRole"
+      content:
+        type: string
+      toolName:
+        type: string
+      toolCallId:
+        type: string
+      modelId:
+        type: string
+        nullable: true
+      pinned:
+        type: boolean
+      tokenEstimate:
+        type: integer
+      metadata:
+        type: object
+        additionalProperties: true
+      createdAt:
+        type: string
+        format: date-time
+
+  HarnessSessionListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/HarnessSession"
+
+  HarnessSessionDetailResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - session
+      - messages
+    properties:
+      session:
+        $ref: "#/schemas/HarnessSession"
+      messages:
+        type: array
+        items:
+          $ref: "#/schemas/HarnessMessage"
+
+  CreateHarnessSessionRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - modelId
+    properties:
+      title:
+        type: string
+        maxLength: 160
+      modelId:
+        type: string
+      ideaId:
+        type: string
+        nullable: true
+      projectId:
+        type: string
+        nullable: true
+
+  SendHarnessMessageRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - content
+    properties:
+      content:
+        type: string
+        minLength: 1
+        maxLength: 12000
+      pinned:
+        type: boolean
+      maxSteps:
+        type: integer
+        minimum: 1
+        maximum: 12
+      maxTokens:
+        type: integer
+        minimum: 500
+        maximum: 200000
+
+  SendHarnessMessageResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - session
+      - userMessage
+      - assistantMessage
+      - stopReason
+      - autoCompacted
+    properties:
+      session:
+        $ref: "#/schemas/HarnessSession"
+      userMessage:
+        $ref: "#/schemas/HarnessMessage"
+      assistantMessage:
+        $ref: "#/schemas/HarnessMessage"
+      stopReason:
+        $ref: "#/schemas/ResearchStopReason"
+      autoCompacted:
+        type: boolean
+
+  SwitchHarnessModelRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - modelId
+    properties:
+      modelId:
+        type: string
+
+  CompactHarnessSessionRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      keepRecentMessages:
+        type: integer
+        minimum: 2
+        maximum: 50
+
+  ProjectMemoryKind:
+    type: string
+    enum:
+      - idea_origin
+      - research_report
+      - decision
+      - handoff
+      - note
+
+  ProjectMemory:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - projectId
+      - kind
+      - title
+      - content
+      - sourceType
+      - sourceId
+      - confirmed
+      - metadata
+      - createdBy
+      - createdAt
+      - updatedAt
+    properties:
+      id:
+        type: string
+        example: mem_01j9abc0000000000000000000
+      workspaceId:
+        type: string
+      projectId:
+        type: string
+      kind:
+        $ref: "#/schemas/ProjectMemoryKind"
+      title:
+        type: string
+      content:
+        type: string
+      sourceType:
+        type: string
+      sourceId:
+        type: string
+      confirmed:
+        type: boolean
+      metadata:
+        type: object
+        additionalProperties: true
+      createdBy:
+        type: string
+      createdAt:
+        type: string
+        format: date-time
+      updatedAt:
+        type: string
+        format: date-time
+
+  ProjectMemoryListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/ProjectMemory"

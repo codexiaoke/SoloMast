@@ -41,6 +41,20 @@ parameters:
     description: AI model profile TypeID (mdl_...)
     schema:
       type: string
+  ConversationId:
+    name: sessionId
+    in: path
+    required: true
+    description: Harness conversation session TypeID (cnv_...)
+    schema:
+      type: string
+  ReportId:
+    name: reportId
+    in: path
+    required: true
+    description: Idea research report TypeID (rpt_...)
+    schema:
+      type: string
   Limit:
     name: limit
     in: query

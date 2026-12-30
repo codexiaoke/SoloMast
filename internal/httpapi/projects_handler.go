@@ -424,6 +424,58 @@ func (h *apiHandler) UpdateProject(
 	return generated.UpdateProject200JSONResponse(toProjectDTO(updated)), nil
 }
 
+// ListProjectMemories returns memory records attached to a project, including
+// originating idea context and carried-over research reports.
+func (h *apiHandler) ListProjectMemories(
+	ctx context.Context,
+	request generated.ListProjectMemoriesRequestObject,
+) (generated.ListProjectMemoriesResponseObject, error) {
+	svc, err := h.requireProjectsService()
+	if err != nil {
+		return nil, err
+	}
+	actor, ok := actorFromContext(ctx)
+	if !ok {
+		return nil, apperr.Unauthenticated("UNAUTHENTICATED", "Authentication required.")
+	}
+	wsID, err := id.ParseWorkspace(request.WorkspaceId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_WORKSPACE_ID", "Invalid workspace identifier.")
+	}
+	projectID, err := id.ParseProject(request.ProjectId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_PROJECT_ID", "Invalid project identifier.")
+	}
+
+	memories, err := svc.ListProjectMemories(ctx, actor.UserID, wsID, projectID)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]generated.ProjectMemory, 0, len(memories))
+	for _, mem := range memories {
+		meta := mem.Metadata
+		if meta == nil {
+			meta = map[string]any{}
+		}
+		items = append(items, generated.ProjectMemory{
+			Id:          mem.ID.String(),
+			WorkspaceId: mem.WorkspaceID.String(),
+			ProjectId:   mem.ProjectID.String(),
+			Kind:        generated.ProjectMemoryKind(mem.Kind),
+			Title:       mem.Title,
+			Content:     mem.Content,
+			SourceType:  mem.SourceType,
+			SourceId:    mem.SourceID,
+			Confirmed:   mem.Confirmed,
+			Metadata:    meta,
+			CreatedBy:   mem.CreatedBy.String(),
+			CreatedAt:   mem.CreatedAt,
+			UpdatedAt:   mem.UpdatedAt,
+		})
+	}
+	return generated.ListProjectMemories200JSONResponse{Items: items}, nil
+}
+
 func toIdeaDTO(idea projects.Idea) generated.Idea {
 	tags := idea.Tags
 	if tags == nil {

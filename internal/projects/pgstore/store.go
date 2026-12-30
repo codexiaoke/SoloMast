@@ -21,10 +21,11 @@ import (
 const pgUniqueViolationCode = "23505"
 
 // TxHooks allows the composition root (cmd/panel) to attach same-transaction
-// timeline and audit writers owned by other domains without cross-pgstore imports.
+// timeline, audit, and research carry-over callbacks without cross-pgstore imports.
 type TxHooks struct {
-	OnTimeline func(ctx context.Context, tx pgx.Tx, rec projects.TimelineRecord) error
-	OnAudit    func(ctx context.Context, tx pgx.Tx, rec projects.AuditRecord) error
+	OnTimeline       func(ctx context.Context, tx pgx.Tx, rec projects.TimelineRecord) error
+	OnAudit          func(ctx context.Context, tx pgx.Tx, rec projects.AuditRecord) error
+	LoadIdeaResearch func(ctx context.Context, tx pgx.Tx, workspaceID id.WorkspaceID, ideaID id.IdeaID) ([]projects.ResearchCarryOver, error)
 }
 
 // Store implements projects.Store backed by a shared PostgreSQL 17 connection pool.
@@ -344,6 +345,90 @@ func (s *txStore) RecordAudit(ctx context.Context, rec projects.AuditRecord) err
 		return errors.New("audit hook requires active transaction")
 	}
 	return s.hooks.OnAudit(ctx, s.tx, rec)
+}
+
+func (s *txStore) InsertProjectMemory(ctx context.Context, mem projects.ProjectMemory) (projects.ProjectMemory, error) {
+	metaJSON := []byte("{}")
+	if len(mem.Metadata) > 0 {
+		encoded, err := json.Marshal(mem.Metadata)
+		if err != nil {
+			return projects.ProjectMemory{}, fmt.Errorf("marshal project memory metadata: %w", err)
+		}
+		metaJSON = encoded
+	}
+	if mem.ID.IsZero() {
+		mem.ID = id.NewMemory()
+	}
+	row, err := s.q.InsertProjectMemory(ctx, dbgen.InsertProjectMemoryParams{
+		WorkspaceID: mem.WorkspaceID.String(),
+		ID:          mem.ID.String(),
+		ProjectID:   mem.ProjectID.String(),
+		Kind:        string(mem.Kind),
+		Title:       mem.Title,
+		Content:     mem.Content,
+		SourceType:  mem.SourceType,
+		SourceID:    mem.SourceID,
+		Confirmed:   mem.Confirmed,
+		Metadata:    metaJSON,
+		CreatedBy:   mem.CreatedBy.String(),
+	})
+	if err != nil {
+		return projects.ProjectMemory{}, err
+	}
+	return toProjectMemory(row)
+}
+
+func (s *txStore) ListProjectMemories(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID) ([]projects.ProjectMemory, error) {
+	rows, err := s.q.ListProjectMemories(ctx, dbgen.ListProjectMemoriesParams{
+		WorkspaceID: workspaceID.String(),
+		ProjectID:   projectID.String(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	out := make([]projects.ProjectMemory, 0, len(rows))
+	for _, row := range rows {
+		mem, convErr := toProjectMemory(row)
+		if convErr != nil {
+			return nil, convErr
+		}
+		out = append(out, mem)
+	}
+	return out, nil
+}
+
+func (s *txStore) LoadIdeaResearchCarryOvers(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID) ([]projects.ResearchCarryOver, error) {
+	if s.hooks.LoadIdeaResearch == nil || s.tx == nil {
+		return nil, nil
+	}
+	return s.hooks.LoadIdeaResearch(ctx, s.tx, workspaceID, ideaID)
+}
+
+func toProjectMemory(row dbgen.ProjectMemory) (projects.ProjectMemory, error) {
+	meta := map[string]any{}
+	if len(row.Metadata) > 0 {
+		if err := json.Unmarshal(row.Metadata, &meta); err != nil {
+			return projects.ProjectMemory{}, fmt.Errorf("unmarshal project memory metadata: %w", err)
+		}
+	}
+	return projects.ProjectMemory{
+		ID:          id.MemoryID(row.ID),
+		WorkspaceID: id.WorkspaceID(row.WorkspaceID),
+		ProjectID:   id.ProjectID(row.ProjectID),
+		Kind:        projects.ProjectMemoryKind(row.Kind),
+		Title:       row.Title,
+		Content:     row.Content,
+		SourceType:  row.SourceType,
+		SourceID:    row.SourceID,
+		Confirmed:   row.Confirmed,
+		Metadata:    meta,
+		CreatedBy:   id.UserID(row.CreatedBy),
+		CreatedAt:   row.CreatedAt,
+		UpdatedAt:   row.UpdatedAt,
+	}, nil
 }
 
 func toIdea(row dbgen.Idea) projects.Idea {

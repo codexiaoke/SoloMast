@@ -215,6 +215,49 @@ type UpdateProjectInput struct {
 	IPAddr      string
 }
 
+// ProjectMemoryKind classifies a project memory record.
+type ProjectMemoryKind string
+
+const (
+	// MemoryKindIdeaOrigin records the original idea converted into this project.
+	MemoryKindIdeaOrigin ProjectMemoryKind = "idea_origin"
+	// MemoryKindResearchReport stores a carried-over research report as unconfirmed reference material.
+	MemoryKindResearchReport ProjectMemoryKind = "research_report"
+	// MemoryKindDecision records a confirmed architectural or product decision.
+	MemoryKindDecision ProjectMemoryKind = "decision"
+	// MemoryKindHandoff records a cross-machine or cross-agent handoff brief.
+	MemoryKindHandoff ProjectMemoryKind = "handoff"
+	// MemoryKindNote records general project notes.
+	MemoryKindNote ProjectMemoryKind = "note"
+)
+
+// ProjectMemory represents a workspace-scoped project memory entry.
+type ProjectMemory struct {
+	ID          id.MemoryID
+	WorkspaceID id.WorkspaceID
+	ProjectID   id.ProjectID
+	Kind        ProjectMemoryKind
+	Title       string
+	Content     string
+	SourceType  string
+	SourceID    string
+	Confirmed   bool
+	Metadata    map[string]any
+	CreatedBy   id.UserID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// ResearchCarryOver carries a summarized idea research report into project memory during conversion.
+type ResearchCarryOver struct {
+	ReportID     string
+	Topic        string
+	Summary      string
+	MarkdownBody string
+	StopReason   string
+	SourceCount  int
+}
+
 // TimelineRecord carries timeline event attributes to be committed inside the same transaction.
 type TimelineRecord struct {
 	ID           id.EventID
@@ -269,6 +312,10 @@ type Tx interface {
 	GetProject(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID) (Project, error)
 	UpdateProject(ctx context.Context, project Project) (Project, error)
 	ListProjects(ctx context.Context, filter ListProjectsFilter) ([]Project, int64, error)
+
+	InsertProjectMemory(ctx context.Context, mem ProjectMemory) (ProjectMemory, error)
+	ListProjectMemories(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID) ([]ProjectMemory, error)
+	LoadIdeaResearchCarryOvers(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID) ([]ResearchCarryOver, error)
 
 	RecordTimeline(ctx context.Context, rec TimelineRecord) error
 	RecordAudit(ctx context.Context, rec AuditRecord) error

@@ -70,6 +70,22 @@ func TestTypeIDRoundTripAndValidation(t *testing.T) {
 	if parsed, err := id.ParseUsage(usg.String()); err != nil || parsed != usg || !strings.HasPrefix(usg.String(), "usg_") {
 		t.Fatalf("UsageID roundtrip failed: %q err=%v", usg, err)
 	}
+	cnv := id.NewConversation()
+	if parsed, err := id.ParseConversation(cnv.String()); err != nil || parsed != cnv || !strings.HasPrefix(cnv.String(), "cnv_") {
+		t.Fatalf("ConversationID roundtrip failed: %q err=%v", cnv, err)
+	}
+	msg := id.NewMessage()
+	if parsed, err := id.ParseMessage(msg.String()); err != nil || parsed != msg || !strings.HasPrefix(msg.String(), "msg_") {
+		t.Fatalf("MessageID roundtrip failed: %q err=%v", msg, err)
+	}
+	rpt := id.NewReport()
+	if parsed, err := id.ParseReport(rpt.String()); err != nil || parsed != rpt || !strings.HasPrefix(rpt.String(), "rpt_") {
+		t.Fatalf("ReportID roundtrip failed: %q err=%v", rpt, err)
+	}
+	mem := id.NewMemory()
+	if parsed, err := id.ParseMemory(mem.String()); err != nil || parsed != mem || !strings.HasPrefix(mem.String(), "mem_") {
+		t.Fatalf("MemoryID roundtrip failed: %q err=%v", mem, err)
+	}
 
 	invalidCases := []struct {
 		name string

@@ -10,6 +10,39 @@ import (
 	"time"
 )
 
+const addHarnessSessionTokens = `-- name: AddHarnessSessionTokens :one
+UPDATE harness_sessions
+SET total_tokens = total_tokens + $3, updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at
+`
+
+type AddHarnessSessionTokensParams struct {
+	WorkspaceID string
+	ID          string
+	TotalTokens int64
+}
+
+func (q *Queries) AddHarnessSessionTokens(ctx context.Context, arg AddHarnessSessionTokensParams) (HarnessSession, error) {
+	row := q.db.QueryRow(ctx, addHarnessSessionTokens, arg.WorkspaceID, arg.ID, arg.TotalTokens)
+	var i HarnessSession
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OwnerUserID,
+		&i.Title,
+		&i.ModelID,
+		&i.IdeaID,
+		&i.ProjectID,
+		&i.CompactedSummary,
+		&i.CompactedBeforeSeq,
+		&i.TotalTokens,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createAIModel = `-- name: CreateAIModel :one
 
 INSERT INTO ai_models (
@@ -101,6 +134,59 @@ func (q *Queries) CreateAIModel(ctx context.Context, arg CreateAIModelParams) (A
 	return i, err
 }
 
+const createHarnessSession = `-- name: CreateHarnessSession :one
+
+INSERT INTO harness_sessions (
+    id,
+    workspace_id,
+    owner_user_id,
+    title,
+    model_id,
+    idea_id,
+    project_id
+) VALUES ($2, $1, $3, $4, $5, $6, $7)
+RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at
+`
+
+type CreateHarnessSessionParams struct {
+	WorkspaceID string
+	ID          string
+	OwnerUserID string
+	Title       string
+	ModelID     string
+	IdeaID      *string
+	ProjectID   *string
+}
+
+// Harness session, message, and idea research report queries (all workspace_id = $1 scoped).
+func (q *Queries) CreateHarnessSession(ctx context.Context, arg CreateHarnessSessionParams) (HarnessSession, error) {
+	row := q.db.QueryRow(ctx, createHarnessSession,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.OwnerUserID,
+		arg.Title,
+		arg.ModelID,
+		arg.IdeaID,
+		arg.ProjectID,
+	)
+	var i HarnessSession
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OwnerUserID,
+		&i.Title,
+		&i.ModelID,
+		&i.IdeaID,
+		&i.ProjectID,
+		&i.CompactedSummary,
+		&i.CompactedBeforeSeq,
+		&i.TotalTokens,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const deleteAIModel = `-- name: DeleteAIModel :execrows
 DELETE FROM ai_models
 WHERE workspace_id = $1 AND id = $2
@@ -153,6 +239,74 @@ func (q *Queries) GetAIModel(ctx context.Context, arg GetAIModelParams) (AiModel
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getHarnessSession = `-- name: GetHarnessSession :one
+SELECT id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at
+FROM harness_sessions
+WHERE workspace_id = $1 AND id = $2
+`
+
+type GetHarnessSessionParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+func (q *Queries) GetHarnessSession(ctx context.Context, arg GetHarnessSessionParams) (HarnessSession, error) {
+	row := q.db.QueryRow(ctx, getHarnessSession, arg.WorkspaceID, arg.ID)
+	var i HarnessSession
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OwnerUserID,
+		&i.Title,
+		&i.ModelID,
+		&i.IdeaID,
+		&i.ProjectID,
+		&i.CompactedSummary,
+		&i.CompactedBeforeSeq,
+		&i.TotalTokens,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getIdeaResearchReport = `-- name: GetIdeaResearchReport :one
+SELECT id, workspace_id, idea_id, session_id, task_id, operation_id, actor_id, model_id, mode, topic, question, summary, markdown_body, sources, open_questions, stop_reason, created_at
+FROM idea_research_reports
+WHERE workspace_id = $1 AND idea_id = $2 AND id = $3
+`
+
+type GetIdeaResearchReportParams struct {
+	WorkspaceID string
+	IdeaID      string
+	ID          string
+}
+
+func (q *Queries) GetIdeaResearchReport(ctx context.Context, arg GetIdeaResearchReportParams) (IdeaResearchReport, error) {
+	row := q.db.QueryRow(ctx, getIdeaResearchReport, arg.WorkspaceID, arg.IdeaID, arg.ID)
+	var i IdeaResearchReport
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.IdeaID,
+		&i.SessionID,
+		&i.TaskID,
+		&i.OperationID,
+		&i.ActorID,
+		&i.ModelID,
+		&i.Mode,
+		&i.Topic,
+		&i.Question,
+		&i.Summary,
+		&i.MarkdownBody,
+		&i.Sources,
+		&i.OpenQuestions,
+		&i.StopReason,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -235,6 +389,156 @@ func (q *Queries) InsertAIUsageRecord(ctx context.Context, arg InsertAIUsageReco
 	return i, err
 }
 
+const insertHarnessMessage = `-- name: InsertHarnessMessage :one
+INSERT INTO harness_messages (
+    id,
+    workspace_id,
+    session_id,
+    seq,
+    role,
+    content,
+    tool_name,
+    tool_call_id,
+    model_id,
+    pinned,
+    token_estimate,
+    metadata
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+RETURNING id, workspace_id, session_id, seq, role, content, tool_name, tool_call_id, model_id, pinned, token_estimate, metadata, created_at
+`
+
+type InsertHarnessMessageParams struct {
+	WorkspaceID   string
+	ID            string
+	SessionID     string
+	Seq           int32
+	Role          string
+	Content       string
+	ToolName      string
+	ToolCallID    string
+	ModelID       *string
+	Pinned        bool
+	TokenEstimate int32
+	Metadata      []byte
+}
+
+func (q *Queries) InsertHarnessMessage(ctx context.Context, arg InsertHarnessMessageParams) (HarnessMessage, error) {
+	row := q.db.QueryRow(ctx, insertHarnessMessage,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.SessionID,
+		arg.Seq,
+		arg.Role,
+		arg.Content,
+		arg.ToolName,
+		arg.ToolCallID,
+		arg.ModelID,
+		arg.Pinned,
+		arg.TokenEstimate,
+		arg.Metadata,
+	)
+	var i HarnessMessage
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.SessionID,
+		&i.Seq,
+		&i.Role,
+		&i.Content,
+		&i.ToolName,
+		&i.ToolCallID,
+		&i.ModelID,
+		&i.Pinned,
+		&i.TokenEstimate,
+		&i.Metadata,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const insertIdeaResearchReport = `-- name: InsertIdeaResearchReport :one
+INSERT INTO idea_research_reports (
+    id,
+    workspace_id,
+    idea_id,
+    session_id,
+    task_id,
+    operation_id,
+    actor_id,
+    model_id,
+    mode,
+    topic,
+    question,
+    summary,
+    markdown_body,
+    sources,
+    open_questions,
+    stop_reason
+) VALUES ($2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+RETURNING id, workspace_id, idea_id, session_id, task_id, operation_id, actor_id, model_id, mode, topic, question, summary, markdown_body, sources, open_questions, stop_reason, created_at
+`
+
+type InsertIdeaResearchReportParams struct {
+	WorkspaceID   string
+	ID            string
+	IdeaID        string
+	SessionID     *string
+	TaskID        *string
+	OperationID   *string
+	ActorID       string
+	ModelID       string
+	Mode          string
+	Topic         string
+	Question      string
+	Summary       string
+	MarkdownBody  string
+	Sources       []byte
+	OpenQuestions []byte
+	StopReason    string
+}
+
+func (q *Queries) InsertIdeaResearchReport(ctx context.Context, arg InsertIdeaResearchReportParams) (IdeaResearchReport, error) {
+	row := q.db.QueryRow(ctx, insertIdeaResearchReport,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.IdeaID,
+		arg.SessionID,
+		arg.TaskID,
+		arg.OperationID,
+		arg.ActorID,
+		arg.ModelID,
+		arg.Mode,
+		arg.Topic,
+		arg.Question,
+		arg.Summary,
+		arg.MarkdownBody,
+		arg.Sources,
+		arg.OpenQuestions,
+		arg.StopReason,
+	)
+	var i IdeaResearchReport
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.IdeaID,
+		&i.SessionID,
+		&i.TaskID,
+		&i.OperationID,
+		&i.ActorID,
+		&i.ModelID,
+		&i.Mode,
+		&i.Topic,
+		&i.Question,
+		&i.Summary,
+		&i.MarkdownBody,
+		&i.Sources,
+		&i.OpenQuestions,
+		&i.StopReason,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listAIModelsVisibleToUser = `-- name: ListAIModelsVisibleToUser :many
 SELECT id, workspace_id, name, provider, model_name, base_url, access_mode, owner_user_id, secret_id, device_label, enabled, input_cost_per_1m_micros, output_cost_per_1m_micros, cost_known, monthly_budget_micros, max_tokens_per_request, created_by, created_at, updated_at
 FROM ai_models
@@ -286,6 +590,165 @@ func (q *Queries) ListAIModelsVisibleToUser(ctx context.Context, arg ListAIModel
 		return nil, err
 	}
 	return items, nil
+}
+
+const listHarnessMessages = `-- name: ListHarnessMessages :many
+SELECT id, workspace_id, session_id, seq, role, content, tool_name, tool_call_id, model_id, pinned, token_estimate, metadata, created_at
+FROM harness_messages
+WHERE workspace_id = $1 AND session_id = $2
+ORDER BY seq ASC
+`
+
+type ListHarnessMessagesParams struct {
+	WorkspaceID string
+	SessionID   string
+}
+
+func (q *Queries) ListHarnessMessages(ctx context.Context, arg ListHarnessMessagesParams) ([]HarnessMessage, error) {
+	rows, err := q.db.Query(ctx, listHarnessMessages, arg.WorkspaceID, arg.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HarnessMessage
+	for rows.Next() {
+		var i HarnessMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.SessionID,
+			&i.Seq,
+			&i.Role,
+			&i.Content,
+			&i.ToolName,
+			&i.ToolCallID,
+			&i.ModelID,
+			&i.Pinned,
+			&i.TokenEstimate,
+			&i.Metadata,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHarnessSessionsForOwner = `-- name: ListHarnessSessionsForOwner :many
+SELECT id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at
+FROM harness_sessions
+WHERE workspace_id = $1 AND owner_user_id = $2
+ORDER BY updated_at DESC, id DESC
+`
+
+type ListHarnessSessionsForOwnerParams struct {
+	WorkspaceID string
+	OwnerUserID string
+}
+
+func (q *Queries) ListHarnessSessionsForOwner(ctx context.Context, arg ListHarnessSessionsForOwnerParams) ([]HarnessSession, error) {
+	rows, err := q.db.Query(ctx, listHarnessSessionsForOwner, arg.WorkspaceID, arg.OwnerUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HarnessSession
+	for rows.Next() {
+		var i HarnessSession
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.OwnerUserID,
+			&i.Title,
+			&i.ModelID,
+			&i.IdeaID,
+			&i.ProjectID,
+			&i.CompactedSummary,
+			&i.CompactedBeforeSeq,
+			&i.TotalTokens,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listIdeaResearchReports = `-- name: ListIdeaResearchReports :many
+SELECT id, workspace_id, idea_id, session_id, task_id, operation_id, actor_id, model_id, mode, topic, question, summary, markdown_body, sources, open_questions, stop_reason, created_at
+FROM idea_research_reports
+WHERE workspace_id = $1 AND idea_id = $2
+ORDER BY created_at DESC, id DESC
+`
+
+type ListIdeaResearchReportsParams struct {
+	WorkspaceID string
+	IdeaID      string
+}
+
+func (q *Queries) ListIdeaResearchReports(ctx context.Context, arg ListIdeaResearchReportsParams) ([]IdeaResearchReport, error) {
+	rows, err := q.db.Query(ctx, listIdeaResearchReports, arg.WorkspaceID, arg.IdeaID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IdeaResearchReport
+	for rows.Next() {
+		var i IdeaResearchReport
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.IdeaID,
+			&i.SessionID,
+			&i.TaskID,
+			&i.OperationID,
+			&i.ActorID,
+			&i.ModelID,
+			&i.Mode,
+			&i.Topic,
+			&i.Question,
+			&i.Summary,
+			&i.MarkdownBody,
+			&i.Sources,
+			&i.OpenQuestions,
+			&i.StopReason,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nextHarnessMessageSeq = `-- name: NextHarnessMessageSeq :one
+SELECT COALESCE(MAX(seq), 0)::int + 1
+FROM harness_messages
+WHERE workspace_id = $1 AND session_id = $2
+`
+
+type NextHarnessMessageSeqParams struct {
+	WorkspaceID string
+	SessionID   string
+}
+
+func (q *Queries) NextHarnessMessageSeq(ctx context.Context, arg NextHarnessMessageSeqParams) (int32, error) {
+	row := q.db.QueryRow(ctx, nextHarnessMessageSeq, arg.WorkspaceID, arg.SessionID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const sumModelSpendMicrosSince = `-- name: SumModelSpendMicrosSince :one
@@ -459,6 +922,81 @@ func (q *Queries) UpdateAIModel(ctx context.Context, arg UpdateAIModelParams) (A
 		&i.MonthlyBudgetMicros,
 		&i.MaxTokensPerRequest,
 		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateHarnessSessionCompaction = `-- name: UpdateHarnessSessionCompaction :one
+UPDATE harness_sessions
+SET
+    compacted_summary = $3,
+    compacted_before_seq = $4,
+    updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at
+`
+
+type UpdateHarnessSessionCompactionParams struct {
+	WorkspaceID        string
+	ID                 string
+	CompactedSummary   string
+	CompactedBeforeSeq int32
+}
+
+func (q *Queries) UpdateHarnessSessionCompaction(ctx context.Context, arg UpdateHarnessSessionCompactionParams) (HarnessSession, error) {
+	row := q.db.QueryRow(ctx, updateHarnessSessionCompaction,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.CompactedSummary,
+		arg.CompactedBeforeSeq,
+	)
+	var i HarnessSession
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OwnerUserID,
+		&i.Title,
+		&i.ModelID,
+		&i.IdeaID,
+		&i.ProjectID,
+		&i.CompactedSummary,
+		&i.CompactedBeforeSeq,
+		&i.TotalTokens,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateHarnessSessionModel = `-- name: UpdateHarnessSessionModel :one
+UPDATE harness_sessions
+SET model_id = $3, updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, owner_user_id, title, model_id, idea_id, project_id, compacted_summary, compacted_before_seq, total_tokens, created_at, updated_at
+`
+
+type UpdateHarnessSessionModelParams struct {
+	WorkspaceID string
+	ID          string
+	ModelID     string
+}
+
+func (q *Queries) UpdateHarnessSessionModel(ctx context.Context, arg UpdateHarnessSessionModelParams) (HarnessSession, error) {
+	row := q.db.QueryRow(ctx, updateHarnessSessionModel, arg.WorkspaceID, arg.ID, arg.ModelID)
+	var i HarnessSession
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OwnerUserID,
+		&i.Title,
+		&i.ModelID,
+		&i.IdeaID,
+		&i.ProjectID,
+		&i.CompactedSummary,
+		&i.CompactedBeforeSeq,
+		&i.TotalTokens,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

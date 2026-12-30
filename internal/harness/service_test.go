@@ -38,13 +38,19 @@ func (f *fakeSecrets) CanUseSecret(_ context.Context, _ id.UserID, _ id.Workspac
 }
 
 type memoryHarnessStore struct {
-	models map[id.ModelID]harness.AIModel
-	usages []harness.UsageRecord
+	models   map[id.ModelID]harness.AIModel
+	usages   []harness.UsageRecord
+	sessions map[id.ConversationID]harness.Session
+	messages map[id.ConversationID][]harness.SessionMessage
+	reports  map[id.ReportID]harness.ResearchReport
 }
 
 func newMemoryHarnessStore() *memoryHarnessStore {
 	return &memoryHarnessStore{
-		models: make(map[id.ModelID]harness.AIModel),
+		models:   make(map[id.ModelID]harness.AIModel),
+		sessions: make(map[id.ConversationID]harness.Session),
+		messages: make(map[id.ConversationID][]harness.SessionMessage),
+		reports:  make(map[id.ReportID]harness.ResearchReport),
 	}
 }
 
@@ -139,6 +145,114 @@ func (m *memoryHarnessStore) SummarizeAIUsageByModel(_ context.Context, filter h
 	out := make([]harness.ModelUsageBreakdown, 0, len(byModel))
 	for _, row := range byModel {
 		out = append(out, *row)
+	}
+	return out, nil
+}
+
+func (m *memoryHarnessStore) CreateHarnessSession(_ context.Context, session harness.Session) (harness.Session, error) {
+	if session.CreatedAt.IsZero() {
+		now := time.Now().UTC()
+		session.CreatedAt = now
+		session.UpdatedAt = now
+	}
+	m.sessions[session.ID] = session
+	return session, nil
+}
+
+func (m *memoryHarnessStore) GetHarnessSession(_ context.Context, wsID id.WorkspaceID, sessionID id.ConversationID) (harness.Session, error) {
+	s, ok := m.sessions[sessionID]
+	if !ok || s.WorkspaceID != wsID {
+		return harness.Session{}, harness.ErrNotFound
+	}
+	return s, nil
+}
+
+func (m *memoryHarnessStore) ListHarnessSessionsForOwner(_ context.Context, wsID id.WorkspaceID, ownerID id.UserID) ([]harness.Session, error) {
+	var out []harness.Session
+	for _, s := range m.sessions {
+		if s.WorkspaceID == wsID && s.OwnerUserID == ownerID {
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
+func (m *memoryHarnessStore) UpdateHarnessSessionModel(_ context.Context, wsID id.WorkspaceID, sessionID id.ConversationID, modelID id.ModelID) (harness.Session, error) {
+	s, ok := m.sessions[sessionID]
+	if !ok || s.WorkspaceID != wsID {
+		return harness.Session{}, harness.ErrNotFound
+	}
+	s.ModelID = modelID
+	s.UpdatedAt = time.Now().UTC()
+	m.sessions[sessionID] = s
+	return s, nil
+}
+
+func (m *memoryHarnessStore) UpdateHarnessSessionCompaction(_ context.Context, wsID id.WorkspaceID, sessionID id.ConversationID, summary string, beforeSeq int32) (harness.Session, error) {
+	s, ok := m.sessions[sessionID]
+	if !ok || s.WorkspaceID != wsID {
+		return harness.Session{}, harness.ErrNotFound
+	}
+	s.CompactedSummary = summary
+	s.CompactedBeforeSeq = beforeSeq
+	s.UpdatedAt = time.Now().UTC()
+	m.sessions[sessionID] = s
+	return s, nil
+}
+
+func (m *memoryHarnessStore) AddHarnessSessionTokens(_ context.Context, wsID id.WorkspaceID, sessionID id.ConversationID, delta int64) (harness.Session, error) {
+	s, ok := m.sessions[sessionID]
+	if !ok || s.WorkspaceID != wsID {
+		return harness.Session{}, harness.ErrNotFound
+	}
+	s.TotalTokens += delta
+	s.UpdatedAt = time.Now().UTC()
+	m.sessions[sessionID] = s
+	return s, nil
+}
+
+func (m *memoryHarnessStore) AppendHarnessMessage(_ context.Context, msg harness.SessionMessage) (harness.SessionMessage, error) {
+	list := m.messages[msg.SessionID]
+	msg.Seq = int32(len(list) + 1) //nolint:gosec // test helper message count is small
+	if msg.CreatedAt.IsZero() {
+		msg.CreatedAt = time.Now().UTC()
+	}
+	m.messages[msg.SessionID] = append(list, msg)
+	return msg, nil
+}
+
+func (m *memoryHarnessStore) ListHarnessMessages(_ context.Context, wsID id.WorkspaceID, sessionID id.ConversationID) ([]harness.SessionMessage, error) {
+	var out []harness.SessionMessage
+	for _, msg := range m.messages[sessionID] {
+		if msg.WorkspaceID == wsID {
+			out = append(out, msg)
+		}
+	}
+	return out, nil
+}
+
+func (m *memoryHarnessStore) InsertIdeaResearchReport(_ context.Context, report harness.ResearchReport) (harness.ResearchReport, error) {
+	if report.CreatedAt.IsZero() {
+		report.CreatedAt = time.Now().UTC()
+	}
+	m.reports[report.ID] = report
+	return report, nil
+}
+
+func (m *memoryHarnessStore) GetIdeaResearchReport(_ context.Context, wsID id.WorkspaceID, ideaID id.IdeaID, reportID id.ReportID) (harness.ResearchReport, error) {
+	r, ok := m.reports[reportID]
+	if !ok || r.WorkspaceID != wsID || r.IdeaID != ideaID {
+		return harness.ResearchReport{}, harness.ErrNotFound
+	}
+	return r, nil
+}
+
+func (m *memoryHarnessStore) ListIdeaResearchReports(_ context.Context, wsID id.WorkspaceID, ideaID id.IdeaID) ([]harness.ResearchReport, error) {
+	var out []harness.ResearchReport
+	for _, r := range m.reports {
+		if r.WorkspaceID == wsID && r.IdeaID == ideaID {
+			out = append(out, r)
+		}
 	}
 	return out, nil
 }

@@ -1,0 +1,280 @@
+ideaResearch:
+  post:
+    operationId: startIdeaResearch
+    summary: Enqueue a background read-only cloud research job for an idea
+    tags:
+      - harness
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/IdeaId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/harness.yaml#/schemas/StartIdeaResearchRequest"
+    responses:
+      "202":
+        description: Background research task accepted and queued
+        content:
+          application/json:
+            schema:
+              $ref: "../components/harness.yaml#/schemas/StartIdeaResearchResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+
+ideaResearchReports:
+  get:
+    operationId: listIdeaResearchReports
+    summary: List saved Markdown research reports attached to an idea
+    tags:
+      - harness
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/IdeaId"
+    responses:
+      "200":
+        description: Saved research reports ordered newest first
+        content:
+          application/json:
+            schema:
+              $ref: "../components/harness.yaml#/schemas/IdeaResearchReportListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+ideaResearchReportById:
+  get:
+    operationId: getIdeaResearchReport
+    summary: Get a single cited Markdown research report for an idea
+    tags:
+      - harness
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/IdeaId"
+      - $ref: "../components/common.yaml#/parameters/ReportId"
+    responses:
+      "200":
+        description: Research report detail
+        content:
+          application/json:
+            schema:
+              $ref: "../components/harness.yaml#/schemas/IdeaResearchReport"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+harnessSessions:
+  get:
+    operationId: listHarnessSessions
+    summary: List the caller's private cloud harness sessions in a workspace
+    tags:
+      - harness
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Caller's harness sessions
+        content:
+          application/json:
+            schema:
+              $ref: "../components/harness.yaml#/schemas/HarnessSessionListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+  post:
+    operationId: createHarnessSession
+    summary: Create a private cloud harness session bound to a manually selected model
+    tags:
+      - harness
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/harness.yaml#/schemas/CreateHarnessSessionRequest"
+    responses:
+      "201":
+        description: Created harness session
+        content:
+          application/json:
+            schema:
+              $ref: "../components/harness.yaml#/schemas/HarnessSession"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+
+harnessSessionById:
+  get:
+    operationId: getHarnessSession
+    summary: Get a private harness session and its persisted conversation messages
+    tags:
+      - harness
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ConversationId"
+    responses:
+      "200":
+        description: Session detail and ordered messages
+        content:
+          application/json:
+            schema:
+              $ref: "../components/harness.yaml#/schemas/HarnessSessionDetailResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+harnessSessionMessages:
+  post:
+    operationId: sendHarnessMessage
+    summary: Send a message in a harness session using restricted read-only tools
+    tags:
+      - harness
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ConversationId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/harness.yaml#/schemas/SendHarnessMessageRequest"
+    responses:
+      "200":
+        description: Assistant response and updated session state
+        content:
+          application/json:
+            schema:
+              $ref: "../components/harness.yaml#/schemas/SendHarnessMessageResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+
+harnessSessionModel:
+  patch:
+    operationId: switchHarnessSessionModel
+    summary: Manually switch the active model on a harness session while preserving context
+    tags:
+      - harness
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ConversationId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/harness.yaml#/schemas/SwitchHarnessModelRequest"
+    responses:
+      "200":
+        description: Updated harness session
+        content:
+          application/json:
+            schema:
+              $ref: "../components/harness.yaml#/schemas/HarnessSession"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+
+harnessSessionCompact:
+  post:
+    operationId: compactHarnessSession
+    summary: Manually compact earlier unpinned messages into a session summary
+    tags:
+      - harness
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ConversationId"
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: "../components/harness.yaml#/schemas/CompactHarnessSessionRequest"
+    responses:
+      "200":
+        description: Compacted harness session
+        content:
+          application/json:
+            schema:
+              $ref: "../components/harness.yaml#/schemas/HarnessSession"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+projectMemories:
+  get:
+    operationId: listProjectMemories
+    summary: List project memory records including idea origin and carried-over research reports
+    tags:
+      - projects
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    responses:
+      "200":
+        description: Project memory records
+        content:
+          application/json:
+            schema:
+              $ref: "../components/harness.yaml#/schemas/ProjectMemoryListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
