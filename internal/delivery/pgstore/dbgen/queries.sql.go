@@ -79,6 +79,34 @@ func (q *Queries) Authorize(ctx context.Context, arg AuthorizeParams) (Authorize
 	return i, err
 }
 
+const beginPRMerge = `-- name: BeginPRMerge :execrows
+UPDATE delivery.pull_requests SET merge_operation_id = $5
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4
+  AND merge_operation_id = '' AND state = 'open' AND NOT source_missing
+`
+
+type BeginPRMergeParams struct {
+	WorkspaceID      string
+	RepositoryID     string
+	ID               string
+	UpdatedAt        time.Time
+	MergeOperationID string
+}
+
+func (q *Queries) BeginPRMerge(ctx context.Context, arg BeginPRMergeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, beginPRMerge,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.UpdatedAt,
+		arg.MergeOperationID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const beginPush = `-- name: BeginPush :exec
 INSERT INTO delivery.git_pushes (id, workspace_id, repository_id, credential_id, actor_id, protocol, changes)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -105,6 +133,31 @@ func (q *Queries) BeginPush(ctx context.Context, arg BeginPushParams) error {
 		arg.Changes,
 	)
 	return err
+}
+
+const cancelPRMerge = `-- name: CancelPRMerge :execrows
+UPDATE delivery.pull_requests SET merge_operation_id = ''
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND merge_operation_id = $4
+`
+
+type CancelPRMergeParams struct {
+	WorkspaceID      string
+	RepositoryID     string
+	ID               string
+	MergeOperationID string
+}
+
+func (q *Queries) CancelPRMerge(ctx context.Context, arg CancelPRMergeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelPRMerge,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.MergeOperationID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const claimImport = `-- name: ClaimImport :execrows
@@ -153,6 +206,101 @@ func (q *Queries) ClaimPath(ctx context.Context, arg ClaimPathParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const completePRMerge = `-- name: CompletePRMerge :one
+UPDATE delivery.pull_requests SET state = 'merged', merge_operation_id = '', merge_strategy = $5,
+    merge_commit_oid = $6, rebased_commits = $7, merged_by = $8, merged_at = now(), updated_at = now()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND merge_operation_id = $4
+RETURNING id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at
+`
+
+type CompletePRMergeParams struct {
+	WorkspaceID      string
+	RepositoryID     string
+	ID               string
+	MergeOperationID string
+	MergeStrategy    string
+	MergeCommitOid   string
+	RebasedCommits   []byte
+	MergedBy         *string
+}
+
+func (q *Queries) CompletePRMerge(ctx context.Context, arg CompletePRMergeParams) (DeliveryPullRequest, error) {
+	row := q.db.QueryRow(ctx, completePRMerge,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.MergeOperationID,
+		arg.MergeStrategy,
+		arg.MergeCommitOid,
+		arg.RebasedCommits,
+		arg.MergedBy,
+	)
+	var i DeliveryPullRequest
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Number,
+		&i.AuthorID,
+		&i.Title,
+		&i.Description,
+		&i.State,
+		&i.SourceBranch,
+		&i.TargetBranch,
+		&i.HeadOid,
+		&i.BaseOid,
+		&i.MergeBaseOid,
+		&i.CurrentRevisionID,
+		&i.SourceMissing,
+		&i.ReviewerIds,
+		&i.MergeOperationID,
+		&i.MergeStrategy,
+		&i.MergeCommitOid,
+		&i.RebasedCommits,
+		&i.MergedBy,
+		&i.MergedAt,
+		&i.ClosedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const countPRMembers = `-- name: CountPRMembers :one
+SELECT count(*) FROM access.git_principals
+WHERE workspace_id = $1 AND user_id = ANY($2::text[])
+`
+
+type CountPRMembersParams struct {
+	WorkspaceID string
+	Members     []string
+}
+
+func (q *Queries) CountPRMembers(ctx context.Context, arg CountPRMembersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPRMembers, arg.WorkspaceID, arg.Members)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countUnresolvedPRThreads = `-- name: CountUnresolvedPRThreads :one
+SELECT count(*) FROM delivery.pr_threads
+WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND resolved_at IS NULL
+`
+
+type CountUnresolvedPRThreadsParams struct {
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+}
+
+func (q *Queries) CountUnresolvedPRThreads(ctx context.Context, arg CountUnresolvedPRThreadsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countUnresolvedPRThreads, arg.WorkspaceID, arg.RepositoryID, arg.PullRequestID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createGrant = `-- name: CreateGrant :execrows
 INSERT INTO delivery.repository_grants
     (id, workspace_id, repository_id, user_id, source_kind, source_id, role, extra_actions, expires_at, created_by)
@@ -190,6 +338,150 @@ func (q *Queries) CreateGrant(ctx context.Context, arg CreateGrantParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const createPRComment = `-- name: CreatePRComment :one
+INSERT INTO delivery.pr_comments
+    (workspace_id, repository_id, pull_request_id, thread_id, id, author_id, body, created_at, updated_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,clock_timestamp(),clock_timestamp())
+RETURNING id, workspace_id, repository_id, pull_request_id, thread_id, author_id, body, created_at, updated_at
+`
+
+type CreatePRCommentParams struct {
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+	ThreadID      string
+	ID            string
+	AuthorID      string
+	Body          string
+}
+
+func (q *Queries) CreatePRComment(ctx context.Context, arg CreatePRCommentParams) (DeliveryPrComment, error) {
+	row := q.db.QueryRow(ctx, createPRComment,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.PullRequestID,
+		arg.ThreadID,
+		arg.ID,
+		arg.AuthorID,
+		arg.Body,
+	)
+	var i DeliveryPrComment
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.PullRequestID,
+		&i.ThreadID,
+		&i.AuthorID,
+		&i.Body,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createPRReview = `-- name: CreatePRReview :one
+INSERT INTO delivery.pr_reviews
+    (workspace_id, repository_id, pull_request_id, id, revision_id, head_oid, reviewer_id, state, body, created_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp())
+RETURNING id, workspace_id, repository_id, pull_request_id, revision_id, head_oid, reviewer_id, state, body, dismissed_at, dismissed_by, created_at
+`
+
+type CreatePRReviewParams struct {
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+	ID            string
+	RevisionID    string
+	HeadOid       string
+	ReviewerID    string
+	State         string
+	Body          string
+}
+
+func (q *Queries) CreatePRReview(ctx context.Context, arg CreatePRReviewParams) (DeliveryPrReview, error) {
+	row := q.db.QueryRow(ctx, createPRReview,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.PullRequestID,
+		arg.ID,
+		arg.RevisionID,
+		arg.HeadOid,
+		arg.ReviewerID,
+		arg.State,
+		arg.Body,
+	)
+	var i DeliveryPrReview
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.PullRequestID,
+		&i.RevisionID,
+		&i.HeadOid,
+		&i.ReviewerID,
+		&i.State,
+		&i.Body,
+		&i.DismissedAt,
+		&i.DismissedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const createPRThread = `-- name: CreatePRThread :one
+INSERT INTO delivery.pr_threads
+    (workspace_id, repository_id, pull_request_id, id, revision_id, head_oid, path, side, line, created_by)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+RETURNING id, workspace_id, repository_id, pull_request_id, revision_id, head_oid, path, side, line, resolved_at, resolved_by, created_by, created_at, updated_at
+`
+
+type CreatePRThreadParams struct {
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+	ID            string
+	RevisionID    string
+	HeadOid       string
+	Path          string
+	Side          string
+	Line          int32
+	CreatedBy     string
+}
+
+func (q *Queries) CreatePRThread(ctx context.Context, arg CreatePRThreadParams) (DeliveryPrThread, error) {
+	row := q.db.QueryRow(ctx, createPRThread,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.PullRequestID,
+		arg.ID,
+		arg.RevisionID,
+		arg.HeadOid,
+		arg.Path,
+		arg.Side,
+		arg.Line,
+		arg.CreatedBy,
+	)
+	var i DeliveryPrThread
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.PullRequestID,
+		&i.RevisionID,
+		&i.HeadOid,
+		&i.Path,
+		&i.Side,
+		&i.Line,
+		&i.ResolvedAt,
+		&i.ResolvedBy,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const createProtectionRule = `-- name: CreateProtectionRule :one
@@ -253,6 +545,125 @@ func (q *Queries) CreateProtectionRule(ctx context.Context, arg CreateProtection
 		&i.BypassUserIds,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createPullRequest = `-- name: CreatePullRequest :one
+INSERT INTO delivery.pull_requests
+    (id, workspace_id, repository_id, number, author_id, title, description, state,
+     source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, reviewer_ids)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+RETURNING id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at
+`
+
+type CreatePullRequestParams struct {
+	ID                string
+	WorkspaceID       string
+	RepositoryID      string
+	Number            int32
+	AuthorID          string
+	Title             string
+	Description       string
+	State             string
+	SourceBranch      string
+	TargetBranch      string
+	HeadOid           string
+	BaseOid           string
+	MergeBaseOid      string
+	CurrentRevisionID string
+	ReviewerIds       []byte
+}
+
+func (q *Queries) CreatePullRequest(ctx context.Context, arg CreatePullRequestParams) (DeliveryPullRequest, error) {
+	row := q.db.QueryRow(ctx, createPullRequest,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.Number,
+		arg.AuthorID,
+		arg.Title,
+		arg.Description,
+		arg.State,
+		arg.SourceBranch,
+		arg.TargetBranch,
+		arg.HeadOid,
+		arg.BaseOid,
+		arg.MergeBaseOid,
+		arg.CurrentRevisionID,
+		arg.ReviewerIds,
+	)
+	var i DeliveryPullRequest
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Number,
+		&i.AuthorID,
+		&i.Title,
+		&i.Description,
+		&i.State,
+		&i.SourceBranch,
+		&i.TargetBranch,
+		&i.HeadOid,
+		&i.BaseOid,
+		&i.MergeBaseOid,
+		&i.CurrentRevisionID,
+		&i.SourceMissing,
+		&i.ReviewerIds,
+		&i.MergeOperationID,
+		&i.MergeStrategy,
+		&i.MergeCommitOid,
+		&i.RebasedCommits,
+		&i.MergedBy,
+		&i.MergedAt,
+		&i.ClosedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createPullRevision = `-- name: CreatePullRevision :one
+INSERT INTO delivery.pull_revisions
+    (workspace_id, repository_id, pull_request_id, id, revision_number, head_oid, base_oid, merge_base_oid)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+RETURNING id, workspace_id, repository_id, pull_request_id, revision_number, head_oid, base_oid, merge_base_oid, created_at
+`
+
+type CreatePullRevisionParams struct {
+	WorkspaceID    string
+	RepositoryID   string
+	PullRequestID  string
+	ID             string
+	RevisionNumber int32
+	HeadOid        string
+	BaseOid        string
+	MergeBaseOid   string
+}
+
+func (q *Queries) CreatePullRevision(ctx context.Context, arg CreatePullRevisionParams) (DeliveryPullRevision, error) {
+	row := q.db.QueryRow(ctx, createPullRevision,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.PullRequestID,
+		arg.ID,
+		arg.RevisionNumber,
+		arg.HeadOid,
+		arg.BaseOid,
+		arg.MergeBaseOid,
+	)
+	var i DeliveryPullRevision
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.PullRequestID,
+		&i.RevisionNumber,
+		&i.HeadOid,
+		&i.BaseOid,
+		&i.MergeBaseOid,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -370,6 +781,36 @@ func (q *Queries) DeleteRepository(ctx context.Context, arg DeleteRepositoryPara
 		&i.LicenseTemplate,
 	)
 	return i, err
+}
+
+const dismissPRReview = `-- name: DismissPRReview :execrows
+UPDATE delivery.pr_reviews SET dismissed_at = now(), dismissed_by = $5::text
+WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND id = $4
+  AND dismissed_at IS NULL AND (reviewer_id = $5 OR $6::bool)
+`
+
+type DismissPRReviewParams struct {
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+	ID            string
+	Actor         string
+	IsAdmin       bool
+}
+
+func (q *Queries) DismissPRReview(ctx context.Context, arg DismissPRReviewParams) (int64, error) {
+	result, err := q.db.Exec(ctx, dismissPRReview,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.PullRequestID,
+		arg.ID,
+		arg.Actor,
+		arg.IsAdmin,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const editRepository = `-- name: EditRepository :one
@@ -792,6 +1233,255 @@ func (q *Queries) ListImports(ctx context.Context, arg ListImportsParams) ([]Del
 	return items, nil
 }
 
+const listPRChecks = `-- name: ListPRChecks :many
+SELECT id, workspace_id, repository_id, pull_request_id, head_oid, name, status, summary, details_url, updated_by, updated_at FROM delivery.pr_checks WHERE workspace_id = $1 AND repository_id = $2
+  AND pull_request_id = $3 AND head_oid = $4 ORDER BY name
+`
+
+type ListPRChecksParams struct {
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+	HeadOid       string
+}
+
+func (q *Queries) ListPRChecks(ctx context.Context, arg ListPRChecksParams) ([]DeliveryPrCheck, error) {
+	rows, err := q.db.Query(ctx, listPRChecks,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.PullRequestID,
+		arg.HeadOid,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeliveryPrCheck
+	for rows.Next() {
+		var i DeliveryPrCheck
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.RepositoryID,
+			&i.PullRequestID,
+			&i.HeadOid,
+			&i.Name,
+			&i.Status,
+			&i.Summary,
+			&i.DetailsUrl,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPRReviews = `-- name: ListPRReviews :many
+SELECT id, workspace_id, repository_id, pull_request_id, revision_id, head_oid, reviewer_id, state, body, dismissed_at, dismissed_by, created_at FROM delivery.pr_reviews
+WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 ORDER BY created_at, id
+`
+
+type ListPRReviewsParams struct {
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+}
+
+func (q *Queries) ListPRReviews(ctx context.Context, arg ListPRReviewsParams) ([]DeliveryPrReview, error) {
+	rows, err := q.db.Query(ctx, listPRReviews, arg.WorkspaceID, arg.RepositoryID, arg.PullRequestID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeliveryPrReview
+	for rows.Next() {
+		var i DeliveryPrReview
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.RepositoryID,
+			&i.PullRequestID,
+			&i.RevisionID,
+			&i.HeadOid,
+			&i.ReviewerID,
+			&i.State,
+			&i.Body,
+			&i.DismissedAt,
+			&i.DismissedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPRThreads = `-- name: ListPRThreads :many
+SELECT t.id, t.workspace_id, t.repository_id, t.pull_request_id, t.revision_id, t.head_oid, t.path, t.side, t.line, t.resolved_at, t.resolved_by, t.created_by, t.created_at, t.updated_at, c.id, c.workspace_id, c.repository_id, c.pull_request_id, c.thread_id, c.author_id, c.body, c.created_at, c.updated_at
+FROM delivery.pr_threads t JOIN delivery.pr_comments c
+  ON c.workspace_id = t.workspace_id AND c.repository_id = t.repository_id
+ AND c.pull_request_id = t.pull_request_id AND c.thread_id = t.id
+WHERE t.workspace_id = $1 AND t.repository_id = $2 AND t.pull_request_id = $3
+ORDER BY t.created_at, t.id, c.created_at, c.id
+`
+
+type ListPRThreadsParams struct {
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+}
+
+type ListPRThreadsRow struct {
+	DeliveryPrThread  DeliveryPrThread
+	DeliveryPrComment DeliveryPrComment
+}
+
+func (q *Queries) ListPRThreads(ctx context.Context, arg ListPRThreadsParams) ([]ListPRThreadsRow, error) {
+	rows, err := q.db.Query(ctx, listPRThreads, arg.WorkspaceID, arg.RepositoryID, arg.PullRequestID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPRThreadsRow
+	for rows.Next() {
+		var i ListPRThreadsRow
+		if err := rows.Scan(
+			&i.DeliveryPrThread.ID,
+			&i.DeliveryPrThread.WorkspaceID,
+			&i.DeliveryPrThread.RepositoryID,
+			&i.DeliveryPrThread.PullRequestID,
+			&i.DeliveryPrThread.RevisionID,
+			&i.DeliveryPrThread.HeadOid,
+			&i.DeliveryPrThread.Path,
+			&i.DeliveryPrThread.Side,
+			&i.DeliveryPrThread.Line,
+			&i.DeliveryPrThread.ResolvedAt,
+			&i.DeliveryPrThread.ResolvedBy,
+			&i.DeliveryPrThread.CreatedBy,
+			&i.DeliveryPrThread.CreatedAt,
+			&i.DeliveryPrThread.UpdatedAt,
+			&i.DeliveryPrComment.ID,
+			&i.DeliveryPrComment.WorkspaceID,
+			&i.DeliveryPrComment.RepositoryID,
+			&i.DeliveryPrComment.PullRequestID,
+			&i.DeliveryPrComment.ThreadID,
+			&i.DeliveryPrComment.AuthorID,
+			&i.DeliveryPrComment.Body,
+			&i.DeliveryPrComment.CreatedAt,
+			&i.DeliveryPrComment.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPullRequests = `-- name: ListPullRequests :many
+SELECT id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at FROM delivery.pull_requests
+WHERE workspace_id = $1 AND repository_id = $2
+  AND ($3::text = '' OR state = $3)
+  AND ($4::text = '' OR source_branch = $4)
+  AND ($5::text = '' OR target_branch = $5)
+ORDER BY number DESC LIMIT $6 OFFSET $7
+`
+
+type ListPullRequestsParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	State        string
+	SourceBranch string
+	TargetBranch string
+	PageSize     int32
+	PageOffset   int32
+}
+
+func (q *Queries) ListPullRequests(ctx context.Context, arg ListPullRequestsParams) ([]DeliveryPullRequest, error) {
+	rows, err := q.db.Query(ctx, listPullRequests,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.State,
+		arg.SourceBranch,
+		arg.TargetBranch,
+		arg.PageSize,
+		arg.PageOffset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeliveryPullRequest
+	for rows.Next() {
+		var i DeliveryPullRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.RepositoryID,
+			&i.Number,
+			&i.AuthorID,
+			&i.Title,
+			&i.Description,
+			&i.State,
+			&i.SourceBranch,
+			&i.TargetBranch,
+			&i.HeadOid,
+			&i.BaseOid,
+			&i.MergeBaseOid,
+			&i.CurrentRevisionID,
+			&i.SourceMissing,
+			&i.ReviewerIds,
+			&i.MergeOperationID,
+			&i.MergeStrategy,
+			&i.MergeCommitOid,
+			&i.RebasedCommits,
+			&i.MergedBy,
+			&i.MergedAt,
+			&i.ClosedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nextPRNumber = `-- name: NextPRNumber :one
+INSERT INTO delivery.repository_pr_counters AS c (workspace_id, repository_id, next_number)
+VALUES ($1, $2, 2)
+ON CONFLICT (workspace_id, repository_id) DO UPDATE SET next_number = c.next_number + 1
+RETURNING (next_number - 1)::int AS number
+`
+
+type NextPRNumberParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+func (q *Queries) NextPRNumber(ctx context.Context, arg NextPRNumberParams) (int32, error) {
+	row := q.db.QueryRow(ctx, nextPRNumber, arg.WorkspaceID, arg.RepositoryID)
+	var number int32
+	err := row.Scan(&number)
+	return number, err
+}
+
 const pendingPush = `-- name: PendingPush :one
 SELECT id, workspace_id, repository_id, credential_id, actor_id, protocol, changes, applied, created_at, finished_at FROM delivery.git_pushes WHERE workspace_id = $1 AND repository_id = $2 AND finished_at IS NULL
 `
@@ -914,6 +1604,101 @@ func (q *Queries) PublishImportedRepository(ctx context.Context, arg PublishImpo
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const pullRequest = `-- name: PullRequest :one
+SELECT p.id, p.workspace_id, p.repository_id, p.number, p.author_id, p.title, p.description, p.state, p.source_branch, p.target_branch, p.head_oid, p.base_oid, p.merge_base_oid, p.current_revision_id, p.source_missing, p.reviewer_ids, p.merge_operation_id, p.merge_strategy, p.merge_commit_oid, p.rebased_commits, p.merged_by, p.merged_at, p.closed_at, p.created_at, p.updated_at, v.id, v.workspace_id, v.repository_id, v.pull_request_id, v.revision_number, v.head_oid, v.base_oid, v.merge_base_oid, v.created_at
+FROM delivery.pull_requests p JOIN delivery.pull_revisions v
+  ON v.workspace_id = p.workspace_id AND v.repository_id = p.repository_id
+ AND v.pull_request_id = p.id AND v.id = p.current_revision_id
+WHERE p.workspace_id = $1 AND p.repository_id = $2 AND p.number = $3
+`
+
+type PullRequestParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	Number       int32
+}
+
+type PullRequestRow struct {
+	DeliveryPullRequest  DeliveryPullRequest
+	DeliveryPullRevision DeliveryPullRevision
+}
+
+func (q *Queries) PullRequest(ctx context.Context, arg PullRequestParams) (PullRequestRow, error) {
+	row := q.db.QueryRow(ctx, pullRequest, arg.WorkspaceID, arg.RepositoryID, arg.Number)
+	var i PullRequestRow
+	err := row.Scan(
+		&i.DeliveryPullRequest.ID,
+		&i.DeliveryPullRequest.WorkspaceID,
+		&i.DeliveryPullRequest.RepositoryID,
+		&i.DeliveryPullRequest.Number,
+		&i.DeliveryPullRequest.AuthorID,
+		&i.DeliveryPullRequest.Title,
+		&i.DeliveryPullRequest.Description,
+		&i.DeliveryPullRequest.State,
+		&i.DeliveryPullRequest.SourceBranch,
+		&i.DeliveryPullRequest.TargetBranch,
+		&i.DeliveryPullRequest.HeadOid,
+		&i.DeliveryPullRequest.BaseOid,
+		&i.DeliveryPullRequest.MergeBaseOid,
+		&i.DeliveryPullRequest.CurrentRevisionID,
+		&i.DeliveryPullRequest.SourceMissing,
+		&i.DeliveryPullRequest.ReviewerIds,
+		&i.DeliveryPullRequest.MergeOperationID,
+		&i.DeliveryPullRequest.MergeStrategy,
+		&i.DeliveryPullRequest.MergeCommitOid,
+		&i.DeliveryPullRequest.RebasedCommits,
+		&i.DeliveryPullRequest.MergedBy,
+		&i.DeliveryPullRequest.MergedAt,
+		&i.DeliveryPullRequest.ClosedAt,
+		&i.DeliveryPullRequest.CreatedAt,
+		&i.DeliveryPullRequest.UpdatedAt,
+		&i.DeliveryPullRevision.ID,
+		&i.DeliveryPullRevision.WorkspaceID,
+		&i.DeliveryPullRevision.RepositoryID,
+		&i.DeliveryPullRevision.PullRequestID,
+		&i.DeliveryPullRevision.RevisionNumber,
+		&i.DeliveryPullRevision.HeadOid,
+		&i.DeliveryPullRevision.BaseOid,
+		&i.DeliveryPullRevision.MergeBaseOid,
+		&i.DeliveryPullRevision.CreatedAt,
+	)
+	return i, err
+}
+
+const pullRevision = `-- name: PullRevision :one
+SELECT id, workspace_id, repository_id, pull_request_id, revision_number, head_oid, base_oid, merge_base_oid, created_at FROM delivery.pull_revisions
+WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND revision_number = $4
+`
+
+type PullRevisionParams struct {
+	WorkspaceID    string
+	RepositoryID   string
+	PullRequestID  string
+	RevisionNumber int32
+}
+
+func (q *Queries) PullRevision(ctx context.Context, arg PullRevisionParams) (DeliveryPullRevision, error) {
+	row := q.db.QueryRow(ctx, pullRevision,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.PullRequestID,
+		arg.RevisionNumber,
+	)
+	var i DeliveryPullRevision
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.PullRequestID,
+		&i.RevisionNumber,
+		&i.HeadOid,
+		&i.BaseOid,
+		&i.MergeBaseOid,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const repositoryByID = `-- name: RepositoryByID :one
@@ -1367,6 +2152,66 @@ func (q *Queries) SetDefaultBranch(ctx context.Context, arg SetDefaultBranchPara
 	return i, err
 }
 
+const touchPullRequest = `-- name: TouchPullRequest :execrows
+UPDATE delivery.pull_requests SET updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND current_revision_id = $4
+  AND merge_operation_id = '' AND state IN ('draft','open')
+`
+
+type TouchPullRequestParams struct {
+	WorkspaceID       string
+	RepositoryID      string
+	ID                string
+	CurrentRevisionID string
+}
+
+// Serialize review changes before claiming a merge, including changes that do not move refs.
+func (q *Queries) TouchPullRequest(ctx context.Context, arg TouchPullRequestParams) (int64, error) {
+	result, err := q.db.Exec(ctx, touchPullRequest,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.CurrentRevisionID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updatePRThread = `-- name: UpdatePRThread :execrows
+UPDATE delivery.pr_threads SET updated_at = clock_timestamp(),
+    resolved_at = CASE WHEN $5::bool IS NULL THEN resolved_at
+                       WHEN $5 THEN now() ELSE NULL END,
+    resolved_by = CASE WHEN $5::bool IS NULL THEN resolved_by
+                       WHEN $5 THEN $6::text ELSE NULL END
+WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND id = $4
+`
+
+type UpdatePRThreadParams struct {
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+	ID            string
+	Resolved      pgtype.Bool
+	Actor         string
+}
+
+func (q *Queries) UpdatePRThread(ctx context.Context, arg UpdatePRThreadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updatePRThread,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.PullRequestID,
+		arg.ID,
+		arg.Resolved,
+		arg.Actor,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateProtectionRule = `-- name: UpdateProtectionRule :one
 UPDATE delivery.protection_rules SET
     pattern = COALESCE($4, pattern),
@@ -1437,6 +2282,133 @@ func (q *Queries) UpdateProtectionRule(ctx context.Context, arg UpdateProtection
 		&i.RequiredChecks,
 		&i.BypassUserIds,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updatePullRequest = `-- name: UpdatePullRequest :one
+UPDATE delivery.pull_requests SET title = $5, description = $6, state = $7, reviewer_ids = $8,
+    head_oid = $9, base_oid = $10, merge_base_oid = $11, current_revision_id = $12, source_missing = $13,
+    closed_at = CASE WHEN $7 = 'closed' THEN COALESCE(closed_at, now()) ELSE NULL END,
+    updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4
+  AND state <> 'merged' AND merge_operation_id = ''
+RETURNING id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at
+`
+
+type UpdatePullRequestParams struct {
+	WorkspaceID       string
+	RepositoryID      string
+	ID                string
+	UpdatedAt         time.Time
+	Title             string
+	Description       string
+	State             string
+	ReviewerIds       []byte
+	HeadOid           string
+	BaseOid           string
+	MergeBaseOid      string
+	CurrentRevisionID string
+	SourceMissing     bool
+}
+
+func (q *Queries) UpdatePullRequest(ctx context.Context, arg UpdatePullRequestParams) (DeliveryPullRequest, error) {
+	row := q.db.QueryRow(ctx, updatePullRequest,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.UpdatedAt,
+		arg.Title,
+		arg.Description,
+		arg.State,
+		arg.ReviewerIds,
+		arg.HeadOid,
+		arg.BaseOid,
+		arg.MergeBaseOid,
+		arg.CurrentRevisionID,
+		arg.SourceMissing,
+	)
+	var i DeliveryPullRequest
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Number,
+		&i.AuthorID,
+		&i.Title,
+		&i.Description,
+		&i.State,
+		&i.SourceBranch,
+		&i.TargetBranch,
+		&i.HeadOid,
+		&i.BaseOid,
+		&i.MergeBaseOid,
+		&i.CurrentRevisionID,
+		&i.SourceMissing,
+		&i.ReviewerIds,
+		&i.MergeOperationID,
+		&i.MergeStrategy,
+		&i.MergeCommitOid,
+		&i.RebasedCommits,
+		&i.MergedBy,
+		&i.MergedAt,
+		&i.ClosedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertPRCheck = `-- name: UpsertPRCheck :one
+INSERT INTO delivery.pr_checks AS c
+    (workspace_id, repository_id, pull_request_id, id, head_oid, name, status, summary, details_url, updated_by)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+ON CONFLICT (workspace_id, pull_request_id, head_oid, name) DO UPDATE SET
+    status = EXCLUDED.status, summary = EXCLUDED.summary, details_url = EXCLUDED.details_url,
+    updated_by = EXCLUDED.updated_by, updated_at = clock_timestamp()
+WHERE c.workspace_id = EXCLUDED.workspace_id AND c.repository_id = EXCLUDED.repository_id
+RETURNING id, workspace_id, repository_id, pull_request_id, head_oid, name, status, summary, details_url, updated_by, updated_at
+`
+
+type UpsertPRCheckParams struct {
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+	ID            string
+	HeadOid       string
+	Name          string
+	Status        string
+	Summary       string
+	DetailsUrl    string
+	UpdatedBy     string
+}
+
+func (q *Queries) UpsertPRCheck(ctx context.Context, arg UpsertPRCheckParams) (DeliveryPrCheck, error) {
+	row := q.db.QueryRow(ctx, upsertPRCheck,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.PullRequestID,
+		arg.ID,
+		arg.HeadOid,
+		arg.Name,
+		arg.Status,
+		arg.Summary,
+		arg.DetailsUrl,
+		arg.UpdatedBy,
+	)
+	var i DeliveryPrCheck
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.PullRequestID,
+		&i.HeadOid,
+		&i.Name,
+		&i.Status,
+		&i.Summary,
+		&i.DetailsUrl,
+		&i.UpdatedBy,
 		&i.UpdatedAt,
 	)
 	return i, err

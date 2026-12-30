@@ -1506,6 +1506,283 @@ export type PublicGitRepository = {
     updatedAt: string;
 };
 
+export type GitPullState = 'draft' | 'open' | 'closed' | 'merged';
+
+export type PublicGitPullRequest = {
+    number: number;
+    title: string;
+    description: string;
+    state: GitPullState;
+    sourceBranch: string;
+    targetBranch: string;
+    headOid: string;
+    baseOid: string;
+    mergeBaseOid: string;
+    sourceMissing: boolean;
+    mergeCommitOid?: string;
+    mergedAt?: string;
+    closedAt?: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type GitMergeStrategy = 'merge' | 'squash' | 'rebase';
+
+export type GitRebasedCommit = {
+    oldOid: string;
+    newOid: string;
+};
+
+export type GitPullRequest = PublicGitPullRequest & {
+    id: string;
+    authorId: string;
+    reviewerIds: Array<string>;
+    currentRevisionId: string;
+    mergeStrategy?: GitMergeStrategy;
+    mergedBy?: string;
+    rebasedCommits: Array<GitRebasedCommit>;
+};
+
+export type GitPullRequestList = {
+    items: Array<GitPullRequest>;
+};
+
+export type CreateGitPullRequest = {
+    sourceBranch: string;
+    targetBranch: string;
+    title: string;
+    description?: string;
+    draft?: boolean;
+    reviewerIds?: Array<string>;
+};
+
+export type GitPullRevision = {
+    id: string;
+    revisionNumber: number;
+    headOid: string;
+    baseOid: string;
+    mergeBaseOid: string;
+    createdAt: string;
+};
+
+export type GitReviewSummary = {
+    approved: number;
+    changesRequested: number;
+    commented: number;
+};
+
+export type GitCheckStatus = 'pending' | 'passed' | 'failed';
+
+export type GitPrCheck = {
+    headOid: string;
+    name: string;
+    status: GitCheckStatus;
+    summary: string;
+    /**
+     * Empty or an HTTPS URL.
+     */
+    detailsUrl: string;
+} & {
+    id: string;
+    updatedBy: string;
+    updatedAt: string;
+};
+
+export type GitPullRequestDetail = GitPullRequest & {
+    currentRevision: GitPullRevision;
+    reviewSummary: GitReviewSummary;
+    unresolvedThreads: number;
+    checks: Array<GitPrCheck>;
+};
+
+export type GitPullRequestPatch = {
+    title?: string;
+    description?: string;
+    reviewerIds?: Array<string>;
+    state?: GitPullState;
+};
+
+export type GitPolicyViolation = {
+    code: string;
+    ruleId: string;
+    message: string;
+};
+
+export type GitPolicyDecision = {
+    allowed: boolean;
+    violations: Array<GitPolicyViolation>;
+};
+
+export type GitPullMergeability = {
+    headOid: string;
+    baseOid: string;
+    /**
+     * Both Git and policy allow the merge.
+     */
+    mergeable: boolean;
+    conflictFiles: Array<string>;
+    policyDecision: GitPolicyDecision;
+};
+
+export type MergeGitPullRequestRequest = {
+    expectedHeadOid: string;
+    expectedBaseOid: string;
+    strategy: GitMergeStrategy;
+    message?: string;
+    deleteSourceBranch?: boolean;
+};
+
+export type GitPullMergeResult = {
+    pullRequest: GitPullRequest;
+    sourceBranchDeleted: boolean;
+};
+
+export type RevertGitPullRequestRequest = {
+    createPullRequest: boolean;
+    revertBranch?: string;
+    /**
+     * Current target tip. Defaults to the live target tip.
+     */
+    expectedHeadOid?: string;
+    message?: string;
+};
+
+export type GitRevertResult = {
+    branch: string;
+    revertedOid: string;
+    newCommitOid: string;
+    treeOid: string;
+};
+
+export type GitPullRevertResult = {
+    result: GitRevertResult;
+    pullRequest?: GitPullRequest;
+};
+
+export type PublicGitPrComment = {
+    body: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type GitPrComment = PublicGitPrComment & {
+    id: string;
+    threadId: string;
+    authorId: string;
+};
+
+export type GitPrThread = {
+    id: string;
+    revisionId: string;
+    headOid: string;
+    path: string;
+    side: string;
+    line: number;
+    outdated: boolean;
+    resolvedAt?: string;
+    resolvedBy?: string;
+    createdBy: string;
+    createdAt: string;
+    updatedAt: string;
+    comments: Array<GitPrComment>;
+};
+
+export type GitPrThreadList = {
+    items: Array<GitPrThread>;
+};
+
+export type CreateGitPrThreadRequest = {
+    /**
+     * Reject a comment on a newer head.
+     */
+    expectedHeadOid?: string;
+    /**
+     * Omit for a general discussion.
+     */
+    path?: string;
+    side?: 'left' | 'right';
+    line?: number;
+    body: string;
+};
+
+export type ReplyGitPrThreadRequest = {
+    body: string;
+};
+
+export type ResolveGitPrThreadRequest = {
+    resolved: boolean;
+};
+
+export type GitReviewState = 'commented' | 'approved' | 'changes_requested';
+
+export type PublicGitPrReview = {
+    headOid: string;
+    state: GitReviewState;
+    body: string;
+    outdated: boolean;
+    dismissedAt?: string;
+    createdAt: string;
+};
+
+export type GitPrReview = PublicGitPrReview & {
+    id: string;
+    revisionId: string;
+    reviewerId: string;
+    dismissedBy?: string;
+};
+
+export type GitPrReviewList = {
+    items: Array<GitPrReview>;
+};
+
+export type SubmitGitPrReviewRequest = {
+    state: GitReviewState;
+    body?: string;
+    /**
+     * Reject a review on a newer head.
+     */
+    expectedHeadOid?: string;
+};
+
+export type GitPrCheckList = {
+    items: Array<GitPrCheck>;
+};
+
+export type UpsertGitPrCheckRequest = {
+    headOid: string;
+    name: string;
+    status: GitCheckStatus;
+    summary?: string;
+    /**
+     * Empty or an HTTPS URL.
+     */
+    detailsUrl?: string;
+};
+
+export type PublicGitPullRequestList = {
+    items: Array<PublicGitPullRequest>;
+};
+
+export type PublicGitPrThread = {
+    headOid: string;
+    path: string;
+    side: string;
+    line: number;
+    outdated: boolean;
+    resolvedAt?: string;
+    createdAt: string;
+    updatedAt: string;
+    comments: Array<PublicGitPrComment>;
+};
+
+export type PublicGitPrThreadList = {
+    items: Array<PublicGitPrThread>;
+};
+
+export type PublicGitPrReviewList = {
+    items: Array<PublicGitPrReview>;
+};
+
 /**
  * Workspace TypeID (wks_...)
  */
@@ -1621,6 +1898,20 @@ export type GitSearchLimit = number;
 export type GitFormat = GitArchiveFormat;
 
 export type PublicGitName = string;
+
+export type PullState = GitPullState;
+
+export type SourceBranch = string;
+
+export type TargetBranch = string;
+
+export type PullLimit = number;
+
+export type PullOffset = number;
+
+export type PullNumber = number;
+
+export type RevisionNumber = number;
 
 export type GetHealthData = {
     body?: never;
@@ -7414,3 +7705,1188 @@ export type GetPublicGitArchiveResponses = {
 };
 
 export type GetPublicGitArchiveResponse = GetPublicGitArchiveResponses[keyof GetPublicGitArchiveResponses];
+
+export type ListGitPullRequestsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: {
+        state?: GitPullState;
+        sourceBranch?: string;
+        targetBranch?: string;
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests';
+};
+
+export type ListGitPullRequestsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitPullRequestsError = ListGitPullRequestsErrors[keyof ListGitPullRequestsErrors];
+
+export type ListGitPullRequestsResponses = {
+    /**
+     * List repository pull requests
+     */
+    200: GitPullRequestList;
+};
+
+export type ListGitPullRequestsResponse = ListGitPullRequestsResponses[keyof ListGitPullRequestsResponses];
+
+export type CreateGitPullRequestData = {
+    body: CreateGitPullRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests';
+};
+
+export type CreateGitPullRequestErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitPullRequestError = CreateGitPullRequestErrors[keyof CreateGitPullRequestErrors];
+
+export type CreateGitPullRequestResponses = {
+    /**
+     * Open a same-repository pull request
+     */
+    201: GitPullRequest;
+};
+
+export type CreateGitPullRequestResponse = CreateGitPullRequestResponses[keyof CreateGitPullRequestResponses];
+
+export type GetGitPullRequestData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}';
+};
+
+export type GetGitPullRequestErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitPullRequestError = GetGitPullRequestErrors[keyof GetGitPullRequestErrors];
+
+export type GetGitPullRequestResponses = {
+    /**
+     * Read the current revision and review summary
+     */
+    200: GitPullRequestDetail;
+};
+
+export type GetGitPullRequestResponse = GetGitPullRequestResponses[keyof GetGitPullRequestResponses];
+
+export type UpdateGitPullRequestData = {
+    body: GitPullRequestPatch;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}';
+};
+
+export type UpdateGitPullRequestErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type UpdateGitPullRequestError = UpdateGitPullRequestErrors[keyof UpdateGitPullRequestErrors];
+
+export type UpdateGitPullRequestResponses = {
+    /**
+     * Edit or change the state of a pull request
+     */
+    200: GitPullRequest;
+};
+
+export type UpdateGitPullRequestResponse = UpdateGitPullRequestResponses[keyof UpdateGitPullRequestResponses];
+
+export type RefreshGitPullRequestData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/refresh';
+};
+
+export type RefreshGitPullRequestErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type RefreshGitPullRequestError = RefreshGitPullRequestErrors[keyof RefreshGitPullRequestErrors];
+
+export type RefreshGitPullRequestResponses = {
+    /**
+     * Refresh branch tips and record a changed revision
+     */
+    200: GitPullRequest;
+};
+
+export type RefreshGitPullRequestResponse = RefreshGitPullRequestResponses[keyof RefreshGitPullRequestResponses];
+
+export type GetGitPullRequestDiffData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: {
+        revisionNumber?: number;
+        /**
+         * Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+         */
+        path?: string;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/diff';
+};
+
+export type GetGitPullRequestDiffErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitPullRequestDiffError = GetGitPullRequestDiffErrors[keyof GetGitPullRequestDiffErrors];
+
+export type GetGitPullRequestDiffResponses = {
+    /**
+     * Compare a revision against its merge base
+     */
+    200: GitComparison;
+};
+
+export type GetGitPullRequestDiffResponse = GetGitPullRequestDiffResponses[keyof GetGitPullRequestDiffResponses];
+
+export type GetGitPullRequestMergeabilityData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: {
+        /**
+         * Defaults to merge.
+         */
+        strategy?: GitMergeStrategy;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/mergeability';
+};
+
+export type GetGitPullRequestMergeabilityErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitPullRequestMergeabilityError = GetGitPullRequestMergeabilityErrors[keyof GetGitPullRequestMergeabilityErrors];
+
+export type GetGitPullRequestMergeabilityResponses = {
+    /**
+     * Check live conflicts and branch policy
+     */
+    200: GitPullMergeability;
+};
+
+export type GetGitPullRequestMergeabilityResponse = GetGitPullRequestMergeabilityResponses[keyof GetGitPullRequestMergeabilityResponses];
+
+export type MergeGitPullRequestData = {
+    body: MergeGitPullRequestRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/merge';
+};
+
+export type MergeGitPullRequestErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type MergeGitPullRequestError = MergeGitPullRequestErrors[keyof MergeGitPullRequestErrors];
+
+export type MergeGitPullRequestResponses = {
+    /**
+     * Merge both confirmed tips atomically
+     */
+    200: GitPullMergeResult;
+};
+
+export type MergeGitPullRequestResponse = MergeGitPullRequestResponses[keyof MergeGitPullRequestResponses];
+
+export type RevertGitPullRequestData = {
+    body: RevertGitPullRequestRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/revert';
+};
+
+export type RevertGitPullRequestErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type RevertGitPullRequestError = RevertGitPullRequestErrors[keyof RevertGitPullRequestErrors];
+
+export type RevertGitPullRequestResponses = {
+    /**
+     * Revert a merge directly or on a new review branch
+     */
+    200: GitPullRevertResult;
+};
+
+export type RevertGitPullRequestResponse = RevertGitPullRequestResponses[keyof RevertGitPullRequestResponses];
+
+export type ListGitPrThreadsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/threads';
+};
+
+export type ListGitPrThreadsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitPrThreadsError = ListGitPrThreadsErrors[keyof ListGitPrThreadsErrors];
+
+export type ListGitPrThreadsResponses = {
+    /**
+     * List discussions including outdated anchors
+     */
+    200: GitPrThreadList;
+};
+
+export type ListGitPrThreadsResponse = ListGitPrThreadsResponses[keyof ListGitPrThreadsResponses];
+
+export type CreateGitPrThreadData = {
+    body: CreateGitPrThreadRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/threads';
+};
+
+export type CreateGitPrThreadErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitPrThreadError = CreateGitPrThreadErrors[keyof CreateGitPrThreadErrors];
+
+export type CreateGitPrThreadResponses = {
+    /**
+     * Start a discussion on the current revision
+     */
+    201: GitPrThread;
+};
+
+export type CreateGitPrThreadResponse = CreateGitPrThreadResponses[keyof CreateGitPrThreadResponses];
+
+export type ReplyGitPrThreadData = {
+    body: ReplyGitPrThreadRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+        threadId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/threads/{threadId}/comments';
+};
+
+export type ReplyGitPrThreadErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ReplyGitPrThreadError = ReplyGitPrThreadErrors[keyof ReplyGitPrThreadErrors];
+
+export type ReplyGitPrThreadResponses = {
+    /**
+     * Reply to a discussion
+     */
+    201: GitPrComment;
+};
+
+export type ReplyGitPrThreadResponse = ReplyGitPrThreadResponses[keyof ReplyGitPrThreadResponses];
+
+export type ResolveGitPrThreadData = {
+    body: ResolveGitPrThreadRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+        threadId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/threads/{threadId}/resolve';
+};
+
+export type ResolveGitPrThreadErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ResolveGitPrThreadError = ResolveGitPrThreadErrors[keyof ResolveGitPrThreadErrors];
+
+export type ResolveGitPrThreadResponses = {
+    /**
+     * Resolve or reopen a discussion
+     */
+    204: void;
+};
+
+export type ResolveGitPrThreadResponse = ResolveGitPrThreadResponses[keyof ResolveGitPrThreadResponses];
+
+export type ListGitPrReviewsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/reviews';
+};
+
+export type ListGitPrReviewsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitPrReviewsError = ListGitPrReviewsErrors[keyof ListGitPrReviewsErrors];
+
+export type ListGitPrReviewsResponses = {
+    /**
+     * List review history
+     */
+    200: GitPrReviewList;
+};
+
+export type ListGitPrReviewsResponse = ListGitPrReviewsResponses[keyof ListGitPrReviewsResponses];
+
+export type SubmitGitPrReviewData = {
+    body: SubmitGitPrReviewRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/reviews';
+};
+
+export type SubmitGitPrReviewErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type SubmitGitPrReviewError = SubmitGitPrReviewErrors[keyof SubmitGitPrReviewErrors];
+
+export type SubmitGitPrReviewResponses = {
+    /**
+     * Review the current revision
+     */
+    201: GitPrReview;
+};
+
+export type SubmitGitPrReviewResponse = SubmitGitPrReviewResponses[keyof SubmitGitPrReviewResponses];
+
+export type DismissGitPrReviewData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+        reviewId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/reviews/{reviewId}/dismiss';
+};
+
+export type DismissGitPrReviewErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DismissGitPrReviewError = DismissGitPrReviewErrors[keyof DismissGitPrReviewErrors];
+
+export type DismissGitPrReviewResponses = {
+    /**
+     * Dismiss a review without deleting it
+     */
+    204: void;
+};
+
+export type DismissGitPrReviewResponse = DismissGitPrReviewResponses[keyof DismissGitPrReviewResponses];
+
+export type ListGitPrChecksData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/checks';
+};
+
+export type ListGitPrChecksErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitPrChecksError = ListGitPrChecksErrors[keyof ListGitPrChecksErrors];
+
+export type ListGitPrChecksResponses = {
+    /**
+     * List checks for the current head
+     */
+    200: GitPrCheckList;
+};
+
+export type ListGitPrChecksResponse = ListGitPrChecksResponses[keyof ListGitPrChecksResponses];
+
+export type UpsertGitPrCheckData = {
+    body: UpsertGitPrCheckRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/checks';
+};
+
+export type UpsertGitPrCheckErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type UpsertGitPrCheckError = UpsertGitPrCheckErrors[keyof UpsertGitPrCheckErrors];
+
+export type UpsertGitPrCheckResponses = {
+    /**
+     * Record a named check for a head
+     */
+    200: GitPrCheck;
+};
+
+export type UpsertGitPrCheckResponse = UpsertGitPrCheckResponses[keyof UpsertGitPrCheckResponses];
+
+export type ListPublicGitPullRequestsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query?: {
+        state?: GitPullState;
+        sourceBranch?: string;
+        targetBranch?: string;
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/pull-requests';
+};
+
+export type ListPublicGitPullRequestsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListPublicGitPullRequestsError = ListPublicGitPullRequestsErrors[keyof ListPublicGitPullRequestsErrors];
+
+export type ListPublicGitPullRequestsResponses = {
+    /**
+     * List repository pull requests in a public repository
+     */
+    200: PublicGitPullRequestList;
+};
+
+export type ListPublicGitPullRequestsResponse = ListPublicGitPullRequestsResponses[keyof ListPublicGitPullRequestsResponses];
+
+export type GetPublicGitPullRequestData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}';
+};
+
+export type GetPublicGitPullRequestErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetPublicGitPullRequestError = GetPublicGitPullRequestErrors[keyof GetPublicGitPullRequestErrors];
+
+export type GetPublicGitPullRequestResponses = {
+    /**
+     * Read public pull request metadata
+     */
+    200: PublicGitPullRequest;
+};
+
+export type GetPublicGitPullRequestResponse = GetPublicGitPullRequestResponses[keyof GetPublicGitPullRequestResponses];
+
+export type GetPublicGitPullRequestDiffData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+        number: number;
+    };
+    query?: {
+        revisionNumber?: number;
+        /**
+         * Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+         */
+        path?: string;
+    };
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}/diff';
+};
+
+export type GetPublicGitPullRequestDiffErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetPublicGitPullRequestDiffError = GetPublicGitPullRequestDiffErrors[keyof GetPublicGitPullRequestDiffErrors];
+
+export type GetPublicGitPullRequestDiffResponses = {
+    /**
+     * Compare a revision against its merge base in a public repository
+     */
+    200: GitComparison;
+};
+
+export type GetPublicGitPullRequestDiffResponse = GetPublicGitPullRequestDiffResponses[keyof GetPublicGitPullRequestDiffResponses];
+
+export type ListPublicGitPrThreadsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}/threads';
+};
+
+export type ListPublicGitPrThreadsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListPublicGitPrThreadsError = ListPublicGitPrThreadsErrors[keyof ListPublicGitPrThreadsErrors];
+
+export type ListPublicGitPrThreadsResponses = {
+    /**
+     * List discussions including outdated anchors in a public repository
+     */
+    200: PublicGitPrThreadList;
+};
+
+export type ListPublicGitPrThreadsResponse = ListPublicGitPrThreadsResponses[keyof ListPublicGitPrThreadsResponses];
+
+export type ListPublicGitPrReviewsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}/reviews';
+};
+
+export type ListPublicGitPrReviewsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListPublicGitPrReviewsError = ListPublicGitPrReviewsErrors[keyof ListPublicGitPrReviewsErrors];
+
+export type ListPublicGitPrReviewsResponses = {
+    /**
+     * List review history in a public repository
+     */
+    200: PublicGitPrReviewList;
+};
+
+export type ListPublicGitPrReviewsResponse = ListPublicGitPrReviewsResponses[keyof ListPublicGitPrReviewsResponses];

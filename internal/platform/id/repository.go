@@ -29,3 +29,39 @@ func NewGitProtectionRule() string { return mustGenerate("bpr") }
 
 // ValidGitProtectionRule checks a branch protection rule identifier.
 func ValidGitProtectionRule(raw string) bool { return validate(raw, "bpr") == nil }
+
+// NewPullRequest identifies a same-repository pull request.
+func NewPullRequest() string { return mustGenerate("pr") }
+
+// ValidPullRequest checks the identifier for a same-repository pull request.
+func ValidPullRequest(raw string) bool { return validate(raw, "pr") == nil }
+
+// NewPullRevision identifies one pair of reviewed branch tips.
+func NewPullRevision() string { return mustGenerate("prv") }
+
+// ValidPullRevision checks the identifier for one pair of reviewed branch tips.
+func ValidPullRevision(raw string) bool { return validate(raw, "prv") == nil }
+
+// NewPRReview identifies a review on a pull revision.
+func NewPRReview() string { return mustGenerate("prw") }
+
+// ValidPRReview checks the identifier for a review on a pull revision.
+func ValidPRReview(raw string) bool { return validate(raw, "prw") == nil }
+
+// NewPRThread identifies a pull request discussion.
+func NewPRThread() string { return mustGenerate("prt") }
+
+// ValidPRThread checks the identifier for a pull request discussion.
+func ValidPRThread(raw string) bool { return validate(raw, "prt") == nil }
+
+// NewPRComment identifies one message in a discussion.
+func NewPRComment() string { return mustGenerate("prc") }
+
+// ValidPRComment checks the identifier for one message in a discussion.
+func ValidPRComment(raw string) bool { return validate(raw, "prc") == nil }
+
+// NewPRCheck identifies a named head check.
+func NewPRCheck() string { return mustGenerate("pck") }
+
+// ValidPRCheck checks the identifier for a named head check.
+func ValidPRCheck(raw string) bool { return validate(raw, "pck") == nil }

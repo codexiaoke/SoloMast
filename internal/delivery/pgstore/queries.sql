@@ -265,3 +265,136 @@ RETURNING *;
 
 -- name: DeleteProtectionRule :execrows
 DELETE FROM delivery.protection_rules WHERE workspace_id = $1 AND repository_id = $2 AND id = $3;
+
+-- name: NextPRNumber :one
+INSERT INTO delivery.repository_pr_counters AS c (workspace_id, repository_id, next_number)
+VALUES ($1, $2, 2)
+ON CONFLICT (workspace_id, repository_id) DO UPDATE SET next_number = c.next_number + 1
+RETURNING (next_number - 1)::int AS number;
+
+-- name: CountPRMembers :one
+SELECT count(*) FROM access.git_principals
+WHERE workspace_id = $1 AND user_id = ANY(sqlc.arg(members)::text[]);
+
+-- name: CreatePullRequest :one
+INSERT INTO delivery.pull_requests
+    (id, workspace_id, repository_id, number, author_id, title, description, state,
+     source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, reviewer_ids)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+RETURNING *;
+
+-- name: CreatePullRevision :one
+INSERT INTO delivery.pull_revisions
+    (workspace_id, repository_id, pull_request_id, id, revision_number, head_oid, base_oid, merge_base_oid)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+RETURNING *;
+
+-- name: PullRequest :one
+SELECT sqlc.embed(p), sqlc.embed(v)
+FROM delivery.pull_requests p JOIN delivery.pull_revisions v
+  ON v.workspace_id = p.workspace_id AND v.repository_id = p.repository_id
+ AND v.pull_request_id = p.id AND v.id = p.current_revision_id
+WHERE p.workspace_id = $1 AND p.repository_id = $2 AND p.number = $3;
+
+-- name: PullRevision :one
+SELECT * FROM delivery.pull_revisions
+WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND revision_number = $4;
+
+-- name: ListPullRequests :many
+SELECT * FROM delivery.pull_requests
+WHERE workspace_id = $1 AND repository_id = $2
+  AND (sqlc.arg(state)::text = '' OR state = sqlc.arg(state))
+  AND (sqlc.arg(source_branch)::text = '' OR source_branch = sqlc.arg(source_branch))
+  AND (sqlc.arg(target_branch)::text = '' OR target_branch = sqlc.arg(target_branch))
+ORDER BY number DESC LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
+
+-- name: UpdatePullRequest :one
+UPDATE delivery.pull_requests SET title = $5, description = $6, state = $7, reviewer_ids = $8,
+    head_oid = $9, base_oid = $10, merge_base_oid = $11, current_revision_id = $12, source_missing = $13,
+    closed_at = CASE WHEN $7 = 'closed' THEN COALESCE(closed_at, now()) ELSE NULL END,
+    updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4
+  AND state <> 'merged' AND merge_operation_id = ''
+RETURNING *;
+
+-- name: TouchPullRequest :execrows
+-- Serialize review changes before claiming a merge, including changes that do not move refs.
+UPDATE delivery.pull_requests SET updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND current_revision_id = $4
+  AND merge_operation_id = '' AND state IN ('draft','open');
+
+-- name: BeginPRMerge :execrows
+UPDATE delivery.pull_requests SET merge_operation_id = $5
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4
+  AND merge_operation_id = '' AND state = 'open' AND NOT source_missing;
+
+-- name: CancelPRMerge :execrows
+UPDATE delivery.pull_requests SET merge_operation_id = ''
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND merge_operation_id = $4;
+
+-- name: CompletePRMerge :one
+UPDATE delivery.pull_requests SET state = 'merged', merge_operation_id = '', merge_strategy = $5,
+    merge_commit_oid = $6, rebased_commits = $7, merged_by = $8, merged_at = now(), updated_at = now()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND merge_operation_id = $4
+RETURNING *;
+
+-- name: CountUnresolvedPRThreads :one
+SELECT count(*) FROM delivery.pr_threads
+WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND resolved_at IS NULL;
+
+-- name: ListPRThreads :many
+SELECT sqlc.embed(t), sqlc.embed(c)
+FROM delivery.pr_threads t JOIN delivery.pr_comments c
+  ON c.workspace_id = t.workspace_id AND c.repository_id = t.repository_id
+ AND c.pull_request_id = t.pull_request_id AND c.thread_id = t.id
+WHERE t.workspace_id = $1 AND t.repository_id = $2 AND t.pull_request_id = $3
+ORDER BY t.created_at, t.id, c.created_at, c.id;
+
+-- name: CreatePRThread :one
+INSERT INTO delivery.pr_threads
+    (workspace_id, repository_id, pull_request_id, id, revision_id, head_oid, path, side, line, created_by)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+RETURNING *;
+
+-- name: UpdatePRThread :execrows
+UPDATE delivery.pr_threads SET updated_at = clock_timestamp(),
+    resolved_at = CASE WHEN sqlc.narg(resolved)::bool IS NULL THEN resolved_at
+                       WHEN sqlc.narg(resolved) THEN now() ELSE NULL END,
+    resolved_by = CASE WHEN sqlc.narg(resolved)::bool IS NULL THEN resolved_by
+                       WHEN sqlc.narg(resolved) THEN sqlc.arg(actor)::text ELSE NULL END
+WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND id = $4;
+
+-- name: CreatePRComment :one
+INSERT INTO delivery.pr_comments
+    (workspace_id, repository_id, pull_request_id, thread_id, id, author_id, body, created_at, updated_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,clock_timestamp(),clock_timestamp())
+RETURNING *;
+
+-- name: ListPRReviews :many
+SELECT * FROM delivery.pr_reviews
+WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 ORDER BY created_at, id;
+
+-- name: CreatePRReview :one
+INSERT INTO delivery.pr_reviews
+    (workspace_id, repository_id, pull_request_id, id, revision_id, head_oid, reviewer_id, state, body, created_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp())
+RETURNING *;
+
+-- name: DismissPRReview :execrows
+UPDATE delivery.pr_reviews SET dismissed_at = now(), dismissed_by = sqlc.arg(actor)::text
+WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND id = $4
+  AND dismissed_at IS NULL AND (reviewer_id = sqlc.arg(actor) OR sqlc.arg(is_admin)::bool);
+
+-- name: ListPRChecks :many
+SELECT * FROM delivery.pr_checks WHERE workspace_id = $1 AND repository_id = $2
+  AND pull_request_id = $3 AND head_oid = $4 ORDER BY name;
+
+-- name: UpsertPRCheck :one
+INSERT INTO delivery.pr_checks AS c
+    (workspace_id, repository_id, pull_request_id, id, head_oid, name, status, summary, details_url, updated_by)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+ON CONFLICT (workspace_id, pull_request_id, head_oid, name) DO UPDATE SET
+    status = EXCLUDED.status, summary = EXCLUDED.summary, details_url = EXCLUDED.details_url,
+    updated_by = EXCLUDED.updated_by, updated_at = clock_timestamp()
+WHERE c.workspace_id = EXCLUDED.workspace_id AND c.repository_id = EXCLUDED.repository_id
+RETURNING *;

@@ -1,0 +1,699 @@
+pulls:
+  get:
+    operationId: listGitPullRequests
+    summary: List repository pull requests
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullState"
+      - $ref: "../components/git-pulls.yaml#/parameters/SourceBranch"
+      - $ref: "../components/git-pulls.yaml#/parameters/TargetBranch"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullLimit"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullOffset"
+    responses:
+      "200":
+        description: List repository pull requests
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPullRequestList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  post:
+    operationId: createGitPullRequest
+    summary: Open a same-repository pull request
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-pulls.yaml#/schemas/CreateGitPullRequest" }
+    responses:
+      "201":
+        description: Open a same-repository pull request
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPullRequest" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+pull:
+  get:
+    operationId: getGitPullRequest
+    summary: Read the current revision and review summary
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    responses:
+      "200":
+        description: Read the current revision and review summary
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPullRequestDetail" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  patch:
+    operationId: updateGitPullRequest
+    summary: Edit or change the state of a pull request
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPullRequestPatch" }
+    responses:
+      "200":
+        description: Edit or change the state of a pull request
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPullRequest" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+refresh:
+  post:
+    operationId: refreshGitPullRequest
+    summary: Refresh branch tips and record a changed revision
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    responses:
+      "200":
+        description: Refresh branch tips and record a changed revision
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPullRequest" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+diff:
+  get:
+    operationId: getGitPullRequestDiff
+    summary: Compare a revision against its merge base
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+      - $ref: "../components/git-pulls.yaml#/parameters/RevisionNumber"
+      - $ref: "../components/git-browse.yaml#/parameters/GitPath"
+    responses:
+      "200":
+        description: Compare a revision against its merge base
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitComparison" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+mergeability:
+  get:
+    operationId: getGitPullRequestMergeability
+    summary: Check live conflicts and branch policy
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+      - name: strategy
+        in: query
+        description: Defaults to merge.
+        schema: { $ref: "../components/git-pulls.yaml#/schemas/GitMergeStrategy" }
+    responses:
+      "200":
+        description: Check live conflicts and branch policy
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPullMergeability" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+merge:
+  post:
+    operationId: mergeGitPullRequest
+    summary: Merge both confirmed tips atomically
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-pulls.yaml#/schemas/MergeGitPullRequestRequest" }
+    responses:
+      "200":
+        description: Merge both confirmed tips atomically
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPullMergeResult" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+revert:
+  post:
+    operationId: revertGitPullRequest
+    summary: Revert a merge directly or on a new review branch
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-pulls.yaml#/schemas/RevertGitPullRequestRequest" }
+    responses:
+      "200":
+        description: Revert a merge directly or on a new review branch
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPullRevertResult" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+threads:
+  get:
+    operationId: listGitPRThreads
+    summary: List discussions including outdated anchors
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    responses:
+      "200":
+        description: List discussions including outdated anchors
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPRThreadList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  post:
+    operationId: createGitPRThread
+    summary: Start a discussion on the current revision
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-pulls.yaml#/schemas/CreateGitPRThreadRequest" }
+    responses:
+      "201":
+        description: Start a discussion on the current revision
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPRThread" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+comments:
+  post:
+    operationId: replyGitPRThread
+    summary: Reply to a discussion
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+      - name: threadId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-pulls.yaml#/schemas/ReplyGitPRThreadRequest" }
+    responses:
+      "201":
+        description: Reply to a discussion
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPRComment" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+resolve:
+  post:
+    operationId: resolveGitPRThread
+    summary: Resolve or reopen a discussion
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+      - name: threadId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-pulls.yaml#/schemas/ResolveGitPRThreadRequest" }
+    responses:
+      "204":
+        description: Resolve or reopen a discussion
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+reviews:
+  get:
+    operationId: listGitPRReviews
+    summary: List review history
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    responses:
+      "200":
+        description: List review history
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPRReviewList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  post:
+    operationId: submitGitPRReview
+    summary: Review the current revision
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-pulls.yaml#/schemas/SubmitGitPRReviewRequest" }
+    responses:
+      "201":
+        description: Review the current revision
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPRReview" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+dismiss:
+  post:
+    operationId: dismissGitPRReview
+    summary: Dismiss a review without deleting it
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+      - name: reviewId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204":
+        description: Dismiss a review without deleting it
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+checks:
+  get:
+    operationId: listGitPRChecks
+    summary: List checks for the current head
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    responses:
+      "200":
+        description: List checks for the current head
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPRCheckList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  put:
+    operationId: upsertGitPRCheck
+    summary: Record a named check for a head
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-pulls.yaml#/schemas/UpsertGitPRCheckRequest" }
+    responses:
+      "200":
+        description: Record a named check for a head
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/GitPRCheck" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+publicPulls:
+  get:
+    operationId: listPublicGitPullRequests
+    summary: List repository pull requests in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullState"
+      - $ref: "../components/git-pulls.yaml#/parameters/SourceBranch"
+      - $ref: "../components/git-pulls.yaml#/parameters/TargetBranch"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullLimit"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullOffset"
+    responses:
+      "200":
+        description: List repository pull requests in a public repository
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/PublicGitPullRequestList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+publicPull:
+  get:
+    operationId: getPublicGitPullRequest
+    summary: Read public pull request metadata
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    responses:
+      "200":
+        description: Read public pull request metadata
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/PublicGitPullRequest" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+publicDiff:
+  get:
+    operationId: getPublicGitPullRequestDiff
+    summary: Compare a revision against its merge base in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+      - $ref: "../components/git-pulls.yaml#/parameters/RevisionNumber"
+      - $ref: "../components/git-browse.yaml#/parameters/GitPath"
+    responses:
+      "200":
+        description: Compare a revision against its merge base in a public repository
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitComparison" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+publicThreads:
+  get:
+    operationId: listPublicGitPRThreads
+    summary: List discussions including outdated anchors in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    responses:
+      "200":
+        description: List discussions including outdated anchors in a public repository
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/PublicGitPRThreadList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+publicReviews:
+  get:
+    operationId: listPublicGitPRReviews
+    summary: List review history in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-pulls.yaml#/parameters/PullNumber"
+    responses:
+      "200":
+        description: List review history in a public repository
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-pulls.yaml#/schemas/PublicGitPRReviewList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"

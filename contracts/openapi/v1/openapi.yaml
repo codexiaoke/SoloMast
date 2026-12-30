@@ -3591,6 +3591,755 @@ paths:
           $ref: '#/components/responses/GitBrowseNotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests:
+    get:
+      operationId: listGitPullRequests
+      summary: List repository pull requests
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullState'
+        - $ref: '#/components/parameters/SourceBranch'
+        - $ref: '#/components/parameters/TargetBranch'
+        - $ref: '#/components/parameters/PullLimit'
+        - $ref: '#/components/parameters/PullOffset'
+      responses:
+        '200':
+          description: List repository pull requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPullRequestList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createGitPullRequest
+      summary: Open a same-repository pull request
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGitPullRequest'
+      responses:
+        '201':
+          description: Open a same-repository pull request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPullRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}:
+    get:
+      operationId: getGitPullRequest
+      summary: Read the current revision and review summary
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+      responses:
+        '200':
+          description: Read the current revision and review summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPullRequestDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateGitPullRequest
+      summary: Edit or change the state of a pull request
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitPullRequestPatch'
+      responses:
+        '200':
+          description: Edit or change the state of a pull request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPullRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/refresh:
+    post:
+      operationId: refreshGitPullRequest
+      summary: Refresh branch tips and record a changed revision
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+      responses:
+        '200':
+          description: Refresh branch tips and record a changed revision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPullRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/diff:
+    get:
+      operationId: getGitPullRequestDiff
+      summary: Compare a revision against its merge base
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+        - $ref: '#/components/parameters/RevisionNumber'
+        - $ref: '#/components/parameters/GitPath'
+      responses:
+        '200':
+          description: Compare a revision against its merge base
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitComparison'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/mergeability:
+    get:
+      operationId: getGitPullRequestMergeability
+      summary: Check live conflicts and branch policy
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+        - name: strategy
+          in: query
+          description: Defaults to merge.
+          schema:
+            $ref: '#/components/schemas/GitMergeStrategy'
+      responses:
+        '200':
+          description: Check live conflicts and branch policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPullMergeability'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/merge:
+    post:
+      operationId: mergeGitPullRequest
+      summary: Merge both confirmed tips atomically
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeGitPullRequestRequest'
+      responses:
+        '200':
+          description: Merge both confirmed tips atomically
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPullMergeResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/revert:
+    post:
+      operationId: revertGitPullRequest
+      summary: Revert a merge directly or on a new review branch
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevertGitPullRequestRequest'
+      responses:
+        '200':
+          description: Revert a merge directly or on a new review branch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPullRevertResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/threads:
+    get:
+      operationId: listGitPRThreads
+      summary: List discussions including outdated anchors
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+      responses:
+        '200':
+          description: List discussions including outdated anchors
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPRThreadList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createGitPRThread
+      summary: Start a discussion on the current revision
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGitPRThreadRequest'
+      responses:
+        '201':
+          description: Start a discussion on the current revision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPRThread'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/threads/{threadId}/comments:
+    post:
+      operationId: replyGitPRThread
+      summary: Reply to a discussion
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+        - name: threadId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplyGitPRThreadRequest'
+      responses:
+        '201':
+          description: Reply to a discussion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPRComment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/threads/{threadId}/resolve:
+    post:
+      operationId: resolveGitPRThread
+      summary: Resolve or reopen a discussion
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+        - name: threadId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveGitPRThreadRequest'
+      responses:
+        '204':
+          description: Resolve or reopen a discussion
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/reviews:
+    get:
+      operationId: listGitPRReviews
+      summary: List review history
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+      responses:
+        '200':
+          description: List review history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPRReviewList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: submitGitPRReview
+      summary: Review the current revision
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitGitPRReviewRequest'
+      responses:
+        '201':
+          description: Review the current revision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPRReview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/reviews/{reviewId}/dismiss:
+    post:
+      operationId: dismissGitPRReview
+      summary: Dismiss a review without deleting it
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+        - name: reviewId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Dismiss a review without deleting it
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/checks:
+    get:
+      operationId: listGitPRChecks
+      summary: List checks for the current head
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+      responses:
+        '200':
+          description: List checks for the current head
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPRCheckList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: upsertGitPRCheck
+      summary: Record a named check for a head
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/PullNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertGitPRCheckRequest'
+      responses:
+        '200':
+          description: Record a named check for a head
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitPRCheck'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/public/repositories/{workspaceId}/{name}/pull-requests:
+    get:
+      operationId: listPublicGitPullRequests
+      summary: List repository pull requests in a public repository
+      tags:
+        - git
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/PublicGitName'
+        - $ref: '#/components/parameters/PullState'
+        - $ref: '#/components/parameters/SourceBranch'
+        - $ref: '#/components/parameters/TargetBranch'
+        - $ref: '#/components/parameters/PullLimit'
+        - $ref: '#/components/parameters/PullOffset'
+      responses:
+        '200':
+          description: List repository pull requests in a public repository
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicGitPullRequestList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}:
+    get:
+      operationId: getPublicGitPullRequest
+      summary: Read public pull request metadata
+      tags:
+        - git
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/PublicGitName'
+        - $ref: '#/components/parameters/PullNumber'
+      responses:
+        '200':
+          description: Read public pull request metadata
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicGitPullRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}/diff:
+    get:
+      operationId: getPublicGitPullRequestDiff
+      summary: Compare a revision against its merge base in a public repository
+      tags:
+        - git
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/PublicGitName'
+        - $ref: '#/components/parameters/PullNumber'
+        - $ref: '#/components/parameters/RevisionNumber'
+        - $ref: '#/components/parameters/GitPath'
+      responses:
+        '200':
+          description: Compare a revision against its merge base in a public repository
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitComparison'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}/threads:
+    get:
+      operationId: listPublicGitPRThreads
+      summary: List discussions including outdated anchors in a public repository
+      tags:
+        - git
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/PublicGitName'
+        - $ref: '#/components/parameters/PullNumber'
+      responses:
+        '200':
+          description: List discussions including outdated anchors in a public repository
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicGitPRThreadList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}/reviews:
+    get:
+      operationId: listPublicGitPRReviews
+      summary: List review history in a public repository
+      tags:
+        - git
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/PublicGitName'
+        - $ref: '#/components/parameters/PullNumber'
+      responses:
+        '200':
+          description: List review history in a public repository
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicGitPRReviewList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   securitySchemes:
     sessionCookie:
@@ -7445,6 +8194,696 @@ components:
         updatedAt:
           type: string
           format: date-time
+    GitPullState:
+      type: string
+      enum:
+        - draft
+        - open
+        - closed
+        - merged
+      x-enum-varnames:
+        - GitPullDraft
+        - GitPullOpen
+        - GitPullClosed
+        - GitPullMerged
+    PublicGitPullRequest:
+      type: object
+      required:
+        - number
+        - title
+        - description
+        - state
+        - sourceBranch
+        - targetBranch
+        - headOid
+        - baseOid
+        - mergeBaseOid
+        - sourceMissing
+        - createdAt
+        - updatedAt
+      properties:
+        number:
+          type: integer
+          format: int32
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 20000
+        state:
+          $ref: '#/components/schemas/GitPullState'
+        sourceBranch:
+          type: string
+        targetBranch:
+          type: string
+        headOid:
+          type: string
+        baseOid:
+          type: string
+        mergeBaseOid:
+          type: string
+        sourceMissing:
+          type: boolean
+        mergeCommitOid:
+          type: string
+        mergedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    GitMergeStrategy:
+      type: string
+      enum:
+        - merge
+        - squash
+        - rebase
+      x-enum-varnames:
+        - GitMerge
+        - GitSquash
+        - GitRebase
+    GitRebasedCommit:
+      type: object
+      required:
+        - oldOid
+        - newOid
+      properties:
+        oldOid:
+          type: string
+        newOid:
+          type: string
+    GitPullRequest:
+      allOf:
+        - $ref: '#/components/schemas/PublicGitPullRequest'
+        - type: object
+          required:
+            - id
+            - authorId
+            - reviewerIds
+            - currentRevisionId
+            - rebasedCommits
+          properties:
+            id:
+              type: string
+            authorId:
+              type: string
+            reviewerIds:
+              type: array
+              items:
+                type: string
+              uniqueItems: true
+            currentRevisionId:
+              type: string
+            mergeStrategy:
+              $ref: '#/components/schemas/GitMergeStrategy'
+            mergedBy:
+              type: string
+            rebasedCommits:
+              type: array
+              items:
+                $ref: '#/components/schemas/GitRebasedCommit'
+    GitPullRequestList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitPullRequest'
+    CreateGitPullRequest:
+      type: object
+      required:
+        - sourceBranch
+        - targetBranch
+        - title
+      properties:
+        sourceBranch:
+          type: string
+          minLength: 1
+        targetBranch:
+          type: string
+          minLength: 1
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 20000
+        draft:
+          type: boolean
+        reviewerIds:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+    GitPullRevision:
+      type: object
+      required:
+        - id
+        - revisionNumber
+        - headOid
+        - baseOid
+        - mergeBaseOid
+        - createdAt
+      properties:
+        id:
+          type: string
+        revisionNumber:
+          type: integer
+          format: int32
+        headOid:
+          type: string
+        baseOid:
+          type: string
+        mergeBaseOid:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    GitReviewSummary:
+      type: object
+      required:
+        - approved
+        - changesRequested
+        - commented
+      properties:
+        approved:
+          type: integer
+        changesRequested:
+          type: integer
+        commented:
+          type: integer
+    GitCheckStatus:
+      type: string
+      enum:
+        - pending
+        - passed
+        - failed
+      x-enum-varnames:
+        - GitCheckPending
+        - GitCheckPassed
+        - GitCheckFailed
+    GitPRCheck:
+      allOf:
+        - type: object
+          required:
+            - headOid
+            - name
+            - status
+            - summary
+            - detailsUrl
+          properties:
+            headOid:
+              type: string
+            name:
+              type: string
+              minLength: 1
+              maxLength: 255
+            status:
+              $ref: '#/components/schemas/GitCheckStatus'
+            summary:
+              type: string
+              maxLength: 20000
+            detailsUrl:
+              type: string
+              maxLength: 2048
+              description: Empty or an HTTPS URL.
+        - type: object
+          required:
+            - id
+            - updatedBy
+            - updatedAt
+          properties:
+            id:
+              type: string
+            updatedBy:
+              type: string
+            updatedAt:
+              type: string
+              format: date-time
+    GitPullRequestDetail:
+      allOf:
+        - $ref: '#/components/schemas/GitPullRequest'
+        - type: object
+          required:
+            - currentRevision
+            - reviewSummary
+            - unresolvedThreads
+            - checks
+          properties:
+            currentRevision:
+              $ref: '#/components/schemas/GitPullRevision'
+            reviewSummary:
+              $ref: '#/components/schemas/GitReviewSummary'
+            unresolvedThreads:
+              type: integer
+            checks:
+              type: array
+              items:
+                $ref: '#/components/schemas/GitPRCheck'
+    GitPullRequestPatch:
+      type: object
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 20000
+        reviewerIds:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+        state:
+          $ref: '#/components/schemas/GitPullState'
+    GitPolicyViolation:
+      type: object
+      required:
+        - code
+        - ruleId
+        - message
+      properties:
+        code:
+          type: string
+        ruleId:
+          type: string
+        message:
+          type: string
+    GitPolicyDecision:
+      type: object
+      required:
+        - allowed
+        - violations
+      properties:
+        allowed:
+          type: boolean
+        violations:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitPolicyViolation'
+    GitPullMergeability:
+      type: object
+      required:
+        - headOid
+        - baseOid
+        - mergeable
+        - conflictFiles
+        - policyDecision
+      properties:
+        headOid:
+          type: string
+        baseOid:
+          type: string
+        mergeable:
+          type: boolean
+          description: Both Git and policy allow the merge.
+        conflictFiles:
+          type: array
+          items:
+            type: string
+        policyDecision:
+          $ref: '#/components/schemas/GitPolicyDecision'
+    MergeGitPullRequestRequest:
+      type: object
+      required:
+        - expectedHeadOid
+        - expectedBaseOid
+        - strategy
+      properties:
+        expectedHeadOid:
+          type: string
+        expectedBaseOid:
+          type: string
+        strategy:
+          $ref: '#/components/schemas/GitMergeStrategy'
+        message:
+          type: string
+          maxLength: 20000
+        deleteSourceBranch:
+          type: boolean
+    GitPullMergeResult:
+      type: object
+      required:
+        - pullRequest
+        - sourceBranchDeleted
+      properties:
+        pullRequest:
+          $ref: '#/components/schemas/GitPullRequest'
+        sourceBranchDeleted:
+          type: boolean
+    RevertGitPullRequestRequest:
+      type: object
+      required:
+        - createPullRequest
+      properties:
+        createPullRequest:
+          type: boolean
+          x-go-type: '*bool'
+        revertBranch:
+          type: string
+        expectedHeadOid:
+          type: string
+          description: Current target tip. Defaults to the live target tip.
+        message:
+          type: string
+          maxLength: 20000
+    GitRevertResult:
+      type: object
+      required:
+        - branch
+        - revertedOid
+        - newCommitOid
+        - treeOid
+      properties:
+        branch:
+          type: string
+        revertedOid:
+          type: string
+        newCommitOid:
+          type: string
+        treeOid:
+          type: string
+    GitPullRevertResult:
+      type: object
+      required:
+        - result
+      properties:
+        result:
+          $ref: '#/components/schemas/GitRevertResult'
+        pullRequest:
+          $ref: '#/components/schemas/GitPullRequest'
+    PublicGitPRComment:
+      type: object
+      required:
+        - body
+        - createdAt
+        - updatedAt
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    GitPRComment:
+      allOf:
+        - $ref: '#/components/schemas/PublicGitPRComment'
+        - type: object
+          required:
+            - id
+            - threadId
+            - authorId
+          properties:
+            id:
+              type: string
+            threadId:
+              type: string
+            authorId:
+              type: string
+    GitPRThread:
+      type: object
+      required:
+        - id
+        - revisionId
+        - headOid
+        - path
+        - side
+        - line
+        - outdated
+        - createdBy
+        - createdAt
+        - updatedAt
+        - comments
+      properties:
+        id:
+          type: string
+        revisionId:
+          type: string
+        headOid:
+          type: string
+        path:
+          type: string
+        side:
+          type: string
+        line:
+          type: integer
+          format: int32
+        outdated:
+          type: boolean
+        resolvedAt:
+          type: string
+          format: date-time
+        resolvedBy:
+          type: string
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitPRComment'
+    GitPRThreadList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitPRThread'
+    CreateGitPRThreadRequest:
+      type: object
+      required:
+        - body
+      properties:
+        expectedHeadOid:
+          type: string
+          description: Reject a comment on a newer head.
+        path:
+          type: string
+          description: Omit for a general discussion.
+        side:
+          type: string
+          enum:
+            - left
+            - right
+          x-enum-varnames:
+            - GitLineLeft
+            - GitLineRight
+        line:
+          type: integer
+          format: int32
+          minimum: 1
+        body:
+          type: string
+          minLength: 1
+          maxLength: 20000
+    ReplyGitPRThreadRequest:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 20000
+    ResolveGitPRThreadRequest:
+      type: object
+      required:
+        - resolved
+      properties:
+        resolved:
+          type: boolean
+          x-go-type: '*bool'
+    GitReviewState:
+      type: string
+      enum:
+        - commented
+        - approved
+        - changes_requested
+      x-enum-varnames:
+        - GitCommented
+        - GitApproved
+        - GitChangesRequested
+    PublicGitPRReview:
+      type: object
+      required:
+        - headOid
+        - state
+        - body
+        - outdated
+        - createdAt
+      properties:
+        headOid:
+          type: string
+        state:
+          $ref: '#/components/schemas/GitReviewState'
+        body:
+          type: string
+          maxLength: 20000
+        outdated:
+          type: boolean
+        dismissedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    GitPRReview:
+      allOf:
+        - $ref: '#/components/schemas/PublicGitPRReview'
+        - type: object
+          required:
+            - id
+            - revisionId
+            - reviewerId
+          properties:
+            id:
+              type: string
+            revisionId:
+              type: string
+            reviewerId:
+              type: string
+            dismissedBy:
+              type: string
+    GitPRReviewList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitPRReview'
+    SubmitGitPRReviewRequest:
+      type: object
+      required:
+        - state
+      properties:
+        state:
+          $ref: '#/components/schemas/GitReviewState'
+        body:
+          type: string
+          maxLength: 20000
+        expectedHeadOid:
+          type: string
+          description: Reject a review on a newer head.
+    GitPRCheckList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitPRCheck'
+    UpsertGitPRCheckRequest:
+      type: object
+      required:
+        - headOid
+        - name
+        - status
+      properties:
+        headOid:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        status:
+          $ref: '#/components/schemas/GitCheckStatus'
+        summary:
+          type: string
+          maxLength: 20000
+        detailsUrl:
+          type: string
+          maxLength: 2048
+          description: Empty or an HTTPS URL.
+    PublicGitPullRequestList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicGitPullRequest'
+    PublicGitPRThread:
+      type: object
+      required:
+        - headOid
+        - path
+        - side
+        - line
+        - outdated
+        - createdAt
+        - updatedAt
+        - comments
+      properties:
+        headOid:
+          type: string
+        path:
+          type: string
+        side:
+          type: string
+        line:
+          type: integer
+          format: int32
+        outdated:
+          type: boolean
+        resolvedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicGitPRComment'
+    PublicGitPRThreadList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicGitPRThread'
+    PublicGitPRReviewList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicGitPRReview'
   responses:
     ServiceUnavailable:
       description: Panel dependency degraded or temporarily unavailable
@@ -7729,3 +9168,51 @@ components:
         type: string
         minLength: 1
         maxLength: 63
+    PullState:
+      name: state
+      in: query
+      schema:
+        $ref: '#/components/schemas/GitPullState'
+    SourceBranch:
+      name: sourceBranch
+      in: query
+      schema:
+        type: string
+    TargetBranch:
+      name: targetBranch
+      in: query
+      schema:
+        type: string
+    PullLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 30
+    PullOffset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 1000000
+        default: 0
+    PullNumber:
+      name: number
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+    RevisionNumber:
+      name: revisionNumber
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 1

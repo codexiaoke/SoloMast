@@ -1,6 +1,6 @@
 # SoloMast Git 后端开发与运行
 
-本工作区提供独立托管进程、私有收发、仓库生命周期管理和一次性迁入。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
+本工作区提供独立托管进程、私有收发、仓库生命周期管理、同仓 PR 评审合并和一次性迁入。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
 
 仓库所有者与获授权的空间成员可使用限定到仓库的访问令牌或 SSH 密钥。短操作同步完成，建仓先登记再由托管服务创建裸仓库，失败重试沿用原编号。第三方仓库迁入由面板通过独立的 River 队列执行。公开仅开放匿名读取，通过 Git 客户端推送仍需本仓库的有效写凭证。
 
@@ -13,7 +13,7 @@ SOLOMAST_TEST_DATABASE_URL='postgres://solomast:solomast@127.0.0.1:5440/solomast
   go test -race -count=1 -v ./internal/httpapi -run '^TestGit'
 ```
 
-测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。集成测试构建并运行真实的 `solomast git serve` 子进程，用系统 Git 验证克隆、推送和合并历史，再核对代码浏览、公开撤回和两种源码包的解压内容。`TestGitCollaboration` 使用三个会话验证授权、保护、网页编辑和挑选提交，并分别在推送上传中及登记推送意图后撤权。停服测试向托管进程发送信号，不依赖本机运行 systemd。使用 `go test -short` 或未配置测试库地址时，跳过依赖数据库的集成测试。
+测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。集成测试构建并运行真实的 `solomast git serve` 子进程，用系统 Git 验证克隆、推送和合并历史，再核对代码浏览、公开撤回和两种源码包的解压内容。`TestGitCollaboration` 使用三个会话验证授权、保护、网页编辑和挑选提交，并分别在推送上传中及登记推送意图后撤权。`TestGitPullRequests` 和 `TestGitPullLifecycle` 验证多成员评审、分支变化、三种合并、撤销和公开访问撤回。停服测试向托管进程发送信号，不依赖本机运行 systemd。使用 `go test -short` 或未配置测试库地址时，跳过依赖数据库的集成测试。
 
 ## 2. 运行托管进程
 
@@ -98,7 +98,7 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 - 管理员通过 `POST R/grants` 给活跃空间成员授权，例如 `{"userId":"<成员编号>","role":"developer","sourceKind":"direct"}`。`project` 来源需提供项目编号 `sourceId`，由管理员明确登记，不自动同步项目成员。可用 `expiresAt` 限时。`GET R/grants` 列出未撤销的授权，`DELETE R/grants/{grantId}` 仅撤销该来源。各条有效授权的权限取并集，所有者拥有全部权限。
 - `viewer` 可读，`contributor` 增加提议，`developer` 增加写入和评审，`maintainer` 增加合并和发布版本，`admin` 增加管理仓库和改变公开状态。可通过 `extraActions` 单独补充动作。调整名称、说明、默认分支与生命周期需要 `admin`，修改公开状态需要 `publish`。仓库列表在分页前按读权限过滤。空间成员看不到的私库返回 404，有读权但缺相应动作时返回 403。
 - 成员用读权限签发本人的只读凭证，写凭证需要写权限。普通成员仅能列出、撤销自己的凭证，管理员可处理全仓凭证。每次拉取、推送以及推送接收和提交前均复核成员身份、实时仓库权限和凭证范围。
-- 读者可用 `GET R/protection-rules` 查看规则。管理员以 `POST R/protection-rules` 创建，例如 `{"pattern":"main","requirePullRequest":true}`，通过 `PATCH` 或 `DELETE R/protection-rules/{ruleId}` 修改或删除。模式按分支短名匹配，`*` 不跨目录，`**` 可跨目录。所有匹配规则叠加，只有每条规则的 `bypassUserIds` 都包含当前成员时才允许绕过 PR 限制。默认分支不可删除，非快进推送始终禁止。审批和检查字段为后续评审流程保留。
+- 读者可用 `GET R/protection-rules` 查看规则。管理员以 `POST R/protection-rules` 创建，例如 `{"pattern":"main","requirePullRequest":true}`，通过 `PATCH` 或 `DELETE R/protection-rules/{ruleId}` 修改或删除。模式按分支短名匹配，`*` 不跨目录，`**` 可跨目录。所有匹配规则叠加，只有每条规则的 `bypassUserIds` 都包含当前成员时才允许绕过 PR 限制。默认分支不可删除，非快进推送始终禁止。审批、检查、未解决讨论和线性历史要求在合并时一起核对。
 
 ### 4.4 在线写入
 
@@ -107,6 +107,24 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 - `POST R/branches` 传 `name` 和起点 `startRef`，`POST R/tags` 传 `name` 和 `targetRef`。附注标签设置 `annotated: true` 并提供 `message`。删除使用同一路径的 `DELETE`，JSON 请求体传 `name` 和 `expectedOid`，名称可含斜杠，附注标签需传标签对象编号。
 - `POST R/commits` 传 `branch`、`expectedHeadOid`、`message` 和 `operations`。文件操作包含 `kind`（`create`、`update` 或 `delete`）与 `path`。写文件时 `content` 默认是 UTF-8 文本，二进制内容设 `encoding: base64`。可用 `expectedBlobOid` 复核文件版本。收到 409 `PULL_REQUEST_REQUIRED` 时改用新分支，传 `createBranch: true`、新分支名及 `baseRef`。网页提交使用登录名和基于用户编号的代用邮箱。
 - `POST R/cherry-pick` 传 `targetBranch`、`expectedHeadOid` 与 `commitRef`，挑选合并提交时指定从 1 开始的 `mainlineParent`。冲突返回 409 `MERGE_CONFLICT`，文件路径见 `details.conflictFiles`。
+
+### 4.5 同仓 PR
+
+升级面板前执行迁移 `000104`。新表由面板读写，托管进程继续使用本机控制通道，无需读取评审表。以下用 `Q` 表示 `R/pull-requests`，`D` 表示 `Q/{number}`。字段和响应见 [PR 契约](../contracts/openapi/v1/paths/git-pulls.yaml)。
+
+1. 有提议权限的成员使用 `POST Q` 提交 `{"sourceBranch":"topic","targetBranch":"main","title":"修改说明"}`，加 `"draft":true` 可先保存为草稿。两条分支须有共同祖先。编号在仓库内从 1 连续分配，同一方向的分支对只能有一条开放或草稿 PR。
+2. `GET Q` 按编号倒序，支持 `state`、`sourceBranch`、`targetBranch`、`limit` 和 `offset`。默认每页 30 条，最多 100 条。`GET D` 返回当前版本、评审汇总、未解决讨论数和当前源提交的检查。作者或有合并、管理权限的成员使用 `PATCH D` 修改标题、说明和活跃成员 `reviewerIds`，用 `state` 将草稿转开放、关闭或重新开放。重开时重新确认源分支和分支对唯一性。
+3. `POST D/refresh` 核实两端真实提交。任一端改变就生成新版本。源分支删除后标记 `sourceMissing` 并保留历史。`GET D/diff` 默认先刷新活动 PR，再比较共同祖先与源端，传 `revisionNumber` 可指定旧版本，传 `path` 可选单文件补丁。提交仍须从当前分支或标签可达，删除 Squash 或 Rebase 的源分支后，原提交若已不可达，旧差异会返回 404。
+4. `GET/POST D/threads` 查询或创建讨论。全局讨论仅传 `body`，行级讨论另传变更文件的 `path`、`side`（`left` 或 `right`）以及从 1 开始的 `line`。回复使用 `POST D/threads/{threadId}/comments`，解决或重开使用 `POST D/threads/{threadId}/resolve` 和 `{"resolved":true}` 或 `false`。旧源提交的讨论显示 `outdated: true`，仍要手动解决。
+5. `GET/POST D/reviews` 查询或提交评审，状态为 `commented`、`approved` 或 `changes_requested`。创建讨论和提交评审时建议传 `expectedHeadOid`，避免在浏览期间误评新提交。评审人或管理员可用 `POST D/reviews/{reviewId}/dismiss` 撤回。每人每个源提交取最后一次批准或要求修改，普通评论不替换决定。作者自批不计数，保护规则 `dismissStaleApprovals` 控制旧源提交的批准能否计数。
+6. `GET D/checks` 显示当前源提交的检查。有写入、合并或管理权限的成员使用 `PUT D/checks` 提交 `headOid`、`name`、`status`（`pending`、`passed` 或 `failed`），可附 `summary` 和 HTTPS 链接 `detailsUrl`。同名检查只覆盖同一源提交的结果。
+
+### 4.6 合并与撤销
+
+- `GET D/mergeability?strategy=merge` 列出冲突文件及所有未满足的 `policyDecision.violations`。使用 `POST D/merge` 传 `expectedHeadOid`、`expectedBaseOid` 和 `strategy`。可选 `merge`（双亲合并提交）、`squash`（单提交）或 `rebase`（逐个重放并记录新旧提交映射）。预检使用 `merge-tree`，重放期间仍可能遇到冲突。Rebase 最多重放 200 个提交，源端独有历史不能包含合并节点。
+- 合并前会重查权限、规则、讨论、评审和检查。保护条件不满足返回 409 `PR_MERGE_BLOCKED`。托管进程在同一引用事务里核对源端并更新目标端。任一端变化会拒绝旧请求，遇到 409 `REF_CHANGED` 时刷新后重新确认。只有显式传 `deleteSourceBranch: true` 才会另行核对写权限、删除保护和源提交。清理失败返回 `sourceBranchDeleted: false`，已合并结果保留。
+- 面板先短事务登记 `git.pr.merge.requested` 和操作编号，阻止并发关闭、换版或修改评审依据。Git 返回后，短事务记录 `git.pr.merge` 和实际结果。若面板进程意外终止或数据库持续不可用，未完成登记可能保留。需按操作编号核对审计和真实引用，当前没有自动修复 PR 回执的后台任务。
+- `POST D/revert` 需要写权限。受保护目标分支建议传 `{"createPullRequest":true}`，可指定新分支 `revertBranch`。返回反向提交和新 PR，新 PR 仍须通过同一套门禁。直接撤销传 `{"createPullRequest":false}`，受目标分支直接写入规则约束。两种方式都可用 `expectedHeadOid` 指定当前目标提交。Merge 以第一父提交为主线，Squash 和单提交 Rebase 撤销实际落地的提交。多提交 Rebase 返回 409 `REVERT_MULTI_COMMIT_UNSUPPORTED`，需按逆序逐个撤销。
 
 ## 5. 浏览代码与下载源码包
 
@@ -124,6 +142,8 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 | `B/compare` | 必填 `base` 和 `head`。默认 `mode=two-dot` 比较两端快照，`mode=three-dot` 比较共同祖先与目标版本，无共同祖先时返回 409。可用 `path` 选择单个文件的补丁，文件统计仍覆盖全部变更 |
 | `B/search`、`B/blame` | 搜索按 `q` 匹配字面文本，可指定 `ref`、`path`、`ignoreCase` 和 `limit`（默认 100，最多 500）。逐行追溯要求文本文件的 `path`，可指定 `ref` |
 | `B/archives` | 指定 `format=zip` 或 `format=tar.gz`，可选 `ref`。面板直接转发压缩包数据。下载中断时丢弃不完整的文件，重新请求会再次核权 |
+
+公开仓库另开放 `GET P/pull-requests`、`GET P/pull-requests/{number}` 及详情下的 `/diff`、`/threads`、`/reviews`。匿名请求只读已记录的版本，包含旧 PR、评审和评论正文。公开前请确认这些文字适合公开。公开响应不含成员编号、指定评审人、检查详情和后台操作编号。
 
 查询参数 `ref` 默认指向 HEAD，可传分支、标签或当前分支和标签可达的提交。提交详情路径中的分支名若带斜杠，需将斜杠编码为 `%2F`。空仓、找不到版本或路径分别返回 404 和 `EMPTY_REPOSITORY`、`REF_NOT_FOUND`、`PATH_NOT_FOUND`。文件类型不符、参数无效或数据超出读取限制时面板返回 400，其中 `FILE_TOO_LARGE` 对应本机控制通道的 413。托管不可用时返回 503。
 
@@ -156,4 +176,4 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 - 同仓写入互斥，客户端可新建分支和标签、正常推送及删除非默认分支。禁止非快进、改写或删除已有标签和直接删除默认分支。单次更新最多 1024 个引用，推送包上限 1 GiB。管理接口读取的引用清单上限 4 MiB。
 - 收发使用原生 `upload-pack` 和 `receive-pack`。托管进程在接收前和实际提交前复核授权。客户端推送的写入意图与最终回执分开保存。如果 Git 已更新但审计落库中断，下一次写入前按真实引用补记，不能确定时阻止后续写入。禁止直接在服务器目录运行写操作。
-- 暂未接入工作台 UI、自动安装配置、完整停服影响预演、镜像、LFS 实体传输、PR 和备份恢复。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。
+- 暂未接入工作台 UI、自动安装配置、完整停服影响预演、镜像、LFS 实体传输、跨仓 PR 和备份恢复。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。

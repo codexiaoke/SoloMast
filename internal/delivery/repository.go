@@ -52,6 +52,7 @@ type Push struct {
 
 // Store holds panel-side repository metadata and audited mutations.
 type Store interface {
+	PullRequestStore
 	CollaborationStore
 	Reserve(context.Context, Repository) (Repository, error)
 	Publish(context.Context, Repository, string) error

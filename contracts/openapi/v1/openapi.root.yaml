@@ -213,6 +213,43 @@ paths:
   /api/v1/public/repositories/{workspaceId}/{name}/archives:
     $ref: "./paths/git-browse.yaml#/getPublicGitArchive"
 
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests:
+    $ref: "./paths/git-pulls.yaml#/pulls"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}:
+    $ref: "./paths/git-pulls.yaml#/pull"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/refresh:
+    $ref: "./paths/git-pulls.yaml#/refresh"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/diff:
+    $ref: "./paths/git-pulls.yaml#/diff"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/mergeability:
+    $ref: "./paths/git-pulls.yaml#/mergeability"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/merge:
+    $ref: "./paths/git-pulls.yaml#/merge"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/revert:
+    $ref: "./paths/git-pulls.yaml#/revert"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/threads:
+    $ref: "./paths/git-pulls.yaml#/threads"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/threads/{threadId}/comments:
+    $ref: "./paths/git-pulls.yaml#/comments"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/threads/{threadId}/resolve:
+    $ref: "./paths/git-pulls.yaml#/resolve"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/reviews:
+    $ref: "./paths/git-pulls.yaml#/reviews"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/reviews/{reviewId}/dismiss:
+    $ref: "./paths/git-pulls.yaml#/dismiss"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}/checks:
+    $ref: "./paths/git-pulls.yaml#/checks"
+  /api/v1/public/repositories/{workspaceId}/{name}/pull-requests:
+    $ref: "./paths/git-pulls.yaml#/publicPulls"
+  /api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}:
+    $ref: "./paths/git-pulls.yaml#/publicPull"
+  /api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}/diff:
+    $ref: "./paths/git-pulls.yaml#/publicDiff"
+  /api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}/threads:
+    $ref: "./paths/git-pulls.yaml#/publicThreads"
+  /api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}/reviews:
+    $ref: "./paths/git-pulls.yaml#/publicReviews"
+
 components:
   securitySchemes:
     sessionCookie:

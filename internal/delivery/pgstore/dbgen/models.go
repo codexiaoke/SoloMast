@@ -21,6 +21,64 @@ type DeliveryGitPush struct {
 	FinishedAt   *time.Time
 }
 
+type DeliveryPrCheck struct {
+	ID            string
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+	HeadOid       string
+	Name          string
+	Status        string
+	Summary       string
+	DetailsUrl    string
+	UpdatedBy     string
+	UpdatedAt     time.Time
+}
+
+type DeliveryPrComment struct {
+	ID            string
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+	ThreadID      string
+	AuthorID      string
+	Body          string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type DeliveryPrReview struct {
+	ID            string
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+	RevisionID    string
+	HeadOid       string
+	ReviewerID    string
+	State         string
+	Body          string
+	DismissedAt   *time.Time
+	DismissedBy   *string
+	CreatedAt     time.Time
+}
+
+type DeliveryPrThread struct {
+	ID            string
+	WorkspaceID   string
+	RepositoryID  string
+	PullRequestID string
+	RevisionID    string
+	HeadOid       string
+	Path          string
+	Side          string
+	Line          int32
+	ResolvedAt    *time.Time
+	ResolvedBy    *string
+	CreatedBy     string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type DeliveryProtectionRule struct {
 	ID                            string
 	WorkspaceID                   string
@@ -38,6 +96,46 @@ type DeliveryProtectionRule struct {
 	BypassUserIds                 []byte
 	CreatedAt                     time.Time
 	UpdatedAt                     time.Time
+}
+
+type DeliveryPullRequest struct {
+	ID                string
+	WorkspaceID       string
+	RepositoryID      string
+	Number            int32
+	AuthorID          string
+	Title             string
+	Description       string
+	State             string
+	SourceBranch      string
+	TargetBranch      string
+	HeadOid           string
+	BaseOid           string
+	MergeBaseOid      string
+	CurrentRevisionID string
+	SourceMissing     bool
+	ReviewerIds       []byte
+	MergeOperationID  string
+	MergeStrategy     string
+	MergeCommitOid    string
+	RebasedCommits    []byte
+	MergedBy          *string
+	MergedAt          *time.Time
+	ClosedAt          *time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type DeliveryPullRevision struct {
+	ID             string
+	WorkspaceID    string
+	RepositoryID   string
+	PullRequestID  string
+	RevisionNumber int32
+	HeadOid        string
+	BaseOid        string
+	MergeBaseOid   string
+	CreatedAt      time.Time
 }
 
 type DeliveryRepository struct {

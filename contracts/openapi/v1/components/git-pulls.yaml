@@ -1,0 +1,336 @@
+parameters:
+  PullNumber:
+    name: number
+    in: path
+    required: true
+    schema: { type: integer, format: int32, minimum: 1 }
+  PullState:
+    name: state
+    in: query
+    schema: { $ref: "#/schemas/GitPullState" }
+  SourceBranch:
+    name: sourceBranch
+    in: query
+    schema: { type: string }
+  TargetBranch:
+    name: targetBranch
+    in: query
+    schema: { type: string }
+  PullLimit:
+    name: limit
+    in: query
+    schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 30 }
+  PullOffset:
+    name: offset
+    in: query
+    schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
+  RevisionNumber:
+    name: revisionNumber
+    in: query
+    schema: { type: integer, format: int32, minimum: 1 }
+schemas:
+  GitPullState:
+    type: string
+    enum: [draft, open, closed, merged]
+    x-enum-varnames: [GitPullDraft, GitPullOpen, GitPullClosed, GitPullMerged]
+  GitMergeStrategy:
+    type: string
+    enum: [merge, squash, rebase]
+    x-enum-varnames: [GitMerge, GitSquash, GitRebase]
+  GitReviewState:
+    type: string
+    enum: [commented, approved, changes_requested]
+    x-enum-varnames: [GitCommented, GitApproved, GitChangesRequested]
+  GitCheckStatus:
+    type: string
+    enum: [pending, passed, failed]
+    x-enum-varnames: [GitCheckPending, GitCheckPassed, GitCheckFailed]
+  CreateGitPullRequest:
+    type: object
+    required: [sourceBranch, targetBranch, title]
+    properties:
+      sourceBranch: { type: string, minLength: 1 }
+      targetBranch: { type: string, minLength: 1 }
+      title: &title { type: string, minLength: 1, maxLength: 255 }
+      description: &text { type: string, maxLength: 20000 }
+      draft: { type: boolean }
+      reviewerIds: &reviewers { type: array, items: { type: string }, uniqueItems: true }
+  GitPullRequestPatch:
+    type: object
+    minProperties: 1
+    properties:
+      title: *title
+      description: *text
+      reviewerIds: *reviewers
+      state: { $ref: "#/schemas/GitPullState" }
+  PublicGitPullRequest:
+    type: object
+    required: [number, title, description, state, sourceBranch, targetBranch, headOid, baseOid, mergeBaseOid, sourceMissing, createdAt, updatedAt]
+    properties:
+      number: { type: integer, format: int32 }
+      title: *title
+      description: *text
+      state: { $ref: "#/schemas/GitPullState" }
+      sourceBranch: { type: string }
+      targetBranch: { type: string }
+      headOid: { type: string }
+      baseOid: { type: string }
+      mergeBaseOid: { type: string }
+      sourceMissing: { type: boolean }
+      mergeCommitOid: { type: string }
+      mergedAt: &timestamp { type: string, format: date-time }
+      closedAt: *timestamp
+      createdAt: *timestamp
+      updatedAt: *timestamp
+  GitRebasedCommit:
+    type: object
+    required: [oldOid, newOid]
+    properties:
+      oldOid: { type: string }
+      newOid: { type: string }
+  GitPullRequest:
+    allOf:
+      - $ref: "#/schemas/PublicGitPullRequest"
+      - type: object
+        required: [id, authorId, reviewerIds, currentRevisionId, rebasedCommits]
+        properties:
+          id: { type: string }
+          authorId: { type: string }
+          reviewerIds: *reviewers
+          currentRevisionId: { type: string }
+          mergeStrategy: { $ref: "#/schemas/GitMergeStrategy" }
+          mergedBy: { type: string }
+          rebasedCommits: { type: array, items: { $ref: "#/schemas/GitRebasedCommit" } }
+  GitPullRequestList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitPullRequest" } }
+  PublicGitPullRequestList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/PublicGitPullRequest" } }
+  GitPullRevision:
+    type: object
+    required: [id, revisionNumber, headOid, baseOid, mergeBaseOid, createdAt]
+    properties:
+      id: { type: string }
+      revisionNumber: { type: integer, format: int32 }
+      headOid: { type: string }
+      baseOid: { type: string }
+      mergeBaseOid: { type: string }
+      createdAt: *timestamp
+  GitReviewSummary:
+    type: object
+    required: [approved, changesRequested, commented]
+    properties:
+      approved: { type: integer }
+      changesRequested: { type: integer }
+      commented: { type: integer }
+  GitPullRequestDetail:
+    allOf:
+      - $ref: "#/schemas/GitPullRequest"
+      - type: object
+        required: [currentRevision, reviewSummary, unresolvedThreads, checks]
+        properties:
+          currentRevision: { $ref: "#/schemas/GitPullRevision" }
+          reviewSummary: { $ref: "#/schemas/GitReviewSummary" }
+          unresolvedThreads: { type: integer }
+          checks: { type: array, items: { $ref: "#/schemas/GitPRCheck" } }
+  CreateGitPRThreadRequest:
+    type: object
+    required: [body]
+    properties:
+      expectedHeadOid: { type: string, description: Reject a comment on a newer head. }
+      path: { type: string, description: Omit for a general discussion. }
+      side: { type: string, enum: [left, right], x-enum-varnames: [GitLineLeft, GitLineRight] }
+      line: { type: integer, format: int32, minimum: 1 }
+      body: &body { type: string, minLength: 1, maxLength: 20000 }
+  ReplyGitPRThreadRequest:
+    type: object
+    required: [body]
+    properties:
+      body: *body
+  ResolveGitPRThreadRequest:
+    type: object
+    required: [resolved]
+    properties:
+      resolved: { type: boolean, x-go-type: "*bool" }
+  PublicGitPRComment:
+    type: object
+    required: [body, createdAt, updatedAt]
+    properties:
+      body: *body
+      createdAt: *timestamp
+      updatedAt: *timestamp
+  GitPRComment:
+    allOf:
+      - $ref: "#/schemas/PublicGitPRComment"
+      - type: object
+        required: [id, threadId, authorId]
+        properties:
+          id: { type: string }
+          threadId: { type: string }
+          authorId: { type: string }
+  PublicGitPRThread:
+    type: object
+    required: [headOid, path, side, line, outdated, createdAt, updatedAt, comments]
+    properties:
+      headOid: { type: string }
+      path: { type: string }
+      side: { type: string }
+      line: { type: integer, format: int32 }
+      outdated: { type: boolean }
+      resolvedAt: *timestamp
+      createdAt: *timestamp
+      updatedAt: *timestamp
+      comments: { type: array, items: { $ref: "#/schemas/PublicGitPRComment" } }
+  GitPRThread:
+    type: object
+    required: [id, revisionId, headOid, path, side, line, outdated, createdBy, createdAt, updatedAt, comments]
+    properties:
+      id: { type: string }
+      revisionId: { type: string }
+      headOid: { type: string }
+      path: { type: string }
+      side: { type: string }
+      line: { type: integer, format: int32 }
+      outdated: { type: boolean }
+      resolvedAt: *timestamp
+      resolvedBy: { type: string }
+      createdBy: { type: string }
+      createdAt: *timestamp
+      updatedAt: *timestamp
+      comments: { type: array, items: { $ref: "#/schemas/GitPRComment" } }
+  GitPRThreadList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitPRThread" } }
+  PublicGitPRThreadList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/PublicGitPRThread" } }
+  SubmitGitPRReviewRequest:
+    type: object
+    required: [state]
+    properties:
+      state: { $ref: "#/schemas/GitReviewState" }
+      body: *text
+      expectedHeadOid: { type: string, description: Reject a review on a newer head. }
+  PublicGitPRReview:
+    type: object
+    required: [headOid, state, body, outdated, createdAt]
+    properties:
+      headOid: { type: string }
+      state: { $ref: "#/schemas/GitReviewState" }
+      body: *text
+      outdated: { type: boolean }
+      dismissedAt: *timestamp
+      createdAt: *timestamp
+  GitPRReview:
+    allOf:
+      - $ref: "#/schemas/PublicGitPRReview"
+      - type: object
+        required: [id, revisionId, reviewerId]
+        properties:
+          id: { type: string }
+          revisionId: { type: string }
+          reviewerId: { type: string }
+          dismissedBy: { type: string }
+  PublicGitPRReviewList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/PublicGitPRReview" } }
+  GitPRReviewList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitPRReview" } }
+  UpsertGitPRCheckRequest:
+    type: object
+    required: [headOid, name, status]
+    properties: &check
+      headOid: { type: string }
+      name: { type: string, minLength: 1, maxLength: 255 }
+      status: { $ref: "#/schemas/GitCheckStatus" }
+      summary: *text
+      detailsUrl: { type: string, maxLength: 2048, description: Empty or an HTTPS URL. }
+  GitPRCheck:
+    allOf:
+      - type: object
+        required: [headOid, name, status, summary, detailsUrl]
+        properties: *check
+      - type: object
+        required: [id, updatedBy, updatedAt]
+        properties:
+          id: { type: string }
+          updatedBy: { type: string }
+          updatedAt: *timestamp
+  GitPRCheckList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitPRCheck" } }
+  GitPolicyViolation:
+    type: object
+    required: [code, ruleId, message]
+    properties:
+      code: { type: string }
+      ruleId: { type: string }
+      message: { type: string }
+  GitPolicyDecision:
+    type: object
+    required: [allowed, violations]
+    properties:
+      allowed: { type: boolean }
+      violations: { type: array, items: { $ref: "#/schemas/GitPolicyViolation" } }
+  GitPullMergeability:
+    type: object
+    required: [headOid, baseOid, mergeable, conflictFiles, policyDecision]
+    properties:
+      headOid: { type: string }
+      baseOid: { type: string }
+      mergeable: { type: boolean, description: Both Git and policy allow the merge. }
+      conflictFiles: { type: array, items: { type: string } }
+      policyDecision: { $ref: "#/schemas/GitPolicyDecision" }
+  MergeGitPullRequestRequest:
+    type: object
+    required: [expectedHeadOid, expectedBaseOid, strategy]
+    properties:
+      expectedHeadOid: { type: string }
+      expectedBaseOid: { type: string }
+      strategy: { $ref: "#/schemas/GitMergeStrategy" }
+      message: *text
+      deleteSourceBranch: { type: boolean }
+  GitPullMergeResult:
+    type: object
+    required: [pullRequest, sourceBranchDeleted]
+    properties:
+      pullRequest: { $ref: "#/schemas/GitPullRequest" }
+      sourceBranchDeleted: { type: boolean }
+  RevertGitPullRequestRequest:
+    type: object
+    required: [createPullRequest]
+    properties:
+      createPullRequest: { type: boolean, x-go-type: "*bool" }
+      revertBranch: { type: string }
+      expectedHeadOid: { type: string, description: Current target tip. Defaults to the live target tip. }
+      message: *text
+  GitRevertResult:
+    type: object
+    required: [branch, revertedOid, newCommitOid, treeOid]
+    properties:
+      branch: { type: string }
+      revertedOid: { type: string }
+      newCommitOid: { type: string }
+      treeOid: { type: string }
+  GitPullRevertResult:
+    type: object
+    required: [result]
+    properties:
+      result: { $ref: "#/schemas/GitRevertResult" }
+      pullRequest: { $ref: "#/schemas/GitPullRequest" }

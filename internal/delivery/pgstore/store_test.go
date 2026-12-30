@@ -339,3 +339,126 @@ func TestRepositoryPathsAndRevocation(t *testing.T) {
 		t.Fatalf("concurrent credential survived: %v, %v", creds, err)
 	}
 }
+
+func TestPullRequestTransactions(t *testing.T) {
+	t.Parallel()
+	pool := pgdb.OpenTestPool(t)
+	ctx := t.Context()
+	ws, owner, repo := id.NewWorkspace().String(), id.NewUser().String(), id.NewRepository()
+	for _, stmt := range []struct {
+		sql  string
+		args []any
+	}{
+		{"INSERT INTO access.workspaces (id, slug, name, kind) VALUES ($1,'pr','PR','team')", []any{ws}},
+		{"INSERT INTO access.users (id, username, password_hash, role) VALUES ($1,'owner','-','member')", []any{owner}},
+		{"INSERT INTO delivery.repositories (id,workspace_id,owner_id,name,default_branch,state) VALUES ($1,$2,$3,'pr','main','ready')", []any{repo, ws, owner}},
+	} {
+		if _, err := pool.Exec(ctx, stmt.sql, stmt.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unavailable := errors.New("audit offline")
+	fail := true
+	store := pgstore.New(pool, func(_ context.Context, _ pgx.Tx, _ access.AuditEntry) error {
+		if fail {
+			return unavailable
+		}
+		return nil
+	})
+	r, err := store.ByID(ctx, ws, repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	create := func(branch string) (delivery.PullRequest, error) {
+		return store.CreatePullRequest(ctx, r, delivery.PullRequest{ID: id.NewPullRequest(), Title: "Propose", State: "open", AuthorID: owner, SourceBranch: branch, TargetBranch: "main",
+			CurrentRevision: delivery.PullRevision{ID: id.NewPullRevision(), RevisionNumber: 1, HeadOID: strings.Repeat("a", 40), BaseOID: strings.Repeat("b", 40), MergeBaseOID: strings.Repeat("b", 40)}})
+	}
+	if _, err = create("a"); !errors.Is(err, unavailable) {
+		t.Fatalf("audit failure: %v", err)
+	}
+	fail = false
+	type outcome struct {
+		p   delivery.PullRequest
+		err error
+	}
+	results := make(chan outcome, 3)
+	for _, branch := range []string{"a", "a", "b"} {
+		go func() {
+			p, err := create(branch)
+			results <- outcome{p, err}
+		}()
+	}
+	numbers := map[int32]bool{}
+	duplicates := 0
+	for range 3 {
+		got := <-results
+		if got.err == nil {
+			numbers[got.p.Number] = true
+			continue
+		}
+		if problem, ok := apperr.As(got.err); ok && problem.Code == "PULL_REQUEST_EXISTS" {
+			duplicates++
+		} else {
+			t.Errorf("create: %v", got.err)
+		}
+	}
+	if !numbers[1] || !numbers[2] || duplicates != 1 {
+		t.Fatalf("numbers %v, duplicates %d", numbers, duplicates)
+	}
+	after, err := store.ByID(ctx, ws, repo)
+	if err != nil || !after.UpdatedAt.Equal(r.UpdatedAt) {
+		t.Fatalf("PR creation invalidated repository metadata: %+v %v", after, err)
+	}
+	p, err := store.PullRequest(ctx, r, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := r
+	other.WorkspaceID = id.NewWorkspace().String()
+	if _, err = store.PullRequest(ctx, other, 1); err == nil {
+		t.Fatal("PR leaked to another workspace")
+	}
+	v := delivery.PRReviewEntry{ID: id.NewPRReview(), ReviewerID: owner, RevisionID: p.CurrentRevision.ID, HeadOID: p.CurrentRevision.HeadOID, State: "approved"}
+	if _, err = store.SubmitPRReview(ctx, r, p, v); err != nil {
+		t.Fatal(err)
+	}
+	op := id.NewOperation().String()
+	if err = store.BeginPRMerge(ctx, r, p, owner, op, delivery.MergeCommit); err == nil {
+		t.Fatal("merge used stale review facts")
+	}
+	p, err = store.PullRequest(ctx, r, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.BeginPRMerge(ctx, r, p, owner, op, delivery.MergeCommit); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.DismissPRReview(ctx, r, p, owner, v.ID, true); err == nil {
+		t.Fatal("review changed during Git I/O")
+	}
+	if _, err = store.UpdatePullRequest(ctx, r, owner, p, false, false); err == nil {
+		t.Fatal("metadata changed during Git I/O")
+	}
+	if _, err = store.FinishPRMerge(ctx, r, p, owner, id.NewOperation().String(), nil); err == nil {
+		t.Fatal("wrong operation released reservation")
+	}
+	if _, err = store.FinishPRMerge(ctx, r, p, owner, op, nil); err != nil {
+		t.Fatal(err)
+	}
+	op = id.NewOperation().String()
+	if err = store.BeginPRMerge(ctx, r, p, owner, op, delivery.MergeCommit); err != nil {
+		t.Fatal(err)
+	}
+	result := &delivery.MergeResult{Strategy: delivery.MergeCommit, ResultOID: strings.Repeat("c", 40)}
+	fail = true
+	if _, err = store.FinishPRMerge(ctx, r, p, owner, op, result); !errors.Is(err, unavailable) {
+		t.Fatalf("lost audit failure: %v", err)
+	}
+	if snapshot, err := store.PullRequest(ctx, r, 1); err != nil || snapshot.State != "open" {
+		t.Fatalf("unaudited merge: %+v %v", snapshot, err)
+	}
+	fail = false
+	if m, err := store.FinishPRMerge(ctx, r, p, owner, op, result); err != nil || m.State != "merged" {
+		t.Fatalf("completion: %+v %v", m, err)
+	}
+}
