@@ -6,6 +6,7 @@ import { PlusIcon, SearchIcon } from '../../../../shared/components/icons/glyphs
 import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { Badge } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
+import { CardGridSkeleton } from '../../../../shared/components/ui/skeleton';
 import { EmptyState, SegmentedControl } from '../../../../shared/components/ui/surface-card';
 import { useProjectsList } from '../../api/use-project-detail';
 import { ProjectCardGrid } from './sections/project-card-grid';
@@ -88,9 +89,7 @@ export function ProjectListPage() {
       </div>
 
       {listQuery.isLoading ? (
-        <p className="py-8 text-center text-[12px] text-[var(--sm-text-muted)]">
-          正在加载工作区项目列表…
-        </p>
+        <CardGridSkeleton count={4} />
       ) : filtered.length === 0 ? (
         <EmptyState
           title={projects.length === 0 ? '当前工作区还没有项目' : '没有匹配筛选条件的项目'}

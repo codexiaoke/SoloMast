@@ -126,8 +126,8 @@ export function WorkspaceProvider({
   authStatusRef.current = authStatus;
 
   const hydrateAuthenticatedSession = useCallback(async () => {
-    const me = await getAuthMe({ client });
-    const listResp = await listWorkspaces({ client });
+    // Run /auth/me and /workspaces concurrently to cut refresh latency to a single round-trip.
+    const [me, listResp] = await Promise.all([getAuthMe({ client }), listWorkspaces({ client })]);
     const available = listResp.items.length > 0 ? listResp.items : [me.defaultWorkspace];
     const storedId = readStoredWorkspaceId();
     const chosen = available.find((ws) => ws.id === storedId) ?? me.defaultWorkspace;
@@ -141,21 +141,24 @@ export function WorkspaceProvider({
 
   const refreshSession = useCallback(async () => {
     try {
-      const boot = await getBootstrapStatus({ client });
-      if (!boot.bootstrapped) {
-        setUser(null);
-        setWorkspaces([]);
-        setWorkspace(PLACEHOLDER_WORKSPACE);
-        setAuthStatus('needs_bootstrap');
-        return;
-      }
+      // Probe existing session first so authenticated refreshes complete in 1 RTT without
+      // an extra bootstrap-status round-trip.
       await hydrateAuthenticatedSession();
     } catch (err) {
       if (isUnauthorizedError(err)) {
-        setUser(null);
-        setWorkspaces([]);
-        setAuthStatus('unauthenticated');
-        return;
+        try {
+          const boot = await getBootstrapStatus({ client });
+          setUser(null);
+          setWorkspaces([]);
+          setWorkspace(PLACEHOLDER_WORKSPACE);
+          setAuthStatus(boot.bootstrapped ? 'unauthenticated' : 'needs_bootstrap');
+          return;
+        } catch {
+          setUser(null);
+          setWorkspaces([]);
+          setAuthStatus('unauthenticated');
+          return;
+        }
       }
       // Keep unauthenticated state when panel is momentarily unreachable so user can retry on /login.
       setAuthStatus('unauthenticated');

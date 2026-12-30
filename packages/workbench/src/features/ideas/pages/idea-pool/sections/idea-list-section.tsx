@@ -1,6 +1,7 @@
 import { DistributionBar } from '../../../../../shared/components/charts/progress-charts';
 import { SearchIcon, StarIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge, type SemanticTone } from '../../../../../shared/components/ui/badge';
+import { ListRowsSkeleton } from '../../../../../shared/components/ui/skeleton';
 import { cn } from '../../../../../shared/lib/cn';
 import type { IdeaViewItem } from '../../../api/use-ideas';
 import type { IdeaFilterId } from '../use-idea-pool-page';
@@ -115,9 +116,7 @@ export function IdeaListSection({
 
       <div className="divide-y divide-[var(--sm-hairline)]">
         {loading ? (
-          <p className="px-4 py-8 text-center text-[12px] text-[var(--sm-text-muted)]">
-            正在加载工作区想法池…
-          </p>
+          <ListRowsSkeleton rows={5} />
         ) : ideas.length === 0 ? (
           <p className="px-4 py-8 text-center text-[12px] text-[var(--sm-text-muted)]">
             {allIdeas.length === 0

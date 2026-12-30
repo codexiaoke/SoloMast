@@ -13,6 +13,7 @@ import {
 import { Badge, PropPill } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
 import { PreviewDataBanner } from '../../../../../shared/components/ui/preview-banner';
+import { ListRowsSkeleton } from '../../../../../shared/components/ui/skeleton';
 import { SectionHeader, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
 
 export interface ConnectionsSecretsSectionProps {
@@ -121,9 +122,7 @@ export function SecretsPanel({
       />
 
       {loadingSecrets ? (
-        <p className="py-6 text-center text-[12px] text-[var(--sm-text-muted)]">
-          正在加载工作区密钥列表…
-        </p>
+        <ListRowsSkeleton rows={3} />
       ) : secrets.length === 0 ? (
         <div className="rounded-[var(--sm-radius-md)] border border-dashed border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-4 py-8 text-center">
           <p className="text-[13px] font-medium text-[var(--sm-text)]">当前工作区尚无已存储密钥</p>

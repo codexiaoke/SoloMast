@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useWorkspaceEvents } from '../core/use-workspace-events';
 import { useWorkspaceSummary } from '../core/use-workspace-summary';
 import { useWorkspace } from '../core/workspace-context';
-import { BrandMarkIcon } from '../shared/components/icons/glyphs';
 import { AppShell } from '../shared/components/layout/app-shell';
 import {
   buildPrimaryPillars,
   type PrimaryDomainId,
 } from '../shared/components/layout/navigation-rails';
+import { ConsoleShellSkeleton } from '../shared/components/ui/skeleton';
 import { useThemeModeStore } from '../shared/hooks/use-theme-mode';
 import { buildCommandItems, resolveRouteContext } from './console-navigation';
 
@@ -162,14 +162,7 @@ export function ConsoleLayout() {
   }
 
   if (authStatus === 'loading' || !isReadyAuthed) {
-    return (
-      <div className="sm-auth-backdrop flex min-h-dvh flex-col items-center justify-center gap-3 px-4">
-        <span className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-pill)] text-[var(--sm-text)]">
-          <BrandMarkIcon size={18} />
-        </span>
-        <p className="text-[12.5px] text-[var(--sm-text-muted)]">正在校验 SoloMast 面板会话…</p>
-      </div>
-    );
+    return <ConsoleShellSkeleton />;
   }
 
   return (

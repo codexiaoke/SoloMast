@@ -96,6 +96,8 @@
   --sm-toast-fg: #f4f6fa;
   --sm-toast-border: rgba(255, 255, 255, 0.12);
   --sm-toast-action: #a5b4fc;
+  --sm-skeleton-base: rgba(15, 23, 42, 0.06);
+  --sm-skeleton-sheen: rgba(15, 23, 42, 0.115);
 
   /* Effective contrast overrides for light theme */
   --sm-focus-ring: #4f46e5;
@@ -197,6 +199,8 @@
   --sm-toast-fg: #f3f5f8;
   --sm-toast-border: rgba(255, 255, 255, 0.14);
   --sm-toast-action: #a5b4fc;
+  --sm-skeleton-base: rgba(255, 255, 255, 0.05);
+  --sm-skeleton-sheen: rgba(255, 255, 255, 0.11);
 
   --sm-focus-ring: #818cf8;
   --sm-text: #f2f4f8;

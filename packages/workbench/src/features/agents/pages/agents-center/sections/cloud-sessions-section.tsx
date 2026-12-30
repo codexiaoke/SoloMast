@@ -6,6 +6,10 @@ import { PlusIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
+import {
+  DetailPanelSkeleton,
+  ListRowsSkeleton,
+} from '../../../../../shared/components/ui/skeleton';
 import { SectionHeader, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
 import { CloudSessionMessages } from './cloud-session-messages';
 
@@ -135,9 +139,7 @@ export function CloudSessionsSection({
           </div>
 
           {loadingList ? (
-            <p className="py-4 text-center text-[12px] text-[var(--sm-text-muted)]">
-              加载会话列表…
-            </p>
+            <ListRowsSkeleton rows={3} />
           ) : sessions.length === 0 ? (
             <p className="py-4 text-center text-[12px] text-[var(--sm-text-muted)]">
               暂无会话，新建会话或从想法池触发调研即可开始。
@@ -175,9 +177,13 @@ export function CloudSessionsSection({
 
         <SurfaceCard className="flex min-h-[420px] flex-col gap-3">
           {!selectedSessionId || !activeSession ? (
-            <div className="flex flex-1 items-center justify-center text-[12.5px] text-[var(--sm-text-muted)]">
-              {loadingDetail ? '正在加载会话记录…' : '选择或新建一个私有云端会话开始只读分析。'}
-            </div>
+            loadingDetail ? (
+              <DetailPanelSkeleton />
+            ) : (
+              <div className="flex flex-1 items-center justify-center text-[12.5px] text-[var(--sm-text-muted)]">
+                选择或新建一个私有云端会话开始只读分析。
+              </div>
+            )
           ) : (
             <>
               <SectionHeader

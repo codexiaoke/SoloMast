@@ -6,6 +6,7 @@ import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { Badge, Squircle } from '../../../../shared/components/ui/badge';
 import { PopoverSelect } from '../../../../shared/components/ui/popover-select';
 import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
+import { DetailPanelSkeleton } from '../../../../shared/components/ui/skeleton';
 import {
   EmptyState,
   PropertyStrip,
@@ -25,10 +26,8 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
 
   if (state.loadingProject) {
     return (
-      <PageShell title="加载项目…">
-        <p className="py-8 text-center text-[12.5px] text-[var(--sm-text-muted)]">
-          正在加载项目档案与历史记忆…
-        </p>
+      <PageShell title="项目详情">
+        <DetailPanelSkeleton />
       </PageShell>
     );
   }

@@ -3,6 +3,7 @@ import type { AiModel, AiUsageSummaryResponse, ProbeAiModelResponse } from '@sol
 import { PlusIcon, SparkIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge, PropPill } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
+import { CardGridSkeleton } from '../../../../../shared/components/ui/skeleton';
 import { SectionHeader, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
 
 const PROVIDER_LABELS: Record<AiModel['provider'], string> = {
@@ -83,11 +84,7 @@ export function ModelCenterSection({
       </SurfaceCard>
 
       {loading ? (
-        <SurfaceCard>
-          <p className="py-6 text-center text-[12px] text-[var(--sm-text-muted)]">
-            正在加载工作区模型配置…
-          </p>
-        </SurfaceCard>
+        <CardGridSkeleton count={2} />
       ) : models.length === 0 ? (
         <SurfaceCard className="py-8 text-center">
           <p className="text-[13.5px] font-medium text-[var(--sm-text)]">尚未注册任何 AI 模型</p>

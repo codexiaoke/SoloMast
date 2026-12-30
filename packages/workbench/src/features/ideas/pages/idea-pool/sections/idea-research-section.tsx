@@ -3,6 +3,7 @@ import type { IdeaResearchReport } from '@solomast/api-client';
 import { AlertIcon, SparkIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge, PropPill } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
+import { DetailPanelSkeleton } from '../../../../../shared/components/ui/skeleton';
 import { EmptyState, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
 import { cn } from '../../../../../shared/lib/cn';
 import type { IdeaViewItem } from '../../../api/use-ideas';
@@ -116,9 +117,7 @@ export function IdeaResearchSection({
       </div>
 
       {loadingReports ? (
-        <p className="py-6 text-center text-[12px] text-[var(--sm-text-muted)]">
-          正在加载该想法的历史调研报告…
-        </p>
+        <DetailPanelSkeleton />
       ) : reports.length > 0 && activeReport ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

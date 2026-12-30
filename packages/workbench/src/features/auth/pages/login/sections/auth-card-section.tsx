@@ -1,6 +1,7 @@
 import { BrandMarkIcon, LockIcon, ThemeIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge } from '../../../../../shared/components/ui/badge';
 import { Button, IconButton } from '../../../../../shared/components/ui/button';
+import { Skeleton } from '../../../../../shared/components/ui/skeleton';
 import type { AuthFormErrors } from '../use-login-page';
 
 export interface AuthCardSectionProps {
@@ -76,9 +77,17 @@ export function AuthCardSection({
           ) : null}
 
           {loading ? (
-            <p className="py-8 text-center text-[12.5px] text-[var(--sm-text-muted)]">
-              正在检测 SoloMast 面板初始化状态…
-            </p>
+            <div role="status" aria-label="正在检测面板状态" className="space-y-4 py-1">
+              <div className="space-y-2">
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+              <div className="space-y-2">
+                <Skeleton className="h-3.5 w-16" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+              <Skeleton className="h-10 w-full" />
+            </div>
           ) : (
             <form noValidate onSubmit={onSubmit} className="space-y-3.5">
               <div className="space-y-1.5">

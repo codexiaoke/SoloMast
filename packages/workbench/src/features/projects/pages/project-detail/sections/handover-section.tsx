@@ -5,6 +5,7 @@ import type { ProjectRecord } from '../../../../../core/workbench-store';
 import { Badge, PropPill } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
+import { ListRowsSkeleton } from '../../../../../shared/components/ui/skeleton';
 import { SectionHeader, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
 
 const MEMORY_KIND_LABELS: Record<ProjectMemory['kind'], string> = {
@@ -125,9 +126,7 @@ export function HandoverSection({
           subtitle="想法转项目时自动带入的调研报告默认标为「待确认参考」"
         />
         {loadingMemories ? (
-          <p className="py-4 text-center text-[12px] text-[var(--sm-text-muted)]">
-            正在加载项目记忆…
-          </p>
+          <ListRowsSkeleton rows={3} />
         ) : memories.length === 0 ? (
           <p className="py-4 text-center text-[12px] text-[var(--sm-text-muted)]">
             暂无项目记忆记录，可在左侧追加第一条交接说明或架构决策。

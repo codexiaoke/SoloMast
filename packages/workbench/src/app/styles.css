@@ -347,3 +347,83 @@ dialog[open]::backdrop {
   background: var(--sm-bg-module);
   box-shadow: var(--sm-module-shadow);
 }
+
+/* Precision skeleton shimmer and top hairline progress indicator */
+@keyframes sm-shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sm-progress-glide {
+  0% {
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  50% {
+    transform: translateX(25%) scaleX(0.6);
+  }
+  100% {
+    transform: translateX(120%) scaleX(0.35);
+  }
+}
+
+@keyframes sm-content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sm-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--sm-skeleton-base);
+}
+
+.sm-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--sm-skeleton-sheen) 50%,
+    transparent 100%
+  );
+  animation: sm-shimmer-sweep 1.35s var(--sm-ease-standard) infinite;
+}
+
+.sm-progress-track {
+  position: relative;
+  height: 2px;
+  width: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+.sm-progress-bar {
+  position: absolute;
+  inset: 0;
+  width: 65%;
+  background: linear-gradient(90deg, transparent 0%, var(--sm-focus-ring) 50%, transparent 100%);
+  animation: sm-progress-glide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.sm-content-enter {
+  animation: sm-content-enter 180ms var(--sm-ease-enter) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-skeleton::after,
+  .sm-progress-bar,
+  .sm-content-enter {
+    animation: none;
+  }
+}

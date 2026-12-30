@@ -1,3 +1,4 @@
+import { useIsFetching } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import type { DeviceNode, ProjectRecord } from '../../../core/workbench-store';
@@ -9,6 +10,7 @@ import { KbdKey } from '../ui/badge';
 import { IconButton } from '../ui/button';
 import { Drawer, ToastViewport } from '../ui/dialog-shells';
 import { PopoverSelect } from '../ui/popover-select';
+import { TopProgressBar } from '../ui/skeleton';
 import { type CommandItem, CommandPalette } from './command-palette';
 import { ActivityRail, MobileBottomDock, type PrimaryDomainId } from './navigation-rails';
 import { SidebarPanel } from './sidebar-panel';
@@ -54,6 +56,7 @@ export function AppShell({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { mode, setMode } = useRefreshModeStore();
   const { theme, toggleTheme } = useThemeModeStore();
+  const fetchingCount = useIsFetching();
   const alertTotal = pendingApprovalCount + pausedTaskCount;
 
   // Bind Cmd/Ctrl+K for global command palette and '[' for collapsing the L2 contextual sidebar.
@@ -114,7 +117,8 @@ export function AppShell({
       ) : null}
 
       <div className="flex min-h-0 flex-col pb-[var(--sm-mobile-dock-h)] md:p-2 md:pb-2">
-        <div className="sm-stage-surface flex min-h-0 flex-1 flex-col overflow-hidden border-[var(--sm-stage-rim)] md:rounded-[10px] md:border">
+        <div className="sm-stage-surface relative flex min-h-0 flex-1 flex-col overflow-hidden border-[var(--sm-stage-rim)] md:rounded-[10px] md:border">
+          <TopProgressBar active={fetchingCount > 0} />
           <header className="flex h-[var(--sm-topbar-h)] shrink-0 items-center justify-between gap-2 border-b border-[var(--sm-hairline)] px-3 sm:px-4">
             <div className="flex min-w-0 items-center gap-2">
               <IconButton
@@ -181,7 +185,7 @@ export function AppShell({
             </div>
           </header>
 
-          <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+          <main className="sm-content-enter min-h-0 flex-1 overflow-y-auto">{children}</main>
         </div>
       </div>
 
