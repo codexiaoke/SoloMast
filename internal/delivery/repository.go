@@ -55,6 +55,7 @@ type Push struct {
 
 // Store holds panel-side repository metadata and audited mutations.
 type Store interface {
+	HasPullMirror(context.Context, Repository) (bool, error)
 	ReleaseStore
 	ListForks(ctx context.Context, parent Repository, actor string, limit, offset int32) ([]Repository, error)
 	PullRequestStore
@@ -76,6 +77,7 @@ type Store interface {
 
 // Hosting is the restricted control channel to the independent Git process.
 type Hosting interface {
+	LFSHosting
 	AttachmentHosting
 	ForkHosting
 	BrowseHosting
@@ -182,6 +184,8 @@ func hostError(err error) error {
 			}
 		case http.StatusConflict:
 			switch code {
+			case "REPOSITORY_PULL_MIRROR_READONLY":
+				return PullMirrorReadOnly()
 			case "PULL_REQUEST_REQUIRED":
 				return apperr.Conflict(code, "Submit changes through a pull request.")
 			case "DELETE_DENIED":

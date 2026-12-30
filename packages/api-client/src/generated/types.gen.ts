@@ -903,6 +903,7 @@ export type GitServiceStatus = {
     activeTransfers: number;
     sshEnabled: boolean;
     httpEnabled: boolean;
+    lfsEnabled: boolean;
 };
 
 export type GitServiceOperation = {
@@ -1611,6 +1612,138 @@ export type GitReleasePatch = {
     prerelease?: boolean;
 };
 
+export type GitMirrorRef = {
+    name: string;
+    lastBaselineOid: string;
+    sourceOid: string;
+    targetOid: string;
+    action: 'noop' | 'create' | 'fast_forward' | 'delete' | 'diverged' | 'non_fast_forward' | 'tag_changed';
+    blockedReason: string;
+    approvedForce: boolean;
+};
+
+export type GitMirrorResult = {
+    applied: Array<GitMirrorRef>;
+    blocked: Array<GitMirrorRef>;
+    newBaseline: {
+        [key: string]: string;
+    };
+    partial: boolean;
+    missingLfs: Array<GitMissingLfs>;
+};
+
+export type GitMirror = {
+    id: string;
+    repositoryId: string;
+    direction: 'pull' | 'push';
+    remoteUrl: string;
+    secretId?: string;
+    requiresSecret: boolean;
+    authUsername: string;
+    sshKnownHost: string;
+    sshHostFingerprint: string;
+    allowedBranches: Array<string>;
+    allowedTags: Array<string>;
+    enabled: boolean;
+    /**
+     * Zero disables automatic sync. Positive intervals must be at least five minutes.
+     */
+    syncIntervalMinutes: number;
+    confirmExternalPublish: boolean;
+    status: 'idle' | 'queued' | 'syncing' | 'paused' | 'failed';
+    activeOperationId: string;
+    lastBaseline: {
+        [key: string]: string;
+    };
+    lastResult?: GitMirrorResult;
+    lastErrorCode: string;
+    lastErrorMessage: string;
+    lastSyncedAt?: string;
+    nextSyncAt?: string;
+    createdBy: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type GitMirrorList = {
+    items: Array<GitMirror>;
+};
+
+export type GitMirrorCreate = {
+    direction: 'pull' | 'push';
+    /**
+     * HTTPS or SSH address without inline credentials.
+     */
+    remoteUrl: string;
+    secretId?: string;
+    authUsername?: string;
+    sshKnownHost?: string;
+    sshHostFingerprint?: string;
+    allowedBranches?: Array<string>;
+    allowedTags?: Array<string>;
+    enabled?: boolean;
+    /**
+     * Zero disables automatic sync. Positive intervals must be at least five minutes.
+     */
+    syncIntervalMinutes?: number;
+    /**
+     * Required for a push mirror even when the remote visibility is unknown.
+     */
+    confirmExternalPublish?: boolean;
+};
+
+export type GitMirrorPatch = {
+    /**
+     * Supply an empty string to switch to anonymous HTTPS.
+     */
+    secretId?: string;
+    authUsername?: string;
+    sshKnownHost?: string;
+    sshHostFingerprint?: string;
+    allowedBranches?: Array<string>;
+    allowedTags?: Array<string>;
+    enabled?: boolean;
+    /**
+     * Zero disables automatic sync. Positive intervals must be at least five minutes.
+     */
+    syncIntervalMinutes?: number;
+    /**
+     * Required when changing the scope of a push mirror.
+     */
+    confirmExternalPublish?: boolean;
+};
+
+export type GitMirrorSync = {
+    /**
+     * Full blocked ref names mapped to the exact reviewed target object IDs for this operation only.
+     */
+    approvedForceRefs?: {
+        [key: string]: string;
+    };
+};
+
+export type GitMirrorDetach = {
+    deleteMirror?: boolean;
+};
+
+export type GitLfsStatus = {
+    lfsEnabled: boolean;
+    objectCount: number;
+    totalBytes: number;
+    missingObjects: Array<GitMissingLfs>;
+};
+
+export type GitLfsGc = {
+    graceHours?: number;
+};
+
+export type GitLfsGcResult = {
+    scannedObjects: number;
+    retainedObjects: number;
+    deletedObjects: number;
+    reclaimedBytes: number;
+};
+
 export type GitWebhookEvent = 'push' | 'pull_request' | 'release';
 
 export type GitWebhook = {
@@ -2102,6 +2235,8 @@ export type Sha256 = string;
 export type Public = boolean;
 
 export type AttachmentId = string;
+
+export type MirrorId = string;
 
 export type WebhookId = string;
 
@@ -8678,6 +8813,418 @@ export type DownloadPublicGitAttachmentResponses = {
 };
 
 export type DownloadPublicGitAttachmentResponse = DownloadPublicGitAttachmentResponses[keyof DownloadPublicGitAttachmentResponses];
+
+export type ListGitMirrorsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors';
+};
+
+export type ListGitMirrorsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitMirrorsError = ListGitMirrorsErrors[keyof ListGitMirrorsErrors];
+
+export type ListGitMirrorsResponses = {
+    /**
+     * List repository mirrors and sync reports
+     */
+    200: GitMirrorList;
+};
+
+export type ListGitMirrorsResponse = ListGitMirrorsResponses[keyof ListGitMirrorsResponses];
+
+export type CreateGitMirrorData = {
+    body: GitMirrorCreate;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors';
+};
+
+export type CreateGitMirrorErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitMirrorError = CreateGitMirrorErrors[keyof CreateGitMirrorErrors];
+
+export type CreateGitMirrorResponses = {
+    /**
+     * Configure a one-way mirror
+     */
+    201: GitMirror;
+};
+
+export type CreateGitMirrorResponse = CreateGitMirrorResponses[keyof CreateGitMirrorResponses];
+
+export type DeleteGitMirrorData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        mirrorId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors/{mirrorId}';
+};
+
+export type DeleteGitMirrorErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteGitMirrorError = DeleteGitMirrorErrors[keyof DeleteGitMirrorErrors];
+
+export type DeleteGitMirrorResponses = {
+    /**
+     * Remove the mirror relationship without deleting code
+     */
+    204: void;
+};
+
+export type DeleteGitMirrorResponse = DeleteGitMirrorResponses[keyof DeleteGitMirrorResponses];
+
+export type UpdateGitMirrorData = {
+    body: GitMirrorPatch;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        mirrorId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors/{mirrorId}';
+};
+
+export type UpdateGitMirrorErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type UpdateGitMirrorError = UpdateGitMirrorErrors[keyof UpdateGitMirrorErrors];
+
+export type UpdateGitMirrorResponses = {
+    /**
+     * Update a one-way mirror
+     */
+    200: GitMirror;
+};
+
+export type UpdateGitMirrorResponse = UpdateGitMirrorResponses[keyof UpdateGitMirrorResponses];
+
+export type TriggerGitMirrorSyncData = {
+    body?: GitMirrorSync;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        mirrorId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors/{mirrorId}/sync';
+};
+
+export type TriggerGitMirrorSyncErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type TriggerGitMirrorSyncError = TriggerGitMirrorSyncErrors[keyof TriggerGitMirrorSyncErrors];
+
+export type TriggerGitMirrorSyncResponses = {
+    /**
+     * Queue one synchronization attempt
+     */
+    202: GitMirror;
+};
+
+export type TriggerGitMirrorSyncResponse = TriggerGitMirrorSyncResponses[keyof TriggerGitMirrorSyncResponses];
+
+export type DetachGitPullMirrorData = {
+    body?: GitMirrorDetach;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        mirrorId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors/{mirrorId}/detach';
+};
+
+export type DetachGitPullMirrorErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DetachGitPullMirrorError = DetachGitPullMirrorErrors[keyof DetachGitPullMirrorErrors];
+
+export type DetachGitPullMirrorResponses = {
+    /**
+     * Return a pull replica to independent hosting
+     */
+    204: void;
+};
+
+export type DetachGitPullMirrorResponse = DetachGitPullMirrorResponses[keyof DetachGitPullMirrorResponses];
+
+export type GetGitLfsStatusData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/lfs/status';
+};
+
+export type GetGitLfsStatusErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitLfsStatusError = GetGitLfsStatusErrors[keyof GetGitLfsStatusErrors];
+
+export type GetGitLfsStatusResponses = {
+    /**
+     * Inspect stored and missing Git LFS objects
+     */
+    200: GitLfsStatus;
+};
+
+export type GetGitLfsStatusResponse = GetGitLfsStatusResponses[keyof GetGitLfsStatusResponses];
+
+export type RunGitLfsGcData = {
+    body?: GitLfsGc;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/lfs/gc';
+};
+
+export type RunGitLfsGcErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type RunGitLfsGcError = RunGitLfsGcErrors[keyof RunGitLfsGcErrors];
+
+export type RunGitLfsGcResponses = {
+    /**
+     * Collect unreferenced Git LFS objects after a grace period
+     */
+    200: GitLfsGcResult;
+};
+
+export type RunGitLfsGcResponse = RunGitLfsGcResponses[keyof RunGitLfsGcResponses];
 
 export type ListGitWebhooksData = {
     body?: never;

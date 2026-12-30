@@ -47,6 +47,7 @@ type Runner struct {
 	notifyWorkers   *notifyWorker
 	genericWorkers  *genericTaskWorker
 	gitWorker       *gitImportWorker
+	mirrorWorker    *gitMirrorWorker
 	webhookWorker   *gitWebhookWorker
 	reserveImport   func(context.Context, pgx.Tx, delivery.RepositoryImport, string) error
 }
@@ -81,6 +82,8 @@ func New(cfg Config) (*Runner, error) {
 
 	gitWorker := &gitImportWorker{taskWorkerBase: taskWorkerBase{logger: logger}}
 	workers := river.NewWorkers()
+	mirrorWorker := &gitMirrorWorker{}
+	river.AddWorker(workers, mirrorWorker)
 	webhookWorker := &gitWebhookWorker{}
 	river.AddWorker(workers, webhookWorker)
 	river.AddWorker(workers, gitWorker)
@@ -110,6 +113,7 @@ func New(cfg Config) (*Runner, error) {
 		notifyWorkers:   nWorker,
 		genericWorkers:  gWorker,
 		gitWorker:       gitWorker,
+		mirrorWorker:    mirrorWorker,
 		webhookWorker:   webhookWorker,
 	}, nil
 }
@@ -267,4 +271,25 @@ func (r *Runner) EnqueueGitWebhookTx(ctx context.Context, tx pgx.Tx, workspace, 
 		return 0, fmt.Errorf("insert webhook job: %w", err)
 	}
 	return res.Job.ID, nil
+}
+
+// BindGitMirrorHandler connects the mirror service before any jobs are consumed.
+func (r *Runner) BindGitMirrorHandler(service *delivery.MirrorService) {
+	if r.mirrorWorker != nil {
+		r.mirrorWorker.service = service
+	}
+}
+
+// EnqueueGitMirrorTx uses a zero deadline for manual work and a durable timer otherwise.
+func (r *Runner) EnqueueGitMirrorTx(ctx context.Context, tx pgx.Tx, t delivery.MirrorTask, at time.Time) error {
+	if r.client == nil || r.mirrorWorker.service == nil {
+		return errors.New("mirror worker unavailable")
+	}
+	args := GitMirrorJobArgs(t)
+	opts := args.InsertOpts()
+	opts.ScheduledAt = at
+	if _, err := r.client.InsertTx(ctx, tx, args, &opts); err != nil {
+		return fmt.Errorf("insert mirror job: %w", err)
+	}
+	return nil
 }

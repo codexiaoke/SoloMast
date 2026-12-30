@@ -25,6 +25,7 @@ type DatabasePinger interface {
 type apiHandler struct {
 	git         *delivery.Service
 	gitWebhooks *delivery.WebhookService
+	gitMirrors  *delivery.MirrorService
 	gitImports  *delivery.ImportService
 	gitHost     *gitlocal.Client
 	version     string

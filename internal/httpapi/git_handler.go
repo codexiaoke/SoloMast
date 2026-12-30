@@ -332,7 +332,7 @@ func invalidGitBody() error {
 }
 
 func statusDTO(st gitlocal.Status) generated.GitServiceStatus {
-	return generated.GitServiceStatus{State: st.State, HttpEnabled: st.HTTPEnabled, SshEnabled: st.SSHEnabled, ActiveTransfers: st.ActiveTransfers}
+	return generated.GitServiceStatus{State: st.State, HttpEnabled: st.HTTPEnabled, SshEnabled: st.SSHEnabled, LfsEnabled: st.LFSEnabled, ActiveTransfers: st.ActiveTransfers}
 }
 
 // GetGitService restricts host-wide activity details to administrators.

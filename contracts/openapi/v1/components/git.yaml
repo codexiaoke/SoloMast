@@ -119,12 +119,13 @@ schemas:
       token: { type: string, description: Returned only when issuing an HTTPS credential. }
   GitServiceStatus:
     type: object
-    required: [state, activeTransfers, sshEnabled, httpEnabled]
+    required: [state, activeTransfers, sshEnabled, httpEnabled, lfsEnabled]
     properties:
       state: { type: string }
       activeTransfers: { type: integer }
       sshEnabled: { type: boolean }
       httpEnabled: { type: boolean }
+      lfsEnabled: { type: boolean }
   GitServiceOperation:
     type: object
     required: [action]

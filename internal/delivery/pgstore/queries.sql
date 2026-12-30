@@ -149,7 +149,10 @@ SELECT EXISTS (SELECT 1 FROM revoked) AS changed,
         AND NOT sqlc.arg(is_admin)::boolean AND c.user_id <> sqlc.arg(actor_id)::text) AS denied;
 
 -- name: Authorize :one
-SELECT c.id, c.user_id, c.writable, r.owner_id, r.archived_at, r.default_branch FROM delivery.repository_credentials c
+SELECT c.id, c.user_id, c.writable, r.owner_id, r.archived_at, r.default_branch,
+    EXISTS (SELECT 1 FROM delivery.repository_mirrors m WHERE m.workspace_id = c.workspace_id
+        AND m.repository_id = c.repository_id AND m.direction = 'pull' AND m.enabled) AS pull_mirror
+FROM delivery.repository_credentials c
 JOIN delivery.repositories r ON r.id = c.repository_id AND r.workspace_id = c.workspace_id
 JOIN access.git_principals p ON p.workspace_id = c.workspace_id AND p.user_id = c.user_id
 WHERE c.workspace_id = $1 AND c.repository_id = $2 AND c.kind = $3 AND c.fingerprint = $4
@@ -538,3 +541,64 @@ WITH result AS (
 )
 INSERT INTO delivery.webhook_attempts (workspace_id, repository_id, delivery_id, attempt, status_code, response_summary, error_code, duration_ms)
 SELECT workspace_id, repository_id, id, attempts, last_status_code, last_response_summary, last_error, duration_ms FROM result;
+
+-- name: HasPullMirror :one
+SELECT EXISTS (SELECT 1 FROM delivery.repository_mirrors
+    WHERE workspace_id = $1 AND repository_id = $2 AND direction = 'pull' AND enabled);
+
+-- name: ListMirrors :many
+SELECT * FROM delivery.repository_mirrors
+WHERE workspace_id = $1 AND repository_id = $2 AND (sqlc.arg(mirror_id)::text = '' OR id = sqlc.arg(mirror_id))
+ORDER BY id;
+
+-- name: MirrorConflict :one
+SELECT EXISTS (SELECT 1 FROM delivery.repository_mirrors
+    WHERE workspace_id = $1 AND repository_id = $2 AND canonical_key = $3 AND direction <> $4);
+
+-- name: InsertMirror :one
+INSERT INTO delivery.repository_mirrors
+    (workspace_id, repository_id, id, direction, remote_url, canonical_key, secret_id, requires_secret,
+     auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled,
+     sync_interval_minutes, confirm_external_publish, created_by, scheduled_operation_id, next_sync_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+RETURNING *;
+
+-- name: UpdateMirror :one
+UPDATE delivery.repository_mirrors
+SET secret_id = $4, requires_secret = $5, auth_username = $6, ssh_known_host = $7, ssh_host_fingerprint = $8,
+    allowed_branches = $9, allowed_tags = $10, enabled = $11, sync_interval_minutes = $12,
+    scheduled_operation_id = $13, next_sync_at = $14, updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $15 AND active_operation_id = ''
+RETURNING *;
+
+-- name: DeleteMirror :execrows
+DELETE FROM delivery.repository_mirrors
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4 AND active_operation_id = '';
+
+-- name: QueueMirror :one
+UPDATE delivery.repository_mirrors
+SET active_operation_id = $4, operation_actor = $5, approved_force_refs = $6, status = 'queued',
+    scheduled_operation_id = '', next_sync_at = NULL, updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND enabled AND active_operation_id = '' AND updated_at = $7
+RETURNING *;
+
+-- name: ClaimMirror :one
+UPDATE delivery.repository_mirrors
+SET status = 'syncing', active_operation_id = $3, scheduled_operation_id = '', next_sync_at = NULL,
+    operation_actor = COALESCE(operation_actor, created_by), updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND id = $2 AND enabled AND
+    ((status = 'queued' AND active_operation_id = $3) OR
+     (status = 'idle' AND scheduled_operation_id = $3 AND next_sync_at <= now()))
+RETURNING *;
+
+-- name: ActiveMirror :one
+SELECT * FROM delivery.repository_mirrors
+WHERE workspace_id = $1 AND id = $2 AND active_operation_id = $3 AND enabled AND status = 'syncing';
+
+-- name: FinishMirror :execrows
+UPDATE delivery.repository_mirrors
+SET status = $4, last_baseline = $5, last_result = $6, last_error_code = $7, last_error_message = $8,
+    last_synced_at = CASE WHEN $4 = 'idle' THEN now() ELSE last_synced_at END,
+    scheduled_operation_id = $9, next_sync_at = $10, updated_at = clock_timestamp(),
+    active_operation_id = '', operation_actor = NULL, approved_force_refs = '{}'
+WHERE workspace_id = $1 AND id = $2 AND active_operation_id = $3 AND status = 'syncing';

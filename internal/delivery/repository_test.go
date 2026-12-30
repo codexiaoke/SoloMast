@@ -132,3 +132,7 @@ func TestHostErrorMapping(t *testing.T) {
 		}
 	}
 }
+
+func (repositoryStub) HasPullMirror(context.Context, delivery.Repository) (bool, error) {
+	return false, nil
+}

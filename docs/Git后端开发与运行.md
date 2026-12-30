@@ -1,6 +1,6 @@
 # SoloMast Git 后端开发与运行
 
-本工作区提供独立托管进程、私有收发、仓库生命周期管理、Fork、同仓与跨仓 PR 评审合并、一次性迁入、版本发布和仓库 Webhook。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
+本工作区提供独立托管进程、私有收发、仓库生命周期管理、Fork、同仓与跨仓 PR 评审合并、一次性迁入、单向镜像、Git LFS、版本发布和仓库 Webhook。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
 
 仓库所有者与获授权的空间成员可使用限定到仓库的访问令牌或 SSH 密钥。短操作同步完成，建仓先登记再由托管服务创建裸仓库，失败重试沿用原编号。第三方仓库迁入由面板通过独立的 River 队列执行。公开仅开放匿名读取，通过 Git 客户端推送仍需本仓库的有效写凭证。
 
@@ -13,7 +13,7 @@ SOLOMAST_TEST_DATABASE_URL='postgres://solomast:solomast@127.0.0.1:5440/solomast
   go test -race -count=1 -v ./internal/httpapi -run '^TestGit'
 ```
 
-测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。集成测试构建并运行真实的 `solomast git serve` 子进程，用系统 Git 验证克隆、推送和合并历史，再核对代码浏览、公开撤回和两种源码包的解压内容。`TestGitCollaboration` 使用三个会话验证授权、保护、网页编辑和挑选提交，并分别在推送上传中及登记推送意图后撤权。`TestGitPullRequests` 和 `TestGitPullLifecycle` 验证多成员评审、分支变化、三种合并、撤销和公开访问撤回。`TestGitCrossWorkspaceFork`、`TestGitCrossRepoRebaseAndAuthorizedCleanup` 和 `TestGitPrivateForkRevocation` 验证跨空间贡献、匿名差异和讨论、上游同步、私有来源撤权和旧凭证失效。`TestGitReleasesAndWebhooks` 连接本地 HTTPS 接收端和真实 River 队列，验证附件可见性、标签偏差、验签、重试和删密钥后的拒发。停服测试向托管进程发送信号，不依赖本机运行 systemd。使用 `go test -short` 或未配置测试库地址时，跳过依赖数据库的集成测试。
+测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。集成测试构建并运行真实的 `solomast git serve` 子进程，用系统 Git 验证克隆、推送和合并历史，再核对代码浏览、公开撤回和两种源码包的解压内容。`TestGitCollaboration` 使用三个会话验证授权、保护、网页编辑和挑选提交，并分别在推送上传中及登记推送意图后撤权。`TestGitPullRequests` 和 `TestGitPullLifecycle` 验证多成员评审、分支变化、三种合并、撤销和公开访问撤回。`TestGitCrossWorkspaceFork`、`TestGitCrossRepoRebaseAndAuthorizedCleanup` 和 `TestGitPrivateForkRevocation` 验证跨空间贡献、匿名差异和讨论、上游同步、私有来源撤权和旧凭证失效。`TestGitReleasesAndWebhooks` 连接本地 HTTPS 接收端和真实 River 队列，验证附件可见性、标签偏差、验签、重试和删密钥后的拒发。`TestGitMirrors` 使用同一真实托管进程中的三个仓库，验证 SSH 镜像收发、删除审批、外发分歧、只读和解除只读、密钥删除、SSH 换票、HTTPS 大文件传输以及历史对象保护。停服测试向托管进程发送信号，不依赖本机运行 systemd。使用 `go test -short` 或未配置测试库地址时，跳过依赖数据库的集成测试。
 
 ## 2. 运行托管进程
 
@@ -25,7 +25,7 @@ SOLOMAST_TEST_DATABASE_URL='postgres://solomast:solomast@127.0.0.1:5440/solomast
 GRANT USAGE ON SCHEMA access, delivery TO solomast_git;
 GRANT SELECT ON access.git_principals, delivery.repositories,
     delivery.repository_paths, delivery.repository_credentials, delivery.git_pushes,
-    delivery.repository_grants, delivery.protection_rules TO solomast_git;
+    delivery.repository_grants, delivery.protection_rules, delivery.repository_mirrors TO solomast_git;
 GRANT SELECT (workspace_id, repository_id, operation_id, status, verification)
     ON delivery.repository_imports TO solomast_git;
 GRANT SELECT (workspace_id, repository_id, id, merge_operation_id, merge_actor_id, merge_strategy,
@@ -39,7 +39,7 @@ GRANT UPDATE (applied, finished_at) ON delivery.git_pushes TO solomast_git;
 
 以上授权已包含凭证的 `user_id` 和推送的 `actor_id`。托管进程通过 `access.git_principals` 复核凭证所属账户及其空间成员身份，无需直接读取用户表。补记推送回执时沿用推送登记的操作者。
 
-升级前执行迁移 `000106` 并补齐上述列权限，面板和托管进程需一起升级。迁移按仓库和指纹保留最新有效 SSH 登记，其余重复记录标记为已撤销。同一仓库的 SSH 指纹只能有一条未撤销登记，重复登记返回 409 `SSH_KEY_ALREADY_REGISTERED`。过期后仍须先撤销才能重新登记。不同仓库可以使用同一把公钥。
+升级前执行迁移至 `000108` 并补齐上述列权限，面板和托管进程需一起升级。迁移按仓库和指纹保留最新有效 SSH 登记，其余重复记录标记为已撤销。同一仓库的 SSH 指纹只能有一条未撤销登记，重复登记返回 409 `SSH_KEY_ALREADY_REGISTERED`。过期后仍须先撤销才能重新登记。不同仓库可以使用同一把公钥。
 
 首次设置时选择一个尚不存在的新目录。面板和托管进程当前在同一普通系统账户下分进程运行，本机通道同时校验私有目录和对端 UID。Git 数据和 SSH 主机私钥放在持久存储，控制套接字的父目录权限用 `0700`。以下仅为本地示例，先通过进程管理器或安全的环境文件提供数据库连接。
 
@@ -236,4 +236,14 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 - 同仓写入互斥，客户端可新建分支和标签、正常推送及删除非默认分支。禁止非快进、改写或删除已有标签和直接删除默认分支。单次更新最多 1024 个引用，推送包上限 1 GiB。管理接口读取的引用清单上限 4 MiB。
 - 收发使用原生 `upload-pack` 和 `receive-pack`。托管进程在接收前和实际提交前复核授权。客户端推送的写入意图与最终回执分开保存。如果 Git 已更新但审计落库中断，下一次写入前按真实引用补记，不能确定时阻止后续写入。禁止直接在服务器目录运行写操作。
-- 暂未接入工作台 UI、自动安装配置、完整停服影响预演、镜像、LFS 实体传输和备份恢复。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。
+- 暂未接入工作台 UI、自动安装配置、完整停服影响预演和备份恢复。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。
+
+## 单向镜像与大文件
+
+仓库管理员在 `/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors` 查看和创建镜像。来源或目标只接受迁入功能支持的 Git 地址，复用托管进程的出站限制和 SSH 主机校验。私有仓库通过 `secretId` 引用密钥。同步执行时重新检查管理员权限和密钥使用权。删除密钥后同步失败，不能自动降级为匿名访问。
+
+- `direction=pull` 会将整个仓库锁为只读副本，即使只同步某个分支、同步暂停或失败也继续限制写入。普通客户端仍可克隆和拉取。管理员用 `POST /mirrors/{mirrorId}/detach` 转为自主托管，默认停用并保留最后基准，传 `deleteMirror: true` 可移除关系。删除关系不删除任一端的代码。同一仓库只能启用一个拉取镜像，同一规范化地址不能同时配置两个方向。
+- `direction=push` 可能将代码发送到公开仓库。创建及变更同步范围时须明确传 `confirmExternalPublish: true`。用 `allowedBranches` 和 `allowedTags` 选择引用，两个列表都为空表示全部分支和标签。支持短名、完整引用名、通配符及以斜杠结尾的子树。
+- `syncIntervalMinutes` 为 0 时只手动同步，5 到 10080 表示定时间隔。调用 `POST /mirrors/{mirrorId}/sync` 后轮询列表中的状态和 `lastResult`。队列只携带空间、镜像和操作编号。定时任务以镜像创建者的身份执行，手动任务使用触发人的身份。正常完成后按间隔安排下一次，暂停或失败需人工检查。对已阻断的引用，用 `approvedForceRefs` 将完整引用名映射到已复核的目标旧 OID，仅本次操作生效。目标再变动时重新暂停。镜像只同步 Git 引用与历史，不在两个服务器间复制 LFS 实体。
+- 为托管进程配置 `SOLOMAST_GIT_LFS_BASE_URL=https://git.example.com`，指向客户端可用的 Git HTTPS 入口，同时启用 HTTP 监听。SSH 客户端通过 `git-lfs-authenticate` 获取五分钟有效的授权，实际传输走 HTTPS。可用正整数 `SOLOMAST_GIT_LFS_MAX_OBJECT_BYTES` 调整默认 2 GiB 单对象上限。未配置地址时普通 Git 仍可用，LFS 接口返回 503。下载仅允许分支和标签历史引用的对象。当前普通 Git 推送允许提交缺少实体的指针，需通过状态接口排查，缺少实体会暂停相应的镜像外发。
+- 有读取权限的成员可以通过仓库下的 `GET /lfs/status` 查看启用状态、已存对象统计和缺失清单。管理员通过 `POST /lfs/gc` 清理孤儿，默认保留 24 小时，`graceHours` 取 0 到 8760。设为 0 会立即删除尚未被历史引用的已上传对象，包括等待客户端推送指针的文件。回收时与推送、上传及镜像同步互斥。

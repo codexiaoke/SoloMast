@@ -253,6 +253,39 @@ type DeliveryRepositoryImport struct {
 	FinishedAt         *time.Time
 }
 
+type DeliveryRepositoryMirror struct {
+	ID                     string
+	WorkspaceID            string
+	RepositoryID           string
+	Direction              string
+	RemoteUrl              string
+	CanonicalKey           string
+	SecretID               *string
+	RequiresSecret         bool
+	AuthUsername           string
+	SshKnownHost           string
+	SshHostFingerprint     string
+	AllowedBranches        []byte
+	AllowedTags            []byte
+	Enabled                bool
+	SyncIntervalMinutes    int32
+	ConfirmExternalPublish bool
+	Status                 string
+	ActiveOperationID      string
+	ScheduledOperationID   string
+	OperationActor         *string
+	ApprovedForceRefs      []byte
+	LastBaseline           []byte
+	LastResult             []byte
+	LastErrorCode          string
+	LastErrorMessage       string
+	LastSyncedAt           *time.Time
+	NextSyncAt             *time.Time
+	CreatedBy              string
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+}
+
 type DeliveryWebhook struct {
 	ID             string
 	WorkspaceID    string

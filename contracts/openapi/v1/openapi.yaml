@@ -4083,6 +4083,254 @@ paths:
           $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors:
+    get:
+      operationId: listGitMirrors
+      summary: List repository mirrors and sync reports
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      responses:
+        '200':
+          description: List repository mirrors and sync reports
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitMirrorList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createGitMirror
+      summary: Configure a one-way mirror
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitMirrorCreate'
+      responses:
+        '201':
+          description: Configure a one-way mirror
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitMirror'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors/{mirrorId}:
+    patch:
+      operationId: updateGitMirror
+      summary: Update a one-way mirror
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/MirrorId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitMirrorPatch'
+      responses:
+        '200':
+          description: Update a one-way mirror
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitMirror'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteGitMirror
+      summary: Remove the mirror relationship without deleting code
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/MirrorId'
+      responses:
+        '204':
+          description: Remove the mirror relationship without deleting code
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors/{mirrorId}/sync:
+    post:
+      operationId: triggerGitMirrorSync
+      summary: Queue one synchronization attempt
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/MirrorId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitMirrorSync'
+      responses:
+        '202':
+          description: Queue one synchronization attempt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitMirror'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors/{mirrorId}/detach:
+    post:
+      operationId: detachGitPullMirror
+      summary: Return a pull replica to independent hosting
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/MirrorId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitMirrorDetach'
+      responses:
+        '204':
+          description: Return a pull replica to independent hosting
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/lfs/status:
+    get:
+      operationId: getGitLfsStatus
+      summary: Inspect stored and missing Git LFS objects
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      responses:
+        '200':
+          description: Inspect stored and missing Git LFS objects
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitLfsStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/lfs/gc:
+    post:
+      operationId: runGitLfsGc
+      summary: Collect unreferenced Git LFS objects after a grace period
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitLfsGc'
+      responses:
+        '200':
+          description: Collect unreferenced Git LFS objects after a grace period
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitLfsGcResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks:
     get:
       operationId: listGitWebhooks
@@ -7488,6 +7736,7 @@ components:
         - activeTransfers
         - sshEnabled
         - httpEnabled
+        - lfsEnabled
       properties:
         state:
           type: string
@@ -7496,6 +7745,8 @@ components:
         sshEnabled:
           type: boolean
         httpEnabled:
+          type: boolean
+        lfsEnabled:
           type: boolean
     GitServiceOperation:
       type: object
@@ -9133,6 +9384,333 @@ components:
           description: Defaults to true on creation. Published releases cannot become drafts.
         prerelease:
           type: boolean
+    GitMirrorRef:
+      type: object
+      required:
+        - name
+        - lastBaselineOid
+        - sourceOid
+        - targetOid
+        - action
+        - blockedReason
+        - approvedForce
+      properties:
+        name:
+          type: string
+        lastBaselineOid:
+          type: string
+        sourceOid:
+          type: string
+        targetOid:
+          type: string
+        action:
+          type: string
+          enum:
+            - noop
+            - create
+            - fast_forward
+            - delete
+            - diverged
+            - non_fast_forward
+            - tag_changed
+        blockedReason:
+          type: string
+        approvedForce:
+          type: boolean
+    GitMirrorResult:
+      type: object
+      required:
+        - applied
+        - blocked
+        - newBaseline
+        - partial
+        - missingLfs
+      properties:
+        applied:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitMirrorRef'
+        blocked:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitMirrorRef'
+        newBaseline:
+          type: object
+          additionalProperties:
+            type: string
+        partial:
+          type: boolean
+        missingLfs:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitMissingLfs'
+    GitMirror:
+      type: object
+      required:
+        - id
+        - repositoryId
+        - direction
+        - remoteUrl
+        - requiresSecret
+        - authUsername
+        - sshKnownHost
+        - sshHostFingerprint
+        - allowedBranches
+        - allowedTags
+        - enabled
+        - syncIntervalMinutes
+        - confirmExternalPublish
+        - status
+        - activeOperationId
+        - lastBaseline
+        - lastErrorCode
+        - lastErrorMessage
+        - createdBy
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        repositoryId:
+          type: string
+        direction:
+          type: string
+          enum:
+            - pull
+            - push
+        remoteUrl:
+          type: string
+        secretId:
+          type: string
+        requiresSecret:
+          type: boolean
+        authUsername:
+          type: string
+          maxLength: 256
+        sshKnownHost:
+          type: string
+          maxLength: 16384
+        sshHostFingerprint:
+          type: string
+          maxLength: 128
+        allowedBranches:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            minLength: 1
+            maxLength: 1024
+        allowedTags:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            minLength: 1
+            maxLength: 1024
+        enabled:
+          type: boolean
+        syncIntervalMinutes:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10080
+          description: Zero disables automatic sync. Positive intervals must be at least five minutes.
+        confirmExternalPublish:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - idle
+            - queued
+            - syncing
+            - paused
+            - failed
+        activeOperationId:
+          type: string
+        lastBaseline:
+          type: object
+          additionalProperties:
+            type: string
+        lastResult:
+          $ref: '#/components/schemas/GitMirrorResult'
+        lastErrorCode:
+          type: string
+        lastErrorMessage:
+          type: string
+        lastSyncedAt:
+          type: string
+          format: date-time
+        nextSyncAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    GitMirrorList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitMirror'
+    GitMirrorCreate:
+      type: object
+      required:
+        - direction
+        - remoteUrl
+      properties:
+        direction:
+          type: string
+          enum:
+            - pull
+            - push
+        remoteUrl:
+          type: string
+          maxLength: 4096
+          description: HTTPS or SSH address without inline credentials.
+        secretId:
+          type: string
+        authUsername:
+          type: string
+          maxLength: 256
+        sshKnownHost:
+          type: string
+          maxLength: 16384
+        sshHostFingerprint:
+          type: string
+          maxLength: 128
+        allowedBranches:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            minLength: 1
+            maxLength: 1024
+        allowedTags:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            minLength: 1
+            maxLength: 1024
+        enabled:
+          type: boolean
+          default: true
+        syncIntervalMinutes:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10080
+          description: Zero disables automatic sync. Positive intervals must be at least five minutes.
+        confirmExternalPublish:
+          type: boolean
+          description: Required for a push mirror even when the remote visibility is unknown.
+    GitMirrorPatch:
+      type: object
+      properties:
+        secretId:
+          type: string
+          description: Supply an empty string to switch to anonymous HTTPS.
+        authUsername:
+          type: string
+          maxLength: 256
+        sshKnownHost:
+          type: string
+          maxLength: 16384
+        sshHostFingerprint:
+          type: string
+          maxLength: 128
+        allowedBranches:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            minLength: 1
+            maxLength: 1024
+        allowedTags:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            minLength: 1
+            maxLength: 1024
+        enabled:
+          type: boolean
+        syncIntervalMinutes:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10080
+          description: Zero disables automatic sync. Positive intervals must be at least five minutes.
+        confirmExternalPublish:
+          type: boolean
+          description: Required when changing the scope of a push mirror.
+    GitMirrorSync:
+      type: object
+      properties:
+        approvedForceRefs:
+          type: object
+          description: Full blocked ref names mapped to the exact reviewed target object IDs for this operation only.
+          additionalProperties:
+            type: string
+    GitMirrorDetach:
+      type: object
+      properties:
+        deleteMirror:
+          type: boolean
+          default: false
+    GitLfsStatus:
+      type: object
+      required:
+        - lfsEnabled
+        - objectCount
+        - totalBytes
+        - missingObjects
+      properties:
+        lfsEnabled:
+          type: boolean
+        objectCount:
+          type: integer
+          format: int64
+        totalBytes:
+          type: integer
+          format: int64
+        missingObjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitMissingLfs'
+    GitLfsGc:
+      type: object
+      properties:
+        graceHours:
+          type: integer
+          minimum: 0
+          maximum: 8760
+          default: 24
+    GitLfsGcResult:
+      type: object
+      required:
+        - scannedObjects
+        - retainedObjects
+        - deletedObjects
+        - reclaimedBytes
+      properties:
+        scannedObjects:
+          type: integer
+        retainedObjects:
+          type: integer
+        deletedObjects:
+          type: integer
+        reclaimedBytes:
+          type: integer
+          format: int64
     GitWebhookEvent:
       type: string
       enum:
@@ -10378,6 +10956,13 @@ components:
       required: true
       schema:
         type: string
+    MirrorId:
+      name: mirrorId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^mir_[0-9a-z]{26}$
     WebhookId:
       name: webhookId
       in: path

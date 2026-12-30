@@ -29,6 +29,55 @@ func (q *Queries) ActiveCredentialCount(ctx context.Context, arg ActiveCredentia
 	return count, err
 }
 
+const activeMirror = `-- name: ActiveMirror :one
+SELECT id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at FROM delivery.repository_mirrors
+WHERE workspace_id = $1 AND id = $2 AND active_operation_id = $3 AND enabled AND status = 'syncing'
+`
+
+type ActiveMirrorParams struct {
+	WorkspaceID       string
+	ID                string
+	ActiveOperationID string
+}
+
+func (q *Queries) ActiveMirror(ctx context.Context, arg ActiveMirrorParams) (DeliveryRepositoryMirror, error) {
+	row := q.db.QueryRow(ctx, activeMirror, arg.WorkspaceID, arg.ID, arg.ActiveOperationID)
+	var i DeliveryRepositoryMirror
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Direction,
+		&i.RemoteUrl,
+		&i.CanonicalKey,
+		&i.SecretID,
+		&i.RequiresSecret,
+		&i.AuthUsername,
+		&i.SshKnownHost,
+		&i.SshHostFingerprint,
+		&i.AllowedBranches,
+		&i.AllowedTags,
+		&i.Enabled,
+		&i.SyncIntervalMinutes,
+		&i.ConfirmExternalPublish,
+		&i.Status,
+		&i.ActiveOperationID,
+		&i.ScheduledOperationID,
+		&i.OperationActor,
+		&i.ApprovedForceRefs,
+		&i.LastBaseline,
+		&i.LastResult,
+		&i.LastErrorCode,
+		&i.LastErrorMessage,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const advancePolicyVersion = `-- name: AdvancePolicyVersion :exec
 UPDATE delivery.repositories SET policy_version = policy_version + 1 WHERE workspace_id = $1 AND id = $2
 `
@@ -44,7 +93,10 @@ func (q *Queries) AdvancePolicyVersion(ctx context.Context, arg AdvancePolicyVer
 }
 
 const authorize = `-- name: Authorize :one
-SELECT c.id, c.user_id, c.writable, r.owner_id, r.archived_at, r.default_branch FROM delivery.repository_credentials c
+SELECT c.id, c.user_id, c.writable, r.owner_id, r.archived_at, r.default_branch,
+    EXISTS (SELECT 1 FROM delivery.repository_mirrors m WHERE m.workspace_id = c.workspace_id
+        AND m.repository_id = c.repository_id AND m.direction = 'pull' AND m.enabled) AS pull_mirror
+FROM delivery.repository_credentials c
 JOIN delivery.repositories r ON r.id = c.repository_id AND r.workspace_id = c.workspace_id
 JOIN access.git_principals p ON p.workspace_id = c.workspace_id AND p.user_id = c.user_id
 WHERE c.workspace_id = $1 AND c.repository_id = $2 AND c.kind = $3 AND c.fingerprint = $4
@@ -70,6 +122,7 @@ type AuthorizeRow struct {
 	OwnerID       string
 	ArchivedAt    *time.Time
 	DefaultBranch string
+	PullMirror    bool
 }
 
 func (q *Queries) Authorize(ctx context.Context, arg AuthorizeParams) (AuthorizeRow, error) {
@@ -89,6 +142,7 @@ func (q *Queries) Authorize(ctx context.Context, arg AuthorizeParams) (Authorize
 		&i.OwnerID,
 		&i.ArchivedAt,
 		&i.DefaultBranch,
+		&i.PullMirror,
 	)
 	return i, err
 }
@@ -223,6 +277,60 @@ func (q *Queries) ClaimImport(ctx context.Context, arg ClaimImportParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const claimMirror = `-- name: ClaimMirror :one
+UPDATE delivery.repository_mirrors
+SET status = 'syncing', active_operation_id = $3, scheduled_operation_id = '', next_sync_at = NULL,
+    operation_actor = COALESCE(operation_actor, created_by), updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND id = $2 AND enabled AND
+    ((status = 'queued' AND active_operation_id = $3) OR
+     (status = 'idle' AND scheduled_operation_id = $3 AND next_sync_at <= now()))
+RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at
+`
+
+type ClaimMirrorParams struct {
+	WorkspaceID       string
+	ID                string
+	ActiveOperationID string
+}
+
+func (q *Queries) ClaimMirror(ctx context.Context, arg ClaimMirrorParams) (DeliveryRepositoryMirror, error) {
+	row := q.db.QueryRow(ctx, claimMirror, arg.WorkspaceID, arg.ID, arg.ActiveOperationID)
+	var i DeliveryRepositoryMirror
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Direction,
+		&i.RemoteUrl,
+		&i.CanonicalKey,
+		&i.SecretID,
+		&i.RequiresSecret,
+		&i.AuthUsername,
+		&i.SshKnownHost,
+		&i.SshHostFingerprint,
+		&i.AllowedBranches,
+		&i.AllowedTags,
+		&i.Enabled,
+		&i.SyncIntervalMinutes,
+		&i.ConfirmExternalPublish,
+		&i.Status,
+		&i.ActiveOperationID,
+		&i.ScheduledOperationID,
+		&i.OperationActor,
+		&i.ApprovedForceRefs,
+		&i.LastBaseline,
+		&i.LastResult,
+		&i.LastErrorCode,
+		&i.LastErrorMessage,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const claimPath = `-- name: ClaimPath :execrows
@@ -777,6 +885,31 @@ func (q *Queries) Credentials(ctx context.Context, arg CredentialsParams) ([]Del
 	return items, nil
 }
 
+const deleteMirror = `-- name: DeleteMirror :execrows
+DELETE FROM delivery.repository_mirrors
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4 AND active_operation_id = ''
+`
+
+type DeleteMirrorParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ID           string
+	UpdatedAt    time.Time
+}
+
+func (q *Queries) DeleteMirror(ctx context.Context, arg DeleteMirrorParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteMirror,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteProtectionRule = `-- name: DeleteProtectionRule :execrows
 DELETE FROM delivery.protection_rules WHERE workspace_id = $1 AND repository_id = $2 AND id = $3
 `
@@ -1089,6 +1222,47 @@ func (q *Queries) FinishImport(ctx context.Context, arg FinishImportParams) (Del
 	return i, err
 }
 
+const finishMirror = `-- name: FinishMirror :execrows
+UPDATE delivery.repository_mirrors
+SET status = $4, last_baseline = $5, last_result = $6, last_error_code = $7, last_error_message = $8,
+    last_synced_at = CASE WHEN $4 = 'idle' THEN now() ELSE last_synced_at END,
+    scheduled_operation_id = $9, next_sync_at = $10, updated_at = clock_timestamp(),
+    active_operation_id = '', operation_actor = NULL, approved_force_refs = '{}'
+WHERE workspace_id = $1 AND id = $2 AND active_operation_id = $3 AND status = 'syncing'
+`
+
+type FinishMirrorParams struct {
+	WorkspaceID          string
+	ID                   string
+	ActiveOperationID    string
+	Status               string
+	LastBaseline         []byte
+	LastResult           []byte
+	LastErrorCode        string
+	LastErrorMessage     string
+	ScheduledOperationID string
+	NextSyncAt           *time.Time
+}
+
+func (q *Queries) FinishMirror(ctx context.Context, arg FinishMirrorParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishMirror,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.ActiveOperationID,
+		arg.Status,
+		arg.LastBaseline,
+		arg.LastResult,
+		arg.LastErrorCode,
+		arg.LastErrorMessage,
+		arg.ScheduledOperationID,
+		arg.NextSyncAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const finishPush = `-- name: FinishPush :execrows
 UPDATE delivery.git_pushes SET finished_at = now(), applied = $4
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND actor_id = $5 AND finished_at IS NULL
@@ -1198,6 +1372,23 @@ func (q *Queries) GetImport(ctx context.Context, arg GetImportParams) (DeliveryR
 		&i.FinishedAt,
 	)
 	return i, err
+}
+
+const hasPullMirror = `-- name: HasPullMirror :one
+SELECT EXISTS (SELECT 1 FROM delivery.repository_mirrors
+    WHERE workspace_id = $1 AND repository_id = $2 AND direction = 'pull' AND enabled)
+`
+
+type HasPullMirrorParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+func (q *Queries) HasPullMirror(ctx context.Context, arg HasPullMirrorParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasPullMirror, arg.WorkspaceID, arg.RepositoryID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const importForRepository = `-- name: ImportForRepository :one
@@ -1332,6 +1523,95 @@ func (q *Queries) InsertImport(ctx context.Context, arg InsertImportParams) erro
 		arg.PreviewSnapshot,
 	)
 	return err
+}
+
+const insertMirror = `-- name: InsertMirror :one
+INSERT INTO delivery.repository_mirrors
+    (workspace_id, repository_id, id, direction, remote_url, canonical_key, secret_id, requires_secret,
+     auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled,
+     sync_interval_minutes, confirm_external_publish, created_by, scheduled_operation_id, next_sync_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at
+`
+
+type InsertMirrorParams struct {
+	WorkspaceID            string
+	RepositoryID           string
+	ID                     string
+	Direction              string
+	RemoteUrl              string
+	CanonicalKey           string
+	SecretID               *string
+	RequiresSecret         bool
+	AuthUsername           string
+	SshKnownHost           string
+	SshHostFingerprint     string
+	AllowedBranches        []byte
+	AllowedTags            []byte
+	Enabled                bool
+	SyncIntervalMinutes    int32
+	ConfirmExternalPublish bool
+	CreatedBy              string
+	ScheduledOperationID   string
+	NextSyncAt             *time.Time
+}
+
+func (q *Queries) InsertMirror(ctx context.Context, arg InsertMirrorParams) (DeliveryRepositoryMirror, error) {
+	row := q.db.QueryRow(ctx, insertMirror,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.Direction,
+		arg.RemoteUrl,
+		arg.CanonicalKey,
+		arg.SecretID,
+		arg.RequiresSecret,
+		arg.AuthUsername,
+		arg.SshKnownHost,
+		arg.SshHostFingerprint,
+		arg.AllowedBranches,
+		arg.AllowedTags,
+		arg.Enabled,
+		arg.SyncIntervalMinutes,
+		arg.ConfirmExternalPublish,
+		arg.CreatedBy,
+		arg.ScheduledOperationID,
+		arg.NextSyncAt,
+	)
+	var i DeliveryRepositoryMirror
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Direction,
+		&i.RemoteUrl,
+		&i.CanonicalKey,
+		&i.SecretID,
+		&i.RequiresSecret,
+		&i.AuthUsername,
+		&i.SshKnownHost,
+		&i.SshHostFingerprint,
+		&i.AllowedBranches,
+		&i.AllowedTags,
+		&i.Enabled,
+		&i.SyncIntervalMinutes,
+		&i.ConfirmExternalPublish,
+		&i.Status,
+		&i.ActiveOperationID,
+		&i.ScheduledOperationID,
+		&i.OperationActor,
+		&i.ApprovedForceRefs,
+		&i.LastBaseline,
+		&i.LastResult,
+		&i.LastErrorCode,
+		&i.LastErrorMessage,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const insertRelease = `-- name: InsertRelease :one
@@ -1664,6 +1944,69 @@ func (q *Queries) ListImports(ctx context.Context, arg ListImportsParams) ([]Del
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMirrors = `-- name: ListMirrors :many
+SELECT id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at FROM delivery.repository_mirrors
+WHERE workspace_id = $1 AND repository_id = $2 AND ($3::text = '' OR id = $3)
+ORDER BY id
+`
+
+type ListMirrorsParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	MirrorID     string
+}
+
+func (q *Queries) ListMirrors(ctx context.Context, arg ListMirrorsParams) ([]DeliveryRepositoryMirror, error) {
+	rows, err := q.db.Query(ctx, listMirrors, arg.WorkspaceID, arg.RepositoryID, arg.MirrorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeliveryRepositoryMirror
+	for rows.Next() {
+		var i DeliveryRepositoryMirror
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.RepositoryID,
+			&i.Direction,
+			&i.RemoteUrl,
+			&i.CanonicalKey,
+			&i.SecretID,
+			&i.RequiresSecret,
+			&i.AuthUsername,
+			&i.SshKnownHost,
+			&i.SshHostFingerprint,
+			&i.AllowedBranches,
+			&i.AllowedTags,
+			&i.Enabled,
+			&i.SyncIntervalMinutes,
+			&i.ConfirmExternalPublish,
+			&i.Status,
+			&i.ActiveOperationID,
+			&i.ScheduledOperationID,
+			&i.OperationActor,
+			&i.ApprovedForceRefs,
+			&i.LastBaseline,
+			&i.LastResult,
+			&i.LastErrorCode,
+			&i.LastErrorMessage,
+			&i.LastSyncedAt,
+			&i.NextSyncAt,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -2151,6 +2494,30 @@ func (q *Queries) LockWebhookDelivery(ctx context.Context, arg LockWebhookDelive
 	return i, err
 }
 
+const mirrorConflict = `-- name: MirrorConflict :one
+SELECT EXISTS (SELECT 1 FROM delivery.repository_mirrors
+    WHERE workspace_id = $1 AND repository_id = $2 AND canonical_key = $3 AND direction <> $4)
+`
+
+type MirrorConflictParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	CanonicalKey string
+	Direction    string
+}
+
+func (q *Queries) MirrorConflict(ctx context.Context, arg MirrorConflictParams) (bool, error) {
+	row := q.db.QueryRow(ctx, mirrorConflict,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.CanonicalKey,
+		arg.Direction,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const nextPRNumber = `-- name: NextPRNumber :one
 INSERT INTO delivery.repository_pr_counters AS c (workspace_id, repository_id, next_number)
 VALUES ($1, $2, 2)
@@ -2391,6 +2758,70 @@ func (q *Queries) PullRevision(ctx context.Context, arg PullRevisionParams) (Del
 		&i.BaseOid,
 		&i.MergeBaseOid,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const queueMirror = `-- name: QueueMirror :one
+UPDATE delivery.repository_mirrors
+SET active_operation_id = $4, operation_actor = $5, approved_force_refs = $6, status = 'queued',
+    scheduled_operation_id = '', next_sync_at = NULL, updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND enabled AND active_operation_id = '' AND updated_at = $7
+RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at
+`
+
+type QueueMirrorParams struct {
+	WorkspaceID       string
+	RepositoryID      string
+	ID                string
+	ActiveOperationID string
+	OperationActor    *string
+	ApprovedForceRefs []byte
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) QueueMirror(ctx context.Context, arg QueueMirrorParams) (DeliveryRepositoryMirror, error) {
+	row := q.db.QueryRow(ctx, queueMirror,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.ActiveOperationID,
+		arg.OperationActor,
+		arg.ApprovedForceRefs,
+		arg.UpdatedAt,
+	)
+	var i DeliveryRepositoryMirror
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Direction,
+		&i.RemoteUrl,
+		&i.CanonicalKey,
+		&i.SecretID,
+		&i.RequiresSecret,
+		&i.AuthUsername,
+		&i.SshKnownHost,
+		&i.SshHostFingerprint,
+		&i.AllowedBranches,
+		&i.AllowedTags,
+		&i.Enabled,
+		&i.SyncIntervalMinutes,
+		&i.ConfirmExternalPublish,
+		&i.Status,
+		&i.ActiveOperationID,
+		&i.ScheduledOperationID,
+		&i.OperationActor,
+		&i.ApprovedForceRefs,
+		&i.LastBaseline,
+		&i.LastResult,
+		&i.LastErrorCode,
+		&i.LastErrorMessage,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -3082,6 +3513,87 @@ func (q *Queries) TouchPullRequest(ctx context.Context, arg TouchPullRequestPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateMirror = `-- name: UpdateMirror :one
+UPDATE delivery.repository_mirrors
+SET secret_id = $4, requires_secret = $5, auth_username = $6, ssh_known_host = $7, ssh_host_fingerprint = $8,
+    allowed_branches = $9, allowed_tags = $10, enabled = $11, sync_interval_minutes = $12,
+    scheduled_operation_id = $13, next_sync_at = $14, updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $15 AND active_operation_id = ''
+RETURNING id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at
+`
+
+type UpdateMirrorParams struct {
+	WorkspaceID          string
+	RepositoryID         string
+	ID                   string
+	SecretID             *string
+	RequiresSecret       bool
+	AuthUsername         string
+	SshKnownHost         string
+	SshHostFingerprint   string
+	AllowedBranches      []byte
+	AllowedTags          []byte
+	Enabled              bool
+	SyncIntervalMinutes  int32
+	ScheduledOperationID string
+	NextSyncAt           *time.Time
+	UpdatedAt            time.Time
+}
+
+func (q *Queries) UpdateMirror(ctx context.Context, arg UpdateMirrorParams) (DeliveryRepositoryMirror, error) {
+	row := q.db.QueryRow(ctx, updateMirror,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.SecretID,
+		arg.RequiresSecret,
+		arg.AuthUsername,
+		arg.SshKnownHost,
+		arg.SshHostFingerprint,
+		arg.AllowedBranches,
+		arg.AllowedTags,
+		arg.Enabled,
+		arg.SyncIntervalMinutes,
+		arg.ScheduledOperationID,
+		arg.NextSyncAt,
+		arg.UpdatedAt,
+	)
+	var i DeliveryRepositoryMirror
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Direction,
+		&i.RemoteUrl,
+		&i.CanonicalKey,
+		&i.SecretID,
+		&i.RequiresSecret,
+		&i.AuthUsername,
+		&i.SshKnownHost,
+		&i.SshHostFingerprint,
+		&i.AllowedBranches,
+		&i.AllowedTags,
+		&i.Enabled,
+		&i.SyncIntervalMinutes,
+		&i.ConfirmExternalPublish,
+		&i.Status,
+		&i.ActiveOperationID,
+		&i.ScheduledOperationID,
+		&i.OperationActor,
+		&i.ApprovedForceRefs,
+		&i.LastBaseline,
+		&i.LastResult,
+		&i.LastErrorCode,
+		&i.LastErrorMessage,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updatePRThread = `-- name: UpdatePRThread :execrows

@@ -25,6 +25,7 @@ import (
 type Deps struct {
 	Git               *delivery.Service
 	GitWebhooks       *delivery.WebhookService
+	GitMirrors        *delivery.MirrorService
 	GitImports        *delivery.ImportService
 	GitHost           *gitlocal.Client
 	Version           string
@@ -90,6 +91,7 @@ func NewServer(deps Deps) http.Handler {
 	strictImpl := &apiHandler{
 		git:         deps.Git,
 		gitWebhooks: deps.GitWebhooks,
+		gitMirrors:  deps.GitMirrors,
 		gitImports:  deps.GitImports,
 		gitHost:     deps.GitHost,
 		version:     version,

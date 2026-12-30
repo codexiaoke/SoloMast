@@ -178,3 +178,5 @@ func TestMergeRejectionClassification(t *testing.T) {
 		}
 	}
 }
+
+func (*pullStore) HasPullMirror(context.Context, Repository) (bool, error) { return false, nil }

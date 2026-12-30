@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"path"
 	"slices"
 	"strings"
@@ -27,6 +28,8 @@ import (
 // Store restricts hosting to lookups, default-branch changes, authorization and write receipts.
 type Store interface {
 	delivery.GrantReader
+	HasPullMirror(context.Context, delivery.Repository) (bool, error)
+	ActiveMirror(context.Context, delivery.MirrorTask) (delivery.RepositoryMirror, error)
 	IsGitPrincipal(context.Context, string, string) (bool, error)
 	RecordPRMergeCandidate(context.Context, delivery.Repository, string, delivery.MergeRequest, delivery.MergeResult) error
 	ProtectionRules(context.Context, delivery.Repository) ([]delivery.ProtectionRule, error)
@@ -41,17 +44,21 @@ type Store interface {
 
 // Server owns all access to a single storage root.
 type Server struct {
-	store         Store
-	disk          *gitexec.Storage
-	mu            sync.Mutex
-	writers       map[string]bool
-	policy        delivery.OutboundPolicy
-	stages        map[string]activeStage
-	status        gitlocal.Status
-	reads, writes sync.WaitGroup
-	readGrace     time.Duration
-	readCtx       context.Context
-	cancelReads   context.CancelFunc
+	store            Store
+	disk             *gitexec.Storage
+	mu               sync.Mutex
+	writers          map[string]bool
+	stableReads      map[string]int
+	lfsBaseURL       string
+	lfsMaxObjectSize int64
+	storageRoot      *os.Root
+	policy           delivery.OutboundPolicy
+	stages           map[string]activeStage
+	status           gitlocal.Status
+	reads, writes    sync.WaitGroup
+	readGrace        time.Duration
+	readCtx          context.Context
+	cancelReads      context.CancelFunc
 }
 
 // New constructs a single-instance Git host.
@@ -68,6 +75,7 @@ func NewWithOutboundPolicy(store Store, disk *gitexec.Storage, policy delivery.O
 		stages:      make(map[string]activeStage),
 		disk:        disk,
 		writers:     map[string]bool{},
+		stableReads: map[string]int{},
 		status:      gitlocal.Status{State: "running"},
 		readGrace:   5 * time.Second,
 		readCtx:     readCtx,
@@ -112,7 +120,7 @@ func (s *Server) enterRepos(repos []string, write bool) bool {
 	}
 	if write {
 		for _, repo := range repos {
-			if s.writers[repo] {
+			if s.writers[repo] || s.stableReads[repo] > 0 {
 				return false
 			}
 		}
@@ -279,6 +287,7 @@ func (s *Server) ControlHandler() http.Handler {
 	mux.HandleFunc("POST /v1/repos/{workspace}/{repo}/merge-refs", operation)
 	s.RegisterBrowseControl(mux)
 	s.RegisterImportControl(mux)
+	s.registerMirrorControl(mux)
 	s.RegisterWriteControl(mux)
 	s.RegisterAttachmentControl(mux)
 	s.RegisterForkControl(mux)
@@ -433,7 +442,7 @@ func (s *Server) transfer(ctx context.Context, ss session, t gitexec.Transfer) e
 	// Git may have already committed when the client disconnects.
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 	defer cancel()
-	if receiptErr := s.reconcile(cleanup, ss.repo); receiptErr != nil {
+	if receiptErr := s.reconcilePush(cleanup, ss.repo); receiptErr != nil {
 		slog.Error("Git receipt pending", "repository", ss.repo.ID, "operation", p.ID)
 		return receiptErr
 	}
@@ -478,6 +487,18 @@ func allowed(c delivery.Change, branch string) bool {
 func zero(oid string) bool { return len(oid) > 0 && strings.Trim(oid, "0") == "" }
 
 func (s *Server) reconcile(ctx context.Context, r delivery.Repository) error {
+	// Recheck after host admission because the panel may have enabled replication during upload.
+	locked, err := s.store.HasPullMirror(ctx, r)
+	if err != nil {
+		return err
+	}
+	if locked {
+		return delivery.PullMirrorReadOnly()
+	}
+	return s.reconcilePush(ctx, r)
+}
+
+func (s *Server) reconcilePush(ctx context.Context, r delivery.Repository) error {
 	p, err := s.store.PendingPush(ctx, r)
 	if err != nil || p.ID == "" {
 		return err

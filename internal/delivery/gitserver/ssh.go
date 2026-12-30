@@ -2,6 +2,7 @@ package gitserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -12,6 +13,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"solomast/internal/delivery/gitexec"
+	"solomast/internal/platform/apperr"
 )
 
 // The signed key identifies a candidate credential. Its repository is only known at exec time.
@@ -73,6 +75,24 @@ func (s *Server) serveSSH(conn net.Conn, config *ssh.ServerConfig) {
 					_ = req.Reply(false, nil)
 					return
 				}
+				fingerprint := server.Permissions.Extensions["fingerprint"]
+				if _, _, ok := ParseSSHAuthCommand(payload.Command); ok {
+					if req.Reply(true, nil) != nil {
+						return
+					}
+					action, err := s.AuthenticateLFS(ctx, payload.Command, fingerprint, s.lfsBaseURL)
+					switch {
+					case s.lfsBaseURL == "":
+						sshFailure(stream, "Git LFS is not enabled.")
+					case err != nil:
+						sshFailure(stream, "Git LFS access denied.")
+					case json.NewEncoder(stream).Encode(action) == nil:
+						_, _ = stream.SendRequest("exit-status", false, ssh.Marshal(struct{ Code uint32 }{0}))
+					default:
+						sshFailure(stream, "Git LFS discovery failed.")
+					}
+					return
+				}
 				match := gitCommand.FindStringSubmatch(payload.Command)
 				// The session may have been opened before draining without starting an operation.
 				if match == nil || s.snapshot().State != "running" {
@@ -80,7 +100,13 @@ func (s *Server) serveSSH(conn net.Conn, config *ssh.ServerConfig) {
 					return
 				}
 				write := match[1] == "git-receive-pack"
-				ss, e := s.authorize(ctx, match[2], "ssh", server.Permissions.Extensions["fingerprint"], write)
+				ss, e := s.authorize(ctx, match[2], "ssh", fingerprint, write)
+				if app, ok := apperr.As(e); ok && app.Code == "REPOSITORY_PULL_MIRROR_READONLY" {
+					if req.Reply(true, nil) == nil {
+						sshFailure(stream, app.Code+" "+app.Message)
+					}
+					return
+				}
 				if write && e == nil {
 					stopRead()
 				}
@@ -123,4 +149,9 @@ func (s *Server) runSSH(ctx context.Context, ss session, write bool, stream ssh.
 	_ = stream.Close()
 	_ = conn.Close()
 	<-done
+}
+
+func sshFailure(stream ssh.Channel, message string) {
+	_, _ = io.WriteString(stream.Stderr(), message+"\n")
+	_, _ = stream.SendRequest("exit-status", false, ssh.Marshal(struct{ Code uint32 }{1}))
 }

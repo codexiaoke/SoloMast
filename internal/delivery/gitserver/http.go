@@ -3,6 +3,7 @@ package gitserver
 import (
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -10,14 +11,25 @@ import (
 	"strings"
 	"time"
 
+	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitexec"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/crypto"
 )
 
-// ServeHTTP exposes only Smart HTTP discovery and pack RPCs, never loose objects.
+// ServeHTTP routes LFS before Smart HTTP without exposing loose Git objects.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	if strings.Contains(r.URL.Path, lfsObjects) {
+		if s.lfsBaseURL == "" {
+			w.Header().Set("Content-Type", lfsMediaType)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_ = json.NewEncoder(w).Encode(delivery.LFSError{Message: "Git LFS is not enabled on this server."})
+			return
+		}
+		LFSHandler{Server: s, BaseURL: s.lfsBaseURL, MaxObjectSize: s.lfsMaxObjectSize}.ServeHTTP(w, r)
+		return
+	}
 	path, service, advertise, ok := parseHTTP(r)
 	if !ok {
 		http.NotFound(w, r)
@@ -45,6 +57,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ss, err := s.authorize(ctx, path, kind, fp, write)
 	if err != nil {
+		if app, ok := apperr.As(err); ok && app.Code == "REPOSITORY_PULL_MIRROR_READONLY" {
+			http.Error(w, app.Code+" "+app.Message, http.StatusConflict)
+			return
+		}
 		if app, ok := apperr.As(err); errors.Is(err, errDenied) || ok && app.Kind == apperr.KindNotFound {
 			challenge(w)
 		} else {

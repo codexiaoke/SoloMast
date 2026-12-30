@@ -720,6 +720,11 @@ func (s *Service) mergeability(ctx context.Context, r Repository, p PullRequest,
 		in.Checks = append(in.Checks, PRCheck{Name: c.Name, HeadOID: c.HeadOID, Status: c.Status})
 	}
 	out.PolicyDecision = EvaluatePullRequestMerge(rules, in)
+	if locked, err := s.store.HasPullMirror(ctx, r); err != nil {
+		return out, err
+	} else if locked {
+		out.PolicyDecision.deny("REPOSITORY_PULL_MIRROR_READONLY", "", "Detach the pull mirror before merging.")
+	}
 	if p.MergeOperationID != "" {
 		out.PolicyDecision.deny("MERGE_RECONCILIATION_REQUIRED", "", "Refresh the pending merge before retrying.")
 	}
@@ -820,7 +825,7 @@ func (s *Service) MergePullRequest(ctx context.Context, a Scope, repo string, nu
 	if err != nil {
 		return out, err
 	}
-	if err = r.writable(); err != nil {
+	if err = s.writableRefs(ctx, r); err != nil {
 		return out, err
 	}
 	if !slices.Contains([]MergeStrategy{MergeCommit, MergeSquash, MergeRebase}, in.Strategy) || !validPullText(in.Message, 20000) {
@@ -924,7 +929,7 @@ func (s *Service) RevertPullRequest(ctx context.Context, a Scope, repo string, n
 	if err != nil {
 		return out, err
 	}
-	if err = r.writable(); err != nil {
+	if err = s.writableRefs(ctx, r); err != nil {
 		return out, err
 	}
 	oid, parent, err := revertSource(p)

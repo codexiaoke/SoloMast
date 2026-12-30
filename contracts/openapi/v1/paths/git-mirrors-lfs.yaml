@@ -1,0 +1,234 @@
+mirrors:
+  get:
+    operationId: listGitMirrors
+    summary: List repository mirrors and sync reports
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    responses:
+      "200":
+        description: List repository mirrors and sync reports
+        content:
+          application/json:
+            schema: { $ref: "../components/git-mirrors-lfs.yaml#/schemas/GitMirrorList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  post:
+    operationId: createGitMirror
+    summary: Configure a one-way mirror
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-mirrors-lfs.yaml#/schemas/GitMirrorCreate" }
+    responses:
+      "201":
+        description: Configure a one-way mirror
+        content:
+          application/json:
+            schema: { $ref: "../components/git-mirrors-lfs.yaml#/schemas/GitMirror" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+mirror:
+  patch:
+    operationId: updateGitMirror
+    summary: Update a one-way mirror
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-mirrors-lfs.yaml#/parameters/MirrorId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-mirrors-lfs.yaml#/schemas/GitMirrorPatch" }
+    responses:
+      "200":
+        description: Update a one-way mirror
+        content:
+          application/json:
+            schema: { $ref: "../components/git-mirrors-lfs.yaml#/schemas/GitMirror" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  delete:
+    operationId: deleteGitMirror
+    summary: Remove the mirror relationship without deleting code
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-mirrors-lfs.yaml#/parameters/MirrorId"
+    responses:
+      "204":
+        description: Remove the mirror relationship without deleting code
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+sync:
+  post:
+    operationId: triggerGitMirrorSync
+    summary: Queue one synchronization attempt
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-mirrors-lfs.yaml#/parameters/MirrorId"
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: "../components/git-mirrors-lfs.yaml#/schemas/GitMirrorSync" }
+    responses:
+      "202":
+        description: Queue one synchronization attempt
+        content:
+          application/json:
+            schema: { $ref: "../components/git-mirrors-lfs.yaml#/schemas/GitMirror" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+detach:
+  post:
+    operationId: detachGitPullMirror
+    summary: Return a pull replica to independent hosting
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-mirrors-lfs.yaml#/parameters/MirrorId"
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: "../components/git-mirrors-lfs.yaml#/schemas/GitMirrorDetach" }
+    responses:
+      "204":
+        description: Return a pull replica to independent hosting
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+lfsStatus:
+  get:
+    operationId: getGitLfsStatus
+    summary: Inspect stored and missing Git LFS objects
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    responses:
+      "200":
+        description: Inspect stored and missing Git LFS objects
+        content:
+          application/json:
+            schema: { $ref: "../components/git-mirrors-lfs.yaml#/schemas/GitLfsStatus" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+lfsGc:
+  post:
+    operationId: runGitLfsGc
+    summary: Collect unreferenced Git LFS objects after a grace period
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: "../components/git-mirrors-lfs.yaml#/schemas/GitLfsGc" }
+    responses:
+      "200":
+        description: Collect unreferenced Git LFS objects after a grace period
+        content:
+          application/json:
+            schema: { $ref: "../components/git-mirrors-lfs.yaml#/schemas/GitLfsGcResult" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"

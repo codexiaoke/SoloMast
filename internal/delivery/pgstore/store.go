@@ -254,6 +254,9 @@ func (s *Store) Authorize(ctx context.Context, r delivery.Repository, kind, fp s
 	if !perms[delivery.ActionRead] || writing && !perms[delivery.ActionWrite] {
 		return delivery.AuthorizedCredential{}, nil
 	}
+	if writing && credential.PullMirror {
+		return delivery.AuthorizedCredential{}, delivery.PullMirrorReadOnly()
+	}
 	return delivery.AuthorizedCredential{ID: credential.ID, UserID: credential.UserID}, nil
 }
 

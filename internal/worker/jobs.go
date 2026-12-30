@@ -26,6 +26,7 @@ const (
 	KindResearch   = "research"
 	KindNotify     = "notify"
 	KindTask       = "task"
+	KindGitMirror  = "git.mirror"
 	KindGitImport  = "git.import"
 	KindGitWebhook = "git.webhook"
 )
@@ -264,6 +265,42 @@ func (w *gitWebhookWorker) Work(ctx context.Context, job *river.Job[GitWebhookJo
 	}
 	if err := w.service.ExecuteDelivery(ctx, job.Args.WorkspaceID, job.Args.DeliveryID, job.ID); err != nil {
 		return errors.New("webhook attempt unsuccessful")
+	}
+	return nil
+}
+
+// GitMirrorJobArgs keeps credentials and approval data out of River.
+type GitMirrorJobArgs delivery.MirrorTask
+
+// Kind separates scheduled and manual mirror operations from imports.
+func (GitMirrorJobArgs) Kind() string { return KindGitMirror }
+
+// InsertOpts allows retrying interrupted database transitions without resending Git writes.
+func (GitMirrorJobArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: QueueGit, MaxAttempts: 3}
+}
+
+type gitMirrorWorker struct {
+	river.WorkerDefaults[GitMirrorJobArgs]
+	service *delivery.MirrorService
+}
+
+func (w *gitMirrorWorker) Timeout(*river.Job[GitMirrorJobArgs]) time.Duration {
+	return 32 * time.Minute
+}
+
+func (w *gitMirrorWorker) Work(ctx context.Context, job *river.Job[GitMirrorJobArgs]) error {
+	t := delivery.MirrorTask(job.Args)
+	_, wsErr := id.ParseWorkspace(t.WorkspaceID)
+	_, opErr := id.ParseOperation(t.OperationID)
+	if wsErr != nil || opErr != nil || !id.ValidGitMirror(t.MirrorID) {
+		return river.JobCancel(errors.New("invalid mirror job"))
+	}
+	if w.service == nil {
+		return errors.New("mirror service unavailable")
+	}
+	if err := w.service.ExecuteMirrorSync(ctx, t); err != nil {
+		return errors.New("mirror receipt pending")
 	}
 	return nil
 }

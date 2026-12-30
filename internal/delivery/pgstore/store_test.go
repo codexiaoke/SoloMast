@@ -681,3 +681,123 @@ func TestReleaseAndWebhookTransactions(t *testing.T) {
 		t.Fatal("deleted subscription job admitted", e)
 	}
 }
+
+func TestMirrorTransactions(t *testing.T) {
+	t.Parallel()
+	pool := pgdb.OpenTestPool(t)
+	ctx := t.Context()
+	ws, owner, other := id.NewWorkspace().String(), id.NewUser().String(), id.NewUser().String()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO access.workspaces (id,slug,name,kind) VALUES ($1,'mirror','Mirror','team')", ws)
+	exec("INSERT INTO access.users (id,username,password_hash,role) VALUES ($1,'owner','-','member'),($2,'other','-','member')", owner, other)
+	exec("INSERT INTO access.workspace_members (workspace_id,user_id,role) VALUES ($1,$2,'owner'),($1,$3,'member')", ws, owner, other)
+	var detached map[string]string
+	store := pgstore.New(pool, func(_ context.Context, _ pgx.Tx, entry access.AuditEntry) error {
+		if entry.Action == "git.mirror.detach" {
+			detached, _ = entry.Details["lastBaseline"].(map[string]string)
+		}
+		return nil
+	})
+	r, err := store.Reserve(ctx, delivery.Repository{ID: id.NewRepository(), WorkspaceID: ws, OwnerID: owner, Name: "mirror", DefaultBranch: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Publish(ctx, r, owner); err != nil {
+		t.Fatal(err)
+	}
+	reload := func() delivery.Repository {
+		t.Helper()
+		v, e := store.ByID(ctx, ws, r.ID)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return v
+	}
+	r = reload()
+	unavailable := errors.New("queue unavailable")
+	var timer delivery.MirrorTask
+	records := pgstore.NewMirrorStore(store, func(_ context.Context, _ pgx.Tx, task delivery.MirrorTask, at time.Time) error {
+		if at.IsZero() {
+			return unavailable
+		}
+		if task.WorkspaceID != ws || !id.ValidGitMirror(task.MirrorID) || task.OperationID == "" {
+			t.Fatal("invalid schedule")
+		}
+		timer = task
+		return nil
+	})
+	require := func(err error, code string) {
+		t.Helper()
+		if app, ok := apperr.As(err); !ok || app.Code != code {
+			t.Fatalf("want %s got %v", code, err)
+		}
+	}
+	input := delivery.RepositoryMirror{ID: id.NewGitMirror(), WorkspaceID: ws, RepositoryID: r.ID, Direction: delivery.MirrorPull,
+		Remote: delivery.ImportSource{URL: "https://EXAMPLE.com/repo.git"}, MirrorScope: delivery.MirrorScope{AllowedBranches: []string{}, AllowedTags: []string{}},
+		Enabled: true, Status: "idle", SyncIntervalMinutes: 5}
+	_, err = records.SaveMirror(ctx, r, other, input, "git.mirror.create", false)
+	require(err, "FORBIDDEN")
+	m, err := records.SaveMirror(ctx, r, owner, input, "git.mirror.create", false)
+	if err != nil || m.Remote.URL != "https://example.com/repo.git" || m.NextSyncAt == nil {
+		t.Fatal(m, err)
+	}
+	staleTimer := timer
+	r = reload()
+	conflict := input
+	conflict.ID, conflict.Direction, conflict.ConfirmExternalPublish = id.NewGitMirror(), delivery.MirrorPush, true
+	conflict.Remote.URL = "https://example.com/repo"
+	_, err = records.SaveMirror(ctx, r, owner, conflict, "git.mirror.create", false)
+	require(err, "MIRROR_BIDIRECTIONAL_FORBIDDEN")
+	conflict.Direction, conflict.Remote.URL = delivery.MirrorPull, "https://example.com/second"
+	_, err = records.SaveMirror(ctx, r, owner, conflict, "git.mirror.create", false)
+	require(err, "MIRROR_PULL_EXISTS")
+	queued := m
+	queued.OperationActor, queued.ActiveOperationID = owner, id.NewOperation().String()
+	_, err = records.QueueMirror(ctx, r, queued)
+	if !errors.Is(err, unavailable) {
+		t.Fatal(err)
+	}
+	current, err := records.Mirrors(ctx, r, m.ID)
+	if err != nil || len(current) != 1 || current[0].Status != "idle" || current[0].ActiveOperationID != "" || current[0].NextSyncAt == nil {
+		t.Fatal("enqueue rollback lost timer", err)
+	}
+	m.SyncIntervalMinutes = 10
+	m, err = records.SaveMirror(ctx, r, owner, m, "git.mirror.update", false)
+	if err != nil || m.NextSyncAt == nil || timer.OperationID == staleTimer.OperationID {
+		t.Fatal("timer not replaced", err)
+	}
+	// Advance the persisted deadline so the test can exercise the same claim as a due River job.
+	exec("UPDATE delivery.repository_mirrors SET next_sync_at=now() WHERE workspace_id=$1 AND repository_id=$2 AND id=$3", ws, r.ID, m.ID)
+	for _, obsolete := range []delivery.MirrorTask{staleTimer, {WorkspaceID: id.NewWorkspace().String(), MirrorID: m.ID, OperationID: timer.OperationID}} {
+		if got, claimed, e := records.ClaimMirror(ctx, obsolete); e != nil || claimed || got.ID != "" {
+			t.Fatal("invalid timer claimed the mirror", e)
+		}
+	}
+	job, claimed, err := records.ClaimMirror(ctx, timer)
+	if err != nil || !claimed || job.OperationActor != owner || job.ActiveOperationID != timer.OperationID || job.Status != "syncing" {
+		t.Fatal("due timer was not claimed", err)
+	}
+	r = reload()
+	_, err = records.SaveMirror(ctx, r, owner, m, "git.mirror.delete", true)
+	require(err, "MIRROR_CHANGED")
+	job.Status = "paused"
+	job.LastBaseline = map[string]string{"refs/heads/main": strings.Repeat("a", 40)}
+	if err = records.FinishMirror(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	current, err = records.Mirrors(ctx, r, m.ID)
+	if err != nil || len(current) != 1 || current[0].NextSyncAt != nil {
+		t.Fatal("paused job retained timer", err)
+	}
+	if _, err = records.SaveMirror(ctx, r, owner, current[0], "git.mirror.detach", true); err != nil {
+		t.Fatal(err)
+	}
+	if locked, e := store.HasPullMirror(ctx, r); e != nil || locked || reload().PolicyVersion != r.PolicyVersion+1 || !cmp.Equal(detached, job.LastBaseline) {
+		t.Fatal("detach lost the audit baseline or left a lock", e)
+	}
+}

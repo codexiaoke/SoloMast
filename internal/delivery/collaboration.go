@@ -338,7 +338,7 @@ func (s *Service) write(ctx context.Context, a Scope, repo, action string, targe
 	if err != nil {
 		return err
 	}
-	if err = r.writable(); err != nil {
+	if err = s.writableRefs(ctx, r); err != nil {
 		return err
 	}
 	if target.deleting && target.expectedOID == "" {
@@ -436,4 +436,19 @@ func (s *Service) CherryPick(ctx context.Context, a Scope, repo string, req Cher
 		return err
 	})
 	return out, err
+}
+
+// Read-only replication affects ref mutations, not repository administration or cloning.
+func (s *Service) writableRefs(ctx context.Context, r Repository) error {
+	if err := r.writable(); err != nil {
+		return err
+	}
+	locked, err := s.store.HasPullMirror(ctx, r)
+	if err != nil {
+		return err
+	}
+	if locked {
+		return PullMirrorReadOnly()
+	}
+	return nil
 }

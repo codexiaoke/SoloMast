@@ -89,3 +89,9 @@ func NewGitWebhookDelivery() string { return mustGenerate("whd") }
 
 // ValidGitWebhookDelivery checks a Git webhook delivery identifier.
 func ValidGitWebhookDelivery(raw string) bool { return validate(raw, "whd") == nil }
+
+// NewGitMirror identifies a single direction of repository replication.
+func NewGitMirror() string { return mustGenerate("mir") }
+
+// ValidGitMirror rejects identifiers from other resource types.
+func ValidGitMirror(raw string) bool { return validate(raw, "mir") == nil }

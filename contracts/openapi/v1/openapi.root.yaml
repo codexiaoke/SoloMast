@@ -233,6 +233,18 @@ paths:
     $ref: "./paths/git-releases-webhooks.yaml#/publicRelease"
   /api/v1/public/repositories/{workspaceId}/{name}/releases/{releaseId}/attachments/{attachmentId}:
     $ref: "./paths/git-releases-webhooks.yaml#/publicAttachment"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors:
+    $ref: "./paths/git-mirrors-lfs.yaml#/mirrors"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors/{mirrorId}:
+    $ref: "./paths/git-mirrors-lfs.yaml#/mirror"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors/{mirrorId}/sync:
+    $ref: "./paths/git-mirrors-lfs.yaml#/sync"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/mirrors/{mirrorId}/detach:
+    $ref: "./paths/git-mirrors-lfs.yaml#/detach"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/lfs/status:
+    $ref: "./paths/git-mirrors-lfs.yaml#/lfsStatus"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/lfs/gc:
+    $ref: "./paths/git-mirrors-lfs.yaml#/lfsGc"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks:
     $ref: "./paths/git-releases-webhooks.yaml#/webhooks"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}:

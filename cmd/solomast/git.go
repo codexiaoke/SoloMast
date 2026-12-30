@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -79,6 +80,16 @@ func runGit(ctx context.Context, args []string) error {
 		return err
 	}
 	host := gitserver.NewWithOutboundPolicy(store, disk, policy)
+	limit := delivery.DefaultLFSMaxObjectSize
+	if raw := os.Getenv("SOLOMAST_GIT_LFS_MAX_OBJECT_BYTES"); raw != "" {
+		limit, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || limit <= 0 {
+			return errors.New("SOLOMAST_GIT_LFS_MAX_OBJECT_BYTES must be positive")
+		}
+	}
+	if err = host.ConfigureLFS(storageRoot, os.Getenv("SOLOMAST_GIT_LFS_BASE_URL"), limit); err != nil {
+		return err
+	}
 	var listeners gitserver.Listeners
 	if addr := os.Getenv("SOLOMAST_GIT_HTTP_ADDR"); addr != "" {
 		listeners.HTTP, err = listenGitHTTP(ctx, addr)
@@ -114,6 +125,9 @@ func runGit(ctx context.Context, args []string) error {
 			return err
 		}
 		defer func() { _ = listeners.SSH.Close() }()
+	}
+	if listeners.HTTP == nil && os.Getenv("SOLOMAST_GIT_LFS_BASE_URL") != "" {
+		return errors.New("an HTTP listener is required for Git LFS")
 	}
 	if listeners.HTTP == nil && listeners.SSH == nil {
 		return errors.New("enable at least one Git protocol")

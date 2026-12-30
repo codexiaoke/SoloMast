@@ -21,9 +21,9 @@ import (
 
 // Status represents observed service state, independent of panel uptime.
 type Status struct {
-	State                   string
-	ActiveTransfers         int
-	HTTPEnabled, SSHEnabled bool
+	State                               string
+	ActiveTransfers                     int
+	HTTPEnabled, SSHEnabled, LFSEnabled bool
 }
 
 // Error carries a control failure without losing the HTTP status on invalid JSON.
@@ -65,12 +65,19 @@ func (c *Client) OpenStream(ctx context.Context, method, path string, body io.Re
 }
 
 func (c *Client) openStream(ctx context.Context, method, path string, body io.Reader, contentType string) (io.ReadCloser, http.Header, error) {
+	return c.openAs(ctx, method, path, body, contentType, "")
+}
+
+func (c *Client) openAs(ctx context.Context, method, path string, body io.Reader, contentType, actor string) (io.ReadCloser, http.Header, error) {
 	req, err := http.NewRequestWithContext(ctx, method, "http://git-local"+path, body)
 	if err != nil {
 		return nil, nil, err
 	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
+	}
+	if actor != "" {
+		req.Header.Set(ActorHeader, actor)
 	}
 	res, err := c.client.Do(req)
 	if err != nil {
