@@ -1013,6 +1013,159 @@ export type IssuedGitCredential = {
     token?: string;
 };
 
+export type GitBranch = {
+    name: string;
+    oid: string;
+    isDefault: boolean;
+    ahead: number;
+    behind: number;
+    committedAt: string;
+    subject: string;
+};
+
+export type GitBranchList = {
+    items: Array<GitBranch>;
+};
+
+export type GitTag = {
+    name: string;
+    oid: string;
+    targetOid: string;
+    annotated: boolean;
+    tagger: string;
+    taggedAt: string;
+    message: string;
+};
+
+export type GitTagList = {
+    items: Array<GitTag>;
+};
+
+export type GitTreeEntry = {
+    name: string;
+    path: string;
+    mode: string;
+    type: string;
+    oid: string;
+    size: number;
+};
+
+export type GitTree = {
+    commitOid: string;
+    path: string;
+    entries: Array<GitTreeEntry>;
+};
+
+export type GitBlob = {
+    commitOid: string;
+    path: string;
+    oid: string;
+    size: number;
+    binary: boolean;
+    truncated: boolean;
+    content: string;
+};
+
+export type GitCommitPerson = {
+    name: string;
+    email: string;
+    when: string;
+};
+
+export type GitCommit = {
+    oid: string;
+    parents: Array<string>;
+    author: GitCommitPerson;
+    committer: GitCommitPerson;
+    subject: string;
+    body: string;
+};
+
+export type GitCommitPage = {
+    commitOid: string;
+    items: Array<GitCommit>;
+    /**
+     * Opaque cursor or an empty string on the last page.
+     */
+    nextCursor: string;
+};
+
+export type GitDiffFile = {
+    path: string;
+    oldPath: string;
+    status: string;
+    binary: boolean;
+    additions: number;
+    deletions: number;
+};
+
+export type GitCommitDetail = {
+    commit: GitCommit;
+    files: Array<GitDiffFile>;
+    patch: string;
+    truncated: boolean;
+};
+
+export type GitCompareMode = 'two-dot' | 'three-dot';
+
+export type GitComparison = {
+    baseOid: string;
+    headOid: string;
+    /**
+     * Empty for a two-dot comparison of unrelated histories.
+     */
+    mergeBaseOid: string;
+    threeDot: boolean;
+    files: Array<GitDiffFile>;
+    patch: string;
+    truncated: boolean;
+};
+
+export type GitSearchMatch = {
+    path: string;
+    line: number;
+    text: string;
+};
+
+export type GitSearchResult = {
+    commitOid: string;
+    query: string;
+    matches: Array<GitSearchMatch>;
+    truncated: boolean;
+    skippedBinary: boolean;
+};
+
+export type GitBlameLine = {
+    line: number;
+    origLine: number;
+    commitOid: string;
+    authorName: string;
+    authorEmail: string;
+    authorTime: string;
+    summary: string;
+    text: string;
+};
+
+export type GitBlame = {
+    commitOid: string;
+    path: string;
+    lines: Array<GitBlameLine>;
+};
+
+export type GitArchiveFormat = 'zip' | 'tar.gz';
+
+export type PublicGitRepository = {
+    id: string;
+    workspaceId: string;
+    name: string;
+    description: string;
+    defaultBranch: string;
+    archived: boolean;
+    clonePath: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
 /**
  * Workspace TypeID (wks_...)
  */
@@ -1077,6 +1230,55 @@ export type ConversationId = string;
  * External agent TypeID (agt_...)
  */
 export type AgentId = string;
+
+export type RepositoryId = string;
+
+/**
+ * Branch, tag or reachable commit. Defaults to HEAD.
+ */
+export type GitRefQuery = string;
+
+/**
+ * Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+ */
+export type GitPath = string;
+
+export type GitFile = string;
+
+/**
+ * Maximum preview size in bytes, capped at 4 MiB.
+ */
+export type GitMaxBytes = number;
+
+export type GitAuthor = string;
+
+/**
+ * Pass nextCursor unchanged with the same filters. The original tip overrides ref.
+ */
+export type GitCursor = string;
+
+export type GitCommitLimit = number;
+
+/**
+ * Branch, tag or reachable commit. Percent-encode slashes in ref names.
+ */
+export type GitCommitRef = string;
+
+export type GitBase = string;
+
+export type GitHead = string;
+
+export type GitMode = GitCompareMode;
+
+export type GitQuery = string;
+
+export type GitIgnoreCase = boolean;
+
+export type GitSearchLimit = number;
+
+export type GitFormat = GitArchiveFormat;
+
+export type PublicGitName = string;
 
 export type GetHealthData = {
     body?: never;
@@ -4813,3 +5015,1082 @@ export type RevokeGitCredentialResponses = {
 };
 
 export type RevokeGitCredentialResponse = RevokeGitCredentialResponses[keyof RevokeGitCredentialResponses];
+
+export type ListGitBranchesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/branches';
+};
+
+export type ListGitBranchesErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitBranchesError = ListGitBranchesErrors[keyof ListGitBranchesErrors];
+
+export type ListGitBranchesResponses = {
+    /**
+     * List branches and divergence from the default branch
+     */
+    200: GitBranchList;
+};
+
+export type ListGitBranchesResponse = ListGitBranchesResponses[keyof ListGitBranchesResponses];
+
+export type ListGitTagsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags';
+};
+
+export type ListGitTagsErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitTagsError = ListGitTagsErrors[keyof ListGitTagsErrors];
+
+export type ListGitTagsResponses = {
+    /**
+     * List tags and their targets
+     */
+    200: GitTagList;
+};
+
+export type ListGitTagsResponse = ListGitTagsResponses[keyof ListGitTagsResponses];
+
+export type GetGitTreeData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        /**
+         * Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+         */
+        path?: string;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tree';
+};
+
+export type GetGitTreeErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitTreeError = GetGitTreeErrors[keyof GetGitTreeErrors];
+
+export type GetGitTreeResponses = {
+    /**
+     * List a directory at a revision
+     */
+    200: GitTree;
+};
+
+export type GetGitTreeResponse = GetGitTreeResponses[keyof GetGitTreeResponses];
+
+export type GetGitBlobData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        path: string;
+        /**
+         * Maximum preview size in bytes, capped at 4 MiB.
+         */
+        maxBytes?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blobs';
+};
+
+export type GetGitBlobErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitBlobError = GetGitBlobErrors[keyof GetGitBlobErrors];
+
+export type GetGitBlobResponses = {
+    /**
+     * Preview a bounded text file or inspect binary metadata
+     */
+    200: GitBlob;
+};
+
+export type GetGitBlobResponse = GetGitBlobResponses[keyof GetGitBlobResponses];
+
+export type ListGitCommitsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        /**
+         * Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+         */
+        path?: string;
+        author?: string;
+        /**
+         * Pass nextCursor unchanged with the same filters. The original tip overrides ref.
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits';
+};
+
+export type ListGitCommitsErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitCommitsError = ListGitCommitsErrors[keyof ListGitCommitsErrors];
+
+export type ListGitCommitsResponses = {
+    /**
+     * Read a page of history pinned to a reachable commit
+     */
+    200: GitCommitPage;
+};
+
+export type ListGitCommitsResponse = ListGitCommitsResponses[keyof ListGitCommitsResponses];
+
+export type GetGitCommitData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        /**
+         * Branch, tag or reachable commit. Percent-encode slashes in ref names.
+         */
+        ref: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits/{ref}';
+};
+
+export type GetGitCommitErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitCommitError = GetGitCommitErrors[keyof GetGitCommitErrors];
+
+export type GetGitCommitResponses = {
+    /**
+     * Read a commit and its first-parent diff
+     */
+    200: GitCommitDetail;
+};
+
+export type GetGitCommitResponse = GetGitCommitResponses[keyof GetGitCommitResponses];
+
+export type CompareGitRefsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query: {
+        base: string;
+        head: string;
+        mode?: GitCompareMode;
+        /**
+         * Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+         */
+        path?: string;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/compare';
+};
+
+export type CompareGitRefsErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CompareGitRefsError = CompareGitRefsErrors[keyof CompareGitRefsErrors];
+
+export type CompareGitRefsResponses = {
+    /**
+     * Compare two snapshots or changes since their merge base
+     */
+    200: GitComparison;
+};
+
+export type CompareGitRefsResponse = CompareGitRefsResponses[keyof CompareGitRefsResponses];
+
+export type SearchGitCodeData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        q: string;
+        /**
+         * Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+         */
+        path?: string;
+        ignoreCase?: boolean;
+        limit?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/search';
+};
+
+export type SearchGitCodeErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type SearchGitCodeError = SearchGitCodeErrors[keyof SearchGitCodeErrors];
+
+export type SearchGitCodeResponses = {
+    /**
+     * Search a snapshot for literal text
+     */
+    200: GitSearchResult;
+};
+
+export type SearchGitCodeResponse = SearchGitCodeResponses[keyof SearchGitCodeResponses];
+
+export type GetGitBlameData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        path: string;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blame';
+};
+
+export type GetGitBlameErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitBlameError = GetGitBlameErrors[keyof GetGitBlameErrors];
+
+export type GetGitBlameResponses = {
+    /**
+     * Read line attribution for a text file
+     */
+    200: GitBlame;
+};
+
+export type GetGitBlameResponse = GetGitBlameResponses[keyof GetGitBlameResponses];
+
+export type GetGitArchiveData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        format: GitArchiveFormat;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archives';
+};
+
+export type GetGitArchiveErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitArchiveError = GetGitArchiveErrors[keyof GetGitArchiveErrors];
+
+export type GetGitArchiveResponses = {
+    /**
+     * Stream a ZIP or compressed tar snapshot
+     */
+    200: Blob | File;
+};
+
+export type GetGitArchiveResponse = GetGitArchiveResponses[keyof GetGitArchiveResponses];
+
+export type GetPublicGitRepositoryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query?: never;
+    url: '/api/v1/public/repositories/{workspaceId}/{name}';
+};
+
+export type GetPublicGitRepositoryErrors = {
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetPublicGitRepositoryError = GetPublicGitRepositoryErrors[keyof GetPublicGitRepositoryErrors];
+
+export type GetPublicGitRepositoryResponses = {
+    /**
+     * Read public repository metadata
+     */
+    200: PublicGitRepository;
+};
+
+export type GetPublicGitRepositoryResponse = GetPublicGitRepositoryResponses[keyof GetPublicGitRepositoryResponses];
+
+export type ListPublicGitBranchesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query?: never;
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/branches';
+};
+
+export type ListPublicGitBranchesErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListPublicGitBranchesError = ListPublicGitBranchesErrors[keyof ListPublicGitBranchesErrors];
+
+export type ListPublicGitBranchesResponses = {
+    /**
+     * List branches and divergence from the default branch
+     */
+    200: GitBranchList;
+};
+
+export type ListPublicGitBranchesResponse = ListPublicGitBranchesResponses[keyof ListPublicGitBranchesResponses];
+
+export type ListPublicGitTagsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query?: never;
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/tags';
+};
+
+export type ListPublicGitTagsErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListPublicGitTagsError = ListPublicGitTagsErrors[keyof ListPublicGitTagsErrors];
+
+export type ListPublicGitTagsResponses = {
+    /**
+     * List tags and their targets
+     */
+    200: GitTagList;
+};
+
+export type ListPublicGitTagsResponse = ListPublicGitTagsResponses[keyof ListPublicGitTagsResponses];
+
+export type GetPublicGitTreeData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query?: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        /**
+         * Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+         */
+        path?: string;
+    };
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/tree';
+};
+
+export type GetPublicGitTreeErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetPublicGitTreeError = GetPublicGitTreeErrors[keyof GetPublicGitTreeErrors];
+
+export type GetPublicGitTreeResponses = {
+    /**
+     * List a directory at a revision
+     */
+    200: GitTree;
+};
+
+export type GetPublicGitTreeResponse = GetPublicGitTreeResponses[keyof GetPublicGitTreeResponses];
+
+export type GetPublicGitBlobData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        path: string;
+        /**
+         * Maximum preview size in bytes, capped at 4 MiB.
+         */
+        maxBytes?: number;
+    };
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/blobs';
+};
+
+export type GetPublicGitBlobErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetPublicGitBlobError = GetPublicGitBlobErrors[keyof GetPublicGitBlobErrors];
+
+export type GetPublicGitBlobResponses = {
+    /**
+     * Preview a bounded text file or inspect binary metadata
+     */
+    200: GitBlob;
+};
+
+export type GetPublicGitBlobResponse = GetPublicGitBlobResponses[keyof GetPublicGitBlobResponses];
+
+export type ListPublicGitCommitsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query?: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        /**
+         * Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+         */
+        path?: string;
+        author?: string;
+        /**
+         * Pass nextCursor unchanged with the same filters. The original tip overrides ref.
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/commits';
+};
+
+export type ListPublicGitCommitsErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListPublicGitCommitsError = ListPublicGitCommitsErrors[keyof ListPublicGitCommitsErrors];
+
+export type ListPublicGitCommitsResponses = {
+    /**
+     * Read a page of history pinned to a reachable commit
+     */
+    200: GitCommitPage;
+};
+
+export type ListPublicGitCommitsResponse = ListPublicGitCommitsResponses[keyof ListPublicGitCommitsResponses];
+
+export type GetPublicGitCommitData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+        /**
+         * Branch, tag or reachable commit. Percent-encode slashes in ref names.
+         */
+        ref: string;
+    };
+    query?: never;
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/commits/{ref}';
+};
+
+export type GetPublicGitCommitErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetPublicGitCommitError = GetPublicGitCommitErrors[keyof GetPublicGitCommitErrors];
+
+export type GetPublicGitCommitResponses = {
+    /**
+     * Read a commit and its first-parent diff
+     */
+    200: GitCommitDetail;
+};
+
+export type GetPublicGitCommitResponse = GetPublicGitCommitResponses[keyof GetPublicGitCommitResponses];
+
+export type ComparePublicGitRefsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query: {
+        base: string;
+        head: string;
+        mode?: GitCompareMode;
+        /**
+         * Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+         */
+        path?: string;
+    };
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/compare';
+};
+
+export type ComparePublicGitRefsErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ComparePublicGitRefsError = ComparePublicGitRefsErrors[keyof ComparePublicGitRefsErrors];
+
+export type ComparePublicGitRefsResponses = {
+    /**
+     * Compare two snapshots or changes since their merge base
+     */
+    200: GitComparison;
+};
+
+export type ComparePublicGitRefsResponse = ComparePublicGitRefsResponses[keyof ComparePublicGitRefsResponses];
+
+export type SearchPublicGitCodeData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        q: string;
+        /**
+         * Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+         */
+        path?: string;
+        ignoreCase?: boolean;
+        limit?: number;
+    };
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/search';
+};
+
+export type SearchPublicGitCodeErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type SearchPublicGitCodeError = SearchPublicGitCodeErrors[keyof SearchPublicGitCodeErrors];
+
+export type SearchPublicGitCodeResponses = {
+    /**
+     * Search a snapshot for literal text
+     */
+    200: GitSearchResult;
+};
+
+export type SearchPublicGitCodeResponse = SearchPublicGitCodeResponses[keyof SearchPublicGitCodeResponses];
+
+export type GetPublicGitBlameData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        path: string;
+    };
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/blame';
+};
+
+export type GetPublicGitBlameErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetPublicGitBlameError = GetPublicGitBlameErrors[keyof GetPublicGitBlameErrors];
+
+export type GetPublicGitBlameResponses = {
+    /**
+     * Read line attribution for a text file
+     */
+    200: GitBlame;
+};
+
+export type GetPublicGitBlameResponse = GetPublicGitBlameResponses[keyof GetPublicGitBlameResponses];
+
+export type GetPublicGitArchiveData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+        format: GitArchiveFormat;
+    };
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/archives';
+};
+
+export type GetPublicGitArchiveErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetPublicGitArchiveError = GetPublicGitArchiveErrors[keyof GetPublicGitArchiveErrors];
+
+export type GetPublicGitArchiveResponses = {
+    /**
+     * Stream a ZIP or compressed tar snapshot
+     */
+    200: Blob | File;
+};
+
+export type GetPublicGitArchiveResponse = GetPublicGitArchiveResponses[keyof GetPublicGitArchiveResponses];

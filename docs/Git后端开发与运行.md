@@ -10,10 +10,10 @@
 
 ```sh
 SOLOMAST_TEST_DATABASE_URL='postgres://solomast:solomast@127.0.0.1:5440/solomast_test?sslmode=disable' \
-  go test -race -count=1 -v ./internal/httpapi -run '^TestGitHosting$'
+  go test -race -count=1 -v ./internal/httpapi -run '^TestGit'
 ```
 
-测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。测试会构建和运行真实的 `solomast git serve` 子进程，并使用系统 Git 验证两个本地副本的提交和文件。停服测试向托管进程发送信号，不依赖本机运行 systemd。`go test -short` 或没有测试库地址时跳过这条集成测试。
+测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。集成测试构建并运行真实的 `solomast git serve` 子进程，用系统 Git 验证克隆、推送和合并历史，再核对代码浏览、公开撤回和两种源码包的解压内容。停服测试向托管进程发送信号，不依赖本机运行 systemd。使用 `go test -short` 或未配置测试库地址时，跳过依赖数据库的集成测试。
 
 ## 2. 运行托管进程
 
@@ -90,7 +90,26 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 - `GET R/delete-preview` 返回名称、可见性、活跃凭证数和统计。统计不可用时 `statsAvailable` 为 `false`，不把未知值当作零。
 - `DELETE R` 传 `{"confirmName":"shop"}` 确认当前名称。删除立即退役路径并撤销全部凭证，保留裸仓库。所有者通过 `includeDeleted=true` 找到编号，`POST R/restore` 重新启用本仓原路径，也可通过查询参数 `name` 指定新名称。恢复为私有，保留归档状态，需重新签发凭证。公开历史须重新确认。
 
-## 5. 本阶段的边界
+## 5. 浏览代码与下载源码包
+
+面板提供两组只读入口，详见[浏览契约](../contracts/openapi/v1/paths/git-browse.yaml)。以下用 `B` 表示其中任一入口。
+
+- 工作空间入口沿用 `R`。每次请求检查当前登录会话、空间读取权限和仓库所有权。仓库仍在准备时返回 409。
+- 公开入口为 `P = /api/v1/public/repositories/{workspaceId}/{name}`。匿名访问 `GET P` 只返回仓库和空间编号、名称、描述、默认分支、归档标记、克隆路径及创建和更新时间。公开历史包含提交作者和提交者信息。
+- 两组入口均允许读取已归档仓库。公开入口逐次查询当前路径和可见性，所有响应均带 `Cache-Control: no-store`。私库、未就绪仓库、改名前的旧路径和已删除仓库统一返回 404。转回私有后，旧的提交编号、分页游标和下载链接都不能用于新的匿名读取。已下载的副本无法收回。
+
+| GET 路径 | 查询与结果 |
+| --- | --- |
+| `B/branches`、`B/tags` | 分支列出相对默认分支的领先和落后提交数。标签区分标签对象与目标对象，保留注释 |
+| `B/tree`、`B/blobs` | `ref` 选择版本，`path` 指定相对路径。目录默认取根目录，文件必须提供路径。文件预览 `maxBytes` 默认 1 MiB，最多 4 MiB。二进制文件只返回元数据 |
+| `B/commits`、`B/commits/{ref}` | 历史支持 `ref`、`path`、`author` 和 `limit`（默认 30，最多 100）。保持筛选条件，将 `nextCursor` 原样传给 `cursor` 以固定起点，空字符串表示末页。详情返回全部父提交和相对第一父提交的差异 |
+| `B/compare` | 必填 `base` 和 `head`。默认 `mode=two-dot` 比较两端快照，`mode=three-dot` 比较共同祖先与目标版本，无共同祖先时返回 409。可用 `path` 选择单个文件的补丁，文件统计仍覆盖全部变更 |
+| `B/search`、`B/blame` | 搜索按 `q` 匹配字面文本，可指定 `ref`、`path`、`ignoreCase` 和 `limit`（默认 100，最多 500）。逐行追溯要求文本文件的 `path`，可指定 `ref` |
+| `B/archives` | 指定 `format=zip` 或 `format=tar.gz`，可选 `ref`。面板直接转发压缩包数据。下载中断时丢弃不完整的文件，重新请求会再次核权 |
+
+查询参数 `ref` 默认指向 HEAD，可传分支、标签或当前分支和标签可达的提交。提交详情路径中的分支名若带斜杠，需将斜杠编码为 `%2F`。空仓、找不到版本或路径分别返回 404 和 `EMPTY_REPOSITORY`、`REF_NOT_FOUND`、`PATH_NOT_FOUND`。文件类型不符、参数无效或数据超出读取限制时面板返回 400，其中 `FILE_TOO_LARGE` 对应本机控制通道的 413。托管不可用时返回 503。
+
+## 6. 本阶段的边界
 
 - 同仓写入互斥，客户端可新建分支和标签、正常推送及删除非默认分支。禁止非快进、改写或删除已有标签和直接删除默认分支。单次更新最多 1024 个引用，推送包上限 1 GiB。管理接口读取的引用清单上限 4 MiB。
 - 收发使用原生 `upload-pack` 和 `receive-pack`。托管进程在接收前和实际提交前复核授权。写入意图与最终回执分开保存。如果 Git 已更新但审计落库中断，下一次写入前按真实引用补记，不能确定时阻止后续写入。禁止直接在服务器目录运行写操作。

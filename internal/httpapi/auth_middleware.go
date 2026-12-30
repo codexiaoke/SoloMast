@@ -93,6 +93,10 @@ func isPublicOperation(operationID string) bool {
 	switch operationID {
 	case "GetHealth", "GetBootstrapStatus", "BootstrapAdmin", "LoginWithPassword", "VerifyLoginTotp":
 		return true
+	case "GetPublicGitRepository", "ListPublicGitBranches", "ListPublicGitTags",
+		"GetPublicGitTree", "GetPublicGitBlob", "ListPublicGitCommits", "GetPublicGitCommit",
+		"ComparePublicGitRefs", "SearchPublicGitCode", "GetPublicGitBlame", "GetPublicGitArchive":
+		return true
 	default:
 		return false
 	}

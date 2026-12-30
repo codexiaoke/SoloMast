@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -57,6 +58,7 @@ func NewServer(deps Deps) http.Handler {
 
 	r := chi.NewRouter()
 	r.Use(withRequestID)
+	r.Use(withGitBrowseResponse)
 	r.Use(recoverPanic(logger))
 	r.Use(requestLogger(logger))
 
@@ -95,6 +97,10 @@ func NewServer(deps Deps) http.Handler {
 	generated.HandlerWithOptions(strictHandler, generated.ChiServerOptions{
 		BaseRouter: r,
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			if strings.HasPrefix(r.URL.Path, publicGitPrefix) {
+				writeError(w, r, logger, strictImpl.invalidPublicGitQuery(r.Context(), chi.URLParam(r, "workspaceId"), chi.URLParam(r, "name")))
+				return
+			}
 			writeError(w, r, logger, apperr.InvalidArgument("INVALID_REQUEST", err.Error()))
 		},
 	})

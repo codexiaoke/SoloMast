@@ -149,6 +149,50 @@ paths:
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials/{credentialId}:
     $ref: "./paths/git.yaml#/credential"
 
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/branches:
+    $ref: "./paths/git-browse.yaml#/listGitBranches"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags:
+    $ref: "./paths/git-browse.yaml#/listGitTags"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tree:
+    $ref: "./paths/git-browse.yaml#/getGitTree"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blobs:
+    $ref: "./paths/git-browse.yaml#/getGitBlob"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits:
+    $ref: "./paths/git-browse.yaml#/listGitCommits"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits/{ref}:
+    $ref: "./paths/git-browse.yaml#/getGitCommit"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/compare:
+    $ref: "./paths/git-browse.yaml#/compareGitRefs"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/search:
+    $ref: "./paths/git-browse.yaml#/searchGitCode"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blame:
+    $ref: "./paths/git-browse.yaml#/getGitBlame"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archives:
+    $ref: "./paths/git-browse.yaml#/getGitArchive"
+
+  /api/v1/public/repositories/{workspaceId}/{name}:
+    $ref: "./paths/git-browse.yaml#/getPublicGitRepository"
+  /api/v1/public/repositories/{workspaceId}/{name}/branches:
+    $ref: "./paths/git-browse.yaml#/listPublicGitBranches"
+  /api/v1/public/repositories/{workspaceId}/{name}/tags:
+    $ref: "./paths/git-browse.yaml#/listPublicGitTags"
+  /api/v1/public/repositories/{workspaceId}/{name}/tree:
+    $ref: "./paths/git-browse.yaml#/getPublicGitTree"
+  /api/v1/public/repositories/{workspaceId}/{name}/blobs:
+    $ref: "./paths/git-browse.yaml#/getPublicGitBlob"
+  /api/v1/public/repositories/{workspaceId}/{name}/commits:
+    $ref: "./paths/git-browse.yaml#/listPublicGitCommits"
+  /api/v1/public/repositories/{workspaceId}/{name}/commits/{ref}:
+    $ref: "./paths/git-browse.yaml#/getPublicGitCommit"
+  /api/v1/public/repositories/{workspaceId}/{name}/compare:
+    $ref: "./paths/git-browse.yaml#/comparePublicGitRefs"
+  /api/v1/public/repositories/{workspaceId}/{name}/search:
+    $ref: "./paths/git-browse.yaml#/searchPublicGitCode"
+  /api/v1/public/repositories/{workspaceId}/{name}/blame:
+    $ref: "./paths/git-browse.yaml#/getPublicGitBlame"
+  /api/v1/public/repositories/{workspaceId}/{name}/archives:
+    $ref: "./paths/git-browse.yaml#/getPublicGitArchive"
+
 components:
   securitySchemes:
     sessionCookie:

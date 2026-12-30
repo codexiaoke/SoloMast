@@ -298,6 +298,42 @@ func (e CreateGitRepositoryRequestLicenseTemplate) Valid() bool {
 	}
 }
 
+// Defines values for GitArchiveFormat.
+const (
+	TarGz GitArchiveFormat = "tar.gz"
+	Zip   GitArchiveFormat = "zip"
+)
+
+// Valid indicates whether the value is a known member of the GitArchiveFormat enum.
+func (e GitArchiveFormat) Valid() bool {
+	switch e {
+	case TarGz:
+		return true
+	case Zip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GitCompareMode.
+const (
+	ThreeDot GitCompareMode = "three-dot"
+	TwoDot   GitCompareMode = "two-dot"
+)
+
+// Valid indicates whether the value is a known member of the GitCompareMode enum.
+func (e GitCompareMode) Valid() bool {
+	switch e {
+	case ThreeDot:
+		return true
+	case TwoDot:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GitServiceOperationAction.
 const (
 	Restart GitServiceOperationAction = "restart"
@@ -1323,6 +1359,105 @@ type ExternalAgentTokenResponse struct {
 	Token string `json:"token"`
 }
 
+// GitArchiveFormat defines model for GitArchiveFormat.
+type GitArchiveFormat string
+
+// GitBlame defines model for GitBlame.
+type GitBlame struct {
+	CommitOid string         `json:"commitOid"`
+	Lines     []GitBlameLine `json:"lines"`
+	Path      string         `json:"path"`
+}
+
+// GitBlameLine defines model for GitBlameLine.
+type GitBlameLine struct {
+	AuthorEmail string    `json:"authorEmail"`
+	AuthorName  string    `json:"authorName"`
+	AuthorTime  time.Time `json:"authorTime"`
+	CommitOid   string    `json:"commitOid"`
+	Line        int       `json:"line"`
+	OrigLine    int       `json:"origLine"`
+	Summary     string    `json:"summary"`
+	Text        string    `json:"text"`
+}
+
+// GitBlob defines model for GitBlob.
+type GitBlob struct {
+	Binary    bool   `json:"binary"`
+	CommitOid string `json:"commitOid"`
+	Content   string `json:"content"`
+	Oid       string `json:"oid"`
+	Path      string `json:"path"`
+	Size      int64  `json:"size"`
+	Truncated bool   `json:"truncated"`
+}
+
+// GitBranch defines model for GitBranch.
+type GitBranch struct {
+	Ahead       int       `json:"ahead"`
+	Behind      int       `json:"behind"`
+	CommittedAt time.Time `json:"committedAt"`
+	IsDefault   bool      `json:"isDefault"`
+	Name        string    `json:"name"`
+	Oid         string    `json:"oid"`
+	Subject     string    `json:"subject"`
+}
+
+// GitBranchList defines model for GitBranchList.
+type GitBranchList struct {
+	Items []GitBranch `json:"items"`
+}
+
+// GitCommit defines model for GitCommit.
+type GitCommit struct {
+	Author    GitCommitPerson `json:"author"`
+	Body      string          `json:"body"`
+	Committer GitCommitPerson `json:"committer"`
+	Oid       string          `json:"oid"`
+	Parents   []string        `json:"parents"`
+	Subject   string          `json:"subject"`
+}
+
+// GitCommitDetail defines model for GitCommitDetail.
+type GitCommitDetail struct {
+	Commit    GitCommit     `json:"commit"`
+	Files     []GitDiffFile `json:"files"`
+	Patch     string        `json:"patch"`
+	Truncated bool          `json:"truncated"`
+}
+
+// GitCommitPage defines model for GitCommitPage.
+type GitCommitPage struct {
+	CommitOid string      `json:"commitOid"`
+	Items     []GitCommit `json:"items"`
+
+	// NextCursor Opaque cursor or an empty string on the last page.
+	NextCursor string `json:"nextCursor"`
+}
+
+// GitCommitPerson defines model for GitCommitPerson.
+type GitCommitPerson struct {
+	Email string    `json:"email"`
+	Name  string    `json:"name"`
+	When  time.Time `json:"when"`
+}
+
+// GitCompareMode defines model for GitCompareMode.
+type GitCompareMode string
+
+// GitComparison defines model for GitComparison.
+type GitComparison struct {
+	BaseOid string        `json:"baseOid"`
+	Files   []GitDiffFile `json:"files"`
+	HeadOid string        `json:"headOid"`
+
+	// MergeBaseOid Empty for a two-dot comparison of unrelated histories.
+	MergeBaseOid string `json:"mergeBaseOid"`
+	Patch        string `json:"patch"`
+	ThreeDot     bool   `json:"threeDot"`
+	Truncated    bool   `json:"truncated"`
+}
+
 // GitCredential defines model for GitCredential.
 type GitCredential struct {
 	ExpiresAt      time.Time `json:"expiresAt"`
@@ -1344,6 +1479,16 @@ type GitDeletePreview struct {
 	Stats                 *GitRepositoryStats `json:"stats,omitempty"`
 	StatsAvailable        bool                `json:"statsAvailable"`
 	Visibility            string              `json:"visibility"`
+}
+
+// GitDiffFile defines model for GitDiffFile.
+type GitDiffFile struct {
+	Additions int    `json:"additions"`
+	Binary    bool   `json:"binary"`
+	Deletions int    `json:"deletions"`
+	OldPath   string `json:"oldPath"`
+	Path      string `json:"path"`
+	Status    string `json:"status"`
 }
 
 // GitRef defines model for GitRef.
@@ -1387,6 +1532,22 @@ type GitRepositoryStats struct {
 	TagCount     int   `json:"tagCount"`
 }
 
+// GitSearchMatch defines model for GitSearchMatch.
+type GitSearchMatch struct {
+	Line int    `json:"line"`
+	Path string `json:"path"`
+	Text string `json:"text"`
+}
+
+// GitSearchResult defines model for GitSearchResult.
+type GitSearchResult struct {
+	CommitOid     string           `json:"commitOid"`
+	Matches       []GitSearchMatch `json:"matches"`
+	Query         string           `json:"query"`
+	SkippedBinary bool             `json:"skippedBinary"`
+	Truncated     bool             `json:"truncated"`
+}
+
 // GitServiceOperation defines model for GitServiceOperation.
 type GitServiceOperation struct {
 	Action              GitServiceOperationAction `json:"action"`
@@ -1410,6 +1571,39 @@ type GitSetupHints struct {
 
 	// FirstPush Command for an empty repository with an origin remote.
 	FirstPush string `json:"firstPush"`
+}
+
+// GitTag defines model for GitTag.
+type GitTag struct {
+	Annotated bool      `json:"annotated"`
+	Message   string    `json:"message"`
+	Name      string    `json:"name"`
+	Oid       string    `json:"oid"`
+	TaggedAt  time.Time `json:"taggedAt"`
+	Tagger    string    `json:"tagger"`
+	TargetOid string    `json:"targetOid"`
+}
+
+// GitTagList defines model for GitTagList.
+type GitTagList struct {
+	Items []GitTag `json:"items"`
+}
+
+// GitTree defines model for GitTree.
+type GitTree struct {
+	CommitOid string         `json:"commitOid"`
+	Entries   []GitTreeEntry `json:"entries"`
+	Path      string         `json:"path"`
+}
+
+// GitTreeEntry defines model for GitTreeEntry.
+type GitTreeEntry struct {
+	Mode string `json:"mode"`
+	Name string `json:"name"`
+	Oid  string `json:"oid"`
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+	Type string `json:"type"`
 }
 
 // HarnessMessage defines model for HarnessMessage.
@@ -1733,6 +1927,19 @@ type ProjectStage string
 // ProjectVisibility defines model for ProjectVisibility.
 type ProjectVisibility string
 
+// PublicGitRepository defines model for PublicGitRepository.
+type PublicGitRepository struct {
+	Archived      bool      `json:"archived"`
+	ClonePath     string    `json:"clonePath"`
+	CreatedAt     time.Time `json:"createdAt"`
+	DefaultBranch string    `json:"defaultBranch"`
+	Description   string    `json:"description"`
+	Id            string    `json:"id"`
+	Name          string    `json:"name"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+	WorkspaceId   string    `json:"workspaceId"`
+}
+
 // ResearchMode defines model for ResearchMode.
 type ResearchMode string
 
@@ -2031,6 +2238,51 @@ type CategoryId = string
 // ConversationId defines model for ConversationId.
 type ConversationId = string
 
+// GitAuthor defines model for GitAuthor.
+type GitAuthor = string
+
+// GitBase defines model for GitBase.
+type GitBase = string
+
+// GitCommitLimit defines model for GitCommitLimit.
+type GitCommitLimit = int
+
+// GitCommitRef defines model for GitCommitRef.
+type GitCommitRef = string
+
+// GitCursor defines model for GitCursor.
+type GitCursor = string
+
+// GitFile defines model for GitFile.
+type GitFile = string
+
+// GitFormat defines model for GitFormat.
+type GitFormat = GitArchiveFormat
+
+// GitHead defines model for GitHead.
+type GitHead = string
+
+// GitIgnoreCase defines model for GitIgnoreCase.
+type GitIgnoreCase = bool
+
+// GitMaxBytes defines model for GitMaxBytes.
+type GitMaxBytes = int64
+
+// GitMode defines model for GitMode.
+type GitMode = GitCompareMode
+
+// GitPath defines model for GitPath.
+type GitPath = string
+
+// GitQuery defines model for GitQuery.
+type GitQuery = string
+
+// GitRefQuery defines model for GitRefQuery.
+type GitRefQuery = string
+
+// GitSearchLimit defines model for GitSearchLimit.
+type GitSearchLimit = int
+
 // IdeaId defines model for IdeaId.
 type IdeaId = string
 
@@ -2046,8 +2298,14 @@ type Offset = int
 // ProjectId defines model for ProjectId.
 type ProjectId = string
 
+// PublicGitName defines model for PublicGitName.
+type PublicGitName = string
+
 // ReportId defines model for ReportId.
 type ReportId = string
+
+// RepositoryId defines model for RepositoryId.
+type RepositoryId = string
 
 // SecretId defines model for SecretId.
 type SecretId = string
@@ -2070,6 +2328,15 @@ type Conflict = ErrorResponse
 // Forbidden defines model for Forbidden.
 type Forbidden = ErrorResponse
 
+// GitBrowseBadRequest defines model for GitBrowseBadRequest.
+type GitBrowseBadRequest = ErrorResponse
+
+// GitBrowseConflict defines model for GitBrowseConflict.
+type GitBrowseConflict = ErrorResponse
+
+// GitBrowseNotFound defines model for GitBrowseNotFound.
+type GitBrowseNotFound = ErrorResponse
+
 // InternalError defines model for InternalError.
 type InternalError = ErrorResponse
 
@@ -2084,6 +2351,75 @@ type TooManyRequests = ErrorResponse
 
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = ErrorResponse
+
+// GetPublicGitArchiveParams defines parameters for GetPublicGitArchive.
+type GetPublicGitArchiveParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref    *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+	Format GitFormat    `form:"format" json:"format"`
+}
+
+// GetPublicGitBlameParams defines parameters for GetPublicGitBlame.
+type GetPublicGitBlameParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref  *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+	Path GitFile      `form:"path" json:"path"`
+}
+
+// GetPublicGitBlobParams defines parameters for GetPublicGitBlob.
+type GetPublicGitBlobParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref  *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+	Path GitFile      `form:"path" json:"path"`
+
+	// MaxBytes Maximum preview size in bytes, capped at 4 MiB.
+	MaxBytes *GitMaxBytes `form:"maxBytes,omitempty" json:"maxBytes,omitempty"`
+}
+
+// ListPublicGitCommitsParams defines parameters for ListPublicGitCommits.
+type ListPublicGitCommitsParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+
+	// Path Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+	Path   *GitPath   `form:"path,omitempty" json:"path,omitempty"`
+	Author *GitAuthor `form:"author,omitempty" json:"author,omitempty"`
+
+	// Cursor Pass nextCursor unchanged with the same filters. The original tip overrides ref.
+	Cursor *GitCursor      `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *GitCommitLimit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ComparePublicGitRefsParams defines parameters for ComparePublicGitRefs.
+type ComparePublicGitRefsParams struct {
+	Base GitBase  `form:"base" json:"base"`
+	Head GitHead  `form:"head" json:"head"`
+	Mode *GitMode `form:"mode,omitempty" json:"mode,omitempty"`
+
+	// Path Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+	Path *GitPath `form:"path,omitempty" json:"path,omitempty"`
+}
+
+// SearchPublicGitCodeParams defines parameters for SearchPublicGitCode.
+type SearchPublicGitCodeParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+	Q   GitQuery     `form:"q" json:"q"`
+
+	// Path Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+	Path       *GitPath        `form:"path,omitempty" json:"path,omitempty"`
+	IgnoreCase *GitIgnoreCase  `form:"ignoreCase,omitempty" json:"ignoreCase,omitempty"`
+	Limit      *GitSearchLimit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetPublicGitTreeParams defines parameters for GetPublicGitTree.
+type GetPublicGitTreeParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+
+	// Path Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+	Path *GitPath `form:"path,omitempty" json:"path,omitempty"`
+}
 
 // ListIdeasParams defines parameters for ListIdeas.
 type ListIdeasParams struct {
@@ -2137,9 +2473,78 @@ type ListGitRepositoriesParams struct {
 	IncludeDeleted  *bool   `form:"includeDeleted,omitempty" json:"includeDeleted,omitempty"`
 }
 
+// GetGitArchiveParams defines parameters for GetGitArchive.
+type GetGitArchiveParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref    *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+	Format GitFormat    `form:"format" json:"format"`
+}
+
+// GetGitBlameParams defines parameters for GetGitBlame.
+type GetGitBlameParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref  *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+	Path GitFile      `form:"path" json:"path"`
+}
+
+// GetGitBlobParams defines parameters for GetGitBlob.
+type GetGitBlobParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref  *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+	Path GitFile      `form:"path" json:"path"`
+
+	// MaxBytes Maximum preview size in bytes, capped at 4 MiB.
+	MaxBytes *GitMaxBytes `form:"maxBytes,omitempty" json:"maxBytes,omitempty"`
+}
+
+// ListGitCommitsParams defines parameters for ListGitCommits.
+type ListGitCommitsParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+
+	// Path Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+	Path   *GitPath   `form:"path,omitempty" json:"path,omitempty"`
+	Author *GitAuthor `form:"author,omitempty" json:"author,omitempty"`
+
+	// Cursor Pass nextCursor unchanged with the same filters. The original tip overrides ref.
+	Cursor *GitCursor      `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *GitCommitLimit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CompareGitRefsParams defines parameters for CompareGitRefs.
+type CompareGitRefsParams struct {
+	Base GitBase  `form:"base" json:"base"`
+	Head GitHead  `form:"head" json:"head"`
+	Mode *GitMode `form:"mode,omitempty" json:"mode,omitempty"`
+
+	// Path Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+	Path *GitPath `form:"path,omitempty" json:"path,omitempty"`
+}
+
 // RestoreGitRepositoryParams defines parameters for RestoreGitRepository.
 type RestoreGitRepositoryParams struct {
 	Name *string `form:"name,omitempty" json:"name,omitempty"`
+}
+
+// SearchGitCodeParams defines parameters for SearchGitCode.
+type SearchGitCodeParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+	Q   GitQuery     `form:"q" json:"q"`
+
+	// Path Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+	Path       *GitPath        `form:"path,omitempty" json:"path,omitempty"`
+	IgnoreCase *GitIgnoreCase  `form:"ignoreCase,omitempty" json:"ignoreCase,omitempty"`
+	Limit      *GitSearchLimit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetGitTreeParams defines parameters for GetGitTree.
+type GetGitTreeParams struct {
+	// Ref Branch, tag or reachable commit. Defaults to HEAD.
+	Ref *GitRefQuery `form:"ref,omitempty" json:"ref,omitempty"`
+
+	// Path Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+	Path *GitPath `form:"path,omitempty" json:"path,omitempty"`
 }
 
 // ListSecretsParams defines parameters for ListSecrets.
@@ -2343,6 +2748,39 @@ type ServerInterface interface {
 	// GetHealth Check panel and database health
 	// (GET /api/v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// GetPublicGitRepository Read public repository metadata
+	// (GET /api/v1/public/repositories/{workspaceId}/{name})
+	GetPublicGitRepository(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName)
+	// GetPublicGitArchive Stream a ZIP or compressed tar snapshot in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/archives)
+	GetPublicGitArchive(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitArchiveParams)
+	// GetPublicGitBlame Read line attribution for a text file in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/blame)
+	GetPublicGitBlame(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitBlameParams)
+	// GetPublicGitBlob Preview a bounded text file or inspect binary metadata in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/blobs)
+	GetPublicGitBlob(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitBlobParams)
+	// ListPublicGitBranches List branches and divergence from the default branch in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/branches)
+	ListPublicGitBranches(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName)
+	// ListPublicGitCommits Read a page of history pinned to a reachable commit in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/commits)
+	ListPublicGitCommits(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params ListPublicGitCommitsParams)
+	// GetPublicGitCommit Read a commit and its first-parent diff in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/commits/{ref})
+	GetPublicGitCommit(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, ref GitCommitRef)
+	// ComparePublicGitRefs Compare two snapshots or changes since their merge base in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/compare)
+	ComparePublicGitRefs(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params ComparePublicGitRefsParams)
+	// SearchPublicGitCode Search a snapshot for literal text in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/search)
+	SearchPublicGitCode(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params SearchPublicGitCodeParams)
+	// ListPublicGitTags List tags and their targets in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/tags)
+	ListPublicGitTags(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName)
+	// GetPublicGitTree List a directory at a revision in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/tree)
+	GetPublicGitTree(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitTreeParams)
 	// ListWorkspaces List workspaces accessible to the current user
 	// (GET /api/v1/workspaces)
 	ListWorkspaces(w http.ResponseWriter, r *http.Request)
@@ -2496,6 +2934,27 @@ type ServerInterface interface {
 	// ArchiveGitRepository Archive a repository and block writes
 	// (POST /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archive)
 	ArchiveGitRepository(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId string)
+	// GetGitArchive Stream a ZIP or compressed tar snapshot
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archives)
+	GetGitArchive(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitArchiveParams)
+	// GetGitBlame Read line attribution for a text file
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blame)
+	GetGitBlame(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitBlameParams)
+	// GetGitBlob Preview a bounded text file or inspect binary metadata
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blobs)
+	GetGitBlob(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitBlobParams)
+	// ListGitBranches List branches and divergence from the default branch
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/branches)
+	ListGitBranches(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId)
+	// ListGitCommits Read a page of history pinned to a reachable commit
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits)
+	ListGitCommits(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params ListGitCommitsParams)
+	// GetGitCommit Read a commit and its first-parent diff
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits/{ref})
+	GetGitCommit(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, ref GitCommitRef)
+	// CompareGitRefs Compare two snapshots or changes since their merge base
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/compare)
+	CompareGitRefs(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params CompareGitRefsParams)
 	// ListGitCredentials List repository credentials without secrets
 	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials)
 	ListGitCredentials(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId string)
@@ -2514,9 +2973,18 @@ type ServerInterface interface {
 	// RestoreGitRepository Restore a private repository without reactivating credentials
 	// (POST /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/restore)
 	RestoreGitRepository(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId string, params RestoreGitRepositoryParams)
+	// SearchGitCode Search a snapshot for literal text
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/search)
+	SearchGitCode(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params SearchGitCodeParams)
 	// GetGitRepositoryStats Read live storage and reference counts
 	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/stats)
 	GetGitRepositoryStats(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId string)
+	// ListGitTags List tags and their targets
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags)
+	ListGitTags(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId)
+	// GetGitTree List a directory at a revision
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tree)
+	GetGitTree(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitTreeParams)
 	// UnarchiveGitRepository Reopen an archived repository for writes
 	// (POST /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/unarchive)
 	UnarchiveGitRepository(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId string)
@@ -2639,6 +3107,72 @@ func (_ Unimplemented) SetupTotp(w http.ResponseWriter, r *http.Request) {
 // GetHealth Check panel and database health
 // (GET /api/v1/health)
 func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPublicGitRepository Read public repository metadata
+// (GET /api/v1/public/repositories/{workspaceId}/{name})
+func (_ Unimplemented) GetPublicGitRepository(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPublicGitArchive Stream a ZIP or compressed tar snapshot in a public repository
+// (GET /api/v1/public/repositories/{workspaceId}/{name}/archives)
+func (_ Unimplemented) GetPublicGitArchive(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitArchiveParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPublicGitBlame Read line attribution for a text file in a public repository
+// (GET /api/v1/public/repositories/{workspaceId}/{name}/blame)
+func (_ Unimplemented) GetPublicGitBlame(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitBlameParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPublicGitBlob Preview a bounded text file or inspect binary metadata in a public repository
+// (GET /api/v1/public/repositories/{workspaceId}/{name}/blobs)
+func (_ Unimplemented) GetPublicGitBlob(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitBlobParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPublicGitBranches List branches and divergence from the default branch in a public repository
+// (GET /api/v1/public/repositories/{workspaceId}/{name}/branches)
+func (_ Unimplemented) ListPublicGitBranches(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPublicGitCommits Read a page of history pinned to a reachable commit in a public repository
+// (GET /api/v1/public/repositories/{workspaceId}/{name}/commits)
+func (_ Unimplemented) ListPublicGitCommits(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params ListPublicGitCommitsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPublicGitCommit Read a commit and its first-parent diff in a public repository
+// (GET /api/v1/public/repositories/{workspaceId}/{name}/commits/{ref})
+func (_ Unimplemented) GetPublicGitCommit(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, ref GitCommitRef) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ComparePublicGitRefs Compare two snapshots or changes since their merge base in a public repository
+// (GET /api/v1/public/repositories/{workspaceId}/{name}/compare)
+func (_ Unimplemented) ComparePublicGitRefs(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params ComparePublicGitRefsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchPublicGitCode Search a snapshot for literal text in a public repository
+// (GET /api/v1/public/repositories/{workspaceId}/{name}/search)
+func (_ Unimplemented) SearchPublicGitCode(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params SearchPublicGitCodeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPublicGitTags List tags and their targets in a public repository
+// (GET /api/v1/public/repositories/{workspaceId}/{name}/tags)
+func (_ Unimplemented) ListPublicGitTags(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPublicGitTree List a directory at a revision in a public repository
+// (GET /api/v1/public/repositories/{workspaceId}/{name}/tree)
+func (_ Unimplemented) GetPublicGitTree(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitTreeParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2948,6 +3482,48 @@ func (_ Unimplemented) ArchiveGitRepository(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetGitArchive Stream a ZIP or compressed tar snapshot
+// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archives)
+func (_ Unimplemented) GetGitArchive(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitArchiveParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetGitBlame Read line attribution for a text file
+// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blame)
+func (_ Unimplemented) GetGitBlame(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitBlameParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetGitBlob Preview a bounded text file or inspect binary metadata
+// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blobs)
+func (_ Unimplemented) GetGitBlob(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitBlobParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListGitBranches List branches and divergence from the default branch
+// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/branches)
+func (_ Unimplemented) ListGitBranches(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListGitCommits Read a page of history pinned to a reachable commit
+// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits)
+func (_ Unimplemented) ListGitCommits(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params ListGitCommitsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetGitCommit Read a commit and its first-parent diff
+// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits/{ref})
+func (_ Unimplemented) GetGitCommit(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, ref GitCommitRef) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CompareGitRefs Compare two snapshots or changes since their merge base
+// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/compare)
+func (_ Unimplemented) CompareGitRefs(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params CompareGitRefsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListGitCredentials List repository credentials without secrets
 // (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials)
 func (_ Unimplemented) ListGitCredentials(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId string) {
@@ -2984,9 +3560,27 @@ func (_ Unimplemented) RestoreGitRepository(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// SearchGitCode Search a snapshot for literal text
+// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/search)
+func (_ Unimplemented) SearchGitCode(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params SearchGitCodeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetGitRepositoryStats Read live storage and reference counts
 // (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/stats)
 func (_ Unimplemented) GetGitRepositoryStats(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListGitTags List tags and their targets
+// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags)
+func (_ Unimplemented) ListGitTags(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetGitTree List a directory at a revision
+// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tree)
+func (_ Unimplemented) GetGitTree(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitTreeParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3270,6 +3864,720 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPublicGitRepository operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicGitRepository(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name PublicGitName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicGitRepository(w, r, workspaceId, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPublicGitArchive operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicGitArchive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name PublicGitName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPublicGitArchiveParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicGitArchive(w, r, workspaceId, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPublicGitBlame operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicGitBlame(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name PublicGitName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPublicGitBlameParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicGitBlame(w, r, workspaceId, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPublicGitBlob operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicGitBlob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name PublicGitName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPublicGitBlobParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "maxBytes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "maxBytes", r.URL.Query(), &params.MaxBytes, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "maxBytes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maxBytes", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicGitBlob(w, r, workspaceId, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPublicGitBranches operation middleware
+func (siw *ServerInterfaceWrapper) ListPublicGitBranches(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name PublicGitName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPublicGitBranches(w, r, workspaceId, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPublicGitCommits operation middleware
+func (siw *ServerInterfaceWrapper) ListPublicGitCommits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name PublicGitName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPublicGitCommitsParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "author" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "author", r.URL.Query(), &params.Author, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "author"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "author", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPublicGitCommits(w, r, workspaceId, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPublicGitCommit operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicGitCommit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name PublicGitName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ref" -------------
+	var ref GitCommitRef
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ref", chi.URLParam(r, "ref"), &ref, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicGitCommit(w, r, workspaceId, name, ref)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ComparePublicGitRefs operation middleware
+func (siw *ServerInterfaceWrapper) ComparePublicGitRefs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name PublicGitName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ComparePublicGitRefsParams
+
+	// ------------- Required query parameter "base" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "base", r.URL.Query(), &params.Base, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "base"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "base", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "head" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "head", r.URL.Query(), &params.Head, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "head"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "head", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mode" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mode", r.URL.Query(), &params.Mode, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mode"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mode", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ComparePublicGitRefs(w, r, workspaceId, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchPublicGitCode operation middleware
+func (siw *ServerInterfaceWrapper) SearchPublicGitCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name PublicGitName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchPublicGitCodeParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ignoreCase" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ignoreCase", r.URL.Query(), &params.IgnoreCase, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ignoreCase"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ignoreCase", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchPublicGitCode(w, r, workspaceId, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPublicGitTags operation middleware
+func (siw *ServerInterfaceWrapper) ListPublicGitTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name PublicGitName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPublicGitTags(w, r, workspaceId, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPublicGitTree operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicGitTree(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name PublicGitName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPublicGitTreeParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicGitTree(w, r, workspaceId, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5202,6 +6510,483 @@ func (siw *ServerInterfaceWrapper) ArchiveGitRepository(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetGitArchive operation middleware
+func (siw *ServerInterfaceWrapper) GetGitArchive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repositoryId" -------------
+	var repositoryId RepositoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repositoryId", chi.URLParam(r, "repositoryId"), &repositoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGitArchiveParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGitArchive(w, r, workspaceId, repositoryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGitBlame operation middleware
+func (siw *ServerInterfaceWrapper) GetGitBlame(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repositoryId" -------------
+	var repositoryId RepositoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repositoryId", chi.URLParam(r, "repositoryId"), &repositoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGitBlameParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGitBlame(w, r, workspaceId, repositoryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGitBlob operation middleware
+func (siw *ServerInterfaceWrapper) GetGitBlob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repositoryId" -------------
+	var repositoryId RepositoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repositoryId", chi.URLParam(r, "repositoryId"), &repositoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGitBlobParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "maxBytes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "maxBytes", r.URL.Query(), &params.MaxBytes, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "maxBytes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maxBytes", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGitBlob(w, r, workspaceId, repositoryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGitBranches operation middleware
+func (siw *ServerInterfaceWrapper) ListGitBranches(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repositoryId" -------------
+	var repositoryId RepositoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repositoryId", chi.URLParam(r, "repositoryId"), &repositoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGitBranches(w, r, workspaceId, repositoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGitCommits operation middleware
+func (siw *ServerInterfaceWrapper) ListGitCommits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repositoryId" -------------
+	var repositoryId RepositoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repositoryId", chi.URLParam(r, "repositoryId"), &repositoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGitCommitsParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "author" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "author", r.URL.Query(), &params.Author, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "author"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "author", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGitCommits(w, r, workspaceId, repositoryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGitCommit operation middleware
+func (siw *ServerInterfaceWrapper) GetGitCommit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repositoryId" -------------
+	var repositoryId RepositoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repositoryId", chi.URLParam(r, "repositoryId"), &repositoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ref" -------------
+	var ref GitCommitRef
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ref", chi.URLParam(r, "ref"), &ref, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGitCommit(w, r, workspaceId, repositoryId, ref)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompareGitRefs operation middleware
+func (siw *ServerInterfaceWrapper) CompareGitRefs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repositoryId" -------------
+	var repositoryId RepositoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repositoryId", chi.URLParam(r, "repositoryId"), &repositoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CompareGitRefsParams
+
+	// ------------- Required query parameter "base" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "base", r.URL.Query(), &params.Base, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "base"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "base", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "head" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "head", r.URL.Query(), &params.Head, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "head"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "head", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mode" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mode", r.URL.Query(), &params.Mode, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mode"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mode", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompareGitRefs(w, r, workspaceId, repositoryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListGitCredentials operation middleware
 func (siw *ServerInterfaceWrapper) ListGitCredentials(w http.ResponseWriter, r *http.Request) {
 
@@ -5437,6 +7222,109 @@ func (siw *ServerInterfaceWrapper) RestoreGitRepository(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// SearchGitCode operation middleware
+func (siw *ServerInterfaceWrapper) SearchGitCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repositoryId" -------------
+	var repositoryId RepositoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repositoryId", chi.URLParam(r, "repositoryId"), &repositoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchGitCodeParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ignoreCase" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ignoreCase", r.URL.Query(), &params.IgnoreCase, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ignoreCase"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ignoreCase", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchGitCode(w, r, workspaceId, repositoryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetGitRepositoryStats operation middleware
 func (siw *ServerInterfaceWrapper) GetGitRepositoryStats(w http.ResponseWriter, r *http.Request) {
 
@@ -5463,6 +7351,105 @@ func (siw *ServerInterfaceWrapper) GetGitRepositoryStats(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetGitRepositoryStats(w, r, workspaceId, repositoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGitTags operation middleware
+func (siw *ServerInterfaceWrapper) ListGitTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repositoryId" -------------
+	var repositoryId RepositoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repositoryId", chi.URLParam(r, "repositoryId"), &repositoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGitTags(w, r, workspaceId, repositoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGitTree operation middleware
+func (siw *ServerInterfaceWrapper) GetGitTree(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repositoryId" -------------
+	var repositoryId RepositoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repositoryId", chi.URLParam(r, "repositoryId"), &repositoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGitTreeParams
+
+	// ------------- Optional query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGitTree(w, r, workspaceId, repositoryId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6489,6 +8476,69 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials/{credentialId}", wrapper.RevokeGitCredential)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/branches", wrapper.ListGitBranches)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags", wrapper.ListGitTags)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tree", wrapper.GetGitTree)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blobs", wrapper.GetGitBlob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits", wrapper.ListGitCommits)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits/{ref}", wrapper.GetGitCommit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/compare", wrapper.CompareGitRefs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/search", wrapper.SearchGitCode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blame", wrapper.GetGitBlame)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archives", wrapper.GetGitArchive)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/public/repositories/{workspaceId}/{name}", wrapper.GetPublicGitRepository)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/public/repositories/{workspaceId}/{name}/branches", wrapper.ListPublicGitBranches)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/public/repositories/{workspaceId}/{name}/tags", wrapper.ListPublicGitTags)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/public/repositories/{workspaceId}/{name}/tree", wrapper.GetPublicGitTree)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/public/repositories/{workspaceId}/{name}/blobs", wrapper.GetPublicGitBlob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/public/repositories/{workspaceId}/{name}/commits", wrapper.ListPublicGitCommits)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/public/repositories/{workspaceId}/{name}/commits/{ref}", wrapper.GetPublicGitCommit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/public/repositories/{workspaceId}/{name}/compare", wrapper.ComparePublicGitRefs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/public/repositories/{workspaceId}/{name}/search", wrapper.SearchPublicGitCode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/public/repositories/{workspaceId}/{name}/blame", wrapper.GetPublicGitBlame)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/public/repositories/{workspaceId}/{name}/archives", wrapper.GetPublicGitArchive)
+	})
 
 	return r
 }
@@ -6498,6 +8548,12 @@ type BadRequestJSONResponse ErrorResponse
 type ConflictJSONResponse ErrorResponse
 
 type ForbiddenJSONResponse ErrorResponse
+
+type GitBrowseBadRequestJSONResponse ErrorResponse
+
+type GitBrowseConflictJSONResponse ErrorResponse
+
+type GitBrowseNotFoundJSONResponse ErrorResponse
 
 type InternalErrorJSONResponse ErrorResponse
 
@@ -7299,6 +9355,997 @@ func (response GetHealth200JSONResponse) VisitGetHealthResponse(w http.ResponseW
 type GetHealth503JSONResponse struct{ ServiceUnavailableJSONResponse }
 
 func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitRepositoryRequestObject struct {
+	WorkspaceId WorkspaceId   `json:"workspaceId"`
+	Name        PublicGitName `json:"name"`
+}
+
+type GetPublicGitRepositoryResponseObject interface {
+	VisitGetPublicGitRepositoryResponse(w http.ResponseWriter) error
+}
+
+type GetPublicGitRepository200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetPublicGitRepository200JSONResponse struct {
+	Body    PublicGitRepository
+	Headers GetPublicGitRepository200ResponseHeaders
+}
+
+func (response GetPublicGitRepository200JSONResponse) VisitGetPublicGitRepositoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitRepository404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response GetPublicGitRepository404JSONResponse) VisitGetPublicGitRepositoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitRepository503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetPublicGitRepository503JSONResponse) VisitGetPublicGitRepositoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitArchiveRequestObject struct {
+	WorkspaceId WorkspaceId   `json:"workspaceId"`
+	Name        PublicGitName `json:"name"`
+	Params      GetPublicGitArchiveParams
+}
+
+type GetPublicGitArchiveResponseObject interface {
+	VisitGetPublicGitArchiveResponse(w http.ResponseWriter) error
+}
+
+type GetPublicGitArchive200ResponseHeaders struct {
+	CacheControl        *string
+	ContentDisposition  *string
+	XContentTypeOptions *string
+}
+
+type GetPublicGitArchive200ApplicationgzipResponse struct {
+	Body          io.Reader
+	Headers       GetPublicGitArchive200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetPublicGitArchive200ApplicationgzipResponse) VisitGetPublicGitArchiveResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/gzip")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetPublicGitArchive200ApplicationzipResponse struct {
+	Body          io.Reader
+	Headers       GetPublicGitArchive200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetPublicGitArchive200ApplicationzipResponse) VisitGetPublicGitArchiveResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/zip")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetPublicGitArchive400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response GetPublicGitArchive400JSONResponse) VisitGetPublicGitArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitArchive404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response GetPublicGitArchive404JSONResponse) VisitGetPublicGitArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitArchive503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetPublicGitArchive503JSONResponse) VisitGetPublicGitArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitBlameRequestObject struct {
+	WorkspaceId WorkspaceId   `json:"workspaceId"`
+	Name        PublicGitName `json:"name"`
+	Params      GetPublicGitBlameParams
+}
+
+type GetPublicGitBlameResponseObject interface {
+	VisitGetPublicGitBlameResponse(w http.ResponseWriter) error
+}
+
+type GetPublicGitBlame200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetPublicGitBlame200JSONResponse struct {
+	Body    GitBlame
+	Headers GetPublicGitBlame200ResponseHeaders
+}
+
+func (response GetPublicGitBlame200JSONResponse) VisitGetPublicGitBlameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitBlame400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response GetPublicGitBlame400JSONResponse) VisitGetPublicGitBlameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitBlame404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response GetPublicGitBlame404JSONResponse) VisitGetPublicGitBlameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitBlame503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetPublicGitBlame503JSONResponse) VisitGetPublicGitBlameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitBlobRequestObject struct {
+	WorkspaceId WorkspaceId   `json:"workspaceId"`
+	Name        PublicGitName `json:"name"`
+	Params      GetPublicGitBlobParams
+}
+
+type GetPublicGitBlobResponseObject interface {
+	VisitGetPublicGitBlobResponse(w http.ResponseWriter) error
+}
+
+type GetPublicGitBlob200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetPublicGitBlob200JSONResponse struct {
+	Body    GitBlob
+	Headers GetPublicGitBlob200ResponseHeaders
+}
+
+func (response GetPublicGitBlob200JSONResponse) VisitGetPublicGitBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitBlob400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response GetPublicGitBlob400JSONResponse) VisitGetPublicGitBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitBlob404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response GetPublicGitBlob404JSONResponse) VisitGetPublicGitBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitBlob503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetPublicGitBlob503JSONResponse) VisitGetPublicGitBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitBranchesRequestObject struct {
+	WorkspaceId WorkspaceId   `json:"workspaceId"`
+	Name        PublicGitName `json:"name"`
+}
+
+type ListPublicGitBranchesResponseObject interface {
+	VisitListPublicGitBranchesResponse(w http.ResponseWriter) error
+}
+
+type ListPublicGitBranches200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ListPublicGitBranches200JSONResponse struct {
+	Body    GitBranchList
+	Headers ListPublicGitBranches200ResponseHeaders
+}
+
+func (response ListPublicGitBranches200JSONResponse) VisitListPublicGitBranchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitBranches400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response ListPublicGitBranches400JSONResponse) VisitListPublicGitBranchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitBranches404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response ListPublicGitBranches404JSONResponse) VisitListPublicGitBranchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitBranches503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response ListPublicGitBranches503JSONResponse) VisitListPublicGitBranchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitCommitsRequestObject struct {
+	WorkspaceId WorkspaceId   `json:"workspaceId"`
+	Name        PublicGitName `json:"name"`
+	Params      ListPublicGitCommitsParams
+}
+
+type ListPublicGitCommitsResponseObject interface {
+	VisitListPublicGitCommitsResponse(w http.ResponseWriter) error
+}
+
+type ListPublicGitCommits200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ListPublicGitCommits200JSONResponse struct {
+	Body    GitCommitPage
+	Headers ListPublicGitCommits200ResponseHeaders
+}
+
+func (response ListPublicGitCommits200JSONResponse) VisitListPublicGitCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitCommits400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response ListPublicGitCommits400JSONResponse) VisitListPublicGitCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitCommits404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response ListPublicGitCommits404JSONResponse) VisitListPublicGitCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitCommits503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response ListPublicGitCommits503JSONResponse) VisitListPublicGitCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitCommitRequestObject struct {
+	WorkspaceId WorkspaceId   `json:"workspaceId"`
+	Name        PublicGitName `json:"name"`
+	Ref         GitCommitRef  `json:"ref"`
+}
+
+type GetPublicGitCommitResponseObject interface {
+	VisitGetPublicGitCommitResponse(w http.ResponseWriter) error
+}
+
+type GetPublicGitCommit200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetPublicGitCommit200JSONResponse struct {
+	Body    GitCommitDetail
+	Headers GetPublicGitCommit200ResponseHeaders
+}
+
+func (response GetPublicGitCommit200JSONResponse) VisitGetPublicGitCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitCommit400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response GetPublicGitCommit400JSONResponse) VisitGetPublicGitCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitCommit404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response GetPublicGitCommit404JSONResponse) VisitGetPublicGitCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitCommit503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetPublicGitCommit503JSONResponse) VisitGetPublicGitCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ComparePublicGitRefsRequestObject struct {
+	WorkspaceId WorkspaceId   `json:"workspaceId"`
+	Name        PublicGitName `json:"name"`
+	Params      ComparePublicGitRefsParams
+}
+
+type ComparePublicGitRefsResponseObject interface {
+	VisitComparePublicGitRefsResponse(w http.ResponseWriter) error
+}
+
+type ComparePublicGitRefs200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ComparePublicGitRefs200JSONResponse struct {
+	Body    GitComparison
+	Headers ComparePublicGitRefs200ResponseHeaders
+}
+
+func (response ComparePublicGitRefs200JSONResponse) VisitComparePublicGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ComparePublicGitRefs400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response ComparePublicGitRefs400JSONResponse) VisitComparePublicGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ComparePublicGitRefs404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response ComparePublicGitRefs404JSONResponse) VisitComparePublicGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ComparePublicGitRefs409JSONResponse struct{ GitBrowseConflictJSONResponse }
+
+func (response ComparePublicGitRefs409JSONResponse) VisitComparePublicGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ComparePublicGitRefs503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response ComparePublicGitRefs503JSONResponse) VisitComparePublicGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchPublicGitCodeRequestObject struct {
+	WorkspaceId WorkspaceId   `json:"workspaceId"`
+	Name        PublicGitName `json:"name"`
+	Params      SearchPublicGitCodeParams
+}
+
+type SearchPublicGitCodeResponseObject interface {
+	VisitSearchPublicGitCodeResponse(w http.ResponseWriter) error
+}
+
+type SearchPublicGitCode200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type SearchPublicGitCode200JSONResponse struct {
+	Body    GitSearchResult
+	Headers SearchPublicGitCode200ResponseHeaders
+}
+
+func (response SearchPublicGitCode200JSONResponse) VisitSearchPublicGitCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchPublicGitCode400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response SearchPublicGitCode400JSONResponse) VisitSearchPublicGitCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchPublicGitCode404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response SearchPublicGitCode404JSONResponse) VisitSearchPublicGitCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchPublicGitCode503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response SearchPublicGitCode503JSONResponse) VisitSearchPublicGitCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitTagsRequestObject struct {
+	WorkspaceId WorkspaceId   `json:"workspaceId"`
+	Name        PublicGitName `json:"name"`
+}
+
+type ListPublicGitTagsResponseObject interface {
+	VisitListPublicGitTagsResponse(w http.ResponseWriter) error
+}
+
+type ListPublicGitTags200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ListPublicGitTags200JSONResponse struct {
+	Body    GitTagList
+	Headers ListPublicGitTags200ResponseHeaders
+}
+
+func (response ListPublicGitTags200JSONResponse) VisitListPublicGitTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitTags400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response ListPublicGitTags400JSONResponse) VisitListPublicGitTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitTags404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response ListPublicGitTags404JSONResponse) VisitListPublicGitTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicGitTags503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response ListPublicGitTags503JSONResponse) VisitListPublicGitTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitTreeRequestObject struct {
+	WorkspaceId WorkspaceId   `json:"workspaceId"`
+	Name        PublicGitName `json:"name"`
+	Params      GetPublicGitTreeParams
+}
+
+type GetPublicGitTreeResponseObject interface {
+	VisitGetPublicGitTreeResponse(w http.ResponseWriter) error
+}
+
+type GetPublicGitTree200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetPublicGitTree200JSONResponse struct {
+	Body    GitTree
+	Headers GetPublicGitTree200ResponseHeaders
+}
+
+func (response GetPublicGitTree200JSONResponse) VisitGetPublicGitTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitTree400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response GetPublicGitTree400JSONResponse) VisitGetPublicGitTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitTree404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response GetPublicGitTree404JSONResponse) VisitGetPublicGitTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicGitTree503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetPublicGitTree503JSONResponse) VisitGetPublicGitTreeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
@@ -11418,6 +14465,863 @@ func (response ArchiveGitRepository503JSONResponse) VisitArchiveGitRepositoryRes
 	return err
 }
 
+type GetGitArchiveRequestObject struct {
+	WorkspaceId  WorkspaceId  `json:"workspaceId"`
+	RepositoryId RepositoryId `json:"repositoryId"`
+	Params       GetGitArchiveParams
+}
+
+type GetGitArchiveResponseObject interface {
+	VisitGetGitArchiveResponse(w http.ResponseWriter) error
+}
+
+type GetGitArchive200ResponseHeaders struct {
+	CacheControl        *string
+	ContentDisposition  *string
+	XContentTypeOptions *string
+}
+
+type GetGitArchive200ApplicationgzipResponse struct {
+	Body          io.Reader
+	Headers       GetGitArchive200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetGitArchive200ApplicationgzipResponse) VisitGetGitArchiveResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/gzip")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetGitArchive200ApplicationzipResponse struct {
+	Body          io.Reader
+	Headers       GetGitArchive200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetGitArchive200ApplicationzipResponse) VisitGetGitArchiveResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/zip")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetGitArchive400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response GetGitArchive400JSONResponse) VisitGetGitArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitArchive401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetGitArchive401JSONResponse) VisitGetGitArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitArchive403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetGitArchive403JSONResponse) VisitGetGitArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitArchive404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response GetGitArchive404JSONResponse) VisitGetGitArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitArchive409JSONResponse struct{ GitBrowseConflictJSONResponse }
+
+func (response GetGitArchive409JSONResponse) VisitGetGitArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitArchive503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetGitArchive503JSONResponse) VisitGetGitArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlameRequestObject struct {
+	WorkspaceId  WorkspaceId  `json:"workspaceId"`
+	RepositoryId RepositoryId `json:"repositoryId"`
+	Params       GetGitBlameParams
+}
+
+type GetGitBlameResponseObject interface {
+	VisitGetGitBlameResponse(w http.ResponseWriter) error
+}
+
+type GetGitBlame200JSONResponse GitBlame
+
+func (response GetGitBlame200JSONResponse) VisitGetGitBlameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlame400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response GetGitBlame400JSONResponse) VisitGetGitBlameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlame401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetGitBlame401JSONResponse) VisitGetGitBlameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlame403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetGitBlame403JSONResponse) VisitGetGitBlameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlame404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response GetGitBlame404JSONResponse) VisitGetGitBlameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlame409JSONResponse struct{ GitBrowseConflictJSONResponse }
+
+func (response GetGitBlame409JSONResponse) VisitGetGitBlameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlame503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetGitBlame503JSONResponse) VisitGetGitBlameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlobRequestObject struct {
+	WorkspaceId  WorkspaceId  `json:"workspaceId"`
+	RepositoryId RepositoryId `json:"repositoryId"`
+	Params       GetGitBlobParams
+}
+
+type GetGitBlobResponseObject interface {
+	VisitGetGitBlobResponse(w http.ResponseWriter) error
+}
+
+type GetGitBlob200JSONResponse GitBlob
+
+func (response GetGitBlob200JSONResponse) VisitGetGitBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlob400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response GetGitBlob400JSONResponse) VisitGetGitBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlob401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetGitBlob401JSONResponse) VisitGetGitBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlob403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetGitBlob403JSONResponse) VisitGetGitBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlob404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response GetGitBlob404JSONResponse) VisitGetGitBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlob409JSONResponse struct{ GitBrowseConflictJSONResponse }
+
+func (response GetGitBlob409JSONResponse) VisitGetGitBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitBlob503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetGitBlob503JSONResponse) VisitGetGitBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitBranchesRequestObject struct {
+	WorkspaceId  WorkspaceId  `json:"workspaceId"`
+	RepositoryId RepositoryId `json:"repositoryId"`
+}
+
+type ListGitBranchesResponseObject interface {
+	VisitListGitBranchesResponse(w http.ResponseWriter) error
+}
+
+type ListGitBranches200JSONResponse GitBranchList
+
+func (response ListGitBranches200JSONResponse) VisitListGitBranchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitBranches400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response ListGitBranches400JSONResponse) VisitListGitBranchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitBranches401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListGitBranches401JSONResponse) VisitListGitBranchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitBranches403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListGitBranches403JSONResponse) VisitListGitBranchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitBranches404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response ListGitBranches404JSONResponse) VisitListGitBranchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitBranches409JSONResponse struct{ GitBrowseConflictJSONResponse }
+
+func (response ListGitBranches409JSONResponse) VisitListGitBranchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitBranches503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response ListGitBranches503JSONResponse) VisitListGitBranchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitCommitsRequestObject struct {
+	WorkspaceId  WorkspaceId  `json:"workspaceId"`
+	RepositoryId RepositoryId `json:"repositoryId"`
+	Params       ListGitCommitsParams
+}
+
+type ListGitCommitsResponseObject interface {
+	VisitListGitCommitsResponse(w http.ResponseWriter) error
+}
+
+type ListGitCommits200JSONResponse GitCommitPage
+
+func (response ListGitCommits200JSONResponse) VisitListGitCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitCommits400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response ListGitCommits400JSONResponse) VisitListGitCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitCommits401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListGitCommits401JSONResponse) VisitListGitCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitCommits403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListGitCommits403JSONResponse) VisitListGitCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitCommits404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response ListGitCommits404JSONResponse) VisitListGitCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitCommits409JSONResponse struct{ GitBrowseConflictJSONResponse }
+
+func (response ListGitCommits409JSONResponse) VisitListGitCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitCommits503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response ListGitCommits503JSONResponse) VisitListGitCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitCommitRequestObject struct {
+	WorkspaceId  WorkspaceId  `json:"workspaceId"`
+	RepositoryId RepositoryId `json:"repositoryId"`
+	Ref          GitCommitRef `json:"ref"`
+}
+
+type GetGitCommitResponseObject interface {
+	VisitGetGitCommitResponse(w http.ResponseWriter) error
+}
+
+type GetGitCommit200JSONResponse GitCommitDetail
+
+func (response GetGitCommit200JSONResponse) VisitGetGitCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitCommit400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response GetGitCommit400JSONResponse) VisitGetGitCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitCommit401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetGitCommit401JSONResponse) VisitGetGitCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitCommit403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetGitCommit403JSONResponse) VisitGetGitCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitCommit404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response GetGitCommit404JSONResponse) VisitGetGitCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitCommit409JSONResponse struct{ GitBrowseConflictJSONResponse }
+
+func (response GetGitCommit409JSONResponse) VisitGetGitCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitCommit503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetGitCommit503JSONResponse) VisitGetGitCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGitRefsRequestObject struct {
+	WorkspaceId  WorkspaceId  `json:"workspaceId"`
+	RepositoryId RepositoryId `json:"repositoryId"`
+	Params       CompareGitRefsParams
+}
+
+type CompareGitRefsResponseObject interface {
+	VisitCompareGitRefsResponse(w http.ResponseWriter) error
+}
+
+type CompareGitRefs200JSONResponse GitComparison
+
+func (response CompareGitRefs200JSONResponse) VisitCompareGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGitRefs400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response CompareGitRefs400JSONResponse) VisitCompareGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGitRefs401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CompareGitRefs401JSONResponse) VisitCompareGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGitRefs403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CompareGitRefs403JSONResponse) VisitCompareGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGitRefs404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response CompareGitRefs404JSONResponse) VisitCompareGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGitRefs409JSONResponse struct{ GitBrowseConflictJSONResponse }
+
+func (response CompareGitRefs409JSONResponse) VisitCompareGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGitRefs503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response CompareGitRefs503JSONResponse) VisitCompareGitRefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListGitCredentialsRequestObject struct {
 	WorkspaceId  WorkspaceId `json:"workspaceId"`
 	RepositoryId string      `json:"repositoryId"`
@@ -12057,6 +15961,116 @@ func (response RestoreGitRepository503JSONResponse) VisitRestoreGitRepositoryRes
 	return err
 }
 
+type SearchGitCodeRequestObject struct {
+	WorkspaceId  WorkspaceId  `json:"workspaceId"`
+	RepositoryId RepositoryId `json:"repositoryId"`
+	Params       SearchGitCodeParams
+}
+
+type SearchGitCodeResponseObject interface {
+	VisitSearchGitCodeResponse(w http.ResponseWriter) error
+}
+
+type SearchGitCode200JSONResponse GitSearchResult
+
+func (response SearchGitCode200JSONResponse) VisitSearchGitCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchGitCode400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response SearchGitCode400JSONResponse) VisitSearchGitCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchGitCode401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SearchGitCode401JSONResponse) VisitSearchGitCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchGitCode403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SearchGitCode403JSONResponse) VisitSearchGitCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchGitCode404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response SearchGitCode404JSONResponse) VisitSearchGitCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchGitCode409JSONResponse struct{ GitBrowseConflictJSONResponse }
+
+func (response SearchGitCode409JSONResponse) VisitSearchGitCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchGitCode503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response SearchGitCode503JSONResponse) VisitSearchGitCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetGitRepositoryStatsRequestObject struct {
 	WorkspaceId  WorkspaceId `json:"workspaceId"`
 	RepositoryId string      `json:"repositoryId"`
@@ -12153,6 +16167,225 @@ func (response GetGitRepositoryStats409JSONResponse) VisitGetGitRepositoryStatsR
 type GetGitRepositoryStats503JSONResponse struct{ ServiceUnavailableJSONResponse }
 
 func (response GetGitRepositoryStats503JSONResponse) VisitGetGitRepositoryStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitTagsRequestObject struct {
+	WorkspaceId  WorkspaceId  `json:"workspaceId"`
+	RepositoryId RepositoryId `json:"repositoryId"`
+}
+
+type ListGitTagsResponseObject interface {
+	VisitListGitTagsResponse(w http.ResponseWriter) error
+}
+
+type ListGitTags200JSONResponse GitTagList
+
+func (response ListGitTags200JSONResponse) VisitListGitTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitTags400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response ListGitTags400JSONResponse) VisitListGitTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitTags401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListGitTags401JSONResponse) VisitListGitTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitTags403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListGitTags403JSONResponse) VisitListGitTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitTags404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response ListGitTags404JSONResponse) VisitListGitTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitTags409JSONResponse struct{ GitBrowseConflictJSONResponse }
+
+func (response ListGitTags409JSONResponse) VisitListGitTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitTags503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response ListGitTags503JSONResponse) VisitListGitTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitTreeRequestObject struct {
+	WorkspaceId  WorkspaceId  `json:"workspaceId"`
+	RepositoryId RepositoryId `json:"repositoryId"`
+	Params       GetGitTreeParams
+}
+
+type GetGitTreeResponseObject interface {
+	VisitGetGitTreeResponse(w http.ResponseWriter) error
+}
+
+type GetGitTree200JSONResponse GitTree
+
+func (response GetGitTree200JSONResponse) VisitGetGitTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitTree400JSONResponse struct {
+	GitBrowseBadRequestJSONResponse
+}
+
+func (response GetGitTree400JSONResponse) VisitGetGitTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseBadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitTree401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetGitTree401JSONResponse) VisitGetGitTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitTree403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetGitTree403JSONResponse) VisitGetGitTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitTree404JSONResponse struct{ GitBrowseNotFoundJSONResponse }
+
+func (response GetGitTree404JSONResponse) VisitGetGitTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseNotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitTree409JSONResponse struct{ GitBrowseConflictJSONResponse }
+
+func (response GetGitTree409JSONResponse) VisitGetGitTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GitBrowseConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitTree503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetGitTree503JSONResponse) VisitGetGitTreeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
@@ -13145,6 +17378,39 @@ type StrictServerInterface interface {
 	// GetHealth Check panel and database health
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// GetPublicGitRepository Read public repository metadata
+	// (GET /api/v1/public/repositories/{workspaceId}/{name})
+	GetPublicGitRepository(ctx context.Context, request GetPublicGitRepositoryRequestObject) (GetPublicGitRepositoryResponseObject, error)
+	// GetPublicGitArchive Stream a ZIP or compressed tar snapshot in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/archives)
+	GetPublicGitArchive(ctx context.Context, request GetPublicGitArchiveRequestObject) (GetPublicGitArchiveResponseObject, error)
+	// GetPublicGitBlame Read line attribution for a text file in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/blame)
+	GetPublicGitBlame(ctx context.Context, request GetPublicGitBlameRequestObject) (GetPublicGitBlameResponseObject, error)
+	// GetPublicGitBlob Preview a bounded text file or inspect binary metadata in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/blobs)
+	GetPublicGitBlob(ctx context.Context, request GetPublicGitBlobRequestObject) (GetPublicGitBlobResponseObject, error)
+	// ListPublicGitBranches List branches and divergence from the default branch in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/branches)
+	ListPublicGitBranches(ctx context.Context, request ListPublicGitBranchesRequestObject) (ListPublicGitBranchesResponseObject, error)
+	// ListPublicGitCommits Read a page of history pinned to a reachable commit in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/commits)
+	ListPublicGitCommits(ctx context.Context, request ListPublicGitCommitsRequestObject) (ListPublicGitCommitsResponseObject, error)
+	// GetPublicGitCommit Read a commit and its first-parent diff in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/commits/{ref})
+	GetPublicGitCommit(ctx context.Context, request GetPublicGitCommitRequestObject) (GetPublicGitCommitResponseObject, error)
+	// ComparePublicGitRefs Compare two snapshots or changes since their merge base in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/compare)
+	ComparePublicGitRefs(ctx context.Context, request ComparePublicGitRefsRequestObject) (ComparePublicGitRefsResponseObject, error)
+	// SearchPublicGitCode Search a snapshot for literal text in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/search)
+	SearchPublicGitCode(ctx context.Context, request SearchPublicGitCodeRequestObject) (SearchPublicGitCodeResponseObject, error)
+	// ListPublicGitTags List tags and their targets in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/tags)
+	ListPublicGitTags(ctx context.Context, request ListPublicGitTagsRequestObject) (ListPublicGitTagsResponseObject, error)
+	// GetPublicGitTree List a directory at a revision in a public repository
+	// (GET /api/v1/public/repositories/{workspaceId}/{name}/tree)
+	GetPublicGitTree(ctx context.Context, request GetPublicGitTreeRequestObject) (GetPublicGitTreeResponseObject, error)
 	// ListWorkspaces List workspaces accessible to the current user
 	// (GET /api/v1/workspaces)
 	ListWorkspaces(ctx context.Context, request ListWorkspacesRequestObject) (ListWorkspacesResponseObject, error)
@@ -13298,6 +17564,27 @@ type StrictServerInterface interface {
 	// ArchiveGitRepository Archive a repository and block writes
 	// (POST /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archive)
 	ArchiveGitRepository(ctx context.Context, request ArchiveGitRepositoryRequestObject) (ArchiveGitRepositoryResponseObject, error)
+	// GetGitArchive Stream a ZIP or compressed tar snapshot
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archives)
+	GetGitArchive(ctx context.Context, request GetGitArchiveRequestObject) (GetGitArchiveResponseObject, error)
+	// GetGitBlame Read line attribution for a text file
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blame)
+	GetGitBlame(ctx context.Context, request GetGitBlameRequestObject) (GetGitBlameResponseObject, error)
+	// GetGitBlob Preview a bounded text file or inspect binary metadata
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/blobs)
+	GetGitBlob(ctx context.Context, request GetGitBlobRequestObject) (GetGitBlobResponseObject, error)
+	// ListGitBranches List branches and divergence from the default branch
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/branches)
+	ListGitBranches(ctx context.Context, request ListGitBranchesRequestObject) (ListGitBranchesResponseObject, error)
+	// ListGitCommits Read a page of history pinned to a reachable commit
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits)
+	ListGitCommits(ctx context.Context, request ListGitCommitsRequestObject) (ListGitCommitsResponseObject, error)
+	// GetGitCommit Read a commit and its first-parent diff
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/commits/{ref})
+	GetGitCommit(ctx context.Context, request GetGitCommitRequestObject) (GetGitCommitResponseObject, error)
+	// CompareGitRefs Compare two snapshots or changes since their merge base
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/compare)
+	CompareGitRefs(ctx context.Context, request CompareGitRefsRequestObject) (CompareGitRefsResponseObject, error)
 	// ListGitCredentials List repository credentials without secrets
 	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials)
 	ListGitCredentials(ctx context.Context, request ListGitCredentialsRequestObject) (ListGitCredentialsResponseObject, error)
@@ -13316,9 +17603,18 @@ type StrictServerInterface interface {
 	// RestoreGitRepository Restore a private repository without reactivating credentials
 	// (POST /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/restore)
 	RestoreGitRepository(ctx context.Context, request RestoreGitRepositoryRequestObject) (RestoreGitRepositoryResponseObject, error)
+	// SearchGitCode Search a snapshot for literal text
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/search)
+	SearchGitCode(ctx context.Context, request SearchGitCodeRequestObject) (SearchGitCodeResponseObject, error)
 	// GetGitRepositoryStats Read live storage and reference counts
 	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/stats)
 	GetGitRepositoryStats(ctx context.Context, request GetGitRepositoryStatsRequestObject) (GetGitRepositoryStatsResponseObject, error)
+	// ListGitTags List tags and their targets
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tags)
+	ListGitTags(ctx context.Context, request ListGitTagsRequestObject) (ListGitTagsResponseObject, error)
+	// GetGitTree List a directory at a revision
+	// (GET /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/tree)
+	GetGitTree(ctx context.Context, request GetGitTreeRequestObject) (GetGitTreeResponseObject, error)
 	// UnarchiveGitRepository Reopen an archived repository for writes
 	// (POST /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/unarchive)
 	UnarchiveGitRepository(ctx context.Context, request UnarchiveGitRepositoryRequestObject) (UnarchiveGitRepositoryResponseObject, error)
@@ -13772,6 +18068,311 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicGitRepository operation middleware
+func (sh *strictHandler) GetPublicGitRepository(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName) {
+	var request GetPublicGitRepositoryRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPublicGitRepository(ctx, request.(GetPublicGitRepositoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicGitRepository")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicGitRepositoryResponseObject); ok {
+		if err := validResponse.VisitGetPublicGitRepositoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicGitArchive operation middleware
+func (sh *strictHandler) GetPublicGitArchive(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitArchiveParams) {
+	var request GetPublicGitArchiveRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Name = name
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPublicGitArchive(ctx, request.(GetPublicGitArchiveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicGitArchive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicGitArchiveResponseObject); ok {
+		if err := validResponse.VisitGetPublicGitArchiveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicGitBlame operation middleware
+func (sh *strictHandler) GetPublicGitBlame(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitBlameParams) {
+	var request GetPublicGitBlameRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Name = name
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPublicGitBlame(ctx, request.(GetPublicGitBlameRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicGitBlame")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicGitBlameResponseObject); ok {
+		if err := validResponse.VisitGetPublicGitBlameResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicGitBlob operation middleware
+func (sh *strictHandler) GetPublicGitBlob(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitBlobParams) {
+	var request GetPublicGitBlobRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Name = name
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPublicGitBlob(ctx, request.(GetPublicGitBlobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicGitBlob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicGitBlobResponseObject); ok {
+		if err := validResponse.VisitGetPublicGitBlobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPublicGitBranches operation middleware
+func (sh *strictHandler) ListPublicGitBranches(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName) {
+	var request ListPublicGitBranchesRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPublicGitBranches(ctx, request.(ListPublicGitBranchesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPublicGitBranches")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPublicGitBranchesResponseObject); ok {
+		if err := validResponse.VisitListPublicGitBranchesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPublicGitCommits operation middleware
+func (sh *strictHandler) ListPublicGitCommits(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params ListPublicGitCommitsParams) {
+	var request ListPublicGitCommitsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Name = name
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPublicGitCommits(ctx, request.(ListPublicGitCommitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPublicGitCommits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPublicGitCommitsResponseObject); ok {
+		if err := validResponse.VisitListPublicGitCommitsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicGitCommit operation middleware
+func (sh *strictHandler) GetPublicGitCommit(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, ref GitCommitRef) {
+	var request GetPublicGitCommitRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Name = name
+	request.Ref = ref
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPublicGitCommit(ctx, request.(GetPublicGitCommitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicGitCommit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicGitCommitResponseObject); ok {
+		if err := validResponse.VisitGetPublicGitCommitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ComparePublicGitRefs operation middleware
+func (sh *strictHandler) ComparePublicGitRefs(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params ComparePublicGitRefsParams) {
+	var request ComparePublicGitRefsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Name = name
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ComparePublicGitRefs(ctx, request.(ComparePublicGitRefsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ComparePublicGitRefs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ComparePublicGitRefsResponseObject); ok {
+		if err := validResponse.VisitComparePublicGitRefsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchPublicGitCode operation middleware
+func (sh *strictHandler) SearchPublicGitCode(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params SearchPublicGitCodeParams) {
+	var request SearchPublicGitCodeRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Name = name
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchPublicGitCode(ctx, request.(SearchPublicGitCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchPublicGitCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchPublicGitCodeResponseObject); ok {
+		if err := validResponse.VisitSearchPublicGitCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPublicGitTags operation middleware
+func (sh *strictHandler) ListPublicGitTags(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName) {
+	var request ListPublicGitTagsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPublicGitTags(ctx, request.(ListPublicGitTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPublicGitTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPublicGitTagsResponseObject); ok {
+		if err := validResponse.VisitListPublicGitTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicGitTree operation middleware
+func (sh *strictHandler) GetPublicGitTree(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, name PublicGitName, params GetPublicGitTreeParams) {
+	var request GetPublicGitTreeRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.Name = name
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPublicGitTree(ctx, request.(GetPublicGitTreeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicGitTree")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicGitTreeResponseObject); ok {
+		if err := validResponse.VisitGetPublicGitTreeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -15310,6 +19911,201 @@ func (sh *strictHandler) ArchiveGitRepository(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// GetGitArchive operation middleware
+func (sh *strictHandler) GetGitArchive(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitArchiveParams) {
+	var request GetGitArchiveRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.RepositoryId = repositoryId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGitArchive(ctx, request.(GetGitArchiveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGitArchive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGitArchiveResponseObject); ok {
+		if err := validResponse.VisitGetGitArchiveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGitBlame operation middleware
+func (sh *strictHandler) GetGitBlame(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitBlameParams) {
+	var request GetGitBlameRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.RepositoryId = repositoryId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGitBlame(ctx, request.(GetGitBlameRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGitBlame")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGitBlameResponseObject); ok {
+		if err := validResponse.VisitGetGitBlameResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGitBlob operation middleware
+func (sh *strictHandler) GetGitBlob(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitBlobParams) {
+	var request GetGitBlobRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.RepositoryId = repositoryId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGitBlob(ctx, request.(GetGitBlobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGitBlob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGitBlobResponseObject); ok {
+		if err := validResponse.VisitGetGitBlobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGitBranches operation middleware
+func (sh *strictHandler) ListGitBranches(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId) {
+	var request ListGitBranchesRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.RepositoryId = repositoryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListGitBranches(ctx, request.(ListGitBranchesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGitBranches")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGitBranchesResponseObject); ok {
+		if err := validResponse.VisitListGitBranchesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGitCommits operation middleware
+func (sh *strictHandler) ListGitCommits(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params ListGitCommitsParams) {
+	var request ListGitCommitsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.RepositoryId = repositoryId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListGitCommits(ctx, request.(ListGitCommitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGitCommits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGitCommitsResponseObject); ok {
+		if err := validResponse.VisitListGitCommitsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGitCommit operation middleware
+func (sh *strictHandler) GetGitCommit(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, ref GitCommitRef) {
+	var request GetGitCommitRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.RepositoryId = repositoryId
+	request.Ref = ref
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGitCommit(ctx, request.(GetGitCommitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGitCommit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGitCommitResponseObject); ok {
+		if err := validResponse.VisitGetGitCommitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CompareGitRefs operation middleware
+func (sh *strictHandler) CompareGitRefs(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params CompareGitRefsParams) {
+	var request CompareGitRefsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.RepositoryId = repositoryId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CompareGitRefs(ctx, request.(CompareGitRefsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompareGitRefs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompareGitRefsResponseObject); ok {
+		if err := validResponse.VisitCompareGitRefsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListGitCredentials operation middleware
 func (sh *strictHandler) ListGitCredentials(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId string) {
 	var request ListGitCredentialsRequestObject
@@ -15481,6 +20277,34 @@ func (sh *strictHandler) RestoreGitRepository(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// SearchGitCode operation middleware
+func (sh *strictHandler) SearchGitCode(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params SearchGitCodeParams) {
+	var request SearchGitCodeRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.RepositoryId = repositoryId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchGitCode(ctx, request.(SearchGitCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchGitCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchGitCodeResponseObject); ok {
+		if err := validResponse.VisitSearchGitCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetGitRepositoryStats operation middleware
 func (sh *strictHandler) GetGitRepositoryStats(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId string) {
 	var request GetGitRepositoryStatsRequestObject
@@ -15501,6 +20325,61 @@ func (sh *strictHandler) GetGitRepositoryStats(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetGitRepositoryStatsResponseObject); ok {
 		if err := validResponse.VisitGetGitRepositoryStatsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGitTags operation middleware
+func (sh *strictHandler) ListGitTags(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId) {
+	var request ListGitTagsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.RepositoryId = repositoryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListGitTags(ctx, request.(ListGitTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGitTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGitTagsResponseObject); ok {
+		if err := validResponse.VisitListGitTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGitTree operation middleware
+func (sh *strictHandler) GetGitTree(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, repositoryId RepositoryId, params GetGitTreeParams) {
+	var request GetGitTreeRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.RepositoryId = repositoryId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGitTree(ctx, request.(GetGitTreeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGitTree")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGitTreeResponseObject); ok {
+		if err := validResponse.VisitGetGitTreeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -15856,216 +20735,269 @@ func (sh *strictHandler) UpdateWorkItem(w http.ResponseWriter, r *http.Request, 
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"z8eTr39+/X8BAAD//w==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

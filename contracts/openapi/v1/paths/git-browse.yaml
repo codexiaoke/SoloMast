@@ -1,0 +1,607 @@
+listGitBranches:
+  get:
+    operationId: listGitBranches
+    summary: List branches and divergence from the default branch
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    responses:
+      "200":
+        description: List branches and divergence from the default branch
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitBranchList" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+listGitTags:
+  get:
+    operationId: listGitTags
+    summary: List tags and their targets
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    responses:
+      "200":
+        description: List tags and their targets
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitTagList" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getGitTree:
+  get:
+    operationId: getGitTree
+    summary: List a directory at a revision
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitPath"
+    responses:
+      "200":
+        description: List a directory at a revision
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitTree" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getGitBlob:
+  get:
+    operationId: getGitBlob
+    summary: Preview a bounded text file or inspect binary metadata
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitFile"
+      - $ref: "../components/git-browse.yaml#/parameters/GitMaxBytes"
+    responses:
+      "200":
+        description: Preview a bounded text file or inspect binary metadata
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitBlob" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+listGitCommits:
+  get:
+    operationId: listGitCommits
+    summary: Read a page of history pinned to a reachable commit
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitPath"
+      - $ref: "../components/git-browse.yaml#/parameters/GitAuthor"
+      - $ref: "../components/git-browse.yaml#/parameters/GitCursor"
+      - $ref: "../components/git-browse.yaml#/parameters/GitCommitLimit"
+    responses:
+      "200":
+        description: Read a page of history pinned to a reachable commit
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitCommitPage" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getGitCommit:
+  get:
+    operationId: getGitCommit
+    summary: Read a commit and its first-parent diff
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-browse.yaml#/parameters/GitCommitRef"
+    responses:
+      "200":
+        description: Read a commit and its first-parent diff
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitCommitDetail" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+compareGitRefs:
+  get:
+    operationId: compareGitRefs
+    summary: Compare two snapshots or changes since their merge base
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-browse.yaml#/parameters/GitBase"
+      - $ref: "../components/git-browse.yaml#/parameters/GitHead"
+      - $ref: "../components/git-browse.yaml#/parameters/GitMode"
+      - $ref: "../components/git-browse.yaml#/parameters/GitPath"
+    responses:
+      "200":
+        description: Compare two snapshots or changes since their merge base
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitComparison" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+searchGitCode:
+  get:
+    operationId: searchGitCode
+    summary: Search a snapshot for literal text
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitPath"
+      - $ref: "../components/git-browse.yaml#/parameters/GitIgnoreCase"
+      - $ref: "../components/git-browse.yaml#/parameters/GitSearchLimit"
+    responses:
+      "200":
+        description: Search a snapshot for literal text
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitSearchResult" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getGitBlame:
+  get:
+    operationId: getGitBlame
+    summary: Read line attribution for a text file
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitFile"
+    responses:
+      "200":
+        description: Read line attribution for a text file
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitBlame" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getGitArchive:
+  get:
+    operationId: getGitArchive
+    summary: Stream a ZIP or compressed tar snapshot
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitFormat"
+    responses:
+      "200":
+        description: Stream a ZIP or compressed tar snapshot
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+          Content-Disposition:
+            schema: { type: string, example: 'attachment; filename="source.zip"' }
+          X-Content-Type-Options:
+            schema: { type: string, example: nosniff }
+        content:
+          application/zip:
+            schema: { type: string, format: binary }
+          application/gzip:
+            schema: { type: string, format: binary }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getPublicGitRepository:
+  get:
+    operationId: getPublicGitRepository
+    summary: Read public repository metadata
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+    responses:
+      "200":
+        description: Read public repository metadata
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/PublicGitRepository" }
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+listPublicGitBranches:
+  get:
+    operationId: listPublicGitBranches
+    summary: List branches and divergence from the default branch in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+    responses:
+      "200":
+        description: List branches and divergence from the default branch
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitBranchList" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+listPublicGitTags:
+  get:
+    operationId: listPublicGitTags
+    summary: List tags and their targets in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+    responses:
+      "200":
+        description: List tags and their targets
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitTagList" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getPublicGitTree:
+  get:
+    operationId: getPublicGitTree
+    summary: List a directory at a revision in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitPath"
+    responses:
+      "200":
+        description: List a directory at a revision
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitTree" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getPublicGitBlob:
+  get:
+    operationId: getPublicGitBlob
+    summary: Preview a bounded text file or inspect binary metadata in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitFile"
+      - $ref: "../components/git-browse.yaml#/parameters/GitMaxBytes"
+    responses:
+      "200":
+        description: Preview a bounded text file or inspect binary metadata
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitBlob" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+listPublicGitCommits:
+  get:
+    operationId: listPublicGitCommits
+    summary: Read a page of history pinned to a reachable commit in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitPath"
+      - $ref: "../components/git-browse.yaml#/parameters/GitAuthor"
+      - $ref: "../components/git-browse.yaml#/parameters/GitCursor"
+      - $ref: "../components/git-browse.yaml#/parameters/GitCommitLimit"
+    responses:
+      "200":
+        description: Read a page of history pinned to a reachable commit
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitCommitPage" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getPublicGitCommit:
+  get:
+    operationId: getPublicGitCommit
+    summary: Read a commit and its first-parent diff in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-browse.yaml#/parameters/GitCommitRef"
+    responses:
+      "200":
+        description: Read a commit and its first-parent diff
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitCommitDetail" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+comparePublicGitRefs:
+  get:
+    operationId: comparePublicGitRefs
+    summary: Compare two snapshots or changes since their merge base in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-browse.yaml#/parameters/GitBase"
+      - $ref: "../components/git-browse.yaml#/parameters/GitHead"
+      - $ref: "../components/git-browse.yaml#/parameters/GitMode"
+      - $ref: "../components/git-browse.yaml#/parameters/GitPath"
+    responses:
+      "200":
+        description: Compare two snapshots or changes since their merge base
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitComparison" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+searchPublicGitCode:
+  get:
+    operationId: searchPublicGitCode
+    summary: Search a snapshot for literal text in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitPath"
+      - $ref: "../components/git-browse.yaml#/parameters/GitIgnoreCase"
+      - $ref: "../components/git-browse.yaml#/parameters/GitSearchLimit"
+    responses:
+      "200":
+        description: Search a snapshot for literal text
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitSearchResult" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getPublicGitBlame:
+  get:
+    operationId: getPublicGitBlame
+    summary: Read line attribution for a text file in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitFile"
+    responses:
+      "200":
+        description: Read line attribution for a text file
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitBlame" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getPublicGitArchive:
+  get:
+    operationId: getPublicGitArchive
+    summary: Stream a ZIP or compressed tar snapshot in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+      - $ref: "../components/git-browse.yaml#/parameters/GitFormat"
+    responses:
+      "200":
+        description: Stream a ZIP or compressed tar snapshot
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+          Content-Disposition:
+            schema: { type: string, example: 'attachment; filename="source.zip"' }
+          X-Content-Type-Options:
+            schema: { type: string, example: nosniff }
+        content:
+          application/zip:
+            schema: { type: string, format: binary }
+          application/gzip:
+            schema: { type: string, format: binary }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"

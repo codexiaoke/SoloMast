@@ -1,0 +1,305 @@
+parameters:
+  RepositoryId:
+    name: repositoryId
+    in: path
+    required: true
+    schema: { type: string }
+  PublicGitName:
+    name: name
+    in: path
+    required: true
+    schema: { type: string, minLength: 1, maxLength: 63 }
+  GitCommitRef:
+    name: ref
+    in: path
+    required: true
+    description: Branch, tag or reachable commit. Percent-encode slashes in ref names.
+    schema: { type: string }
+  GitRefQuery:
+    name: ref
+    in: query
+    description: Branch, tag or reachable commit. Defaults to HEAD.
+    schema: { type: string }
+  GitPath:
+    name: path
+    in: query
+    description: Literal repository-relative path. On compare, this selects the file patch and keeps the full list of changed files.
+    schema: { type: string }
+  GitFile:
+    name: path
+    in: query
+    required: true
+    schema: { type: string, minLength: 1 }
+  GitMaxBytes:
+    name: maxBytes
+    in: query
+    description: Maximum preview size in bytes, capped at 4 MiB.
+    schema: { type: integer, format: int64, minimum: 1, default: 1048576 }
+  GitAuthor:
+    name: author
+    in: query
+    schema: { type: string }
+  GitCursor:
+    name: cursor
+    in: query
+    description: Pass nextCursor unchanged with the same filters. The original tip overrides ref.
+    schema: { type: string }
+  GitCommitLimit:
+    name: limit
+    in: query
+    schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+  GitBase:
+    name: base
+    in: query
+    required: true
+    schema: { type: string, minLength: 1 }
+  GitHead:
+    name: head
+    in: query
+    required: true
+    schema: { type: string, minLength: 1 }
+  GitMode:
+    name: mode
+    in: query
+    schema: { $ref: "#/schemas/GitCompareMode" }
+  GitQuery:
+    name: q
+    in: query
+    required: true
+    schema: { type: string, minLength: 1 }
+  GitIgnoreCase:
+    name: ignoreCase
+    in: query
+    schema: { type: boolean, default: false }
+  GitSearchLimit:
+    name: limit
+    in: query
+    schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+  GitFormat:
+    name: format
+    in: query
+    required: true
+    schema: { $ref: "#/schemas/GitArchiveFormat" }
+
+responses:
+  GitBrowseBadRequest:
+    description: Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+    content:
+      application/json:
+        schema: { $ref: "./common.yaml#/schemas/ErrorResponse" }
+  GitBrowseNotFound:
+    description: Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+    content:
+      application/json:
+        schema: { $ref: "./common.yaml#/schemas/ErrorResponse" }
+  GitBrowseConflict:
+    description: Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+    content:
+      application/json:
+        schema: { $ref: "./common.yaml#/schemas/ErrorResponse" }
+
+schemas:
+  GitCompareMode:
+    type: string
+    enum: [two-dot, three-dot]
+    default: two-dot
+  GitArchiveFormat:
+    type: string
+    enum: [zip, tar.gz]
+  PublicGitRepository:
+    type: object
+    additionalProperties: false
+    required: [id, workspaceId, name, description, defaultBranch, archived, clonePath, createdAt, updatedAt]
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      name: { type: string }
+      description: { type: string }
+      defaultBranch: { type: string }
+      archived: { type: boolean }
+      clonePath: { type: string }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+  GitBranchList:
+    type: object
+    additionalProperties: false
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/GitBranch" }
+  GitBranch:
+    type: object
+    additionalProperties: false
+    required: [name, oid, isDefault, ahead, behind, committedAt, subject]
+    properties:
+      name: { type: string }
+      oid: { type: string }
+      isDefault: { type: boolean }
+      ahead: { type: integer }
+      behind: { type: integer }
+      committedAt: { type: string, format: date-time }
+      subject: { type: string }
+  GitTagList:
+    type: object
+    additionalProperties: false
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/GitTag" }
+  GitTag:
+    type: object
+    additionalProperties: false
+    required: [name, oid, targetOid, annotated, tagger, taggedAt, message]
+    properties:
+      name: { type: string }
+      oid: { type: string }
+      targetOid: { type: string }
+      annotated: { type: boolean }
+      tagger: { type: string }
+      taggedAt: { type: string, format: date-time }
+      message: { type: string }
+  GitTree:
+    type: object
+    additionalProperties: false
+    required: [commitOid, path, entries]
+    properties:
+      commitOid: { type: string }
+      path: { type: string }
+      entries:
+        type: array
+        items: { $ref: "#/schemas/GitTreeEntry" }
+  GitTreeEntry:
+    type: object
+    additionalProperties: false
+    required: [name, path, mode, type, oid, size]
+    properties:
+      name: { type: string }
+      path: { type: string }
+      mode: { type: string }
+      type: { type: string }
+      oid: { type: string }
+      size: { type: integer, format: int64 }
+  GitBlob:
+    type: object
+    additionalProperties: false
+    required: [commitOid, path, oid, size, binary, truncated, content]
+    properties:
+      commitOid: { type: string }
+      path: { type: string }
+      oid: { type: string }
+      size: { type: integer, format: int64 }
+      binary: { type: boolean }
+      truncated: { type: boolean }
+      content: { type: string }
+  GitCommitPerson:
+    type: object
+    additionalProperties: false
+    required: [name, email, when]
+    properties:
+      name: { type: string }
+      email: { type: string }
+      when: { type: string, format: date-time }
+  GitCommit:
+    type: object
+    additionalProperties: false
+    required: [oid, parents, author, committer, subject, body]
+    properties:
+      oid: { type: string }
+      parents:
+        type: array
+        items: { type: string }
+      author: { $ref: "#/schemas/GitCommitPerson" }
+      committer: { $ref: "#/schemas/GitCommitPerson" }
+      subject: { type: string }
+      body: { type: string }
+  GitCommitPage:
+    type: object
+    additionalProperties: false
+    required: [commitOid, items, nextCursor]
+    properties:
+      commitOid: { type: string }
+      items:
+        type: array
+        items: { $ref: "#/schemas/GitCommit" }
+      nextCursor: { type: string, description: Opaque cursor or an empty string on the last page. }
+  GitDiffFile:
+    type: object
+    additionalProperties: false
+    required: [path, oldPath, status, binary, additions, deletions]
+    properties:
+      path: { type: string }
+      oldPath: { type: string }
+      status: { type: string }
+      binary: { type: boolean }
+      additions: { type: integer }
+      deletions: { type: integer }
+  GitCommitDetail:
+    type: object
+    additionalProperties: false
+    required: [commit, files, patch, truncated]
+    properties:
+      commit: { $ref: "#/schemas/GitCommit" }
+      files:
+        type: array
+        items: { $ref: "#/schemas/GitDiffFile" }
+      patch: { type: string }
+      truncated: { type: boolean }
+  GitComparison:
+    type: object
+    additionalProperties: false
+    required: [baseOid, headOid, mergeBaseOid, threeDot, files, patch, truncated]
+    properties:
+      baseOid: { type: string }
+      headOid: { type: string }
+      mergeBaseOid: { type: string, description: Empty for a two-dot comparison of unrelated histories. }
+      threeDot: { type: boolean }
+      files:
+        type: array
+        items: { $ref: "#/schemas/GitDiffFile" }
+      patch: { type: string }
+      truncated: { type: boolean }
+  GitSearchMatch:
+    type: object
+    additionalProperties: false
+    required: [path, line, text]
+    properties:
+      path: { type: string }
+      line: { type: integer }
+      text: { type: string }
+  GitSearchResult:
+    type: object
+    additionalProperties: false
+    required: [commitOid, query, matches, truncated, skippedBinary]
+    properties:
+      commitOid: { type: string }
+      query: { type: string }
+      matches:
+        type: array
+        items: { $ref: "#/schemas/GitSearchMatch" }
+      truncated: { type: boolean }
+      skippedBinary: { type: boolean }
+  GitBlameLine:
+    type: object
+    additionalProperties: false
+    required: [line, origLine, commitOid, authorName, authorEmail, authorTime, summary, text]
+    properties:
+      line: { type: integer }
+      origLine: { type: integer }
+      commitOid: { type: string }
+      authorName: { type: string }
+      authorEmail: { type: string }
+      authorTime: { type: string, format: date-time }
+      summary: { type: string }
+      text: { type: string }
+  GitBlame:
+    type: object
+    additionalProperties: false
+    required: [commitOid, path, lines]
+    properties:
+      commitOid: { type: string }
+      path: { type: string }
+      lines:
+        type: array
+        items: { $ref: "#/schemas/GitBlameLine" }

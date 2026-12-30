@@ -55,6 +55,7 @@ type Store interface {
 	Reserve(context.Context, Repository) (Repository, error)
 	Publish(context.Context, Repository) error
 	ByID(context.Context, string, string) (Repository, error)
+	ByName(context.Context, string, string) (Repository, error)
 	List(context.Context, string, string, int32, int32, ListFilter) ([]Repository, error)
 	Edit(context.Context, Repository, Metadata) (Repository, error)
 	SetArchived(context.Context, Repository, bool) (Repository, error)
@@ -68,6 +69,7 @@ type Store interface {
 
 // Hosting is the restricted control channel to the independent Git process.
 type Hosting interface {
+	BrowseHosting
 	Prepare(context.Context, Repository) error
 	SetDefaultBranch(context.Context, Repository, string) error
 	Stats(context.Context, Repository) (RepositoryStats, error)
@@ -133,7 +135,7 @@ type controlError interface {
 }
 
 func hostError(err error) error {
-	if errors.Is(err, context.Canceled) {
+	if err == nil || errors.Is(err, context.Canceled) {
 		return err
 	}
 	if failure, ok := errors.AsType[controlError](err); ok {
@@ -143,9 +145,23 @@ func hostError(err error) error {
 		}
 		switch status {
 		case http.StatusNotFound:
+			switch code {
+			case "EMPTY_REPOSITORY":
+				return apperr.NotFound(code, "Repository is empty.")
+			case "REF_NOT_FOUND":
+				return apperr.NotFound(code, "Revision not found.")
+			case "PATH_NOT_FOUND":
+				return apperr.NotFound(code, "Path not found.")
+			}
 			return Missing()
+		case http.StatusRequestEntityTooLarge:
+			if code == "FILE_TOO_LARGE" {
+				return apperr.InvalidArgument(code, "Git data exceeds the read limit.")
+			}
 		case http.StatusConflict:
 			switch code {
+			case "NO_MERGE_BASE":
+				return apperr.Conflict(code, "The revisions have no common ancestor.")
 			case "GIT_BRANCH_NOT_FOUND":
 				return apperr.Conflict(code, "The requested branch does not exist.")
 			case "REPOSITORY_CHANGED":
@@ -155,6 +171,12 @@ func hostError(err error) error {
 			}
 			return apperr.Conflict("REPOSITORY_NOT_READY", "Repository is not ready.")
 		case http.StatusBadRequest:
+			switch code {
+			case "NOT_A_FILE":
+				return apperr.InvalidArgument(code, "A readable file is required.")
+			case "NOT_A_DIRECTORY":
+				return apperr.InvalidArgument(code, "A directory is required.")
+			}
 			return apperr.InvalidArgument("INVALID_GIT_REQUEST", "Invalid Git request.")
 		}
 	}
@@ -241,18 +263,11 @@ func (s *Service) List(ctx context.Context, a Scope, limit, offset int, filter L
 
 // Refs reads live refs rather than serving stale cached branch tips.
 func (s *Service) Refs(ctx context.Context, a Scope, repo string) ([]Ref, error) {
-	r, err := s.Get(ctx, a, repo)
+	r, err := s.browseRepo(ctx, a, repo)
 	if err != nil {
 		return nil, err
 	}
-	if err := r.ready(); err != nil {
-		return nil, err
-	}
-	refs, err := s.host.Refs(ctx, r)
-	if err != nil {
-		return nil, hostError(err)
-	}
-	return refs, nil
+	return browseResult(s.host.Refs(ctx, r))
 }
 
 // Issue creates an expiring credential and returns token material only once.
