@@ -31,6 +31,7 @@ func TestRepositoryInput(t *testing.T) {
 
 type repositoryStub struct {
 	delivery.Store
+	delivery.Hosting
 	repo              delivery.Repository
 	hostErr, writeErr error
 }
@@ -39,7 +40,7 @@ func (s repositoryStub) ByID(context.Context, string, string) (delivery.Reposito
 	return s.repo, nil
 }
 
-func (s repositoryStub) List(_ context.Context, ws, owner string, _, _ int32) ([]delivery.Repository, error) {
+func (s repositoryStub) List(_ context.Context, ws, owner string, _, _ int32, _ delivery.ListFilter) ([]delivery.Repository, error) {
 	if ws != s.repo.WorkspaceID || owner != s.repo.OwnerID {
 		return nil, nil
 	}
@@ -73,13 +74,13 @@ func TestOwnerReadScope(t *testing.T) {
 	if got, err := s.Get(t.Context(), a, r.ID); err != nil || got != r {
 		t.Fatalf("get: %+v, %v", got, err)
 	}
-	if list, err := s.List(t.Context(), a, 10, 0); err != nil || len(list) != 1 || list[0] != r {
+	if list, err := s.List(t.Context(), a, 10, 0, delivery.ListFilter{}); err != nil || len(list) != 1 || list[0] != r {
 		t.Fatalf("list: %+v, %v", list, err)
 	}
 	if _, err := s.Refs(t.Context(), a, r.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SetVisibility(t.Context(), a, r.ID, "public", true); !errors.Is(err, stub.writeErr) {
+	if _, err := s.Edit(t.Context(), a, r.ID, delivery.RepositoryPatch{Visibility: new("public"), ConfirmPublicHistory: true}); !errors.Is(err, stub.writeErr) {
 		t.Fatalf("visibility bypassed write check: %v", err)
 	}
 	if _, _, err := s.Issue(t.Context(), a, r.ID, "token", "", true, 1); !errors.Is(err, stub.writeErr) {
@@ -116,7 +117,7 @@ func TestHostErrorMapping(t *testing.T) {
 		stub := repositoryStub{repo: r, hostErr: tc.err}
 		s := delivery.New(stub, stub, stub)
 		_, readErr := s.Refs(t.Context(), a, r.ID)
-		_, createErr := s.Create(t.Context(), a, "repo", "main")
+		_, createErr := s.Create(t.Context(), a, delivery.CreateOptions{Name: "repo", DefaultBranch: "main"})
 		for _, err := range []error{readErr, createErr} {
 			if tc.status == 0 {
 				if _, mapped := apperr.As(err); mapped || !errors.Is(err, tc.err) {

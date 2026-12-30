@@ -1,0 +1,145 @@
+package pgstore
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"solomast/internal/delivery"
+	"solomast/internal/delivery/pgstore/dbgen"
+	"solomast/internal/platform/apperr"
+	"solomast/internal/platform/id"
+)
+
+func claimPath(ctx context.Context, q *dbgen.Queries, r delivery.Repository, name string) error {
+	n, err := q.ClaimPath(ctx, dbgen.ClaimPathParams{WorkspaceID: r.WorkspaceID, Name: name, RepositoryID: r.ID})
+	if err == nil && n != 1 {
+		return delivery.NameTaken()
+	}
+	return err
+}
+
+func retirePath(ctx context.Context, q *dbgen.Queries, r delivery.Repository) error {
+	n, err := q.RetirePath(ctx, dbgen.RetirePathParams{WorkspaceID: r.WorkspaceID, Name: r.Name, RepositoryID: r.ID})
+	if err == nil && n != 1 {
+		return errors.New("missing active repository path")
+	}
+	return err
+}
+
+// Every lifecycle write checks the snapshot the owner confirmed, then holds the
+// repository row before touching paths or credentials in that same transaction.
+func (s *Store) change(ctx context.Context, r delivery.Repository, action string, info map[string]any, apply func(*dbgen.Queries) (dbgen.DeliveryRepository, error)) (delivery.Repository, error) {
+	var row dbgen.DeliveryRepository
+	err := s.mutate(ctx, r, r.OwnerID, id.NewOperation().String(), action, info, func(q *dbgen.Queries) (int64, error) {
+		var err error
+		row, err = apply(q)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, apperr.Conflict("REPOSITORY_CHANGED", "Repository changed. Reload and retry.")
+		}
+		if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" && pg.ConstraintName == "repositories_workspace_id_name_key" {
+			return 0, delivery.NameTaken()
+		}
+		return 1, err
+	})
+	if err != nil {
+		return delivery.Repository{}, err
+	}
+	return delivery.Repository(row), nil
+}
+
+// Edit switches metadata and the active path together, keeping retired names reserved.
+func (s *Store) Edit(ctx context.Context, r delivery.Repository, next delivery.Metadata) (delivery.Repository, error) {
+	action := "git.edit"
+	if r.Name != next.Name {
+		action = "git.rename"
+	} else if r.Visibility != next.Visibility {
+		action = "git.visibility"
+	}
+	info := map[string]any{"oldName": r.Name, "name": next.Name, "oldVisibility": r.Visibility, "visibility": next.Visibility, "descriptionChanged": r.Description != next.Description}
+	return s.change(ctx, r, action, info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
+		row, err := q.EditRepository(ctx, dbgen.EditRepositoryParams{
+			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, UpdatedAt: r.UpdatedAt,
+			Name: next.Name, Description: next.Description, Visibility: next.Visibility,
+		})
+		if err != nil || next.Name == r.Name {
+			return row, err
+		}
+		if err = retirePath(ctx, q, r); err != nil {
+			return row, err
+		}
+		return row, claimPath(ctx, q, r, next.Name)
+	})
+}
+
+// SetDefaultBranch records the verified HEAD and its audit while the host still owns the writer lease.
+func (s *Store) SetDefaultBranch(ctx context.Context, r delivery.Repository, branch string) error {
+	info := map[string]any{"oldBranch": r.DefaultBranch, "defaultBranch": branch}
+	_, err := s.change(ctx, r, "git.default_branch", info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
+		return q.SetDefaultBranch(ctx, dbgen.SetDefaultBranchParams{
+			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, UpdatedAt: r.UpdatedAt, DefaultBranch: branch,
+		})
+	})
+	return err
+}
+
+// SetArchived records both sides of a write-policy transition.
+func (s *Store) SetArchived(ctx context.Context, r delivery.Repository, archive bool) (delivery.Repository, error) {
+	action := "git.unarchive"
+	if archive {
+		action = "git.archive"
+	}
+	info := map[string]any{"wasArchived": r.ArchivedAt != nil, "archived": archive}
+	return s.change(ctx, r, action, info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
+		return q.SetArchived(ctx, dbgen.SetArchivedParams{
+			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, UpdatedAt: r.UpdatedAt, Archive: archive,
+		})
+	})
+}
+
+// ActiveCredentialCount excludes expired registrations from the deletion preview.
+func (s *Store) ActiveCredentialCount(ctx context.Context, r delivery.Repository) (int64, error) {
+	return s.q.ActiveCredentialCount(ctx, dbgen.ActiveCredentialCountParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID})
+}
+
+// Delete retires the clone address and invalidates even expired credentials.
+func (s *Store) Delete(ctx context.Context, r delivery.Repository) error {
+	info := map[string]any{"name": r.Name, "visibility": r.Visibility}
+	_, err := s.change(ctx, r, "git.delete", info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
+		row, err := q.DeleteRepository(ctx, dbgen.DeleteRepositoryParams{
+			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, Name: r.Name, UpdatedAt: r.UpdatedAt,
+		})
+		if err != nil {
+			return row, err
+		}
+		if err = retirePath(ctx, q, r); err != nil {
+			return row, err
+		}
+		info["revokedCredentials"], err = q.RevokeAll(ctx, dbgen.RevokeAllParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID})
+		return row, err
+	})
+	return err
+}
+
+// Restore can only reactivate the path held at deletion or claim a never-used name.
+func (s *Store) Restore(ctx context.Context, r delivery.Repository, name string) (delivery.Repository, error) {
+	info := map[string]any{"oldName": r.Name, "name": name, "visibility": "private"}
+	return s.change(ctx, r, "git.restore", info, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
+		row, err := q.RestoreRepository(ctx, dbgen.RestoreRepositoryParams{
+			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, UpdatedAt: r.UpdatedAt, Name: name,
+		})
+		if err != nil {
+			return row, err
+		}
+		if name != r.Name {
+			return row, claimPath(ctx, q, r, name)
+		}
+		n, err := q.RestorePath(ctx, dbgen.RestorePathParams{WorkspaceID: r.WorkspaceID, Name: name, RepositoryID: r.ID})
+		if err == nil && n != 1 {
+			return row, delivery.NameTaken()
+		}
+		return row, err
+	})
+}

@@ -910,6 +910,14 @@ export type GitServiceOperation = {
     confirmInterruption?: boolean;
 };
 
+export type GitSetupHints = {
+    clonePath: string;
+    /**
+     * Command for an empty repository with an origin remote.
+     */
+    firstPush: string;
+};
+
 export type GitRepository = {
     id: string;
     workspaceId: string;
@@ -918,7 +926,12 @@ export type GitRepository = {
     visibility: string;
     state: string;
     createdAt: string;
+    updatedAt: string;
+    archivedAt?: string;
+    deletedAt?: string;
+    description: string;
     clonePath: string;
+    setupHints: GitSetupHints;
 };
 
 export type GitRepositoryList = {
@@ -928,11 +941,40 @@ export type GitRepositoryList = {
 export type CreateGitRepositoryRequest = {
     name: string;
     defaultBranch?: string;
+    description?: string;
+    initReadme?: boolean;
+    gitignoreTemplate?: 'go' | 'node' | 'python' | 'rust' | 'java' | 'generic';
+    licenseTemplate?: 'mit' | 'apache-2.0' | 'bsd-3-clause' | 'gpl-3.0';
 };
 
+export type DeleteGitRepositoryRequest = {
+    confirmName: string;
+};
+
+/**
+ * Send defaultBranch alone. Other metadata changes can be combined.
+ */
 export type SetGitVisibilityRequest = {
-    visibility: 'private' | 'public';
+    name?: string;
+    description?: string;
+    defaultBranch?: string;
+    visibility?: 'private' | 'public';
     confirmPublicHistory?: boolean;
+};
+
+export type GitRepositoryStats = {
+    storageBytes: number;
+    objectCount: number;
+    branchCount: number;
+    tagCount: number;
+};
+
+export type GitDeletePreview = {
+    name: string;
+    visibility: string;
+    activeCredentialCount: number;
+    statsAvailable: boolean;
+    stats?: GitRepositoryStats;
 };
 
 export type GitRef = {
@@ -4063,6 +4105,8 @@ export type ListGitRepositoriesData = {
          * Number of records to skip for offset pagination
          */
         offset?: number;
+        includeArchived?: boolean;
+        includeDeleted?: boolean;
     };
     url: '/api/v1/workspaces/{workspaceId}/repositories';
 };
@@ -4154,6 +4198,57 @@ export type CreateGitRepositoryResponses = {
 };
 
 export type CreateGitRepositoryResponse = CreateGitRepositoryResponses[keyof CreateGitRepositoryResponses];
+
+export type DeleteGitRepositoryData = {
+    body: DeleteGitRepositoryRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}';
+};
+
+export type DeleteGitRepositoryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteGitRepositoryError = DeleteGitRepositoryErrors[keyof DeleteGitRepositoryErrors];
+
+export type DeleteGitRepositoryResponses = {
+    /**
+     * Repository soft deleted
+     */
+    204: void;
+};
+
+export type DeleteGitRepositoryResponse = DeleteGitRepositoryResponses[keyof DeleteGitRepositoryResponses];
 
 export type GetGitRepositoryData = {
     body?: never;
@@ -4250,12 +4345,269 @@ export type SetGitVisibilityError = SetGitVisibilityErrors[keyof SetGitVisibilit
 
 export type SetGitVisibilityResponses = {
     /**
-     * Confirm public history or withdraw anonymous access
+     * Edit repository metadata or change the default branch
      */
     200: GitRepository;
 };
 
 export type SetGitVisibilityResponse = SetGitVisibilityResponses[keyof SetGitVisibilityResponses];
+
+export type GetGitRepositoryStatsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/stats';
+};
+
+export type GetGitRepositoryStatsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitRepositoryStatsError = GetGitRepositoryStatsErrors[keyof GetGitRepositoryStatsErrors];
+
+export type GetGitRepositoryStatsResponses = {
+    /**
+     * Read live storage and reference counts
+     */
+    200: GitRepositoryStats;
+};
+
+export type GetGitRepositoryStatsResponse = GetGitRepositoryStatsResponses[keyof GetGitRepositoryStatsResponses];
+
+export type ArchiveGitRepositoryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archive';
+};
+
+export type ArchiveGitRepositoryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ArchiveGitRepositoryError = ArchiveGitRepositoryErrors[keyof ArchiveGitRepositoryErrors];
+
+export type ArchiveGitRepositoryResponses = {
+    /**
+     * Archive a repository and block writes
+     */
+    200: GitRepository;
+};
+
+export type ArchiveGitRepositoryResponse = ArchiveGitRepositoryResponses[keyof ArchiveGitRepositoryResponses];
+
+export type UnarchiveGitRepositoryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/unarchive';
+};
+
+export type UnarchiveGitRepositoryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type UnarchiveGitRepositoryError = UnarchiveGitRepositoryErrors[keyof UnarchiveGitRepositoryErrors];
+
+export type UnarchiveGitRepositoryResponses = {
+    /**
+     * Reopen an archived repository for writes
+     */
+    200: GitRepository;
+};
+
+export type UnarchiveGitRepositoryResponse = UnarchiveGitRepositoryResponses[keyof UnarchiveGitRepositoryResponses];
+
+export type PreviewGitRepositoryDeletionData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/delete-preview';
+};
+
+export type PreviewGitRepositoryDeletionErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type PreviewGitRepositoryDeletionError = PreviewGitRepositoryDeletionErrors[keyof PreviewGitRepositoryDeletionErrors];
+
+export type PreviewGitRepositoryDeletionResponses = {
+    /**
+     * Preview a repository deletion even when hosting is offline
+     */
+    200: GitDeletePreview;
+};
+
+export type PreviewGitRepositoryDeletionResponse = PreviewGitRepositoryDeletionResponses[keyof PreviewGitRepositoryDeletionResponses];
+
+export type RestoreGitRepositoryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: {
+        name?: string;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/restore';
+};
+
+export type RestoreGitRepositoryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type RestoreGitRepositoryError = RestoreGitRepositoryErrors[keyof RestoreGitRepositoryErrors];
+
+export type RestoreGitRepositoryResponses = {
+    /**
+     * Restore a private repository without reactivating credentials
+     */
+    200: GitRepository;
+};
+
+export type RestoreGitRepositoryResponse = RestoreGitRepositoryResponses[keyof RestoreGitRepositoryResponses];
 
 export type ListGitRefsData = {
     body?: never;

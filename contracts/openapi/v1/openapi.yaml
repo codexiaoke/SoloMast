@@ -1882,6 +1882,16 @@ paths:
         - $ref: '#/components/parameters/WorkspaceId'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
+        - name: includeArchived
+          in: query
+          schema:
+            type: boolean
+            default: true
+        - name: includeDeleted
+          in: query
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: List owned repositories
@@ -1967,7 +1977,7 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
     patch:
       operationId: setGitVisibility
-      summary: Confirm public history or withdraw anonymous access
+      summary: Edit repository metadata or change the default branch
       tags:
         - git
       parameters:
@@ -1985,7 +1995,206 @@ paths:
               $ref: '#/components/schemas/SetGitVisibilityRequest'
       responses:
         '200':
-          description: Confirm public history or withdraw anonymous access
+          description: Edit repository metadata or change the default branch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteGitRepository
+      summary: Retire the clone path and revoke all credentials
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteGitRepositoryRequest'
+      responses:
+        '204':
+          description: Repository soft deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/stats:
+    get:
+      operationId: getGitRepositoryStats
+      summary: Read live storage and reference counts
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Read live storage and reference counts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepositoryStats'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archive:
+    post:
+      operationId: archiveGitRepository
+      summary: Archive a repository and block writes
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Archive a repository and block writes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/unarchive:
+    post:
+      operationId: unarchiveGitRepository
+      summary: Reopen an archived repository for writes
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Reopen an archived repository for writes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/delete-preview:
+    get:
+      operationId: previewGitRepositoryDeletion
+      summary: Preview a repository deletion even when hosting is offline
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Preview a repository deletion even when hosting is offline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitDeletePreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/restore:
+    post:
+      operationId: restoreGitRepository
+      summary: Restore a private repository without reactivating credentials
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: name
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 63
+      responses:
+        '200':
+          description: Restore a private repository without reactivating credentials
           content:
             application/json:
               schema:
@@ -4604,6 +4813,17 @@ components:
             - restart
         confirmInterruption:
           type: boolean
+    GitSetupHints:
+      type: object
+      required:
+        - clonePath
+        - firstPush
+      properties:
+        clonePath:
+          type: string
+        firstPush:
+          type: string
+          description: Command for an empty repository with an origin remote.
     GitRepository:
       type: object
       required:
@@ -4614,7 +4834,10 @@ components:
         - visibility
         - state
         - createdAt
+        - updatedAt
+        - description
         - clonePath
+        - setupHints
       properties:
         id:
           type: string
@@ -4631,8 +4854,22 @@ components:
         createdAt:
           type: string
           format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        archivedAt:
+          type: string
+          format: date-time
+        deletedAt:
+          type: string
+          format: date-time
+        description:
+          type: string
+          maxLength: 1000
         clonePath:
           type: string
+        setupHints:
+          $ref: '#/components/schemas/GitSetupHints'
     GitRepositoryList:
       type: object
       required:
@@ -4654,11 +4891,53 @@ components:
         defaultBranch:
           type: string
           default: main
-    SetGitVisibilityRequest:
+        description:
+          type: string
+          maxLength: 1000
+        initReadme:
+          type: boolean
+          default: false
+        gitignoreTemplate:
+          type: string
+          enum:
+            - go
+            - node
+            - python
+            - rust
+            - java
+            - generic
+        licenseTemplate:
+          type: string
+          enum:
+            - mit
+            - apache-2.0
+            - bsd-3-clause
+            - gpl-3.0
+    DeleteGitRepositoryRequest:
       type: object
       required:
-        - visibility
+        - confirmName
       properties:
+        confirmName:
+          type: string
+          minLength: 1
+          maxLength: 63
+    SetGitVisibilityRequest:
+      type: object
+      description: Send defaultBranch alone. Other metadata changes can be combined.
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 63
+        description:
+          type: string
+          maxLength: 1000
+        defaultBranch:
+          type: string
+          minLength: 1
+          maxLength: 127
         visibility:
           type: string
           enum:
@@ -4666,6 +4945,43 @@ components:
             - public
         confirmPublicHistory:
           type: boolean
+    GitRepositoryStats:
+      type: object
+      required:
+        - storageBytes
+        - objectCount
+        - branchCount
+        - tagCount
+      properties:
+        storageBytes:
+          type: integer
+          format: int64
+        objectCount:
+          type: integer
+          format: int64
+        branchCount:
+          type: integer
+        tagCount:
+          type: integer
+    GitDeletePreview:
+      type: object
+      required:
+        - name
+        - visibility
+        - activeCredentialCount
+        - statsAvailable
+      properties:
+        name:
+          type: string
+        visibility:
+          type: string
+        activeCredentialCount:
+          type: integer
+          format: int64
+        statsAvailable:
+          type: boolean
+        stats:
+          $ref: '#/components/schemas/GitRepositoryStats'
     GitRef:
       type: object
       required:

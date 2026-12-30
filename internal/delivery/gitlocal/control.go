@@ -2,6 +2,7 @@
 package gitlocal
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -60,9 +61,16 @@ func New(socket string) *Client {
 
 // OpenStream returns up to 1 GiB over at most 30 minutes. The caller must close the stream.
 func (c *Client) OpenStream(ctx context.Context, method, path string, body io.Reader) (io.ReadCloser, http.Header, error) {
+	return c.openStream(ctx, method, path, body, "")
+}
+
+func (c *Client) openStream(ctx context.Context, method, path string, body io.Reader, contentType string) (io.ReadCloser, http.Header, error) {
 	req, err := http.NewRequestWithContext(ctx, method, "http://git-local"+path, body)
 	if err != nil {
 		return nil, nil, err
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 	res, err := c.client.Do(req)
 	if err != nil {
@@ -80,9 +88,23 @@ func (c *Client) OpenStream(ctx context.Context, method, path string, body io.Re
 }
 
 func (c *Client) call(ctx context.Context, method, path string, out any) error {
+	return c.callJSON(ctx, method, path, nil, out)
+}
+
+func (c *Client) callJSON(ctx context.Context, method, path string, input, out any) error {
+	var payload io.Reader
+	var contentType string
+	if input != nil {
+		data, err := json.Marshal(input)
+		if err != nil {
+			return err
+		}
+		payload = bytes.NewReader(data)
+		contentType = "application/json"
+	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	body, _, err := c.OpenStream(ctx, method, path, nil)
+	body, _, err := c.openStream(ctx, method, path, payload, contentType)
 	if err != nil {
 		return err
 	}
@@ -92,14 +114,41 @@ func (c *Client) call(ctx context.Context, method, path string, out any) error {
 
 // Prepare never accepts filesystem locations or caller-selected Git flags.
 func (c *Client) Prepare(ctx context.Context, r delivery.Repository) error {
+	var input any
+	if templates := r.Templates(); templates != (delivery.Templates{}) {
+		input = templates
+	}
+	return c.write(ctx, r, "prepare", input)
+}
+
+// BranchRequest binds the requested HEAD transition to the panel owner's snapshot.
+type BranchRequest struct {
+	DefaultBranch string    `json:"defaultBranch"`
+	OwnerID       string    `json:"ownerId"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+}
+
+// SetDefaultBranch keeps Git and its audited metadata under one host writer lease.
+func (c *Client) SetDefaultBranch(ctx context.Context, r delivery.Repository, branch string) error {
+	return c.write(ctx, r, "default-branch", BranchRequest{DefaultBranch: branch, OwnerID: r.OwnerID, UpdatedAt: r.UpdatedAt})
+}
+
+func (c *Client) write(ctx context.Context, r delivery.Repository, operation string, input any) error {
 	var ok bool
-	if err := c.call(ctx, http.MethodPost, "/v1/repos/"+r.WorkspaceID+"/"+r.ID+"/prepare", &ok); err != nil {
+	if err := c.callJSON(ctx, http.MethodPost, "/v1/repos/"+r.WorkspaceID+"/"+r.ID+"/"+operation, input, &ok); err != nil {
 		return err
 	}
 	if !ok {
-		return errors.New("repository preparation rejected")
+		return errors.New("repository write rejected")
 	}
 	return nil
+}
+
+// Stats requests live repository sizes and counts over the private socket.
+func (c *Client) Stats(ctx context.Context, r delivery.Repository) (delivery.RepositoryStats, error) {
+	var stats delivery.RepositoryStats
+	err := c.call(ctx, http.MethodGet, "/v1/repos/"+r.WorkspaceID+"/"+r.ID+"/stats", &stats)
+	return stats, err
 }
 
 // Refs requests the live branches and tags of a registered repository.

@@ -407,6 +407,15 @@ func TestGitHosting(t *testing.T) {
 	stop()
 	call("GET", path+"/refs", nil, 503, nil)
 	call("GET", path, nil, 200, nil)
+	call("GET", path+"/stats", nil, 503, nil)
+	var offline generated.GitDeletePreview
+	call("GET", path+"/delete-preview", nil, 200, &offline)
+	if offline.Name != "shop" || offline.ActiveCredentialCount != 2 || offline.StatsAvailable || offline.Stats != nil {
+		t.Fatalf("offline preview: %+v", offline)
+	}
+	template := map[string]any{"name": "seed", "defaultBranch": "initial", "initReadme": true, "description": "Seed project", "gitignoreTemplate": "go", "licenseTemplate": "mit"}
+	call("POST", base, template, 503, nil)
+	call("POST", base, map[string]any{"name": "seed", "defaultBranch": "initial"}, 409, nil)
 	stop = start()
 	if !strings.Contains(git(readonly.Token, true, "ls-remote", remote), oid) {
 		t.Fatal("missing refs after restart")
@@ -416,6 +425,12 @@ func TestGitHosting(t *testing.T) {
 		t.Fatal("accepted push did not finish during drain")
 	}
 	git(nil, true, "-C", "b", "commit", "--allow-empty", "-m", "must be rejected")
+	pausePush(func() {
+		call("POST", path+"/archive", nil, 200, nil)
+	}, false)
+	git(nil, true, "ls-remote", sshRemote)
+	git(nil, false, "-C", "b", "push", sshRemote, "main:review")
+	call("POST", path+"/unarchive", nil, 200, nil)
 	pausePush(func() {
 		call("DELETE", path+"/credentials/"+ssh.Credential.Id, nil, 204, nil)
 	}, false)
@@ -428,6 +443,17 @@ func TestGitHosting(t *testing.T) {
 		t.Fatal(err)
 	}
 	git(readonly.Token, false, "ls-remote", remote)
+	call("POST", path+"/credentials", map[string]any{"kind": "ssh", "writable": true, "publicKey": read(clientKey + ".pub"), "expiresInHours": 1}, 201, nil)
+	pausePush(func() {
+		call("DELETE", path, map[string]string{"confirmName": "shop"}, 204, nil)
+	}, false)
+	call("POST", path+"/restore", nil, 200, nil)
+	git(nil, false, "ls-remote", sshRemote)
+	call("GET", path+"/refs", nil, 200, &refs)
+	if refs.Items[1].Oid != oid {
+		t.Fatal("push survived deletion during transfer")
+	}
+	verifyGitLifecycle(t, dir, base, webAddr, ws, template, client, call, git)
 	stop()
 	var count int
 	if e := pool.QueryRow(ctx, `SELECT count(*) FROM access.audit_logs a
@@ -443,4 +469,108 @@ func TestGitHosting(t *testing.T) {
 	}
 	call("GET", path, nil, 403, nil)
 	t.Logf("verified HTTPS and SSH at %s", oid)
+}
+
+func verifyGitLifecycle(t *testing.T, dir, base, addr, ws string, template map[string]any, client *gitlocal.Client,
+	call func(string, string, any, int, any) string, git func(*string, bool, ...string) string) {
+	t.Helper()
+	var repo generated.GitRepository
+	call("POST", base, map[string]any{"name": "bad", "gitignoreTemplate": "../custom"}, 400, nil)
+	call("POST", base, template, 201, &repo)
+	if repo.Description != "Seed project" || repo.State != "ready" || repo.ClonePath != "/"+ws+"/seed.git" ||
+		repo.SetupHints.ClonePath != repo.ClonePath || !strings.Contains(repo.SetupHints.FirstPush, "initial") {
+		t.Fatalf("template registration: %+v", repo)
+	}
+	path := base + "/" + repo.Id
+	var token generated.IssuedGitCredential
+	issue := map[string]any{"kind": "token", "writable": true, "expiresInHours": 1}
+	call("POST", path+"/credentials", issue, 201, &token)
+	old := "https://" + addr + repo.ClonePath
+	git(token.Token, true, "clone", old, "seed")
+	for file, text := range map[string]string{"README.md": "# seed\n\nSeed project", ".gitignore": "*.test", "LICENSE": "MIT License"} {
+		data, err := os.ReadFile(filepath.Join(dir, "seed", file))
+		if err != nil || !strings.Contains(string(data), text) {
+			t.Fatalf("template file %s: %v", file, err)
+		}
+	}
+	call("PATCH", path, map[string]string{"name": "shop"}, 409, nil)
+	call("PATCH", path, map[string]string{"description": strings.Repeat("界", 1001)}, 400, nil)
+	call("PATCH", path, map[string]string{"name": "renamed", "description": "Renamed"}, 200, &repo)
+	if repo.ClonePath != "/"+ws+"/renamed.git" || repo.Description != "Renamed" {
+		t.Fatalf("rename: %+v", repo)
+	}
+	remote := "https://" + addr + repo.ClonePath
+	git(token.Token, false, "clone", old, "old")
+	call("POST", base, template, 409, nil)
+	git(token.Token, true, "clone", remote, "renamed")
+	git(nil, true, "-C", "renamed", "commit", "--allow-empty", "-m", "next")
+	call("POST", path+"/archive", nil, 200, &repo)
+	if repo.ArchivedAt == nil {
+		t.Fatal("missing archive time")
+	}
+	var list generated.GitRepositoryList
+	call("GET", base+"?includeArchived=false", nil, 200, &list)
+	if len(list.Items) != 2 {
+		t.Fatalf("archive filter: %v", list)
+	}
+	call("GET", path+"/refs", nil, 200, nil)
+	call("POST", path+"/credentials", issue, 409, nil)
+	call("PATCH", path, map[string]string{"description": "no"}, 409, nil)
+	call("PATCH", path, map[string]string{"defaultBranch": "initial"}, 409, nil)
+	git(token.Token, true, "clone", remote, "archived")
+	git(token.Token, false, "-C", "renamed", "push", "origin", "HEAD:refs/heads/next")
+	call("POST", path+"/unarchive", nil, 200, nil)
+	git(token.Token, true, "-C", "renamed", "push", "origin", "HEAD:refs/heads/next", "HEAD:refs/tags/v1")
+	call("PATCH", path, map[string]string{"defaultBranch": "missing"}, 409, nil)
+	call("PATCH", path, map[string]string{"defaultBranch": "next"}, 200, &repo)
+	if repo.DefaultBranch != "next" || !strings.Contains(git(token.Token, true, "ls-remote", "--symref", remote, "HEAD"), "ref: refs/heads/next") {
+		t.Fatal("default branch differs from HEAD")
+	}
+	git(token.Token, false, "-C", "renamed", "push", "origin", ":next")
+	var stats generated.GitRepositoryStats
+	call("GET", path+"/stats", nil, 200, &stats)
+	if stats.BranchCount != 2 || stats.TagCount != 1 || stats.ObjectCount < 5 || stats.StorageBytes <= 0 {
+		t.Fatalf("stats: %+v", stats)
+	}
+	call("PATCH", path, map[string]any{"visibility": "public", "confirmPublicHistory": true}, 200, nil)
+	git(nil, true, "ls-remote", remote)
+	var preview generated.GitDeletePreview
+	call("GET", path+"/delete-preview", nil, 200, &preview)
+	if preview.Name != "renamed" || preview.Visibility != "public" || preview.ActiveCredentialCount != 1 ||
+		!preview.StatsAvailable || preview.Stats == nil || *preview.Stats != stats {
+		t.Fatalf("delete preview: %+v", preview)
+	}
+	call("DELETE", path, map[string]string{"confirmName": "seed"}, 400, nil)
+	call("DELETE", path, map[string]string{"confirmName": "renamed"}, 204, nil)
+	call("GET", base, nil, 200, &list)
+	if len(list.Items) != 2 {
+		t.Fatalf("deleted repository still listed: %v", list)
+	}
+	call("GET", base+"?includeDeleted=true", nil, 200, &list)
+	if len(list.Items) != 3 || list.Items[0].Id != repo.Id || list.Items[0].DeletedAt == nil {
+		t.Fatalf("missing deleted repository: %v", list)
+	}
+	call("GET", path+"/refs", nil, 404, nil)
+	call("POST", base, map[string]string{"name": "renamed"}, 409, nil)
+	if _, err := client.Stats(t.Context(), delivery.Repository{WorkspaceID: ws, ID: repo.Id}); err == nil {
+		t.Fatal("deleted repository reachable through control channel")
+	}
+	git(nil, false, "clone", remote, "deleted")
+	git(token.Token, false, "ls-remote", remote)
+	call("POST", path+"/restore?name=shop", nil, 409, nil)
+	var restored generated.GitRepository
+	call("POST", path+"/restore", nil, 200, &restored)
+	if restored.DeletedAt != nil || restored.Id != repo.Id || restored.Visibility != "private" || restored.ClonePath != repo.ClonePath {
+		t.Fatalf("restore: %+v", restored)
+	}
+	call("POST", path+"/restore", nil, 409, nil)
+	git(token.Token, false, "ls-remote", remote)
+	git(nil, false, "ls-remote", remote)
+	var fresh generated.IssuedGitCredential
+	call("POST", path+"/credentials", issue, 201, &fresh)
+	git(fresh.Token, true, "clone", remote, "restored")
+	if git(nil, true, "-C", "restored", "rev-parse", "HEAD") != git(nil, true, "-C", "renamed", "rev-parse", "HEAD") {
+		t.Fatal("restored repository lost history")
+	}
+	t.Log("verified template clone, retired paths, archive, HEAD, statistics, soft deletion and recovery")
 }

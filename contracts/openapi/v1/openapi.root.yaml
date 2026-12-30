@@ -132,6 +132,16 @@ paths:
     $ref: "./paths/git.yaml#/repositories"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}:
     $ref: "./paths/git.yaml#/repository"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/stats:
+    $ref: "./paths/git.yaml#/stats"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archive:
+    $ref: "./paths/git.yaml#/archive"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/unarchive:
+    $ref: "./paths/git.yaml#/unarchive"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/delete-preview:
+    $ref: "./paths/git.yaml#/deletePreview"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/restore:
+    $ref: "./paths/git.yaml#/restore"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/refs:
     $ref: "./paths/git.yaml#/refs"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/credentials:

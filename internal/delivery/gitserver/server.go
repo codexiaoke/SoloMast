@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -22,11 +24,12 @@ import (
 	"solomast/internal/platform/id"
 )
 
-// Store restricts the hosting process to lookup, authorization and push receipts.
+// Store restricts the hosting process to lookups, default-branch changes, authorization and push receipts.
 type Store interface {
 	ByName(context.Context, string, string) (delivery.Repository, error)
 	ByID(context.Context, string, string) (delivery.Repository, error)
 	Authorize(context.Context, delivery.Repository, string, string, bool) (delivery.AuthorizedCredential, error)
+	SetDefaultBranch(context.Context, delivery.Repository, string) error
 	BeginPush(context.Context, delivery.Repository, delivery.Push) error
 	PendingPush(context.Context, delivery.Repository) (delivery.Push, error)
 	FinishPush(context.Context, delivery.Repository, delivery.Push, []delivery.Change) error
@@ -155,13 +158,54 @@ func (s *Server) ControlHandler() http.Handler {
 			}
 			return
 		}
-		var result any = true
-		if write {
-			err = s.disk.Prepare(ctx, r)
-		} else if r.State == "ready" {
-			result, err = s.disk.Refs(ctx, r)
-		} else {
+		if r.DeletedAt != nil {
+			controlError(w, http.StatusNotFound, "REPOSITORY_NOT_FOUND", "Repository not found.")
+			return
+		}
+		if write && r.ArchivedAt != nil {
+			controlError(w, http.StatusConflict, "REPOSITORY_ARCHIVED", "Repository is archived.")
+			return
+		}
+		op := path.Base(req.URL.Path)
+		if op != "prepare" && r.State != "ready" {
 			controlError(w, http.StatusConflict, "REPOSITORY_NOT_READY", "Repository is not ready.")
+			return
+		}
+		var result any = true
+		switch op {
+		case "prepare":
+			var templates delivery.Templates
+			if !decodeControl(w, req, &templates, true) || !templates.Valid() {
+				controlError(w, http.StatusBadRequest, "INVALID_GIT_REQUEST", "Invalid initialization options.")
+				return
+			}
+			if templates != r.Templates() {
+				controlError(w, http.StatusConflict, "REPOSITORY_CHANGED", "Initialization options differ.")
+				return
+			}
+			err = s.disk.Prepare(ctx, r)
+		case "default-branch":
+			var input gitlocal.BranchRequest
+			if !decodeControl(w, req, &input, false) || !delivery.ValidBranch(input.DefaultBranch) {
+				controlError(w, http.StatusBadRequest, "INVALID_GIT_REQUEST", "Invalid default branch.")
+				return
+			}
+			if input.OwnerID != r.OwnerID || !input.UpdatedAt.Equal(r.UpdatedAt) {
+				controlError(w, http.StatusConflict, "REPOSITORY_CHANGED", "Repository changed.")
+				return
+			}
+			err = s.changeDefaultBranch(ctx, r, input.DefaultBranch)
+		case "refs":
+			result, err = s.disk.Refs(ctx, r)
+		case "stats":
+			result, err = s.disk.StorageStats(ctx, r)
+		}
+		if errors.Is(err, gitexec.ErrBranchMissing) {
+			controlError(w, http.StatusConflict, "GIT_BRANCH_NOT_FOUND", "Branch does not exist.")
+			return
+		}
+		if app, ok := apperr.As(err); ok && app.Kind == apperr.KindConflict {
+			controlError(w, http.StatusConflict, app.Code, app.Message)
 			return
 		}
 		if err != nil {
@@ -172,11 +216,53 @@ func (s *Server) ControlHandler() http.Handler {
 		_ = json.NewEncoder(w).Encode(result)
 	}
 	mux.HandleFunc("POST /v1/repos/{workspace}/{repo}/prepare", operation)
+	mux.HandleFunc("POST /v1/repos/{workspace}/{repo}/default-branch", operation)
+	mux.HandleFunc("GET /v1/repos/{workspace}/{repo}/stats", operation)
 	mux.HandleFunc("GET /v1/repos/{workspace}/{repo}/refs", operation)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		controlError(w, http.StatusNotFound, "NOT_FOUND", "Unknown control operation.")
 	})
 	return mux
+}
+
+func decodeControl(w http.ResponseWriter, req *http.Request, input any, optional bool) bool {
+	// A stalled request body must not hold the writer lease through shutdown.
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(5 * time.Second))
+	decoder := json.NewDecoder(http.MaxBytesReader(w, req.Body, 4096))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(input); err != nil {
+		return optional && errors.Is(err, io.EOF)
+	}
+	return errors.Is(decoder.Decode(new(any)), io.EOF)
+}
+
+func (s *Server) changeDefaultBranch(ctx context.Context, r delivery.Repository, branch string) error {
+	if err := s.reconcile(ctx, r); err != nil {
+		return err
+	}
+	// A disconnect during symbolic-ref must not cancel the audit or rollback.
+	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if err := s.disk.SetDefaultBranch(finish, r, branch); err != nil {
+		return err
+	}
+	if err := s.store.SetDefaultBranch(finish, r, branch); err != nil {
+		// A lost commit acknowledgement is ambiguous. Give recovery its own deadline
+		// so even a database timeout can be reconciled against the durable value.
+		recoverCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer stop()
+		current, lookupErr := s.store.ByID(recoverCtx, r.WorkspaceID, r.ID)
+		if lookupErr != nil {
+			return lookupErr
+		}
+		if current.DefaultBranch != branch {
+			if rollbackErr := s.disk.RestoreHEAD(recoverCtx, current); rollbackErr != nil {
+				return rollbackErr
+			}
+		}
+		return err
+	}
+	return nil
 }
 
 type session struct {
@@ -200,7 +286,7 @@ func (s *Server) authorize(ctx context.Context, path, kind, fp string, write boo
 	if err != nil {
 		return session{}, err
 	}
-	if r.State != "ready" {
+	if r.State != "ready" || r.DeletedAt != nil || write && r.ArchivedAt != nil {
 		return session{}, errDenied
 	}
 	ss := session{repo: r, kind: kind, fp: fp}
@@ -234,7 +320,7 @@ func (s *Server) transfer(ctx context.Context, ss session, t gitexec.Transfer) e
 	check := func(prepared bool, changes []delivery.Change) error {
 		checkCtx, cancel := context.WithTimeout(ctx, 7*time.Second)
 		defer cancel()
-		// A credential can be revoked while the client is uploading its pack.
+		// Credentials, the active path and write policy can change during upload or before commit.
 		key, err := s.store.Authorize(checkCtx, ss.repo, ss.kind, ss.fp, true)
 		if err != nil || key != ss.credential || len(changes) == 0 {
 			return errDenied

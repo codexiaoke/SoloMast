@@ -61,6 +61,12 @@ repositories:
       - $ref: "../components/common.yaml#/parameters/WorkspaceId"
       - $ref: "../components/common.yaml#/parameters/Limit"
       - $ref: "../components/common.yaml#/parameters/Offset"
+      - name: includeArchived
+        in: query
+        schema: { type: boolean, default: true }
+      - name: includeDeleted
+        in: query
+        schema: { type: boolean, default: false }
     responses:
       "200":
         description: List owned repositories
@@ -143,7 +149,7 @@ repository:
         $ref: "../components/common.yaml#/responses/ServiceUnavailable"
   patch:
     operationId: setGitVisibility
-    summary: Confirm public history or withdraw anonymous access
+    summary: Edit repository metadata or change the default branch
     tags: [git]
     parameters:
       - $ref: "../components/common.yaml#/parameters/WorkspaceId"
@@ -159,7 +165,191 @@ repository:
             $ref: "../components/git.yaml#/schemas/SetGitVisibilityRequest"
     responses:
       "200":
-        description: Confirm public history or withdraw anonymous access
+        description: Edit repository metadata or change the default branch
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitRepository"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  delete:
+    operationId: deleteGitRepository
+    summary: Retire the clone path and revoke all credentials
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/git.yaml#/schemas/DeleteGitRepositoryRequest"
+    responses:
+      "204":
+        description: Repository soft deleted
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+stats:
+  get:
+    operationId: getGitRepositoryStats
+    summary: Read live storage and reference counts
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Read live storage and reference counts
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitRepositoryStats"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+archive:
+  post:
+    operationId: archiveGitRepository
+    summary: Archive a repository and block writes
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Archive a repository and block writes
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitRepository"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+unarchive:
+  post:
+    operationId: unarchiveGitRepository
+    summary: Reopen an archived repository for writes
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Reopen an archived repository for writes
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitRepository"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+deletePreview:
+  get:
+    operationId: previewGitRepositoryDeletion
+    summary: Preview a repository deletion even when hosting is offline
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Preview a repository deletion even when hosting is offline
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitDeletePreview"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+restore:
+  post:
+    operationId: restoreGitRepository
+    summary: Restore a private repository without reactivating credentials
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: name
+        in: query
+        schema: { type: string, minLength: 1, maxLength: 63 }
+    responses:
+      "200":
+        description: Restore a private repository without reactivating credentials
         content:
           application/json:
             schema:

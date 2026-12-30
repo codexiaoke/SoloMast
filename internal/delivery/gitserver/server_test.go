@@ -345,3 +345,89 @@ func TestDrainStopsReadsAndWaitsForWrites(t *testing.T) {
 		t.Fatal("shutdown blocked after write")
 	}
 }
+
+type lifecycleStore struct {
+	*drainStore
+	persistErr error
+}
+
+func (s *lifecycleStore) ByID(context.Context, string, string) (delivery.Repository, error) {
+	return s.ready, nil
+}
+
+func (s *lifecycleStore) SetDefaultBranch(_ context.Context, _ delivery.Repository, branch string) error {
+	if s.persistErr == nil {
+		s.ready.DefaultBranch = branch
+	}
+	return s.persistErr
+}
+
+func TestLifecycleControlAndAdmission(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	root := filepath.Join(t.TempDir(), "root")
+	if err := gitexec.Initialize(root); err != nil {
+		t.Fatal(err)
+	}
+	disk, err := gitexec.Open(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := delivery.Repository{ID: id.NewRepository(), WorkspaceID: id.NewWorkspace().String(), State: "provisioning", Name: "shop", Visibility: "public", DefaultBranch: "initial", InitReadme: true}
+	store := &lifecycleStore{drainStore: &drainStore{ready: r}}
+	server := New(store, disk)
+	handler := server.ControlHandler()
+	request := func(method, op, input string, want int) {
+		t.Helper()
+		req := httptest.NewRequestWithContext(ctx, method, "/v1/repos/"+r.WorkspaceID+"/"+r.ID+"/"+op, strings.NewReader(input))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Fatalf("%s %s: %d %s, want %d", method, op, rec.Code, rec.Body.String(), want)
+		}
+	}
+	for _, body := range []string{`{"path":"unsafe"}`, `{"initReadme":true} {}`, `{"gitignoreTemplate":"bad"}`, strings.Repeat(" ", 4097)} {
+		request("POST", "prepare", body, 400)
+	}
+	request("POST", "prepare", "", 409)
+	request("POST", "prepare", `{"initReadme":true}`, 200)
+	store.ready.State = "ready"
+	store.ready.DefaultBranch = "unborn"
+	if err := disk.RestoreHEAD(ctx, store.ready); err != nil {
+		t.Fatal(err)
+	}
+	const change = `{"defaultBranch":"initial"}`
+	store.persistErr = errors.New("audit failed")
+	request("POST", "default-branch", change, 503)
+	head, err := os.ReadFile(filepath.Join(root, "repositories", r.ID+".git", "HEAD"))
+	if err != nil || string(head) != "ref: refs/heads/unborn\n" {
+		t.Fatalf("failed switch left HEAD at %q: %v", head, err)
+	}
+	store.persistErr = nil
+	if !server.enter(r.ID, true) {
+		t.Fatal("writer lease unavailable")
+	}
+	request("POST", "default-branch", change, 503)
+	server.leave(r.ID, true)
+	request("POST", "default-branch", change, 200)
+	if store.ready.DefaultBranch != "initial" {
+		t.Fatal("missing durable branch update")
+	}
+	clonePath := "/" + r.WorkspaceID + "/shop.git"
+	store.ready.ArchivedAt = new(time.Now())
+	request("GET", "stats", "", 200)
+	request("POST", "default-branch", change, 409)
+	if _, err := server.authorize(ctx, clonePath, "", "", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.authorize(ctx, clonePath, "ssh", "key", true); !errors.Is(err, errDenied) {
+		t.Fatal("archived write accepted")
+	}
+	store.ready.DeletedAt = new(time.Now())
+	for _, op := range []string{"refs", "stats"} {
+		request("GET", op, "", 404)
+	}
+	if _, err := server.authorize(ctx, clonePath, "", "", false); !errors.Is(err, errDenied) {
+		t.Fatal("deleted public repository readable")
+	}
+}

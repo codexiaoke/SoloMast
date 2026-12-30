@@ -28,6 +28,7 @@ func (h *apiHandler) gitScope(ctx context.Context, workspace string) (delivery.S
 }
 
 func gitDTO(r delivery.Repository) generated.GitRepository {
+	clonePath := "/" + r.WorkspaceID + "/" + r.Name + ".git"
 	return generated.GitRepository{
 		Id:            r.ID,
 		WorkspaceId:   r.WorkspaceID,
@@ -36,7 +37,10 @@ func gitDTO(r delivery.Repository) generated.GitRepository {
 		Visibility:    r.Visibility,
 		State:         r.State,
 		CreatedAt:     r.CreatedAt,
-		ClonePath:     "/" + r.WorkspaceID + "/" + r.Name + ".git",
+		UpdatedAt:     r.UpdatedAt, ArchivedAt: r.ArchivedAt, DeletedAt: r.DeletedAt,
+		Description: r.Description,
+		ClonePath:   clonePath,
+		SetupHints:  generated.GitSetupHints{ClonePath: clonePath, FirstPush: "git push -u origin HEAD:refs/heads/" + r.DefaultBranch},
 	}
 }
 
@@ -64,7 +68,10 @@ func (h *apiHandler) ListGitRepositories(
 	if req.Params.Offset != nil {
 		offset = *req.Params.Offset
 	}
-	list, err := h.git.List(ctx, a, limit, offset)
+	list, err := h.git.List(ctx, a, limit, offset, delivery.ListFilter{
+		IncludeArchived: req.Params.IncludeArchived == nil || *req.Params.IncludeArchived,
+		IncludeDeleted:  derefBool(req.Params.IncludeDeleted),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +94,18 @@ func (h *apiHandler) CreateGitRepository(
 	if req.Body == nil {
 		return nil, invalidGitBody()
 	}
-	r, err := h.git.Create(ctx, a, req.Body.Name, derefString(req.Body.DefaultBranch))
+	body := req.Body
+	if body.GitignoreTemplate != nil && !body.GitignoreTemplate.Valid() || body.LicenseTemplate != nil && !body.LicenseTemplate.Valid() {
+		return nil, invalidGitBody()
+	}
+	r, err := h.git.Create(ctx, a, delivery.CreateOptions{
+		Name: body.Name, DefaultBranch: derefString(body.DefaultBranch), Description: derefString(body.Description),
+		Templates: delivery.Templates{
+			InitReadme:        derefBool(body.InitReadme),
+			GitignoreTemplate: derefString((*string)(body.GitignoreTemplate)),
+			LicenseTemplate:   derefString((*string)(body.LicenseTemplate)),
+		},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +128,7 @@ func (h *apiHandler) GetGitRepository(
 	return generated.GetGitRepository200JSONResponse(gitDTO(r)), nil
 }
 
-// SetGitVisibility changes anonymous read access.
+// SetGitVisibility preserves the original visibility contract while accepting other repository edits.
 func (h *apiHandler) SetGitVisibility(
 	ctx context.Context,
 	req generated.SetGitVisibilityRequestObject,
@@ -122,11 +140,106 @@ func (h *apiHandler) SetGitVisibility(
 	if req.Body == nil {
 		return nil, invalidGitBody()
 	}
-	r, err := h.git.SetVisibility(ctx, a, req.RepositoryId, string(req.Body.Visibility), derefBool(req.Body.ConfirmPublicHistory))
+	r, err := h.git.Edit(ctx, a, req.RepositoryId, delivery.RepositoryPatch{
+		Name: req.Body.Name, Description: req.Body.Description, DefaultBranch: req.Body.DefaultBranch,
+		Visibility: (*string)(req.Body.Visibility), ConfirmPublicHistory: derefBool(req.Body.ConfirmPublicHistory),
+	})
 	if err != nil {
 		return nil, err
 	}
 	return generated.SetGitVisibility200JSONResponse(gitDTO(r)), nil
+}
+
+// ArchiveGitRepository closes the repository to writes.
+func (h *apiHandler) ArchiveGitRepository(ctx context.Context, req generated.ArchiveGitRepositoryRequestObject) (generated.ArchiveGitRepositoryResponseObject, error) {
+	a, err := h.gitScope(ctx, req.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.git.SetArchived(ctx, a, req.RepositoryId, true)
+	if err != nil {
+		return nil, err
+	}
+	return generated.ArchiveGitRepository200JSONResponse(gitDTO(r)), nil
+}
+
+// UnarchiveGitRepository reopens the repository to authenticated writers.
+func (h *apiHandler) UnarchiveGitRepository(ctx context.Context, req generated.UnarchiveGitRepositoryRequestObject) (generated.UnarchiveGitRepositoryResponseObject, error) {
+	a, err := h.gitScope(ctx, req.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.git.SetArchived(ctx, a, req.RepositoryId, false)
+	if err != nil {
+		return nil, err
+	}
+	return generated.UnarchiveGitRepository200JSONResponse(gitDTO(r)), nil
+}
+
+func gitStatsDTO(stats delivery.RepositoryStats) generated.GitRepositoryStats {
+	return generated.GitRepositoryStats{
+		StorageBytes: stats.StorageBytes, BranchCount: stats.BranchCount, TagCount: stats.TagCount, ObjectCount: stats.ObjectCount,
+	}
+}
+
+// GetGitRepositoryStats keeps disk I/O off the metadata read path.
+func (h *apiHandler) GetGitRepositoryStats(ctx context.Context, req generated.GetGitRepositoryStatsRequestObject) (generated.GetGitRepositoryStatsResponseObject, error) {
+	a, err := h.gitScope(ctx, req.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	stats, err := h.git.Stats(ctx, a, req.RepositoryId)
+	if err != nil {
+		return nil, err
+	}
+	return generated.GetGitRepositoryStats200JSONResponse(gitStatsDTO(stats)), nil
+}
+
+// PreviewGitRepositoryDeletion distinguishes missing statistics from known zero counts.
+func (h *apiHandler) PreviewGitRepositoryDeletion(ctx context.Context, req generated.PreviewGitRepositoryDeletionRequestObject) (generated.PreviewGitRepositoryDeletionResponseObject, error) {
+	a, err := h.gitScope(ctx, req.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	preview, err := h.git.PreviewDeletion(ctx, a, req.RepositoryId)
+	if err != nil {
+		return nil, err
+	}
+	out := generated.PreviewGitRepositoryDeletion200JSONResponse{
+		Name: preview.Name, Visibility: preview.Visibility, ActiveCredentialCount: preview.ActiveCredentialCount, StatsAvailable: preview.Stats != nil,
+	}
+	if preview.Stats != nil {
+		out.Stats = new(gitStatsDTO(*preview.Stats))
+	}
+	return out, nil
+}
+
+// DeleteGitRepository requires confirmation of the current clone name.
+func (h *apiHandler) DeleteGitRepository(ctx context.Context, req generated.DeleteGitRepositoryRequestObject) (generated.DeleteGitRepositoryResponseObject, error) {
+	a, err := h.gitScope(ctx, req.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil {
+		return nil, invalidGitBody()
+	}
+	if err := h.git.Delete(ctx, a, req.RepositoryId, req.Body.ConfirmName); err != nil {
+		return nil, err
+	}
+	return generated.DeleteGitRepository204Response{}, nil
+}
+
+// RestoreGitRepository restores owner access without reviving transport credentials.
+func (h *apiHandler) RestoreGitRepository(ctx context.Context, req generated.RestoreGitRepositoryRequestObject) (generated.RestoreGitRepositoryResponseObject, error) {
+	a, err := h.gitScope(ctx, req.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.git.Restore(ctx, a, req.RepositoryId, req.Params.Name)
+	if err != nil {
+		return nil, err
+	}
+	return generated.RestoreGitRepository200JSONResponse(gitDTO(r)), nil
 }
 
 // ListGitRefs lists live refs for an authorized repository.

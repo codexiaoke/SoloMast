@@ -1,7 +1,7 @@
 schemas:
   GitRepository:
     type: object
-    required: [id, workspaceId, name, defaultBranch, visibility, state, createdAt, clonePath]
+    required: [id, workspaceId, name, defaultBranch, visibility, state, createdAt, updatedAt, description, clonePath, setupHints]
     properties:
       id: { type: string }
       workspaceId: { type: string }
@@ -10,7 +10,40 @@ schemas:
       visibility: { type: string }
       state: { type: string }
       createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+      archivedAt: { type: string, format: date-time }
+      deletedAt: { type: string, format: date-time }
+      description: { type: string, maxLength: 1000 }
       clonePath: { type: string }
+      setupHints: { $ref: "#/schemas/GitSetupHints" }
+  GitSetupHints:
+    type: object
+    required: [clonePath, firstPush]
+    properties:
+      clonePath: { type: string }
+      firstPush: { type: string, description: Command for an empty repository with an origin remote. }
+  GitRepositoryStats:
+    type: object
+    required: [storageBytes, objectCount, branchCount, tagCount]
+    properties:
+      storageBytes: { type: integer, format: int64 }
+      objectCount: { type: integer, format: int64 }
+      branchCount: { type: integer }
+      tagCount: { type: integer }
+  GitDeletePreview:
+    type: object
+    required: [name, visibility, activeCredentialCount, statsAvailable]
+    properties:
+      name: { type: string }
+      visibility: { type: string }
+      activeCredentialCount: { type: integer, format: int64 }
+      statsAvailable: { type: boolean }
+      stats: { $ref: "#/schemas/GitRepositoryStats" }
+  DeleteGitRepositoryRequest:
+    type: object
+    required: [confirmName]
+    properties:
+      confirmName: { type: string, minLength: 1, maxLength: 63 }
   GitRepositoryList:
     type: object
     required: [items]
@@ -24,10 +57,18 @@ schemas:
     properties:
       name: { type: string, minLength: 1, maxLength: 63 }
       defaultBranch: { type: string, default: main }
+      description: { type: string, maxLength: 1000 }
+      initReadme: { type: boolean, default: false }
+      gitignoreTemplate: { type: string, enum: [go, node, python, rust, java, generic] }
+      licenseTemplate: { type: string, enum: [mit, apache-2.0, bsd-3-clause, gpl-3.0] }
   SetGitVisibilityRequest:
     type: object
-    required: [visibility]
+    description: Send defaultBranch alone. Other metadata changes can be combined.
+    minProperties: 1
     properties:
+      name: { type: string, minLength: 1, maxLength: 63 }
+      description: { type: string, maxLength: 1000 }
+      defaultBranch: { type: string, minLength: 1, maxLength: 127 }
       visibility: { type: string, enum: [private, public] }
       confirmPublicHistory: { type: boolean }
   GitRef:

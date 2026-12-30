@@ -46,24 +46,38 @@ func (s *Store) ByName(ctx context.Context, ws, name string) (delivery.Repositor
 	return repository(s.q.RepositoryByName(ctx, dbgen.RepositoryByNameParams{WorkspaceID: ws, Name: name}))
 }
 
-// Reserve is idempotent by workspace and immutable clone name.
+// Reserve claims the clone path in the same transaction as the registration.
 func (s *Store) Reserve(ctx context.Context, r delivery.Repository) (delivery.Repository, error) {
-	_, err := s.q.Reserve(ctx, dbgen.ReserveParams{
-		WorkspaceID:   r.WorkspaceID,
-		ID:            r.ID,
-		Name:          r.Name,
-		OwnerID:       r.OwnerID,
-		DefaultBranch: r.DefaultBranch,
+	var row dbgen.DeliveryRepository
+	err := pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		n, err := q.Reserve(ctx, dbgen.ReserveParams{
+			WorkspaceID: r.WorkspaceID, ID: r.ID, Name: r.Name, OwnerID: r.OwnerID, DefaultBranch: r.DefaultBranch,
+			Description: r.Description, InitReadme: r.InitReadme, GitignoreTemplate: r.GitignoreTemplate, LicenseTemplate: r.LicenseTemplate,
+		})
+		if err != nil {
+			return err
+		}
+		if n == 1 {
+			if err := claimPath(ctx, q, r, r.Name); err != nil {
+				return err
+			}
+		}
+		row, err = q.RepositoryByName(ctx, dbgen.RepositoryByNameParams{WorkspaceID: r.WorkspaceID, Name: r.Name, IncludeProvisioning: true})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return delivery.NameTaken()
+		}
+		return err
 	})
-	if err != nil {
-		return delivery.Repository{}, err
-	}
-	return s.ByName(ctx, r.WorkspaceID, r.Name)
+	return delivery.Repository(row), err
 }
 
 // List filters out other owners before pagination.
-func (s *Store) List(ctx context.Context, ws, user string, limit, offset int32) ([]delivery.Repository, error) {
-	rows, err := s.q.OwnedRepositories(ctx, dbgen.OwnedRepositoriesParams{WorkspaceID: ws, OwnerID: user, Limit: limit, Offset: offset})
+func (s *Store) List(ctx context.Context, ws, user string, limit, offset int32, filter delivery.ListFilter) ([]delivery.Repository, error) {
+	rows, err := s.q.OwnedRepositories(ctx, dbgen.OwnedRepositoriesParams{
+		WorkspaceID: ws, OwnerID: user, PageLimit: limit, PageOffset: offset,
+		IncludeArchived: filter.IncludeArchived, IncludeDeleted: filter.IncludeDeleted,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -76,15 +90,7 @@ func (s *Store) List(ctx context.Context, ws, user string, limit, offset int32) 
 
 func (s *Store) mutate(ctx context.Context, r delivery.Repository, actor, op, action string, info map[string]any, fn func(*dbgen.Queries) (int64, error)) error {
 	return pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
-		n, err := fn(s.q.WithTx(tx))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return delivery.Missing()
-		}
-		if err != nil || n == 0 {
-			return err
-		}
-		return s.audit(ctx, tx, access.AuditEntry{
-			ID:          id.NewAudit(),
+		entry := access.AuditEntry{
 			WorkspaceID: id.WorkspaceID(r.WorkspaceID),
 			ActorID:     id.UserID(actor),
 			OperationID: id.OperationID(op),
@@ -93,7 +99,24 @@ func (s *Store) mutate(ctx context.Context, r delivery.Repository, actor, op, ac
 			TargetID:    r.ID,
 			Result:      "success",
 			Details:     info,
-		})
+		}
+		if action == "git.archive" || action == "git.unarchive" {
+			request := entry
+			request.ID = id.NewAudit()
+			request.Action += ".requested"
+			if err := s.audit(ctx, tx, request); err != nil {
+				return err
+			}
+		}
+		entry.ID = id.NewAudit()
+		n, err := fn(s.q.WithTx(tx))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return delivery.Missing()
+		}
+		if err != nil || n == 0 {
+			return err
+		}
+		return s.audit(ctx, tx, entry)
 	})
 }
 
@@ -102,17 +125,6 @@ func (s *Store) Publish(ctx context.Context, r delivery.Repository) error {
 	return s.mutate(ctx, r, r.OwnerID, id.NewOperation().String(), "git.create", nil, func(q *dbgen.Queries) (int64, error) {
 		return q.Publish(ctx, dbgen.PublishParams{WorkspaceID: r.WorkspaceID, ID: r.ID, OwnerID: r.OwnerID})
 	})
-}
-
-// SetVisibility commits the policy change and audit together.
-func (s *Store) SetVisibility(ctx context.Context, r delivery.Repository, v string) (delivery.Repository, error) {
-	var row dbgen.DeliveryRepository
-	err := s.mutate(ctx, r, r.OwnerID, id.NewOperation().String(), "git.visibility", map[string]any{"visibility": v}, func(q *dbgen.Queries) (int64, error) {
-		var e error
-		row, e = q.SetVisibility(ctx, dbgen.SetVisibilityParams{WorkspaceID: r.WorkspaceID, ID: r.ID, OwnerID: r.OwnerID, Visibility: v})
-		return 1, e
-	})
-	return delivery.Repository(row), err
 }
 
 // Issue stores only the digest or public key fingerprint.
@@ -127,6 +139,7 @@ func (s *Store) Issue(ctx context.Context, r delivery.Repository, c delivery.Cre
 			Fingerprint:  c.Fingerprint,
 			Writable:     c.Writable,
 			ExpiresAt:    c.ExpiresAt,
+			UpdatedAt:    r.UpdatedAt,
 		})
 		return 1, err
 	})
@@ -155,11 +168,12 @@ func (s *Store) Revoke(ctx context.Context, r delivery.Repository, credential st
 // Authorize rechecks membership, account state, scope, expiry and revocation in one statement.
 func (s *Store) Authorize(ctx context.Context, r delivery.Repository, kind, fp string, writing bool) (delivery.AuthorizedCredential, error) {
 	credential, err := s.q.Authorize(ctx, dbgen.AuthorizeParams{
-		WorkspaceID:  r.WorkspaceID,
-		RepositoryID: r.ID,
-		Kind:         kind,
-		Fingerprint:  fp,
-		Writing:      writing,
+		WorkspaceID:    r.WorkspaceID,
+		RepositoryID:   r.ID,
+		Kind:           kind,
+		Fingerprint:    fp,
+		Writing:        writing,
+		RepositoryName: r.Name,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return delivery.AuthorizedCredential{}, nil

@@ -10,22 +10,41 @@ import (
 	"time"
 )
 
+const activeCredentialCount = `-- name: ActiveCredentialCount :one
+SELECT count(*) FROM delivery.repository_credentials
+WHERE workspace_id = $1 AND repository_id = $2 AND revoked_at IS NULL AND expires_at > now()
+`
+
+type ActiveCredentialCountParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+func (q *Queries) ActiveCredentialCount(ctx context.Context, arg ActiveCredentialCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, activeCredentialCount, arg.WorkspaceID, arg.RepositoryID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const authorize = `-- name: Authorize :one
 SELECT c.id, c.user_id FROM delivery.repository_credentials c
 JOIN delivery.repositories r ON r.id = c.repository_id AND r.workspace_id = c.workspace_id
 JOIN access.git_principals p ON p.workspace_id = c.workspace_id AND p.user_id = c.user_id
 WHERE c.workspace_id = $1 AND c.repository_id = $2 AND c.kind = $3 AND c.fingerprint = $4
-AND (NOT $5::boolean OR c.writable) AND r.state = 'ready'
+AND r.state = 'ready' AND r.deleted_at IS NULL AND r.name = $5
+AND (NOT $6::boolean OR (c.writable AND r.archived_at IS NULL))
 AND c.revoked_at IS NULL AND c.expires_at > now()
 ORDER BY c.created_at DESC, c.id DESC LIMIT 1
 `
 
 type AuthorizeParams struct {
-	WorkspaceID  string
-	RepositoryID string
-	Kind         string
-	Fingerprint  string
-	Writing      bool
+	WorkspaceID    string
+	RepositoryID   string
+	Kind           string
+	Fingerprint    string
+	RepositoryName string
+	Writing        bool
 }
 
 type AuthorizeRow struct {
@@ -39,6 +58,7 @@ func (q *Queries) Authorize(ctx context.Context, arg AuthorizeParams) (Authorize
 		arg.RepositoryID,
 		arg.Kind,
 		arg.Fingerprint,
+		arg.RepositoryName,
 		arg.Writing,
 	)
 	var i AuthorizeRow
@@ -72,6 +92,26 @@ func (q *Queries) BeginPush(ctx context.Context, arg BeginPushParams) error {
 		arg.Changes,
 	)
 	return err
+}
+
+const claimPath = `-- name: ClaimPath :execrows
+INSERT INTO delivery.repository_paths (workspace_id, name, repository_id)
+VALUES ($1, $2, $3)
+ON CONFLICT (workspace_id, name) DO NOTHING
+`
+
+type ClaimPathParams struct {
+	WorkspaceID  string
+	Name         string
+	RepositoryID string
+}
+
+func (q *Queries) ClaimPath(ctx context.Context, arg ClaimPathParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimPath, arg.WorkspaceID, arg.Name, arg.RepositoryID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const credentials = `-- name: Credentials :many
@@ -116,6 +156,101 @@ func (q *Queries) Credentials(ctx context.Context, arg CredentialsParams) ([]Del
 	return items, nil
 }
 
+const deleteRepository = `-- name: DeleteRepository :one
+UPDATE delivery.repositories AS r SET deleted_at = now(), updated_at = clock_timestamp()
+WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.name = $4 AND r.updated_at = $5
+AND r.state = 'ready' AND r.deleted_at IS NULL
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
+`
+
+type DeleteRepositoryParams struct {
+	WorkspaceID string
+	ID          string
+	OwnerID     string
+	Name        string
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) DeleteRepository(ctx context.Context, arg DeleteRepositoryParams) (DeliveryRepository, error) {
+	row := q.db.QueryRow(ctx, deleteRepository,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.OwnerID,
+		arg.Name,
+		arg.UpdatedAt,
+	)
+	var i DeliveryRepository
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OwnerID,
+		&i.Name,
+		&i.DefaultBranch,
+		&i.Visibility,
+		&i.State,
+		&i.CreatedAt,
+		&i.Description,
+		&i.ArchivedAt,
+		&i.DeletedAt,
+		&i.UpdatedAt,
+		&i.InitReadme,
+		&i.GitignoreTemplate,
+		&i.LicenseTemplate,
+	)
+	return i, err
+}
+
+const editRepository = `-- name: EditRepository :one
+UPDATE delivery.repositories AS r
+SET name = $4, description = $5, visibility = $6, updated_at = clock_timestamp()
+WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $7
+AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
+`
+
+type EditRepositoryParams struct {
+	WorkspaceID string
+	ID          string
+	OwnerID     string
+	Name        string
+	Description string
+	Visibility  string
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) EditRepository(ctx context.Context, arg EditRepositoryParams) (DeliveryRepository, error) {
+	row := q.db.QueryRow(ctx, editRepository,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.OwnerID,
+		arg.Name,
+		arg.Description,
+		arg.Visibility,
+		arg.UpdatedAt,
+	)
+	var i DeliveryRepository
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OwnerID,
+		&i.Name,
+		&i.DefaultBranch,
+		&i.Visibility,
+		&i.State,
+		&i.CreatedAt,
+		&i.Description,
+		&i.ArchivedAt,
+		&i.DeletedAt,
+		&i.UpdatedAt,
+		&i.InitReadme,
+		&i.GitignoreTemplate,
+		&i.LicenseTemplate,
+	)
+	return i, err
+}
+
 const finishPush = `-- name: FinishPush :execrows
 UPDATE delivery.git_pushes SET finished_at = now(), applied = $4
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND actor_id = $5 AND finished_at IS NULL
@@ -151,6 +286,9 @@ WHERE EXISTS (
     SELECT 1 FROM delivery.repositories r JOIN access.git_principals p
     ON p.workspace_id = r.workspace_id AND p.user_id = r.owner_id
     WHERE r.workspace_id = $2 AND r.id = $3 AND r.owner_id = $8 AND r.state = 'ready'
+    AND r.archived_at IS NULL AND r.deleted_at IS NULL AND r.updated_at = $9
+    -- Serialize issuance with deletion so revocation cannot miss a concurrent insert.
+    FOR UPDATE OF r
 )
 RETURNING id, workspace_id, repository_id, user_id, kind, fingerprint, writable, expires_at, revoked_at, created_at
 `
@@ -164,6 +302,7 @@ type InsertCredentialParams struct {
 	Writable     bool
 	ExpiresAt    time.Time
 	UserID       string
+	UpdatedAt    time.Time
 }
 
 func (q *Queries) InsertCredential(ctx context.Context, arg InsertCredentialParams) (DeliveryRepositoryCredential, error) {
@@ -176,6 +315,7 @@ func (q *Queries) InsertCredential(ctx context.Context, arg InsertCredentialPara
 		arg.Writable,
 		arg.ExpiresAt,
 		arg.UserID,
+		arg.UpdatedAt,
 	)
 	var i DeliveryRepositoryCredential
 	err := row.Scan(
@@ -194,23 +334,29 @@ func (q *Queries) InsertCredential(ctx context.Context, arg InsertCredentialPara
 }
 
 const ownedRepositories = `-- name: OwnedRepositories :many
-SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at FROM delivery.repositories WHERE workspace_id = $1 AND owner_id = $2
-ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4
+SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template FROM delivery.repositories WHERE workspace_id = $1 AND owner_id = $2
+AND ($3::boolean OR archived_at IS NULL)
+AND ($4::boolean OR deleted_at IS NULL)
+ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6
 `
 
 type OwnedRepositoriesParams struct {
-	WorkspaceID string
-	OwnerID     string
-	Limit       int32
-	Offset      int32
+	WorkspaceID     string
+	OwnerID         string
+	IncludeArchived bool
+	IncludeDeleted  bool
+	PageLimit       int32
+	PageOffset      int32
 }
 
 func (q *Queries) OwnedRepositories(ctx context.Context, arg OwnedRepositoriesParams) ([]DeliveryRepository, error) {
 	rows, err := q.db.Query(ctx, ownedRepositories,
 		arg.WorkspaceID,
 		arg.OwnerID,
-		arg.Limit,
-		arg.Offset,
+		arg.IncludeArchived,
+		arg.IncludeDeleted,
+		arg.PageLimit,
+		arg.PageOffset,
 	)
 	if err != nil {
 		return nil, err
@@ -228,6 +374,13 @@ func (q *Queries) OwnedRepositories(ctx context.Context, arg OwnedRepositoriesPa
 			&i.Visibility,
 			&i.State,
 			&i.CreatedAt,
+			&i.Description,
+			&i.ArchivedAt,
+			&i.DeletedAt,
+			&i.UpdatedAt,
+			&i.InitReadme,
+			&i.GitignoreTemplate,
+			&i.LicenseTemplate,
 		); err != nil {
 			return nil, err
 		}
@@ -267,7 +420,7 @@ func (q *Queries) PendingPush(ctx context.Context, arg PendingPushParams) (Deliv
 }
 
 const publish = `-- name: Publish :execrows
-UPDATE delivery.repositories AS r SET state = 'ready'
+UPDATE delivery.repositories AS r SET state = 'ready', updated_at = now()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND state = 'provisioning'
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
 `
@@ -287,7 +440,7 @@ func (q *Queries) Publish(ctx context.Context, arg PublishParams) (int64, error)
 }
 
 const repositoryByID = `-- name: RepositoryByID :one
-SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at FROM delivery.repositories WHERE workspace_id = $1 AND id = $2
+SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template FROM delivery.repositories WHERE workspace_id = $1 AND id = $2
 `
 
 type RepositoryByIDParams struct {
@@ -307,21 +460,32 @@ func (q *Queries) RepositoryByID(ctx context.Context, arg RepositoryByIDParams) 
 		&i.Visibility,
 		&i.State,
 		&i.CreatedAt,
+		&i.Description,
+		&i.ArchivedAt,
+		&i.DeletedAt,
+		&i.UpdatedAt,
+		&i.InitReadme,
+		&i.GitignoreTemplate,
+		&i.LicenseTemplate,
 	)
 	return i, err
 }
 
 const repositoryByName = `-- name: RepositoryByName :one
-SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at FROM delivery.repositories WHERE workspace_id = $1 AND name = $2
+SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template FROM delivery.repositories r
+JOIN delivery.repository_paths p ON p.workspace_id = r.workspace_id AND p.repository_id = r.id AND p.name = r.name
+WHERE p.workspace_id = $1 AND p.name = $2 AND p.retired_at IS NULL AND r.deleted_at IS NULL
+AND (r.state = 'ready' OR $3::boolean)
 `
 
 type RepositoryByNameParams struct {
-	WorkspaceID string
-	Name        string
+	WorkspaceID         string
+	Name                string
+	IncludeProvisioning bool
 }
 
 func (q *Queries) RepositoryByName(ctx context.Context, arg RepositoryByNameParams) (DeliveryRepository, error) {
-	row := q.db.QueryRow(ctx, repositoryByName, arg.WorkspaceID, arg.Name)
+	row := q.db.QueryRow(ctx, repositoryByName, arg.WorkspaceID, arg.Name, arg.IncludeProvisioning)
 	var i DeliveryRepository
 	err := row.Scan(
 		&i.ID,
@@ -332,23 +496,34 @@ func (q *Queries) RepositoryByName(ctx context.Context, arg RepositoryByNamePara
 		&i.Visibility,
 		&i.State,
 		&i.CreatedAt,
+		&i.Description,
+		&i.ArchivedAt,
+		&i.DeletedAt,
+		&i.UpdatedAt,
+		&i.InitReadme,
+		&i.GitignoreTemplate,
+		&i.LicenseTemplate,
 	)
 	return i, err
 }
 
 const reserve = `-- name: Reserve :execrows
-INSERT INTO delivery.repositories (id, workspace_id, owner_id, name, default_branch)
-SELECT $1, $2, $3, $4, $5
+INSERT INTO delivery.repositories (id, workspace_id, owner_id, name, default_branch, description, init_readme, gitignore_template, license_template)
+SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
 WHERE EXISTS (SELECT 1 FROM access.git_principals WHERE workspace_id = $2 AND user_id = $3)
 ON CONFLICT (workspace_id, name) DO NOTHING
 `
 
 type ReserveParams struct {
-	ID            string
-	WorkspaceID   string
-	OwnerID       string
-	Name          string
-	DefaultBranch string
+	ID                string
+	WorkspaceID       string
+	OwnerID           string
+	Name              string
+	DefaultBranch     string
+	Description       string
+	InitReadme        bool
+	GitignoreTemplate string
+	LicenseTemplate   string
 }
 
 func (q *Queries) Reserve(ctx context.Context, arg ReserveParams) (int64, error) {
@@ -358,7 +533,112 @@ func (q *Queries) Reserve(ctx context.Context, arg ReserveParams) (int64, error)
 		arg.OwnerID,
 		arg.Name,
 		arg.DefaultBranch,
+		arg.Description,
+		arg.InitReadme,
+		arg.GitignoreTemplate,
+		arg.LicenseTemplate,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restorePath = `-- name: RestorePath :execrows
+UPDATE delivery.repository_paths SET retired_at = NULL
+WHERE workspace_id = $1 AND name = $2 AND repository_id = $3 AND retired_at IS NOT NULL
+`
+
+type RestorePathParams struct {
+	WorkspaceID  string
+	Name         string
+	RepositoryID string
+}
+
+func (q *Queries) RestorePath(ctx context.Context, arg RestorePathParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restorePath, arg.WorkspaceID, arg.Name, arg.RepositoryID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreRepository = `-- name: RestoreRepository :one
+UPDATE delivery.repositories AS r SET deleted_at = NULL, name = $4, visibility = 'private', updated_at = clock_timestamp()
+WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
+AND r.state = 'ready' AND r.deleted_at IS NOT NULL
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
+`
+
+type RestoreRepositoryParams struct {
+	WorkspaceID string
+	ID          string
+	OwnerID     string
+	Name        string
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) RestoreRepository(ctx context.Context, arg RestoreRepositoryParams) (DeliveryRepository, error) {
+	row := q.db.QueryRow(ctx, restoreRepository,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.OwnerID,
+		arg.Name,
+		arg.UpdatedAt,
+	)
+	var i DeliveryRepository
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OwnerID,
+		&i.Name,
+		&i.DefaultBranch,
+		&i.Visibility,
+		&i.State,
+		&i.CreatedAt,
+		&i.Description,
+		&i.ArchivedAt,
+		&i.DeletedAt,
+		&i.UpdatedAt,
+		&i.InitReadme,
+		&i.GitignoreTemplate,
+		&i.LicenseTemplate,
+	)
+	return i, err
+}
+
+const retirePath = `-- name: RetirePath :execrows
+UPDATE delivery.repository_paths SET retired_at = now()
+WHERE workspace_id = $1 AND name = $2 AND repository_id = $3 AND retired_at IS NULL
+`
+
+type RetirePathParams struct {
+	WorkspaceID  string
+	Name         string
+	RepositoryID string
+}
+
+func (q *Queries) RetirePath(ctx context.Context, arg RetirePathParams) (int64, error) {
+	result, err := q.db.Exec(ctx, retirePath, arg.WorkspaceID, arg.Name, arg.RepositoryID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revokeAll = `-- name: RevokeAll :execrows
+UPDATE delivery.repository_credentials SET revoked_at = now()
+WHERE workspace_id = $1 AND repository_id = $2 AND revoked_at IS NULL
+`
+
+type RevokeAllParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+func (q *Queries) RevokeAll(ctx context.Context, arg RevokeAllParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeAll, arg.WorkspaceID, arg.RepositoryID)
 	if err != nil {
 		return 0, err
 	}
@@ -384,26 +664,30 @@ func (q *Queries) RevokeCredential(ctx context.Context, arg RevokeCredentialPara
 	return result.RowsAffected(), nil
 }
 
-const setVisibility = `-- name: SetVisibility :one
-UPDATE delivery.repositories AS r SET visibility = $4
-WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND state = 'ready'
+const setArchived = `-- name: SetArchived :one
+UPDATE delivery.repositories AS r
+SET archived_at = CASE WHEN $5::boolean THEN now() ELSE NULL END, updated_at = clock_timestamp()
+WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $4
+AND r.state = 'ready' AND r.deleted_at IS NULL AND (r.archived_at IS NULL) = $5::boolean
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
 `
 
-type SetVisibilityParams struct {
+type SetArchivedParams struct {
 	WorkspaceID string
 	ID          string
 	OwnerID     string
-	Visibility  string
+	UpdatedAt   time.Time
+	Archive     bool
 }
 
-func (q *Queries) SetVisibility(ctx context.Context, arg SetVisibilityParams) (DeliveryRepository, error) {
-	row := q.db.QueryRow(ctx, setVisibility,
+func (q *Queries) SetArchived(ctx context.Context, arg SetArchivedParams) (DeliveryRepository, error) {
+	row := q.db.QueryRow(ctx, setArchived,
 		arg.WorkspaceID,
 		arg.ID,
 		arg.OwnerID,
-		arg.Visibility,
+		arg.UpdatedAt,
+		arg.Archive,
 	)
 	var i DeliveryRepository
 	err := row.Scan(
@@ -415,6 +699,58 @@ func (q *Queries) SetVisibility(ctx context.Context, arg SetVisibilityParams) (D
 		&i.Visibility,
 		&i.State,
 		&i.CreatedAt,
+		&i.Description,
+		&i.ArchivedAt,
+		&i.DeletedAt,
+		&i.UpdatedAt,
+		&i.InitReadme,
+		&i.GitignoreTemplate,
+		&i.LicenseTemplate,
+	)
+	return i, err
+}
+
+const setDefaultBranch = `-- name: SetDefaultBranch :one
+UPDATE delivery.repositories AS r SET default_branch = $4, updated_at = clock_timestamp()
+WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
+AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $3)
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template
+`
+
+type SetDefaultBranchParams struct {
+	WorkspaceID   string
+	ID            string
+	OwnerID       string
+	DefaultBranch string
+	UpdatedAt     time.Time
+}
+
+func (q *Queries) SetDefaultBranch(ctx context.Context, arg SetDefaultBranchParams) (DeliveryRepository, error) {
+	row := q.db.QueryRow(ctx, setDefaultBranch,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.OwnerID,
+		arg.DefaultBranch,
+		arg.UpdatedAt,
+	)
+	var i DeliveryRepository
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.OwnerID,
+		&i.Name,
+		&i.DefaultBranch,
+		&i.Visibility,
+		&i.State,
+		&i.CreatedAt,
+		&i.Description,
+		&i.ArchivedAt,
+		&i.DeletedAt,
+		&i.UpdatedAt,
+		&i.InitReadme,
+		&i.GitignoreTemplate,
+		&i.LicenseTemplate,
 	)
 	return i, err
 }

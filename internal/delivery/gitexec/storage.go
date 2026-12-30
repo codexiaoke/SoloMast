@@ -113,6 +113,7 @@ func (s *Storage) command(ctx context.Context, args ...string) *exec.Cmd {
 	base := []string{
 		"-c", "core.hooksPath=" + filepath.Join(s.root, "hooks"),
 		"-c", "receive.denyNonFastForwards=true",
+		"-c", "receive.denyDeleteCurrent=refuse",
 		"-c", "receive.fsckObjects=true",
 		"-c", "receive.autogc=false",
 		"-c", "receive.maxInputSize=1g",
@@ -168,12 +169,25 @@ func (s *Storage) Prepare(ctx context.Context, r delivery.Repository) error {
 		return err
 	}
 	if _, err = os.Lstat(dst); !errors.Is(err, os.ErrNotExist) {
-		return checkRepository(dst, r)
+		if err := checkRepository(dst, r); err != nil {
+			return err
+		}
+		if r.State == "provisioning" {
+			return checkPreparation(dst, r)
+		}
+		return nil
 	}
-	if r.State != "provisioning" || !delivery.ValidBranch(r.DefaultBranch) {
+	if r.State != "provisioning" || !delivery.ValidBranch(r.DefaultBranch) || !r.Templates().Valid() {
 		return errors.New("refusing to replace registered repository")
 	}
-	tmp, err := os.MkdirTemp(s.root, "create-")
+	staging := filepath.Join(s.root, "staging")
+	if err := os.Mkdir(staging, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	if info, err := os.Lstat(staging); err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+		return errors.New("private staging directory required")
+	}
+	tmp, err := os.MkdirTemp(staging, "create-")
 	if err != nil {
 		return err
 	}
@@ -181,6 +195,17 @@ func (s *Storage) Prepare(ctx context.Context, r delivery.Repository) error {
 	// Initializing the unborn HEAD is local setup and has no receive-pack transaction.
 	if err = s.command(ctx, "-c", "core.hooksPath=/dev/null", "init", "--bare", "--template=", "--initial-branch="+r.DefaultBranch, tmp).Run(); err != nil {
 		return fmt.Errorf("initialize Git: %w", err)
+	}
+	if r.Templates() != (delivery.Templates{}) {
+		if !delivery.ValidName(r.Name) {
+			return errors.New("invalid repository name")
+		}
+		if err = s.initialCommit(ctx, tmp, r); err != nil {
+			return err
+		}
+	}
+	if err = os.WriteFile(filepath.Join(tmp, "solomast-init"), preparationDigest(r), 0600); err != nil {
+		return err
 	}
 	if err = os.WriteFile(filepath.Join(tmp, "solomast-id"), []byte(identity(r)), 0600); err != nil {
 		return err

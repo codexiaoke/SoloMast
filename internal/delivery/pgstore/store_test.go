@@ -9,10 +9,13 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/jackc/pgx/v5"
+	"github.com/pressly/goose/v3"
 
 	"solomast/internal/access"
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/pgstore"
+	"solomast/internal/migrations"
+	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/id"
 	"solomast/internal/platform/pgdb"
 )
@@ -54,7 +57,11 @@ func TestRepositoryLifecycle(t *testing.T) {
 	if err := store.Publish(ctx, r); err != nil {
 		t.Fatal(err)
 	}
-	r, err = store.SetVisibility(ctx, r, "public")
+	r, err = store.ByID(ctx, ws, r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err = store.Edit(ctx, r, delivery.Metadata{Name: r.Name, Visibility: "public"})
 	if err != nil || r.State != "ready" || r.Visibility != "public" {
 		t.Fatalf("visibility: %+v, %v", r, err)
 	}
@@ -149,5 +156,184 @@ func TestRepositoryLifecycle(t *testing.T) {
 	expected := []string{"git.create", "git.visibility", "git.credential.issue", "git.credential.issue", "git.credential.issue", "git.credential.revoke", "git.push"}
 	if diff := cmp.Diff(expected, actions); diff != "" {
 		t.Fatal(diff)
+	}
+}
+
+func TestRepositoryPathsAndRevocation(t *testing.T) {
+	t.Parallel()
+	pool := pgdb.OpenTestPool(t)
+	ctx := t.Context()
+	db := pgdb.OpenStdDB(pool)
+	t.Cleanup(func() { _ = db.Close() })
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ws, owner, repo := id.NewWorkspace().String(), id.NewUser().String(), id.NewRepository()
+	exec("INSERT INTO access.workspaces (id, slug, name, kind) VALUES ($1, 'git', 'Git', 'team')", ws)
+	exec("INSERT INTO access.users (id, username, password_hash, role) VALUES ($1, 'owner', '-', 'member')", owner)
+	exec("INSERT INTO access.workspace_members (workspace_id, user_id, role) VALUES ($1, $2, 'owner')", ws, owner)
+	exec("INSERT INTO delivery.repositories (id, workspace_id, owner_id, name, default_branch, state) VALUES ($1, $2, $3, 'old', 'main', 'ready')", repo, ws, owner)
+	if err := migrations.Up(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var actions []string
+	var failAudit bool
+	store := pgstore.New(pool, func(_ context.Context, _ pgx.Tx, entry access.AuditEntry) error {
+		if failAudit {
+			return errors.New("audit unavailable")
+		}
+		actions = append(actions, entry.Action)
+		return nil
+	})
+	r, err := store.ByName(ctx, ws, "old")
+	if err != nil || r.ID != repo || r.UpdatedAt.IsZero() || r.DeletedAt != nil || r.ArchivedAt != nil || r.Description != "" {
+		t.Fatalf("migration did not backfill path and defaults: %+v %v", r, err)
+	}
+	denied := func(name string) {
+		t.Helper()
+		if _, err := store.ByName(ctx, ws, name); err == nil {
+			t.Fatalf("resolved retired path %q", name)
+		}
+		_, err := store.Reserve(ctx, delivery.Repository{ID: id.NewRepository(), WorkspaceID: ws, OwnerID: owner, Name: name, DefaultBranch: "main"})
+		if problem, ok := apperr.As(err); !ok || problem.Code != "REPOSITORY_NAME_TAKEN" {
+			t.Fatalf("retired path %q: %v", name, err)
+		}
+	}
+	stale := r
+	r, err = store.Edit(ctx, r, delivery.Metadata{Name: "current", Visibility: "public", Description: "new"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	denied("old")
+	if _, err := store.Edit(ctx, r, delivery.Metadata{Name: "old", Visibility: "private"}); err == nil {
+		t.Fatal("reclaimed a retired path by renaming")
+	}
+	if err := store.Delete(ctx, stale); err == nil {
+		t.Fatal("stale delete succeeded after rename")
+	}
+	cred := delivery.Credential{ID: id.NewGitCredential(), Kind: "ssh", Fingerprint: "fp", Writable: true, ExpiresAt: time.Now().Add(time.Hour)}
+	if err := store.Issue(ctx, r, cred); err != nil {
+		t.Fatal(err)
+	}
+	expired := cred
+	expired.ID, expired.ExpiresAt = id.NewGitCredential(), time.Now().Add(-time.Hour)
+	if err := store.Issue(ctx, r, expired); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := store.ActiveCredentialCount(ctx, r); err != nil || count != 1 {
+		t.Fatalf("active credentials: %d %v", count, err)
+	}
+	check := func(snapshot delivery.Repository, write, want bool) {
+		t.Helper()
+		got, err := store.Authorize(ctx, snapshot, cred.Kind, cred.Fingerprint, write)
+		if err != nil || (got.ID == cred.ID) != want {
+			t.Fatalf("authorize write=%v: %+v, %v", write, got, err)
+		}
+	}
+	check(stale, true, false)
+	check(r, true, true)
+	session := r
+	r, err = store.SetArchived(ctx, r, true)
+	if err != nil || r.ArchivedAt == nil {
+		t.Fatalf("archive: %+v, %v", r, err)
+	}
+	check(session, false, true)
+	check(session, true, false)
+	if err := store.SetDefaultBranch(ctx, r, "other"); err == nil {
+		t.Fatal("archived branch changed")
+	}
+	if err := store.Issue(ctx, session, delivery.Credential{ID: id.NewGitCredential(), Kind: "token", Fingerprint: "extra", ExpiresAt: cred.ExpiresAt}); err == nil {
+		t.Fatal("credential issued during archive")
+	}
+	r, err = store.SetArchived(ctx, r, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(session, true, true)
+	failAudit = true
+	if err := store.Delete(ctx, r); err == nil {
+		t.Fatal("deleted without audit")
+	}
+	failAudit = false
+	if _, err := store.ByName(ctx, ws, r.Name); err != nil {
+		t.Fatalf("path lost on audit rollback: %v", err)
+	}
+	check(session, true, true)
+	if err := store.Delete(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	denied(r.Name)
+	check(session, false, false)
+	check(session, true, false)
+	if creds, err := store.Credentials(ctx, r); err != nil || len(creds) != 0 {
+		t.Fatalf("credentials after deletion: %v, %v", creds, err)
+	}
+	r, err = store.ByID(ctx, ws, repo)
+	if err != nil || r.DeletedAt == nil {
+		t.Fatalf("missing tombstone: %+v, %v", r, err)
+	}
+	if _, err := store.Restore(ctx, r, "old"); err == nil {
+		t.Fatal("restored to an earlier retired path")
+	}
+	r, err = store.Restore(ctx, r, "recovered")
+	if err != nil || r.Name != "recovered" || r.Visibility != "private" || r.DeletedAt != nil {
+		t.Fatalf("restore: %+v, %v", r, err)
+	}
+	check(r, false, false)
+	denied("current")
+	want := []string{"git.rename", "git.credential.issue", "git.credential.issue", "git.archive.requested", "git.archive", "git.unarchive.requested", "git.unarchive", "git.delete", "git.restore"}
+	if diff := cmp.Diff(want, actions); diff != "" {
+		t.Fatal(diff)
+	}
+
+	// Pause issuance before commit. Deletion must wait on the same repository
+	// row and see the newly committed credential when revoking the whole set.
+	issued := make(chan struct{})
+	release := make(chan struct{})
+	concurrent := pgstore.New(pool, func(ctx context.Context, _ pgx.Tx, entry access.AuditEntry) error {
+		if entry.Action == "git.credential.issue" {
+			close(issued)
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		return nil
+	})
+	cred.ID = id.NewGitCredential()
+	runCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	issueResult, deleteResult := make(chan error, 1), make(chan error, 1)
+	go func() { issueResult <- concurrent.Issue(runCtx, r, cred) }()
+	select {
+	case err := <-issueResult:
+		t.Fatalf("early issue: %v", err)
+	case <-issued:
+	}
+	go func() { deleteResult <- concurrent.Delete(runCtx, r) }()
+	select {
+	case err := <-deleteResult:
+		close(release)
+		issueErr := <-issueResult
+		t.Fatalf("delete skipped issuance lock: %v (issue: %v)", err, issueErr)
+	case <-time.After(100 * time.Millisecond):
+		close(release)
+	}
+	if err := errors.Join(<-issueResult, <-deleteResult); err != nil {
+		t.Fatal(err)
+	}
+	if creds, err := store.Credentials(ctx, r); err != nil || len(creds) != 0 {
+		t.Fatalf("concurrent credential survived: %v, %v", creds, err)
 	}
 }

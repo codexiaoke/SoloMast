@@ -21,6 +21,11 @@ import (
 type Repository struct {
 	ID, WorkspaceID, OwnerID, Name, DefaultBranch, Visibility, State string
 	CreatedAt                                                        time.Time
+	Description                                                      string
+	ArchivedAt, DeletedAt                                            *time.Time
+	UpdatedAt                                                        time.Time
+	InitReadme                                                       bool
+	GitignoreTemplate, LicenseTemplate                               string
 }
 
 // Credential stores only a token digest or a public key fingerprint.
@@ -50,8 +55,12 @@ type Store interface {
 	Reserve(context.Context, Repository) (Repository, error)
 	Publish(context.Context, Repository) error
 	ByID(context.Context, string, string) (Repository, error)
-	List(context.Context, string, string, int32, int32) ([]Repository, error)
-	SetVisibility(context.Context, Repository, string) (Repository, error)
+	List(context.Context, string, string, int32, int32, ListFilter) ([]Repository, error)
+	Edit(context.Context, Repository, Metadata) (Repository, error)
+	SetArchived(context.Context, Repository, bool) (Repository, error)
+	Delete(context.Context, Repository) error
+	Restore(context.Context, Repository, string) (Repository, error)
+	ActiveCredentialCount(context.Context, Repository) (int64, error)
 	Issue(context.Context, Repository, Credential) error
 	Credentials(context.Context, Repository) ([]Credential, error)
 	Revoke(context.Context, Repository, string) error
@@ -60,6 +69,8 @@ type Store interface {
 // Hosting is the restricted control channel to the independent Git process.
 type Hosting interface {
 	Prepare(context.Context, Repository) error
+	SetDefaultBranch(context.Context, Repository, string) error
+	Stats(context.Context, Repository) (RepositoryStats, error)
 	Refs(context.Context, Repository) ([]Ref, error)
 }
 
@@ -134,6 +145,14 @@ func hostError(err error) error {
 		case http.StatusNotFound:
 			return Missing()
 		case http.StatusConflict:
+			switch code {
+			case "GIT_BRANCH_NOT_FOUND":
+				return apperr.Conflict(code, "The requested branch does not exist.")
+			case "REPOSITORY_CHANGED":
+				return apperr.Conflict(code, "Repository changed. Reload and retry.")
+			case "REPOSITORY_ARCHIVED":
+				return apperr.Conflict(code, "Unarchive the repository before writing.")
+			}
 			return apperr.Conflict("REPOSITORY_NOT_READY", "Repository is not ready.")
 		case http.StatusBadRequest:
 			return apperr.InvalidArgument("INVALID_GIT_REQUEST", "Invalid Git request.")
@@ -146,28 +165,34 @@ func hostError(err error) error {
 }
 
 // Create resumes the same owner's interrupted reservation without replacing existing data.
-func (s *Service) Create(ctx context.Context, a Scope, name, branch string) (Repository, error) {
+func (s *Service) Create(ctx context.Context, a Scope, input CreateOptions) (Repository, error) {
+	name, branch := input.Name, input.DefaultBranch
 	if branch == "" {
 		branch = "main"
 	}
-	if !ValidName(name) || !ValidBranch(branch) {
-		return Repository{}, apperr.InvalidArgument("INVALID_REPOSITORY", "Invalid repository name or default branch.")
+	if !ValidName(name) || !ValidBranch(branch) || !validDescription(input.Description) || !input.Templates.Valid() {
+		return Repository{}, apperr.InvalidArgument("INVALID_REPOSITORY", "Invalid repository name, branch, description or template.")
 	}
 	if err := s.access.CanWriteWorkspace(ctx, a.User, a.Workspace); err != nil {
 		return Repository{}, err
 	}
 	r, err := s.store.Reserve(ctx, Repository{
-		ID:            id.NewRepository(),
-		WorkspaceID:   a.Workspace.String(),
-		OwnerID:       a.User.String(),
-		Name:          name,
-		DefaultBranch: branch,
+		ID:                id.NewRepository(),
+		WorkspaceID:       a.Workspace.String(),
+		OwnerID:           a.User.String(),
+		Name:              name,
+		DefaultBranch:     branch,
+		Description:       input.Description,
+		InitReadme:        input.Templates.InitReadme,
+		GitignoreTemplate: input.Templates.GitignoreTemplate,
+		LicenseTemplate:   input.Templates.LicenseTemplate,
 	})
 	if err != nil {
 		return Repository{}, err
 	}
-	if r.OwnerID != a.User.String() || r.DefaultBranch != branch {
-		return Repository{}, apperr.Conflict("REPOSITORY_NAME_TAKEN", "Repository name is unavailable.")
+	if r.OwnerID != a.User.String() || r.Name != name || r.DeletedAt != nil || r.DefaultBranch != branch ||
+		r.Description != input.Description || r.Templates() != input.Templates {
+		return Repository{}, NameTaken()
 	}
 	if r.State == "ready" {
 		return r, nil
@@ -204,26 +229,14 @@ func (s *Service) owned(ctx context.Context, a Scope, repo string, check func(co
 }
 
 // List filters on the principal before applying pagination.
-func (s *Service) List(ctx context.Context, a Scope, limit, offset int) ([]Repository, error) {
+func (s *Service) List(ctx context.Context, a Scope, limit, offset int, filter ListFilter) ([]Repository, error) {
 	if limit < 1 || limit > 100 || offset < 0 || offset > 1000000 {
 		return nil, apperr.InvalidArgument("INVALID_PAGE", "Invalid repository pagination.")
 	}
 	if err := s.access.CanReadWorkspace(ctx, a.User, a.Workspace); err != nil {
 		return nil, err
 	}
-	return s.store.List(ctx, a.Workspace.String(), a.User.String(), int32(limit), int32(offset))
-}
-
-// SetVisibility requires explicit consent before publishing historical data.
-func (s *Service) SetVisibility(ctx context.Context, a Scope, repo, visibility string, confirm bool) (Repository, error) {
-	r, err := s.owned(ctx, a, repo, s.access.CanWriteWorkspace)
-	if err != nil {
-		return Repository{}, err
-	}
-	if visibility != "private" && (visibility != "public" || !confirm) {
-		return Repository{}, apperr.InvalidArgument("INVALID_VISIBILITY", "Public history must be explicitly confirmed.")
-	}
-	return s.store.SetVisibility(ctx, r, visibility)
+	return s.store.List(ctx, a.Workspace.String(), a.User.String(), int32(limit), int32(offset), filter)
 }
 
 // Refs reads live refs rather than serving stale cached branch tips.
@@ -232,8 +245,8 @@ func (s *Service) Refs(ctx context.Context, a Scope, repo string) ([]Ref, error)
 	if err != nil {
 		return nil, err
 	}
-	if r.State != "ready" {
-		return nil, apperr.Conflict("REPOSITORY_NOT_READY", "Repository is not ready.")
+	if err := r.ready(); err != nil {
+		return nil, err
 	}
 	refs, err := s.host.Refs(ctx, r)
 	if err != nil {
@@ -246,6 +259,9 @@ func (s *Service) Refs(ctx context.Context, a Scope, repo string) ([]Ref, error)
 func (s *Service) Issue(ctx context.Context, a Scope, repo, kind, key string, writable bool, hours int) (Credential, string, error) {
 	r, err := s.owned(ctx, a, repo, s.access.CanWriteWorkspace)
 	if err != nil {
+		return Credential{}, "", err
+	}
+	if err := r.writable(); err != nil {
 		return Credential{}, "", err
 	}
 	invalid := apperr.InvalidArgument("INVALID_GIT_CREDENTIAL", "Invalid credential type, public key or expiry.")
@@ -291,6 +307,9 @@ func (s *Service) Credentials(ctx context.Context, a Scope, repo string) ([]Cred
 	if err != nil {
 		return nil, err
 	}
+	if r.DeletedAt != nil {
+		return nil, Missing()
+	}
 	return s.store.Credentials(ctx, r)
 }
 
@@ -299,6 +318,9 @@ func (s *Service) Revoke(ctx context.Context, a Scope, repo, credential string) 
 	r, err := s.owned(ctx, a, repo, s.access.CanWriteWorkspace)
 	if err != nil {
 		return err
+	}
+	if r.DeletedAt != nil {
+		return Missing()
 	}
 	if !id.ValidGitCredential(credential) {
 		return apperr.InvalidArgument("INVALID_CREDENTIAL_ID", "Invalid credential ID.")

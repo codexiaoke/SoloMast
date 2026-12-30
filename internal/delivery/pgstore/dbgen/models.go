@@ -22,14 +22,21 @@ type DeliveryGitPush struct {
 }
 
 type DeliveryRepository struct {
-	ID            string
-	WorkspaceID   string
-	OwnerID       string
-	Name          string
-	DefaultBranch string
-	Visibility    string
-	State         string
-	CreatedAt     time.Time
+	ID                string
+	WorkspaceID       string
+	OwnerID           string
+	Name              string
+	DefaultBranch     string
+	Visibility        string
+	State             string
+	CreatedAt         time.Time
+	Description       string
+	ArchivedAt        *time.Time
+	DeletedAt         *time.Time
+	UpdatedAt         time.Time
+	InitReadme        bool
+	GitignoreTemplate string
+	LicenseTemplate   string
 }
 
 type DeliveryRepositoryCredential struct {
