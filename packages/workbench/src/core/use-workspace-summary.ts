@@ -1,5 +1,9 @@
+import { listBackgroundTasks, listIdeas, listProjects } from '@solomast/api-client';
 import { useQuery } from '@tanstack/react-query';
 
+import { useApiClient } from './api-context';
+import { mapApiProjectToRecord } from './project-adapter';
+import { mapApiTaskToRecord } from './task-adapter';
 import { readWorkbenchDataset, type WorkbenchDataset } from './workbench-store';
 
 /** Workspace-scoped summary query key powering the global shell and command palette. */
@@ -12,25 +16,35 @@ export interface WorkspaceSummary {
   devices: WorkbenchDataset['devices'];
   approvals: WorkbenchDataset['approvals'];
   tasks: WorkbenchDataset['tasks'];
-  ideas: WorkbenchDataset['ideas'];
+  ideaCount: number;
   pendingApprovalCount: number;
   pausedTaskCount: number;
 }
 
-/** Reads lightweight shell navigation metadata scoped by active workspaceId. */
+/** Reads real persisted projects/tasks/ideas for Shell navigation alongside M2/M3 preview fixtures. */
 export function useWorkspaceSummary(workspaceId: string) {
+  const client = useApiClient();
   return useQuery<WorkspaceSummary>({
     queryKey: workspaceSummaryKeys.summary(workspaceId),
-    queryFn: async () => {
-      const data = readWorkbenchDataset();
+    enabled: Boolean(workspaceId),
+    queryFn: async ({ signal }) => {
+      const [projectsRes, tasksRes, ideasRes] = await Promise.all([
+        listProjects({ client, path: { workspaceId }, query: { limit: 50 }, signal }),
+        listBackgroundTasks({ client, path: { workspaceId }, query: { limit: 50 }, signal }),
+        listIdeas({ client, path: { workspaceId }, query: { limit: 1 }, signal }),
+      ]);
+      const preview = readWorkbenchDataset();
+      const projects = projectsRes.items.map((p) => mapApiProjectToRecord(p));
+      const tasks = tasksRes.items.map(mapApiTaskToRecord);
+
       return {
-        projects: data.projects,
-        devices: data.devices,
-        approvals: data.approvals,
-        tasks: data.tasks,
-        ideas: data.ideas,
-        pendingApprovalCount: data.approvals.filter((a) => a.status === 'pending').length,
-        pausedTaskCount: data.tasks.filter((t) => t.status === 'paused_error').length,
+        projects,
+        devices: preview.devices,
+        approvals: preview.approvals,
+        tasks,
+        ideaCount: ideasRes.total,
+        pendingApprovalCount: preview.approvals.filter((a) => a.status === 'pending').length,
+        pausedTaskCount: tasks.filter((t) => t.status === 'paused_error').length,
       };
     },
   });

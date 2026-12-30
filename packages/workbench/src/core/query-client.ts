@@ -1,13 +1,44 @@
-import { QueryClient } from '@tanstack/react-query';
+import { isUnauthorizedError, shouldRetryApiError } from '@solomast/api-client';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
-/** Creates the workbench QueryClient with conservative retry defaults. */
-export function createWorkbenchQueryClient(): QueryClient {
+export interface WorkbenchQueryClientOptions {
+  /** Invoked once when an authenticated API query or mutation receives HTTP 401. */
+  onUnauthorized?: () => void;
+}
+
+/**
+ * Creates the workbench QueryClient with production retry rules (4xx never retried)
+ * and centralized QueryCache/MutationCache 401 session-expiry handling.
+ */
+export function createWorkbenchQueryClient(options?: WorkbenchQueryClientOptions): QueryClient {
+  const notifyUnauthorized = (error: unknown, skipRedirect?: boolean) => {
+    if (skipRedirect) return;
+    if (isUnauthorizedError(error)) {
+      options?.onUnauthorized?.();
+    }
+  };
+
   return new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        const skip = Boolean(query.meta?.skipAuthRedirect);
+        notifyUnauthorized(error, skip);
+      },
+    }),
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _context, mutation) => {
+        const skip = Boolean(mutation.meta?.skipAuthRedirect);
+        notifyUnauthorized(error, skip);
+      },
+    }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,
-        retry: 1,
+        retry: shouldRetryApiError,
         refetchOnWindowFocus: false,
+      },
+      mutations: {
+        retry: false,
       },
     },
   });

@@ -1,3 +1,4 @@
+import { formatApiError } from '@solomast/api-client';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 
@@ -5,16 +6,20 @@ import { useWorkspace } from '../../../../core/workspace-context';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
 import {
   type CreateIdeaInput,
+  type IdeaViewItem,
+  type StartResearchFormInput,
   useConvertIdeaToProject,
   useCreateIdea,
+  useIdeaResearchModels,
+  useIdeaResearchReports,
   useIdeasList,
   useToggleIdeaStar,
   useTriggerIdeaResearch,
 } from '../../api/use-ideas';
 
-export type IdeaFilterId = 'all' | 'starred' | 'reported' | 'running' | 'none';
+export type IdeaFilterId = 'all' | 'starred' | 'running' | 'converted' | 'active';
 
-/** Orchestrates idea pool filtering, master-detail selection, report versions, and mutations. */
+/** Orchestrates real PostgreSQL Idea Pool filtering, reports, River research, and project conversion. */
 export function useIdeaPoolPage(initialIdeaId?: string) {
   const { workspace } = useWorkspace();
   const navigate = useNavigate();
@@ -22,12 +27,14 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
 
   const [filter, setFilter] = useState<IdeaFilterId>('all');
   const [query, setQuery] = useState('');
-  const [selectedId, setSelectedId] = useState<string>(initialIdeaId ?? 'idea_01j8a1x');
+  const [selectedId, setSelectedId] = useState<string>(initialIdeaId ?? '');
   const [reportIndex, setReportIndex] = useState(0);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [researchOpen, setResearchOpen] = useState(false);
 
   const ideasQuery = useIdeasList(workspace.id);
+  const modelsQuery = useIdeaResearchModels(workspace.id);
   const createIdea = useCreateIdea(workspace.id);
   const toggleStar = useToggleIdeaStar(workspace.id);
   const triggerResearch = useTriggerIdeaResearch(workspace.id);
@@ -39,9 +46,9 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
     const q = query.trim().toLowerCase();
     return allIdeas.filter((idea) => {
       if (filter === 'starred' && !idea.starred) return false;
-      if (filter === 'reported' && idea.researchStatus !== 'reported') return false;
       if (filter === 'running' && idea.researchStatus !== 'running') return false;
-      if (filter === 'none' && idea.researchStatus !== 'none') return false;
+      if (filter === 'converted' && idea.researchStatus !== 'converted') return false;
+      if (filter === 'active' && idea.researchStatus !== 'active') return false;
       if (!q) return true;
       return `${idea.title} ${idea.category} ${idea.tags.join(' ')} ${idea.summary}`
         .toLowerCase()
@@ -52,6 +59,8 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
   const selectedIdea =
     allIdeas.find((idea) => idea.id === selectedId) ?? filteredIdeas[0] ?? allIdeas[0];
 
+  const reportsQuery = useIdeaResearchReports(workspace.id, selectedIdea?.id ?? '');
+
   const selectIdea = (ideaId: string, openDrawerOnMobile = false) => {
     setSelectedId(ideaId);
     setReportIndex(0);
@@ -60,46 +69,58 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
 
   const handleCreate = (input: CreateIdeaInput) => {
     createIdea.mutate(input, {
-      onSuccess: (newId) => {
+      onSuccess: (created) => {
         setCreateOpen(false);
-        setSelectedId(newId);
+        setSelectedId(created.id);
         setReportIndex(0);
-        showToast('已记录新想法，可按需触发云端专项调研');
+        showToast('已保存新想法，可按需指定模型发起后台调研');
       },
+      onError: (err) => showToast(formatApiError(err, '创建想法失败')),
     });
   };
 
-  const handleStartResearch = (ideaId: string, modeLabel: string) => {
-    triggerResearch.mutate(
-      { ideaId, modeLabel },
-      {
-        onSuccess: () => {
-          showToast(`已启动「${modeLabel}」后台任务，关闭网页仍会在云端执行`, {
-            actionLabel: '查看任务',
-            onAction: () => {
-              void navigate({ to: '/operations', search: { tab: 'tasks' } });
-            },
-          });
-        },
-      },
+  const handleToggleStar = (idea: IdeaViewItem) => {
+    toggleStar.mutate(
+      { ideaId: idea.id, nextStarred: !idea.starred },
+      { onError: (err) => showToast(formatApiError(err, '更新星标失败')) },
     );
+  };
+
+  const handleStartResearch = (input: StartResearchFormInput) => {
+    triggerResearch.mutate(input, {
+      onSuccess: (res) => {
+        setResearchOpen(false);
+        showToast(`已入队后台调研任务（${res.taskId}），关闭浏览器仍会在云端运行`, {
+          actionLabel: '查看任务',
+          onAction: () => {
+            void navigate({ to: '/operations', search: { tab: 'tasks', selectedId: res.taskId } });
+          },
+        });
+      },
+      onError: (err) => showToast(formatApiError(err, '发起后台调研失败')),
+    });
   };
 
   const handleConvert = (ideaId: string) => {
     convertToProject.mutate(ideaId, {
-      onSuccess: (projectId) => {
-        if (!projectId) return;
-        showToast('已幂等转为正式项目并带入调研记忆', {
-          actionLabel: '进入项目',
-          onAction: () => {
-            void navigate({
-              to: '/projects/$projectId',
-              params: { projectId },
-              search: { tab: 'handover' },
-            });
+      onSuccess: (res) => {
+        showToast(
+          res.created
+            ? '已幂等转为正式项目，并自动携带调研报告进入项目记忆'
+            : '该想法已关联项目，已直接为你定位',
+          {
+            actionLabel: '进入项目',
+            onAction: () => {
+              void navigate({
+                to: '/projects/$projectId',
+                params: { projectId: res.projectId },
+                search: { tab: 'handover' },
+              });
+            },
           },
-        });
+        );
       },
+      onError: (err) => showToast(formatApiError(err, '转立项失败')),
     });
   };
 
@@ -111,10 +132,19 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
     });
   };
 
+  const openModelsPage = () => {
+    setResearchOpen(false);
+    void navigate({ to: '/agents', search: { tab: 'models' } });
+  };
+
   return {
     allIdeas,
     filteredIdeas,
+    loadingIdeas: ideasQuery.isLoading,
     selectedIdea,
+    reports: reportsQuery.data ?? [],
+    loadingReports: reportsQuery.isLoading,
+    models: modelsQuery.data ?? [],
     filter,
     setFilter,
     query,
@@ -125,11 +155,16 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
     setMobileDetailOpen,
     createOpen,
     setCreateOpen,
+    researchOpen,
+    setResearchOpen,
+    startingResearch: triggerResearch.isPending,
+    converting: convertToProject.isPending,
     selectIdea,
     handleCreate,
-    handleToggleStar: (ideaId: string) => toggleStar.mutate(ideaId),
+    handleToggleStar,
     handleStartResearch,
     handleConvert,
     openLinkedProject,
+    openModelsPage,
   };
 }

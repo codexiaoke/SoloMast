@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { Button } from '../../../../shared/components/ui/button';
+import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
 import { SegmentedControl } from '../../../../shared/components/ui/surface-card';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
 import {
@@ -51,6 +52,10 @@ export function ReposCenterPage() {
         </>
       }
     >
+      <PreviewDataBanner
+        milestone="Git 仓库镜像与 PR 评审流将在 M4（B12–B13）接入真实后端"
+        detail="当前为预览数据"
+      />
       <ReposListsSection
         tab={tab}
         repos={INITIAL_REPOS}

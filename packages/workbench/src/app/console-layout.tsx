@@ -1,8 +1,10 @@
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
+import { useWorkspaceEvents } from '../core/use-workspace-events';
 import { useWorkspaceSummary } from '../core/use-workspace-summary';
 import { useWorkspace } from '../core/workspace-context';
+import { BrandMarkIcon } from '../shared/components/icons/glyphs';
 import { AppShell } from '../shared/components/layout/app-shell';
 import {
   buildPrimaryPillars,
@@ -11,13 +13,22 @@ import {
 import { useThemeModeStore } from '../shared/hooks/use-theme-mode';
 import { buildCommandItems, resolveRouteContext } from './console-navigation';
 
-/** Root layout synchronizing L1 pillars, contextual L2 sidebar, and per-domain route memory. */
+/** Root layout synchronizing real auth gating, SSE updates, L1 pillars, and L2 sidebar. */
 export function ConsoleLayout() {
-  const { workspace, signOut } = useWorkspace();
+  const { authStatus, workspace, signOut } = useWorkspace();
   const location = useLocation();
   const navigate = useNavigate();
   const toggleTheme = useThemeModeStore((s) => s.toggleTheme);
-  const summary = useWorkspaceSummary(workspace.id);
+
+  const isAuthPage = location.pathname === '/login';
+  const isPublicPage = location.pathname.startsWith('/public/');
+  const isProtected = !isAuthPage && !isPublicPage;
+  const isReadyAuthed = authStatus === 'authenticated' && Boolean(workspace.id);
+
+  // Maintain one real-time SSE connection for the authenticated workspace.
+  useWorkspaceEvents(workspace.id, isReadyAuthed);
+
+  const summary = useWorkspaceSummary(isReadyAuthed ? workspace.id : '');
 
   const projects = summary.data?.projects ?? [];
   const devices = summary.data?.devices ?? [];
@@ -27,17 +38,25 @@ export function ConsoleLayout() {
   const ctx = resolveRouteContext(location.pathname, location.searchStr, projects);
   const lastPathByDomain = useRef<Partial<Record<PrimaryDomainId, string>>>({});
 
+  // Redirect unauthenticated or unbootstrapped operators to /login on protected routes.
+  useEffect(() => {
+    if (isProtected && (authStatus === 'unauthenticated' || authStatus === 'needs_bootstrap')) {
+      void navigate({ to: '/login', replace: true });
+    }
+  }, [authStatus, isProtected, navigate]);
+
   // Remember the last visited sub-route inside each L1 pillar so switching pillars feels seamless.
   useEffect(() => {
-    if (location.pathname === '/login' || location.pathname.startsWith('/public/')) return;
+    if (isAuthPage || isPublicPage) return;
     lastPathByDomain.current[ctx.domain] = `${location.pathname}${location.searchStr}`;
-  }, [ctx.domain, location.pathname, location.searchStr]);
+  }, [ctx.domain, isAuthPage, isPublicPage, location.pathname, location.searchStr]);
 
   const navigateTarget = useCallback(
     (rawTo: string) => {
       if (rawTo === '/login') {
-        signOut();
-        void navigate({ to: '/login' });
+        void signOut().then(() => {
+          void navigate({ to: '/login' });
+        });
         return;
       }
       const [pathPart, queryPart] = rawTo.split('?');
@@ -121,7 +140,6 @@ export function ConsoleLayout() {
     const { top, settings } = buildPrimaryPillars(0);
     const pillar = [...top, settings].find((p) => p.id === domain);
     const defaultPath = pillar?.defaultPath ?? '/';
-    // Clicking an inactive L1 pillar restores its last visited sub-page; clicking active resets to root.
     const nextPath =
       domain === ctx.domain ? defaultPath : (lastPathByDomain.current[domain] ?? defaultPath);
     navigateTarget(nextPath);
@@ -139,8 +157,19 @@ export function ConsoleLayout() {
     [approvals, navigateTarget, projects, tasks, toggleTheme],
   );
 
-  if (location.pathname === '/login' || location.pathname.startsWith('/public/')) {
+  if (isAuthPage || isPublicPage) {
     return <Outlet />;
+  }
+
+  if (authStatus === 'loading' || !isReadyAuthed) {
+    return (
+      <div className="sm-auth-backdrop flex min-h-dvh flex-col items-center justify-center gap-3 px-4">
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-pill)] text-[var(--sm-text)]">
+          <BrandMarkIcon size={18} />
+        </span>
+        <p className="text-[12.5px] text-[var(--sm-text-muted)]">正在校验 SoloMast 面板会话…</p>
+      </div>
+    );
   }
 
   return (
@@ -159,8 +188,9 @@ export function ConsoleLayout() {
       onSelectDomain={selectDomain}
       onNavigate={navigateTarget}
       onOpenSecurityLogin={() => {
-        signOut();
-        void navigate({ to: '/login' });
+        void signOut().then(() => {
+          void navigate({ to: '/login' });
+        });
       }}
     >
       <Outlet />

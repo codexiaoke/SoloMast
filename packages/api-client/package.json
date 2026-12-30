@@ -10,15 +10,12 @@
     }
   },
   "scripts": {
-    "gen": "mkdir -p src/generated && openapi-typescript ../../contracts/openapi/v1/openapi.yaml -o src/generated/openapi.d.ts",
+    "gen": "openapi-ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "echo \"api-client: typechecked via tsc\"",
     "build": "tsc -p tsconfig.json"
   },
-  "dependencies": {
-    "openapi-fetch": "^0.13.8"
-  },
   "devDependencies": {
-    "openapi-typescript": "^7.8.0"
+    "@hey-api/openapi-ts": "^0.99.0"
   }
 }

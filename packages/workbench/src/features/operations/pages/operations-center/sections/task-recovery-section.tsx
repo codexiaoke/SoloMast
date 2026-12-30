@@ -177,10 +177,10 @@ export function TaskRecoverySection({
           </div>
         ) : null}
 
-        {task.cancelable && task.status === 'queued' ? (
+        {task.cancelable && (task.status === 'queued' || task.status === 'running') ? (
           <div className="flex justify-end border-t border-[var(--sm-hairline)] pt-3">
             <Button variant="danger-outline" size="sm" onClick={() => onCancelTask(task.id)}>
-              取消排队等待
+              取消后台任务
             </Button>
           </div>
         ) : null}

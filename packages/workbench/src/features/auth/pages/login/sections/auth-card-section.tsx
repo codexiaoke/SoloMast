@@ -1,61 +1,43 @@
-import {
-  BrandMarkIcon,
-  LockIcon,
-  ShieldIcon,
-  ThemeIcon,
-} from '../../../../../shared/components/icons/glyphs';
+import { BrandMarkIcon, LockIcon, ThemeIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge } from '../../../../../shared/components/ui/badge';
 import { Button, IconButton } from '../../../../../shared/components/ui/button';
-import { TotpCodeInput } from '../../../../../shared/components/ui/totp-input';
-import type { AuthStep } from '../use-login-page';
+import type { AuthFormErrors } from '../use-login-page';
 
 export interface AuthCardSectionProps {
-  workspaceName: string;
-  panelEntry: string;
+  loading: boolean;
+  isBootstrap: boolean;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
-  step: AuthStep;
-  onBackToStep1: () => void;
-  account: string;
-  onAccountChange: (next: string) => void;
+  username: string;
+  onUsernameChange: (next: string) => void;
   password: string;
   onPasswordChange: (next: string) => void;
-  totpCode: string;
-  onTotpChange: (next: string) => void;
-  useRecovery: boolean;
-  onToggleRecovery: (next: boolean) => void;
-  recoveryCode: string;
-  onRecoveryChange: (next: string) => void;
-  trustedDevice: boolean;
-  onTrustedChange: (next: boolean) => void;
-  errors: { account?: string; password?: string; verify?: string };
-  onSubmitStep1: (event: React.FormEvent) => void;
-  onSubmitStep2: (event: React.FormEvent) => void;
+  displayName: string;
+  onDisplayNameChange: (next: string) => void;
+  workspaceName: string;
+  onWorkspaceNameChange: (next: string) => void;
+  submitting: boolean;
+  errors: AuthFormErrors;
+  onSubmit: (event: React.FormEvent) => void;
 }
 
-/** Standalone HTTPS + TOTP login gate built on the machined dot-grid architectural stage. */
+/** Standalone Bootstrap & Username/Password authentication card on the dot-grid stage. */
 export function AuthCardSection({
-  workspaceName,
-  panelEntry,
+  loading,
+  isBootstrap,
   theme,
   onToggleTheme,
-  step,
-  onBackToStep1,
-  account,
-  onAccountChange,
+  username,
+  onUsernameChange,
   password,
   onPasswordChange,
-  totpCode,
-  onTotpChange,
-  useRecovery,
-  onToggleRecovery,
-  recoveryCode,
-  onRecoveryChange,
-  trustedDevice,
-  onTrustedChange,
+  displayName,
+  onDisplayNameChange,
+  workspaceName,
+  onWorkspaceNameChange,
+  submitting,
   errors,
-  onSubmitStep1,
-  onSubmitStep2,
+  onSubmit,
 }: AuthCardSectionProps) {
   return (
     <div className="sm-auth-backdrop flex min-h-dvh flex-col items-center justify-center px-4 py-10">
@@ -68,47 +50,54 @@ export function AuthCardSection({
         </IconButton>
       </div>
 
-      <div className="w-full max-w-[416px] space-y-4">
+      <div className="w-full max-w-[420px] space-y-4">
         <div className="flex flex-col items-center text-center">
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-pill)] text-[var(--sm-text)] shadow-[var(--sm-module-shadow)]">
             <BrandMarkIcon size={18} />
           </span>
           <h1 className="mt-3 text-[18px] font-semibold text-[var(--sm-text)]">
-            登录 SoloMast 控制台
+            {isBootstrap ? '初始化 SoloMast 面板' : '登录 SoloMast 控制台'}
           </h1>
           <p className="mt-1 text-[12.5px] text-[var(--sm-text-muted)]">
-            {workspaceName} · 强制 HTTPS 与双因素动态码校验
+            {isBootstrap
+              ? '检测到全新 PostgreSQL 实例，请创建首位超级管理员与默认工作空间'
+              : '使用管理员用户名与主口令建立 HttpOnly 安全会话'}
           </p>
         </div>
 
         <div className="sm-module-surface rounded-[var(--sm-radius-xl)] border border-[var(--sm-hairline-strong)] p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sm-hairline)] pb-3">
-            <Badge tone="ok">
+            <Badge tone={isBootstrap ? 'accent' : 'ok'}>
               <LockIcon size={11} />
-              TLS 1.3 · 隐藏入口
+              {isBootstrap ? '首次初始化向导' : 'HttpOnly Session · Argon2id'}
             </Badge>
-            <span className="sm-mono text-[11px] text-[var(--sm-text-muted)]">{panelEntry}</span>
+            <span className="sm-mono text-[11px] text-[var(--sm-text-muted)]">/api/v1/auth</span>
           </div>
 
-          {step === 'credentials' ? (
-            <form noValidate onSubmit={onSubmitStep1} className="space-y-3.5">
+          {loading ? (
+            <p className="py-8 text-center text-[12.5px] text-[var(--sm-text-muted)]">
+              正在检测 SoloMast 面板初始化状态…
+            </p>
+          ) : (
+            <form noValidate onSubmit={onSubmit} className="space-y-3.5">
               <div className="space-y-1.5">
                 <label
-                  htmlFor="auth-account"
+                  htmlFor="auth-username"
                   className="block text-[12px] font-medium text-[var(--sm-text)]"
                 >
-                  管理员账号
+                  管理员用户名
                 </label>
                 <input
-                  id="auth-account"
+                  id="auth-username"
                   type="text"
                   autoComplete="username"
-                  value={account}
-                  onChange={(event) => onAccountChange(event.target.value)}
-                  className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] focus:border-[var(--sm-focus-ring)]"
+                  placeholder="例如：xiaoke"
+                  value={username}
+                  onChange={(event) => onUsernameChange(event.target.value)}
+                  className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
                 />
-                {errors.account ? (
-                  <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.account}</p>
+                {errors.username ? (
+                  <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.username}</p>
                 ) : null}
               </div>
 
@@ -117,91 +106,81 @@ export function AuthCardSection({
                   htmlFor="auth-password"
                   className="block text-[12px] font-medium text-[var(--sm-text)]"
                 >
-                  主口令
+                  {isBootstrap ? '主口令（至少 12 位）' : '主口令'}
                 </label>
                 <input
                   id="auth-password"
                   type="password"
-                  autoComplete="current-password"
+                  autoComplete={isBootstrap ? 'new-password' : 'current-password'}
+                  placeholder={isBootstrap ? '请设置至少 12 位强口令' : '输入管理员主口令'}
                   value={password}
                   onChange={(event) => onPasswordChange(event.target.value)}
-                  className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] focus:border-[var(--sm-focus-ring)]"
+                  className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
                 />
                 {errors.password ? (
                   <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.password}</p>
                 ) : null}
               </div>
 
-              <Button variant="primary" size="lg" type="submit" className="w-full">
-                下一步：TOTP 双因素核验
-              </Button>
-            </form>
-          ) : (
-            <form noValidate onSubmit={onSubmitStep2} className="space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--sm-text)]">
-                  <ShieldIcon size={14} className="text-[var(--sm-tint-indigo-fg)]" />
-                  {useRecovery ? '输入一次性应急恢复码' : '输入 6 位验证器动态码'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onToggleRecovery(!useRecovery)}
-                  className="inline-flex min-h-[26px] cursor-pointer items-center rounded px-1.5 text-[11.5px] text-[var(--sm-tint-indigo-fg)] hover:underline"
-                >
-                  {useRecovery ? '改用 TOTP 动态码' : '使用恢复码'}
-                </button>
-              </div>
+              {isBootstrap ? (
+                <>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="auth-display-name"
+                      className="block text-[12px] font-medium text-[var(--sm-text)]"
+                    >
+                      显示名称（可选）
+                    </label>
+                    <input
+                      id="auth-display-name"
+                      type="text"
+                      placeholder="例如：小克"
+                      value={displayName}
+                      onChange={(event) => onDisplayNameChange(event.target.value)}
+                      className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+                    />
+                  </div>
 
-              {useRecovery ? (
-                <input
-                  type="text"
-                  value={recoveryCode}
-                  onChange={(event) => onRecoveryChange(event.target.value)}
-                  placeholder="例如：SM7K-92PX-4Q8A"
-                  aria-label="一次性应急恢复码"
-                  className="sm-mono w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2.5 text-center text-[14px] uppercase text-[var(--sm-text)] focus:border-[var(--sm-focus-ring)]"
-                />
-              ) : (
-                <div className="flex flex-col items-center gap-2">
-                  <TotpCodeInput
-                    value={totpCode}
-                    onChange={onTotpChange}
-                    invalid={Boolean(errors.verify)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onTotpChange('482910')}
-                    className="sm-mono inline-flex min-h-[26px] cursor-pointer items-center rounded px-2 text-[11px] text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]"
-                  >
-                    填入演示动态码 482–910
-                  </button>
-                </div>
-              )}
-
-              {errors.verify ? (
-                <p className="text-center text-[11.5px] text-[var(--sm-tint-coral-fg)]">
-                  {errors.verify}
-                </p>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="auth-workspace-name"
+                      className="block text-[12px] font-medium text-[var(--sm-text)]"
+                    >
+                      默认个人工作空间名称
+                    </label>
+                    <input
+                      id="auth-workspace-name"
+                      type="text"
+                      placeholder="例如：小克的个人工作台"
+                      value={workspaceName}
+                      onChange={(event) => onWorkspaceNameChange(event.target.value)}
+                      className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]"
+                    />
+                  </div>
+                </>
               ) : null}
 
-              <label className="flex min-h-[26px] cursor-pointer items-center gap-2 text-[12px] text-[var(--sm-text-muted)]">
-                <input
-                  type="checkbox"
-                  checked={trustedDevice}
-                  onChange={(event) => onTrustedChange(event.target.checked)}
-                  className="sm-checkbox"
-                />
-                <span>信任此设备 14 天（高危生产发布仍需单独 TOTP 复核）</span>
-              </label>
+              {errors.submit ? (
+                <div className="rounded-[var(--sm-radius-md)] border border-[var(--sm-tint-coral-border)] bg-[var(--sm-tint-coral-bg)] px-3 py-2 text-[12px] text-[var(--sm-tint-coral-fg)]">
+                  {errors.submit}
+                </div>
+              ) : null}
 
-              <div className="flex items-center gap-2">
-                <Button variant="secondary" size="lg" onClick={onBackToStep1} className="w-24">
-                  返回
-                </Button>
-                <Button variant="primary" size="lg" type="submit" className="flex-1">
-                  验证并进入控制台
-                </Button>
-              </div>
+              <Button
+                variant="primary"
+                size="lg"
+                type="submit"
+                disabled={submitting}
+                className="w-full"
+              >
+                {submitting
+                  ? isBootstrap
+                    ? '正在初始化管理员…'
+                    : '正在登录…'
+                  : isBootstrap
+                    ? '完成初始化并进入控制台'
+                    : '登录控制台'}
+              </Button>
             </form>
           )}
         </div>

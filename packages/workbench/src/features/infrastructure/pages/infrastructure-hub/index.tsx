@@ -5,6 +5,7 @@ import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { Badge } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
 import { DiffViewer } from '../../../../shared/components/ui/diff-viewer';
+import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
 import {
   SectionHeader,
   SegmentedControl,
@@ -51,29 +52,51 @@ export function InfrastructureHubPage({ initialTab = 'apps' }: InfrastructureHub
       }
     >
       {state.tab === 'apps' ? (
-        <AppStorePanel
-          apps={state.apps}
-          onInstall={state.handleInstallApp}
-          onAppAction={state.handleAppAction}
-        />
+        <div className="space-y-3">
+          <PreviewDataBanner
+            milestone="主机应用商店、frp 隧道、域名 HTTPS 与漂移检测将在 M2–M3（B6–B10）接入后端"
+            detail="当前展示基础设施编排交互预览"
+          />
+          <AppStorePanel
+            apps={state.apps}
+            onInstall={state.handleInstallApp}
+            onAppAction={state.handleAppAction}
+          />
+        </div>
       ) : null}
 
       {state.tab === 'frp' || state.tab === 'domains' ? (
-        netSubTab === 'frp' ? (
-          <FrpTunnelsSection tunnels={state.tunnels} onUpdateTunnel={state.handleUpdateTunnel} />
-        ) : (
-          <DomainsPanel domains={state.domains} />
-        )
+        <div className="space-y-3">
+          <PreviewDataBanner
+            milestone="frp 隧道与 Caddy 域名证书将在 M3（B9–B10）接入真实后端"
+            detail="当前为预览数据"
+          />
+          {netSubTab === 'frp' ? (
+            <FrpTunnelsSection tunnels={state.tunnels} onUpdateTunnel={state.handleUpdateTunnel} />
+          ) : (
+            <DomainsPanel domains={state.domains} />
+          )}
+        </div>
       ) : null}
 
       {state.tab === 'topology' ? (
-        <SurfaceCard>
-          <TopologyGraph nodes={state.topologyNodes} edges={state.topologyEdges} />
-        </SurfaceCard>
+        <div className="space-y-3">
+          <PreviewDataBanner
+            milestone="实时节点与服务拓扑图将在 M2–M3（B6–B10）接入后端"
+            detail="当前为预览数据"
+          />
+          <SurfaceCard>
+            <TopologyGraph nodes={state.topologyNodes} edges={state.topologyEdges} />
+          </SurfaceCard>
+        </div>
       ) : null}
 
       {state.tab === 'drift' ? (
         <div className="space-y-4">
+          <PreviewDataBanner
+            milestone="配置漂移检测与回正将在 M3（B10）接入后端"
+            detail="当前为预览数据"
+          />
           {state.drifts.map((drift) => (
             <SurfaceCard key={drift.id} className="space-y-3">
               <SectionHeader

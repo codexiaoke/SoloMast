@@ -1,3 +1,4 @@
+import { formatApiError } from '@solomast/api-client';
 import { useNavigate } from '@tanstack/react-router';
 
 import { useWorkspace } from '../../../../core/workspace-context';
@@ -9,7 +10,7 @@ import {
   useRegisterManualProject,
 } from '../../api/use-project-import';
 
-/** Orchestrates existing project discovery, duplicate merge confirmations, and manual registration. */
+/** Orchestrates real manual project registration and M2 candidate discovery preview. */
 export function useImportProjectsPage() {
   const { workspace } = useWorkspace();
   const navigate = useNavigate();
@@ -29,9 +30,9 @@ export function useImportProjectsPage() {
 
   const handleConfirmCandidate = (candidateId: string, name: string) => {
     confirmImport.mutate(candidateId, {
-      onSuccess: ({ targetProjectId, merged }) => {
+      onSuccess: ({ targetProjectId }) => {
         showToast(
-          merged ? `已去重并合并本地路径至现有项目` : `已接入历史项目「${name}」`,
+          `已向数据库创建项目「${name}」`,
           targetProjectId
             ? {
                 actionLabel: '打开项目',
@@ -40,17 +41,19 @@ export function useImportProjectsPage() {
             : undefined,
         );
       },
+      onError: (err) => showToast(formatApiError(err, '导入项目失败')),
     });
   };
 
   const handleManualSubmit = (input: ManualProjectInput) => {
     registerManual.mutate(input, {
       onSuccess: (projectId) => {
-        showToast(`已登记项目「${input.name}」`, {
+        showToast(`已在 PostgreSQL 登记项目「${input.name}」`, {
           actionLabel: '进入项目',
           onAction: () => openProject(projectId),
         });
       },
+      onError: (err) => showToast(formatApiError(err, '创建项目失败')),
     });
   };
 

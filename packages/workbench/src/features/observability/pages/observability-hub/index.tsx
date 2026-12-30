@@ -1,6 +1,7 @@
 import { LatencyPulseChart } from '../../../../shared/components/charts/latency-pulse-chart';
 import { ResourceTelemetryChart } from '../../../../shared/components/charts/resource-telemetry-chart';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
+import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
 import {
   SectionHeader,
   SegmentedControl,
@@ -54,6 +55,11 @@ export function ObservabilityHubPage({ initialTab = 'metrics' }: ObservabilityHu
         ) : undefined
       }
     >
+      <PreviewDataBanner
+        milestone="主机指标采集、脱敏实时日志流与 PG/S3 备份恢复将在 M2 & M5（B7 / B14）接入后端"
+        detail="当前为预览数据"
+      />
+
       {tab === 'metrics' ? (
         <div className="space-y-4">
           <SurfaceCard className="space-y-3">

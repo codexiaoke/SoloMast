@@ -1,4 +1,5 @@
 import { PageShell } from '../../../../shared/components/layout/page-shell';
+import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
 import { ClusterTelemetrySection } from './sections/cluster-telemetry-section';
 import { DecisionSpotlightSection } from './sections/decision-spotlight-section';
 import { ProjectMatrixSection } from './sections/project-matrix-section';
@@ -31,6 +32,11 @@ export function OverviewHomePage() {
 
   return (
     <PageShell title="概览">
+      <PreviewDataBanner
+        milestone="项目矩阵、后台任务、健康检查与 7 日活动频次已接真实 PostgreSQL"
+        detail="设备延迟、发布审批与个人日程为 M2–M4 预览模块"
+      />
+
       <DecisionSpotlightSection
         primaryApproval={primaryApproval}
         pendingCount={data?.pendingApprovals.length ?? 0}

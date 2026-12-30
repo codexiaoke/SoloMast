@@ -1,7 +1,20 @@
+export { createApiClient, type SoloMastApiClient } from './client';
 export {
-  type ApiErrorResponse,
-  createApiClient,
-  type HealthResponse,
-  type SoloMastApiClient,
-} from './client';
-export type { components, operations, paths } from './generated/openapi';
+  ApiClientError,
+  formatApiError,
+  isApiClientError,
+  isConflictError,
+  isForbiddenError,
+  isUnauthorizedError,
+  shouldRetryApiError,
+  toApiClientError,
+} from './errors';
+export {
+  type HarnessDeltaPayload,
+  type SubscribeWorkspaceEventsOptions,
+  subscribeWorkspaceEvents,
+  type TaskEventPayload,
+  type WorkspaceSseEvent,
+} from './events';
+export * from './generated/sdk.gen';
+export type * from './generated/types.gen';

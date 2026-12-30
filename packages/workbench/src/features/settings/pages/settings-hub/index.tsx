@@ -1,13 +1,17 @@
+import { formatApiError } from '@solomast/api-client';
 import { useEffect, useState } from 'react';
 
 import { useWorkspace } from '../../../../core/workspace-context';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
 import {
-  useRotateSecretRef,
+  useCreateSecret,
+  useDeleteSecret,
+  useSecretsList,
   useSettingsHub,
   useToggleServiceConnection,
 } from '../../api/use-settings';
+import { CreateSecretDialog } from './dialogs/create-secret-dialog';
 import { ConfigsPanel, ConnectionsPanel, SecretsPanel } from './sections/governance-panels';
 
 export type SettingsTab = 'connections' | 'secrets' | 'configs';
@@ -27,6 +31,8 @@ export function SettingsHubPage({ initialTab = 'connections' }: SettingsHubPageP
   const { workspace } = useWorkspace();
   const showToast = useToastStore((s) => s.show);
   const [tab, setTab] = useState<SettingsTab>(initialTab);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Sync active settings panel with L2 contextual sidebar selection.
   useEffect(() => {
@@ -34,7 +40,9 @@ export function SettingsHubPage({ initialTab = 'connections' }: SettingsHubPageP
   }, [initialTab]);
 
   const hub = useSettingsHub(workspace.id);
-  const rotateSecret = useRotateSecretRef(workspace.id);
+  const secretsQuery = useSecretsList(workspace.id);
+  const createSecret = useCreateSecret(workspace.id);
+  const deleteSecret = useDeleteSecret(workspace.id);
   const toggleConnection = useToggleServiceConnection(workspace.id);
 
   return (
@@ -51,14 +59,36 @@ export function SettingsHubPage({ initialTab = 'connections' }: SettingsHubPageP
       ) : null}
 
       {tab === 'secrets' ? (
-        <SecretsPanel
-          secrets={hub.data?.secrets ?? []}
-          onRotateSecret={(id, refKey) =>
-            rotateSecret.mutate(id, {
-              onSuccess: () => showToast(`已轮换密钥引用 ${refKey}`),
-            })
-          }
-        />
+        <>
+          <SecretsPanel
+            secrets={secretsQuery.data ?? []}
+            loadingSecrets={secretsQuery.isLoading}
+            deletingSecretId={deletingId}
+            onOpenCreateSecret={() => setCreateOpen(true)}
+            onDeleteSecret={(id, name) => {
+              setDeletingId(id);
+              deleteSecret.mutate(id, {
+                onSuccess: () => showToast(`已删除密钥「${name}」`),
+                onError: (err) => showToast(formatApiError(err, '删除密钥失败')),
+                onSettled: () => setDeletingId(null),
+              });
+            }}
+          />
+          <CreateSecretDialog
+            open={createOpen}
+            submitting={createSecret.isPending}
+            onClose={() => setCreateOpen(false)}
+            onSubmit={(body) => {
+              createSecret.mutate(body, {
+                onSuccess: (created) => {
+                  setCreateOpen(false);
+                  showToast(`已加密保存密钥「${created.name}」（${created.hint}）`);
+                },
+                onError: (err) => showToast(formatApiError(err, '创建密钥失败')),
+              });
+            }}
+          />
+        </>
       ) : null}
 
       {tab === 'configs' ? (

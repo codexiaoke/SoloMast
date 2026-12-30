@@ -3,7 +3,7 @@ import './styles.css';
 import type { DesktopBridge } from '@solomast/desktop-bridge';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createHashHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 
 import { ApiClientProvider, makeWorkbenchApiClient } from '../core/api-context';
 import { DesktopBridgeProvider } from '../core/desktop-context';
@@ -62,7 +62,18 @@ export function WorkbenchApp({
   desktopBridge,
   useHashRouting = false,
 }: WorkbenchAppProps) {
-  const queryClient = useMemo(() => createWorkbenchQueryClient(), []);
+  const unauthorizedRef = useRef<() => void>(() => {});
+  const registerUnauthorizedHandler = useCallback((fn: () => void) => {
+    unauthorizedRef.current = fn;
+  }, []);
+
+  const queryClient = useMemo(
+    () =>
+      createWorkbenchQueryClient({
+        onUnauthorized: () => unauthorizedRef.current(),
+      }),
+    [],
+  );
   const apiClient = useMemo(() => makeWorkbenchApiClient(apiBaseUrl), [apiBaseUrl]);
   const router = useMemo(
     () =>
@@ -76,9 +87,9 @@ export function WorkbenchApp({
 
   return (
     <DesktopBridgeProvider value={desktopBridge}>
-      <ApiClientProvider value={apiClient}>
+      <ApiClientProvider client={apiClient} baseUrl={apiBaseUrl}>
         <QueryClientProvider client={queryClient}>
-          <WorkspaceProvider>
+          <WorkspaceProvider registerUnauthorizedHandler={registerUnauthorizedHandler}>
             <RouterProvider router={router} />
           </WorkspaceProvider>
         </QueryClientProvider>

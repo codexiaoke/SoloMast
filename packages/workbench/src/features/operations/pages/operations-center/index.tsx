@@ -2,6 +2,7 @@ import { SplitWorkbench } from '../../../../shared/components/layout/page-shell'
 import { Badge } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
 import { Drawer } from '../../../../shared/components/ui/dialog-shells';
+import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
 import { ApprovalDetailSection } from './sections/approval-detail-section';
 import { OperationsListSection } from './sections/operations-list-section';
 import { TaskRecoverySection } from './sections/task-recovery-section';
@@ -12,7 +13,7 @@ export interface OperationsCenterPageProps {
   initialSelectedId?: string;
 }
 
-/** Focused Approvals or Background Tasks split workbench controlled cleanly via L2 sidebar. */
+/** Focused Approvals (M3 preview) or real River Background Tasks split workbench. */
 export function OperationsCenterPage({
   initialTab = 'approvals',
   initialSelectedId,
@@ -26,15 +27,21 @@ export function OperationsCenterPage({
 
   const renderDetail = (inMobileDrawer: boolean) =>
     tab === 'approvals' ? (
-      <ApprovalDetailSection
-        approval={activeApproval}
-        totpCode={state.totpCode}
-        totpError={state.totpError}
-        onTotpChange={state.setTotpCode}
-        onApprove={state.handleApprove}
-        onReject={state.handleReject}
-        inMobileDrawer={inMobileDrawer}
-      />
+      <div className="space-y-3 p-4">
+        <PreviewDataBanner
+          milestone="发布预演审批与一次性核销票据将在 M3（B11）接入后端"
+          detail="「后台任务」已完整接通真实 River 队列与 SSE 实时进度"
+        />
+        <ApprovalDetailSection
+          approval={activeApproval}
+          totpCode={state.totpCode}
+          totpError={state.totpError}
+          onTotpChange={state.setTotpCode}
+          onApprove={state.handleApprove}
+          onReject={state.handleReject}
+          inMobileDrawer={inMobileDrawer}
+        />
+      </div>
     ) : (
       <TaskRecoverySection
         task={activeTask}
@@ -75,8 +82,10 @@ export function OperationsCenterPage({
               <h1 className="text-[17px] font-semibold text-[var(--sm-text)]">
                 {tab === 'approvals' ? '审批中心' : '后台任务'}
               </h1>
-              <Badge tone={tab === 'approvals' ? 'warn' : 'accent'}>
-                {tab === 'approvals' ? `${pendingApprovals} 待确认` : `${liveTasks} 活跃`}
+              <Badge tone={tab === 'approvals' ? 'warn' : 'ok'}>
+                {tab === 'approvals'
+                  ? `${pendingApprovals} 待确认（预览）`
+                  : `${state.tasks.length} 条真实任务 · ${liveTasks} 活跃`}
               </Badge>
             </div>
           </div>
@@ -101,7 +110,7 @@ export function OperationsCenterPage({
         title={
           tab === 'approvals'
             ? (activeApproval?.title ?? '审批详情')
-            : (activeTask?.title ?? '任务恢复台')
+            : (activeTask?.title ?? '后台任务详情')
         }
         subtitle={tab === 'approvals' ? activeApproval?.env : activeTask?.statusLabel}
         footer={mobileFooter}

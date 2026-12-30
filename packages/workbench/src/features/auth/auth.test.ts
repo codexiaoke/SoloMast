@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { credentialsSchema, recoverySchema, totpSchema } from './model/schema';
+import {
+  bootstrapSchema,
+  credentialsSchema,
+  loginSchema,
+  recoverySchema,
+  totpSchema,
+} from './model/schema';
 
 describe('auth Zod validation schemas', () => {
   it('validates administrator credentials and rejects short passphrases', () => {
@@ -9,6 +15,23 @@ describe('auth Zod validation schemas', () => {
         .success,
     ).toBe(true);
     expect(credentialsSchema.safeParse({ account: 'xk', password: '123' }).success).toBe(false);
+  });
+
+  it('enforces backend bootstrap and password login rules', () => {
+    expect(loginSchema.safeParse({ username: 'xiaoke', password: 'any-password' }).success).toBe(
+      true,
+    );
+    expect(loginSchema.safeParse({ username: 'a b', password: 'ok' }).success).toBe(false);
+    expect(bootstrapSchema.safeParse({ username: 'xiaoke', password: 'too-short' }).success).toBe(
+      false,
+    );
+    expect(
+      bootstrapSchema.safeParse({
+        username: 'xiaoke',
+        password: 'strong-admin-password-2026!',
+        workspaceName: '个人工作台',
+      }).success,
+    ).toBe(true);
   });
 
   it('enforces exact 6-digit TOTP codes and dashed recovery codes', () => {

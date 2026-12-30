@@ -1,101 +1,127 @@
+import { formatApiError } from '@solomast/api-client';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
 import { useWorkspace } from '../../../../core/workspace-context';
 import { useThemeModeStore } from '../../../../shared/hooks/use-theme-mode';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
-import { credentialsSchema, recoverySchema, totpSchema } from '../../model/schema';
+import { bootstrapSchema, loginSchema } from '../../model/schema';
 
-export type AuthStep = 'credentials' | 'totp';
+export interface AuthFormErrors {
+  username?: string;
+  password?: string;
+  displayName?: string;
+  workspaceName?: string;
+  submit?: string;
+}
 
-/** Manages SoloMast two-step HTTPS login, TOTP / recovery code validation, and session entry. */
+/**
+ * Orchestrates real panel Bootstrap (empty DB) and username+password sign-in.
+ * Six-digit TOTP verification UI is intentionally deferred to a later milestone.
+ */
 export function useLoginPage() {
-  const { workspace, signIn } = useWorkspace();
+  const { authStatus, workspace, completeBootstrap, loginWithCredentials } = useWorkspace();
   const { theme, toggleTheme } = useThemeModeStore();
   const navigate = useNavigate();
   const dismissToast = useToastStore((s) => s.dismiss);
   const showToast = useToastStore((s) => s.show);
 
-  const [step, setStep] = useState<AuthStep>('credentials');
-  const [account, setAccount] = useState('xiaoke@solomast.local');
-  const [password, setPassword] = useState('••••••••••••');
-  const [totpCode, setTotpCode] = useState('');
-  const [useRecovery, setUseRecovery] = useState(false);
-  const [recoveryCode, setRecoveryCode] = useState('');
-  const [trustedDevice, setTrustedDevice] = useState(true);
-  const [errors, setErrors] = useState<{ account?: string; password?: string; verify?: string }>(
-    {},
-  );
+  const isBootstrap = authStatus === 'needs_bootstrap';
 
-  // Dismiss any residual console toast when entering the standalone security login gate.
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [workspaceName, setWorkspaceName] = useState('个人工作台');
+  const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState<AuthFormErrors>({});
+
+  // Dismiss any residual console toast when entering the standalone auth gate.
   useEffect(() => {
     dismissToast();
   }, [dismissToast]);
 
-  const submitStep1 = (event: React.FormEvent) => {
+  // Redirect into the console immediately once a valid session is active.
+  useEffect(() => {
+    if (authStatus === 'authenticated') {
+      void navigate({ to: '/', replace: true });
+    }
+  }, [authStatus, navigate]);
+
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const parsed = credentialsSchema.safeParse({ account, password });
-    if (!parsed.success) {
-      const flat = parsed.error.flatten().fieldErrors;
-      setErrors({ account: flat.account?.[0], password: flat.password?.[0] });
+    if (submitting) return;
+
+    if (isBootstrap) {
+      const parsed = bootstrapSchema.safeParse({
+        username,
+        password,
+        displayName,
+        workspaceName,
+      });
+      if (!parsed.success) {
+        const flat = parsed.error.flatten().fieldErrors;
+        setErrors({
+          username: flat.username?.[0],
+          password: flat.password?.[0],
+          displayName: flat.displayName?.[0],
+          workspaceName: flat.workspaceName?.[0],
+        });
+        return;
+      }
+
+      setErrors({});
+      setSubmitting(true);
+      try {
+        const res = await completeBootstrap(parsed.data);
+        showToast(`管理员初始化完成，安全入口路径：/entry/${res.adminEntryPath}`);
+        void navigate({ to: '/', replace: true });
+      } catch (err) {
+        setErrors({ submit: formatApiError(err, '初始化管理员失败，请检查后端日志。') });
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
-    setErrors({});
-    setStep('totp');
-  };
 
-  const submitStep2 = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (useRecovery) {
-      const parsed = recoverySchema.safeParse({ recoveryCode });
-      if (!parsed.success) {
-        setErrors({ verify: parsed.error.flatten().fieldErrors.recoveryCode?.[0] });
-        return;
-      }
-    } else {
-      const parsed = totpSchema.safeParse({ code: totpCode });
-      if (!parsed.success) {
-        setErrors({ verify: parsed.error.flatten().fieldErrors.code?.[0] });
-        return;
-      }
+    const parsed = loginSchema.safeParse({ username, password });
+    if (!parsed.success) {
+      const flat = parsed.error.flatten().fieldErrors;
+      setErrors({
+        username: flat.username?.[0],
+        password: flat.password?.[0],
+      });
+      return;
     }
 
     setErrors({});
-    signIn(trustedDevice);
-    showToast(
-      trustedDevice
-        ? 'TOTP 核验通过，已将本设备记为 14 天受信任终端'
-        : 'TOTP 核验通过，已建立单次会话',
-    );
-    void navigate({ to: '/' });
+    setSubmitting(true);
+    try {
+      await loginWithCredentials(parsed.data);
+      showToast('已建立安全会话，欢迎回到 SoloMast');
+      void navigate({ to: '/', replace: true });
+    } catch (err) {
+      setErrors({ submit: formatApiError(err, '登录失败，请核对用户名与密码。') });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return {
+    authStatus,
+    isBootstrap,
     workspace,
     theme,
     toggleTheme,
-    step,
-    setStep,
-    account,
-    setAccount,
+    username,
+    setUsername,
     password,
     setPassword,
-    totpCode,
-    setTotpCode: (next: string) => {
-      setTotpCode(next);
-      if (errors.verify) setErrors({});
-    },
-    useRecovery,
-    setUseRecovery: (next: boolean) => {
-      setUseRecovery(next);
-      setErrors({});
-    },
-    recoveryCode,
-    setRecoveryCode,
-    trustedDevice,
-    setTrustedDevice,
+    displayName,
+    setDisplayName,
+    workspaceName,
+    setWorkspaceName,
+    submitting,
     errors,
-    submitStep1,
-    submitStep2,
+    handleSubmit,
   };
 }

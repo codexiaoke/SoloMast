@@ -1,42 +1,43 @@
-import type { IdeaRecord } from '../../../../../core/workbench-store';
 import { DistributionBar } from '../../../../../shared/components/charts/progress-charts';
 import { SearchIcon, StarIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge, type SemanticTone } from '../../../../../shared/components/ui/badge';
 import { cn } from '../../../../../shared/lib/cn';
+import type { IdeaViewItem } from '../../../api/use-ideas';
 import type { IdeaFilterId } from '../use-idea-pool-page';
 
-const STATUS_TONES: Record<IdeaRecord['researchStatus'], SemanticTone> = {
-  reported: 'ok',
+const STATUS_TONES: Record<IdeaViewItem['researchStatus'], SemanticTone> = {
+  active: 'neutral',
   running: 'accent',
-  none: 'neutral',
-  converted: 'warn',
-  archived: 'neutral',
+  converted: 'ok',
+  archived: 'warn',
 };
 
 const FILTER_ITEMS: ReadonlyArray<{ id: IdeaFilterId; label: string }> = [
   { id: 'all', label: '全部' },
   { id: 'starred', label: '重点' },
-  { id: 'reported', label: '已出报告' },
   { id: 'running', label: '调研中' },
-  { id: 'none', label: '未调研' },
+  { id: 'converted', label: '已立项' },
+  { id: 'active', label: '待评估' },
 ];
 
 export interface IdeaListSectionProps {
-  allIdeas: readonly IdeaRecord[];
-  ideas: readonly IdeaRecord[];
+  allIdeas: readonly IdeaViewItem[];
+  ideas: readonly IdeaViewItem[];
+  loading: boolean;
   selectedId: string | undefined;
   filter: IdeaFilterId;
   query: string;
   onFilterChange: (next: IdeaFilterId) => void;
   onQueryChange: (next: string) => void;
   onSelect: (ideaId: string) => void;
-  onToggleStar: (ideaId: string) => void;
+  onToggleStar: (idea: IdeaViewItem) => void;
 }
 
-/** Master column for the Idea Pool combining research distribution breakdown and quick triage list. */
+/** Master column for the real PostgreSQL-backed Idea Pool with distribution bar and quick filters. */
 export function IdeaListSection({
   allIdeas,
   ideas,
+  loading,
   selectedId,
   filter,
   query,
@@ -47,12 +48,6 @@ export function IdeaListSection({
 }: IdeaListSectionProps) {
   const segments = [
     {
-      id: 'reported',
-      label: '已出报告',
-      count: allIdeas.filter((i) => i.researchStatus === 'reported').length,
-      tone: 'emerald' as const,
-    },
-    {
       id: 'running',
       label: '调研中',
       count: allIdeas.filter((i) => i.researchStatus === 'running').length,
@@ -62,14 +57,19 @@ export function IdeaListSection({
       id: 'converted',
       label: '已立项',
       count: allIdeas.filter((i) => i.researchStatus === 'converted').length,
-      tone: 'amber' as const,
+      tone: 'emerald' as const,
     },
     {
-      id: 'none',
+      id: 'active',
       label: '待评估',
-      count: allIdeas.filter((i) => i.researchStatus === 'none' || i.researchStatus === 'archived')
-        .length,
+      count: allIdeas.filter((i) => i.researchStatus === 'active').length,
       tone: 'neutral' as const,
+    },
+    {
+      id: 'archived',
+      label: '搁置/归档',
+      count: allIdeas.filter((i) => i.researchStatus === 'archived').length,
+      tone: 'amber' as const,
     },
   ];
 
@@ -114,9 +114,15 @@ export function IdeaListSection({
       </div>
 
       <div className="divide-y divide-[var(--sm-hairline)]">
-        {ideas.length === 0 ? (
+        {loading ? (
           <p className="px-4 py-8 text-center text-[12px] text-[var(--sm-text-muted)]">
-            没有符合当前条件的想法记录。
+            正在加载工作区想法池…
+          </p>
+        ) : ideas.length === 0 ? (
+          <p className="px-4 py-8 text-center text-[12px] text-[var(--sm-text-muted)]">
+            {allIdeas.length === 0
+              ? '还没有想法记录，点击右上角「+ 记录新想法」开始沉淀灵感。'
+              : '没有符合当前条件的想法记录。'}
           </p>
         ) : (
           ideas.map((idea) => {
@@ -133,7 +139,7 @@ export function IdeaListSection({
                   type="button"
                   aria-label={idea.starred ? '取消星标' : '设为重点想法'}
                   aria-pressed={idea.starred}
-                  onClick={() => onToggleStar(idea.id)}
+                  onClick={() => onToggleStar(idea)}
                   className={cn(
                     'mt-0.5 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-[var(--sm-bg-pill)]',
                     idea.starred ? 'text-[var(--sm-tint-amber-fg)]' : 'text-[var(--sm-text-muted)]',

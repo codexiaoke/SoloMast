@@ -7,6 +7,7 @@ import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { Badge, StatusDot } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
 import { DatePicker } from '../../../../shared/components/ui/date-picker';
+import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
 import { SectionHeader, SurfaceCard } from '../../../../shared/components/ui/surface-card';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
 import { cn } from '../../../../shared/lib/cn';
@@ -50,6 +51,11 @@ export function MyWorkPage() {
         </Button>
       }
     >
+      <PreviewDataBanner
+        milestone="个人日程与跨项目指派待办将在 M4（B13）接入后端"
+        detail="当前为预览数据"
+      />
+
       <SurfaceCard className="space-y-3">
         <SectionHeader title="今日个人工作负载构成" />
         <DistributionBar

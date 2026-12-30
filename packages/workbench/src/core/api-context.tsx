@@ -1,21 +1,44 @@
 import { createApiClient, type SoloMastApiClient } from '@solomast/api-client';
-import { createContext, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useMemo } from 'react';
 
-const ApiClientContext = createContext<SoloMastApiClient | null>(null);
+interface ApiContextValue {
+  client: SoloMastApiClient;
+  baseUrl: string;
+}
 
-/** Provides the generated OpenAPI client instance to workbench feature hooks. */
-export const ApiClientProvider = ApiClientContext.Provider;
+const ApiClientContext = createContext<ApiContextValue | null>(null);
+
+export interface ApiClientProviderProps {
+  client: SoloMastApiClient;
+  baseUrl: string;
+  children: ReactNode;
+}
+
+/** Provides the generated Hey API client instance and base URL to workbench hooks. */
+export function ApiClientProvider({ client, baseUrl, children }: ApiClientProviderProps) {
+  const value = useMemo<ApiContextValue>(() => ({ client, baseUrl }), [client, baseUrl]);
+  return <ApiClientContext.Provider value={value}>{children}</ApiClientContext.Provider>;
+}
 
 /** Creates a typed SoloMast API client bound to the configured panel origin. */
 export function makeWorkbenchApiClient(baseUrl: string): SoloMastApiClient {
   return createApiClient(baseUrl);
 }
 
-/** Returns the active OpenAPI client; throws if called outside WorkbenchApp. */
+/** Returns the active Hey API client; throws if called outside WorkbenchApp. */
 export function useApiClient(): SoloMastApiClient {
-  const client = useContext(ApiClientContext);
-  if (!client) {
+  const ctx = useContext(ApiClientContext);
+  if (!ctx) {
     throw new Error('useApiClient must be used inside WorkbenchApp.');
   }
-  return client;
+  return ctx.client;
+}
+
+/** Returns the configured panel base URL for non-REST endpoints such as SSE streams. */
+export function useApiBaseUrl(): string {
+  const ctx = useContext(ApiClientContext);
+  if (!ctx) {
+    throw new Error('useApiBaseUrl must be used inside WorkbenchApp.');
+  }
+  return ctx.baseUrl;
 }

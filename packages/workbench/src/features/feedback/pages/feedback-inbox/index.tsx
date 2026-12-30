@@ -7,6 +7,7 @@ import { DistributionBar } from '../../../../shared/components/charts/progress-c
 import { GlobeIcon } from '../../../../shared/components/icons/glyphs';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { Button } from '../../../../shared/components/ui/button';
+import { PreviewDataBanner } from '../../../../shared/components/ui/preview-banner';
 import {
   SectionHeader,
   SegmentedControl,
@@ -94,6 +95,11 @@ export function FeedbackInboxPage() {
         </Button>
       }
     >
+      <PreviewDataBanner
+        milestone="公开反馈收集与追踪闭环将在 M5（B15）接入真实后端"
+        detail="当前展示公开反馈分诊与发版同步交互预览"
+      />
+
       <SurfaceCard className="space-y-3.5">
         <SectionHeader
           title="反馈处理闭环分布"

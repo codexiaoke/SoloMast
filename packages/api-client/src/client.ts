@@ -1,18 +1,31 @@
-import createClient from 'openapi-fetch';
+import { toApiClientError } from './errors';
+import { type Client, createClient, createConfig } from './generated/client';
+import type { ClientOptions } from './generated/types.gen';
 
-import type { components, paths } from './generated/openapi';
-
-export type ApiErrorResponse = components['schemas']['ErrorResponse'];
-export type HealthResponse = components['schemas']['HealthResponse'];
+/** Configured SoloMast HTTP client instance bound to a panel base URL. */
+export type SoloMastApiClient = Client;
 
 /**
- * Creates a strictly typed SoloMast OpenAPI client bound to the given panel base URL.
+ * Creates a strictly typed SoloMast API client configured with cookie credentials,
+ * unwrapped data responses, and unified ApiClientError normalization.
  */
-export function createApiClient(baseUrl = '') {
-  return createClient<paths>({
-    baseUrl,
-    credentials: 'include',
-  });
-}
+export function createApiClient(baseUrl = ''): SoloMastApiClient {
+  const client = createClient(
+    createConfig<ClientOptions>({
+      baseUrl,
+      credentials: 'include',
+      responseStyle: 'data',
+      throwOnError: true,
+    }),
+  );
 
-export type SoloMastApiClient = ReturnType<typeof createApiClient>;
+  client.interceptors.error.use((rawError, response) => {
+    // Preserve native AbortError so TanStack Query treats cancelled fetches as cancellations, not failures.
+    if (rawError instanceof DOMException && rawError.name === 'AbortError') {
+      return rawError;
+    }
+    return toApiClientError(rawError, response);
+  });
+
+  return client;
+}

@@ -1,19 +1,19 @@
+import { formatApiError } from '@solomast/api-client';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
 import { useWorkspace } from '../../../../core/workspace-context';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
 import {
-  useCancelQueuedTask,
+  useBackgroundTasks,
+  useCancelBackgroundTask,
   useDecideApproval,
-  useOperationsCenter,
-  useRecheckTaskDns,
-  useResumePausedTask,
+  useOperationsPreview,
 } from '../../api/use-operations';
 
 export type OperationsTab = 'approvals' | 'tasks';
 
-/** Orchestrates approval decisions with TOTP verification and background task checkpoint recovery. */
+/** Orchestrates real River background tasks (with SSE sync and cancel) and preview approvals. */
 export function useOperationsPage(
   initialTab: OperationsTab = 'approvals',
   initialSelectedId?: string,
@@ -24,16 +24,15 @@ export function useOperationsPage(
 
   const [tab, setTabState] = useState<OperationsTab>(initialTab);
   const [selectedApprovalId, setSelectedApprovalId] = useState<string>(
-    initialTab === 'approvals' && initialSelectedId ? initialSelectedId : 'opr_01j8p7x',
+    initialTab === 'approvals' && initialSelectedId ? initialSelectedId : '',
   );
   const [selectedTaskId, setSelectedTaskId] = useState<string>(
-    initialTab === 'tasks' && initialSelectedId ? initialSelectedId : 'tsk_01j8r8k',
+    initialTab === 'tasks' && initialSelectedId ? initialSelectedId : '',
   );
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [totpError, setTotpError] = useState('');
 
-  // Keep active tab and focused record synchronized when navigating from L2 Sidebar or Overview.
   useEffect(() => {
     setTabState(initialTab);
     if (initialSelectedId) {
@@ -47,15 +46,14 @@ export function useOperationsPage(
     void navigate({ to: '/operations', search: { tab: next }, replace: true });
   };
 
-  const center = useOperationsCenter(workspace.id);
+  const preview = useOperationsPreview(workspace.id);
+  const tasksQuery = useBackgroundTasks(workspace.id);
   const decideApproval = useDecideApproval(workspace.id);
-  const recheckDns = useRecheckTaskDns(workspace.id);
-  const resumeTask = useResumePausedTask(workspace.id);
-  const cancelTask = useCancelQueuedTask(workspace.id);
+  const cancelTask = useCancelBackgroundTask(workspace.id);
 
-  const approvals = center.data?.approvals ?? [];
-  const tasks = center.data?.tasks ?? [];
-  const hostResources = center.data?.hostResources ?? [];
+  const approvals = preview.data?.approvals ?? [];
+  const tasks = tasksQuery.data ?? [];
+  const hostResources = preview.data?.hostResources ?? [];
 
   const activeApproval = approvals.find((item) => item.id === selectedApprovalId) ?? approvals[0];
   const activeTask = tasks.find((item) => item.id === selectedTaskId) ?? tasks[0];
@@ -74,7 +72,7 @@ export function useOperationsPage(
 
   const handleApprove = (approvalId: string, requiresTotp: boolean) => {
     if (requiresTotp && totpCode.trim().length !== 6) {
-      setTotpError('高危生产发布必须先输入完整的 6 位 TOTP 动态验证码');
+      setTotpError('预览审批演示：请输入 6 位数字或点击下方演示按钮');
       return;
     }
     setTotpError('');
@@ -84,12 +82,7 @@ export function useOperationsPage(
         onSuccess: () => {
           setTotpCode('');
           setMobileDetailOpen(false);
-          showToast('已核验并批准发布，一次性票据已核销', {
-            actionLabel: '撤回审批',
-            onAction: () => {
-              decideApproval.mutate({ approvalId, decision: 'pending' });
-            },
-          });
+          showToast('预览审批已标记批准（真实发布审批将在 M3 B11 接入）');
         },
       },
     );
@@ -102,35 +95,16 @@ export function useOperationsPage(
       {
         onSuccess: () => {
           setMobileDetailOpen(false);
-          showToast('已拒绝该变更请求，未触发任何主机操作', {
-            actionLabel: '撤销',
-            onAction: () => {
-              decideApproval.mutate({ approvalId, decision: 'pending' });
-            },
-          });
+          showToast('预览审批已标记拒绝');
         },
       },
     );
   };
 
-  const handleRecheckDns = (taskId: string) => {
-    recheckDns.mutate(taskId, {
-      onSuccess: () => showToast('DNS 复检通过：docusnap.xiaoke.dev 已指向 hk-vps-01'),
-    });
-  };
-
-  const handleResumeTask = (taskId: string) => {
-    resumeTask.mutate(taskId, {
-      onSuccess: () => {
-        setMobileDetailOpen(false);
-        showToast('已从第 8 步续跑完成并复用前 7 步产物');
-      },
-    });
-  };
-
   const handleCancelTask = (taskId: string) => {
     cancelTask.mutate(taskId, {
-      onSuccess: () => showToast('已取消排队任务，未影响正在运行的备份任务'),
+      onSuccess: () => showToast('已向 River 队列发出取消指令，任务状态将自动收敛'),
+      onError: (err) => showToast(formatApiError(err, '取消后台任务失败')),
     });
   };
 
@@ -139,6 +113,8 @@ export function useOperationsPage(
     setTab,
     approvals,
     tasks,
+    loadingTasks: tasksQuery.isLoading,
+    cancelingTask: cancelTask.isPending,
     hostResources,
     activeApproval,
     activeTask,
@@ -154,8 +130,8 @@ export function useOperationsPage(
     handleSelectTask,
     handleApprove,
     handleReject,
-    handleRecheckDns,
-    handleResumeTask,
+    handleRecheckDns: () => showToast('断点续跑与 DNS 复检将在 M3（B10–B11）接入'),
+    handleResumeTask: () => showToast('断点续跑将在 M3（B11）接入'),
     handleCancelTask,
   };
 }

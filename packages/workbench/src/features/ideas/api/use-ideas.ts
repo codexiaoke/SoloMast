@@ -1,10 +1,19 @@
+import {
+  convertIdeaToProject,
+  createIdea,
+  type Idea,
+  type ResearchMode,
+  startIdeaResearch,
+  updateIdea,
+} from '@solomast/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useApiClient } from '../../../core/api-context';
 import {
-  type IdeaRecord,
-  readWorkbenchDataset,
-  updateWorkbenchDataset,
-} from '../../../core/workbench-store';
+  ideaReportsQueryOptions,
+  ideaResearchModelsQueryOptions,
+  ideasListQueryOptions,
+} from './ideas.queries';
 import { ideasKeys } from './query-keys';
 
 export interface CreateIdeaInput {
@@ -14,165 +23,180 @@ export interface CreateIdeaInput {
   summary: string;
 }
 
-/** Reads workspace-scoped ideas and their multi-version research reports. */
-export function useIdeasList(workspaceId: string) {
-  return useQuery<IdeaRecord[]>({
-    queryKey: ideasKeys.list(workspaceId),
-    queryFn: async () => readWorkbenchDataset().ideas,
+export interface StartResearchFormInput {
+  ideaId: string;
+  modelId: string;
+  mode: ResearchMode;
+  question: string;
+  topic?: string;
+}
+
+export interface IdeaViewItem {
+  id: string;
+  title: string;
+  category: string;
+  tags: string[];
+  starred: boolean;
+  status: Idea['status'];
+  researchStatus: 'running' | 'converted' | 'archived' | 'active';
+  researchLabel: string;
+  updatedAt: string;
+  convertedProjectId: string | null;
+  summary: string;
+}
+
+function formatShortTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
-/** Appends a newly captured idea record to the workspace pool. */
+function toIdeaViewItem(idea: Idea, runningSet: Set<string>): IdeaViewItem {
+  const isRunning = runningSet.has(idea.id);
+  let researchStatus: IdeaViewItem['researchStatus'] = 'active';
+  let researchLabel = '待评估 · 可按需调研';
+  if (isRunning) {
+    researchStatus = 'running';
+    researchLabel = '云端调研运行中';
+  } else if (idea.status === 'converted' || idea.projectId) {
+    researchStatus = 'converted';
+    researchLabel = `已转项目 → ${idea.projectId ?? ''}`;
+  } else if (idea.status === 'archived' || idea.status === 'shelved') {
+    researchStatus = 'archived';
+    researchLabel = idea.status === 'shelved' ? '已搁置' : '已归档';
+  }
+
+  return {
+    id: idea.id,
+    title: idea.title,
+    category: idea.category || '未分类',
+    tags: idea.tags,
+    starred: idea.starred,
+    status: idea.status,
+    researchStatus,
+    researchLabel,
+    updatedAt: formatShortTime(idea.updatedAt),
+    convertedProjectId: idea.projectId ?? null,
+    summary: idea.summary,
+  };
+}
+
+/** Reads workspace-scoped real ideas from PostgreSQL and decorates active research runs. */
+export function useIdeasList(workspaceId: string) {
+  const client = useApiClient();
+  return useQuery({
+    ...ideasListQueryOptions(client, workspaceId),
+    select: (data): IdeaViewItem[] => {
+      const runningSet = new Set(data.runningIdeaIds);
+      return data.ideas.map((idea) => toIdeaViewItem(idea, runningSet));
+    },
+  });
+}
+
+/** Reads persisted cited Markdown research reports attached to a single idea. */
+export function useIdeaResearchReports(workspaceId: string, ideaId: string) {
+  const client = useApiClient();
+  return useQuery(ideaReportsQueryOptions(client, workspaceId, ideaId));
+}
+
+/** Reads enabled AI models selectable when triggering background cloud research. */
+export function useIdeaResearchModels(workspaceId: string) {
+  const client = useApiClient();
+  return useQuery(ideaResearchModelsQueryOptions(client, workspaceId));
+}
+
+/** Persists a newly captured idea record via POST /api/v1/workspaces/{workspaceId}/ideas. */
 export function useCreateIdea(workspaceId: string) {
+  const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: CreateIdeaInput) => {
-      const id = `idea_01j8${Math.random().toString(36).slice(2, 6)}`;
-      updateWorkbenchDataset((draft) => {
-        draft.ideas.unshift({
-          id,
+    mutationFn: (input: CreateIdeaInput) =>
+      createIdea({
+        client,
+        path: { workspaceId },
+        body: {
           title: input.title,
           category: input.category,
-          tags: input.tags.length > 0 ? input.tags : ['待分类'],
-          starred: false,
-          researchStatus: 'none',
-          researchLabel: '仅记录 · 未调研',
-          updatedAt: '刚刚',
-          convertedProjectId: null,
+          tags: input.tags,
           summary: input.summary,
-          reports: [],
-        });
-      });
-      return id;
-    },
+        },
+      }),
     onSuccess: () => {
-      // Refresh both idea list and shell command palette index for the active workspace.
-      void queryClient.invalidateQueries({ queryKey: [workspaceId] });
+      void queryClient.invalidateQueries({ queryKey: ideasKeys.all(workspaceId) });
+      // Cross-module invalidation updates Operation Timeline and Shell command palette.
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'shell'] });
     },
   });
 }
 
-/** Toggles starred priority on an idea record. */
+/** Toggles starred priority on a persisted idea record. */
 export function useToggleIdeaStar(workspaceId: string) {
+  const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (ideaId: string) => {
-      updateWorkbenchDataset((draft) => {
-        const target = draft.ideas.find((i) => i.id === ideaId);
-        if (target) target.starred = !target.starred;
-      });
-    },
+    mutationFn: ({ ideaId, nextStarred }: { ideaId: string; nextStarred: boolean }) =>
+      updateIdea({
+        client,
+        path: { workspaceId, ideaId },
+        body: { starred: nextStarred },
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ideasKeys.list(workspaceId) });
     },
   });
 }
 
-/** Launches an on-demand cloud research task bound strictly to the chosen idea. */
+/** Enqueues a durable River background research task bound strictly to ideaId and modelId. */
 export function useTriggerIdeaResearch(workspaceId: string) {
+  const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ ideaId, modeLabel }: { ideaId: string; modeLabel: string }) => {
-      updateWorkbenchDataset((draft) => {
-        const idea = draft.ideas.find((i) => i.id === ideaId);
-        if (!idea) return;
-        idea.researchStatus = 'running';
-        idea.researchLabel = `${modeLabel}中 · 15%`;
-        idea.updatedAt = '正在后台运行';
-        draft.tasks.unshift({
-          id: `tsk_01j8${Math.random().toString(36).slice(2, 6)}`,
-          title: `想法池${modeLabel}：${idea.title.slice(0, 22)}`,
-          projectId: null,
-          projectName: `想法池 · ${idea.id}`,
-          type: '云端调研',
-          device: 'hk-vps-01（内置 Harness）',
-          status: 'running',
-          statusLabel: '运行中 · 检索来源 15%',
-          progress: 15,
-          lockInfo: '无资源锁 · 关闭浏览器后仍在云端运行',
-          updatedAt: '刚刚',
-          steps: [
-            { no: 1, name: '锁定想法资料与权限边界', state: 'done', note: '刚刚' },
-            { no: 2, name: '抓取开源与定价一手资料', state: 'active', note: '进行中' },
-            { no: 3, name: '生成可溯源版本报告', state: 'pending', note: '等待中' },
-          ],
-        });
-      });
-    },
-    onSuccess: () => {
-      // Cross-module invalidation updates Operations background tasks and Shell badges.
-      void queryClient.invalidateQueries({ queryKey: [workspaceId] });
+    mutationFn: (input: StartResearchFormInput) =>
+      startIdeaResearch({
+        client,
+        path: { workspaceId, ideaId: input.ideaId },
+        body: {
+          modelId: input.modelId,
+          mode: input.mode,
+          topic: input.topic,
+          question: input.question,
+        },
+      }),
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ideasKeys.list(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: ideasKeys.reports(workspaceId, vars.ideaId) });
+      // Cross-module invalidation refreshes Operations background tasks and Cloud Harness sessions.
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'operations'] });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'agents'] });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'shell'] });
     },
   });
 }
 
-/** Idempotently converts an idea into a formal project, preserving prior research context. */
+/** Idempotently converts an idea into a formal project, carrying over research reports as project memory. */
 export function useConvertIdeaToProject(workspaceId: string) {
+  const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (ideaId: string) => {
-      let targetProjectId = '';
-      updateWorkbenchDataset((draft) => {
-        const idea = draft.ideas.find((i) => i.id === ideaId);
-        if (!idea) return;
-        if (idea.convertedProjectId) {
-          targetProjectId = idea.convertedProjectId;
-          return;
-        }
-        const projectId = `prj_01j8${Math.random().toString(36).slice(2, 6)}`;
-        targetProjectId = projectId;
-        idea.convertedProjectId = projectId;
-        idea.researchStatus = 'converted';
-        idea.researchLabel = `已转项目 → ${projectId}`;
-        idea.updatedAt = '刚刚立项';
-
-        draft.projects.push({
-          id: projectId,
-          name: idea.title.slice(0, 18),
-          tone: 'indigo',
-          stage: '已立项 · 需求整理',
-          stageGroup: 'active',
-          stageTone: 'accent',
-          progress: 10,
-          doneTasks: 1,
-          totalTasks: 10,
-          goal: idea.summary,
-          agentName: '待指派 Agent',
-          agentDevice: 'hk-vps-01',
-          hostSummary: '尚未绑定生产主机',
-          updatedAt: '刚刚',
-          repo: '待绑定 Git 仓库',
-          branch: 'main',
-          syncWarning: '',
-          handover: {
-            updatedBy: '小克 · 想法池转立项',
-            updatedAt: '刚刚',
-            goal: idea.summary,
-            acceptanceItems: ['已携带想法池调研结论进入项目记忆', '待确认 MVP 核心接口与上线域名'],
-            done: `由想法 ${idea.id} 幂等立项，继承 ${idea.reports.length} 份历史调研报告。`,
-            next: '补充仓库地址并为首批研发任务分配 Agent 临时权限。',
-            openIssues: '暂无。',
-          },
-          decisions: [],
-          tasks: [
-            {
-              id: `t_${Math.random().toString(36).slice(2, 5)}`,
-              title: '复核调研结论并拆解 MVP 任务清单',
-              status: 'todo',
-              priority: '高',
-              owner: '小克',
-              due: '2026-12-31',
-            },
-          ],
-          agents: [],
-          envs: [],
-        });
-      });
-      return targetProjectId;
-    },
+    mutationFn: (ideaId: string) =>
+      convertIdeaToProject({
+        client,
+        path: { workspaceId, ideaId },
+        body: {},
+      }),
     onSuccess: () => {
-      // Cross-module invalidation refreshes Sidebar project list, Overview matrix, and Idea Pool.
-      void queryClient.invalidateQueries({ queryKey: [workspaceId] });
+      // Cross-module invalidation refreshes Sidebar project list, Projects page, Timeline, and Idea Pool.
+      void queryClient.invalidateQueries({ queryKey: ideasKeys.all(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'projects'] });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'shell'] });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'overview'] });
     },
   });
 }
