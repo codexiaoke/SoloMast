@@ -42,7 +42,7 @@ func (s *Server) RegisterWriteControl(mux *http.ServeMux) {
 		return gitlocal.MergeCheckResponse{MergeCheckResult: preview, RawConflictFiles: rawConflictFiles(preview.ConflictFiles)}, err
 	})
 	registerWrite(s, mux, "merge", func(ctx context.Context, r delivery.Repository, actor string, m delivery.MergeRequest) (delivery.MergeResult, error) {
-		return s.disk.MergePullRequest(ctx, r, m, s.recordCandidate(ctx, r, actor, m))
+		return s.disk.MergePullRequest(ctx, r, m, s.recordCandidate(r, actor, m))
 	})
 	registerWrite(s, mux, "revert", func(ctx context.Context, r delivery.Repository, _ string, m delivery.RevertRequest) (delivery.RevertResult, error) {
 		return s.disk.RevertCommit(ctx, r, m)
@@ -110,7 +110,11 @@ func registerWrite[In, Out any](s *Server, mux *http.ServeMux, op string, run fu
 		actor := req.Header.Get(gitlocal.ActorHeader)
 		if write {
 			if err = s.reconcile(ctx, r); err != nil {
-				controlError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Push recovery unavailable.")
+				if _, ok := apperr.As(err); ok {
+					writeControlError(w, err)
+				} else {
+					controlError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Push recovery unavailable.")
+				}
 				return
 			}
 			// A policy or membership change may have committed during upload or push recovery.
@@ -193,10 +197,42 @@ func (s *Server) authorizeWrite(ctx context.Context, r delivery.Repository, acto
 	return nil
 }
 
-func (s *Server) recordCandidate(ctx context.Context, r delivery.Repository, actor string, req delivery.MergeRequest) func(delivery.MergeResult) error {
-	return func(result delivery.MergeResult) error {
-		return s.store.RecordPRMergeCandidate(ctx, r, actor, req, result)
+func (s *Server) recordCandidate(r delivery.Repository, actor string, req delivery.MergeRequest) func(context.Context, delivery.MergeResult) error {
+	return func(ctx context.Context, result delivery.MergeResult) error {
+		// Candidate computation and object transfer can outlive both the policy and the actor's grant.
+		current, err := s.currentWriter(ctx, r)
+		if err != nil {
+			return err
+		}
+		if !current.UpdatedAt.Equal(r.UpdatedAt) || current.PolicyVersion != r.PolicyVersion {
+			return apperr.Conflict("POLICY_CHANGED", "Repository policy changed.")
+		}
+		if err = s.authorizeWrite(ctx, current, actor, "merge", req); err != nil {
+			return err
+		}
+		return s.store.RecordPRMergeCandidate(ctx, current, actor, req, result)
 	}
+}
+
+func (s *Server) currentWriter(ctx context.Context, r delivery.Repository) (delivery.Repository, error) {
+	current, err := s.store.ByID(ctx, r.WorkspaceID, r.ID)
+	if err != nil {
+		return current, err
+	}
+	if current.RestoreOperationID != "" {
+		return current, delivery.RepositoryRestoring()
+	}
+	if current.DeletedAt != nil || current.ArchivedAt != nil || current.State != "ready" || current.Name != r.Name {
+		return current, apperr.Conflict("REPOSITORY_CHANGED", "Repository changed.")
+	}
+	locked, err := s.store.HasPullMirror(ctx, current)
+	if err != nil {
+		return current, err
+	}
+	if locked {
+		return current, delivery.PullMirrorReadOnly()
+	}
+	return current, nil
 }
 
 func decodeWrite[In any](w http.ResponseWriter, req *http.Request, limit int64) *In {
@@ -250,6 +286,8 @@ func writeControlError(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
+	case errors.Is(err, delivery.ErrLFSObjectNotFound):
+		controlError(w, http.StatusConflict, "LFS_OBJECT_MISSING", "The source repository is missing required LFS objects.")
 	case errors.Is(err, gitexec.ErrRefChanged):
 		controlError(w, http.StatusConflict, "REF_CHANGED", "The reference changed. Reload and retry.")
 	case errors.Is(err, gitexec.ErrRefExists):

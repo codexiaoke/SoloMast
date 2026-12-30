@@ -105,10 +105,11 @@ func setupReleaseWorker(t *testing.T, f pullFixture, server *httptest.Server) (*
 	store := deliverypg.New(f.pool, vault.InsertAuditLogTx)
 	git := delivery.New(store, auth, f.client)
 	hooks := deliverypg.NewWebhookStore(store, runner.EnqueueGitWebhookTx)
-	svc := delivery.NewWebhookService(git, hooks, auth, func(kind string) { t.Errorf("could not enqueue %s", kind) })
+	svc := delivery.NewWebhookService(git, hooks, auth)
 	ca := filepath.Join(f.dir, "webhook.pem")
 	importFile(t, ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}))
 	svc.Policy = delivery.OutboundPolicy{AllowLoopbackForTest: true, TestCAFile: ca}
+	store.BindWebhookOutboxQueue(runner.EnqueueGitWebhookOutboxTx)
 	runner.BindGitWebhookHandler(svc)
 	handler := httpapi.NewServer(httpapi.Deps{Access: auth, Git: git, GitHost: f.client, GitWebhooks: svc, Logger: logger})
 	f.owner.handler, f.dev.handler, f.reviewer.handler = handler, handler, handler
@@ -313,7 +314,12 @@ func TestGitReleasesAndWebhooks(t *testing.T) {
 	if event.LastStatusCode != 200 || event.DurationMs < 1 || event.LastResponseSummary != "accepted" || event.DeliveredAt == nil {
 		t.Fatal(event)
 	}
-	if err := store.Dispatch(t.Context(), delivery.Repository{ID: f.repo, WorkspaceID: f.ws}, delivery.WebhookEvent{ID: event.EventId, Type: "release", RepositoryID: f.repo, Action: "published"}); err != nil {
+	var outboxID string
+	if err := f.pool.QueryRow(t.Context(), `SELECT id FROM delivery.webhook_outbox
+		WHERE workspace_id=$1 AND repository_id=$2 AND event_id=$3 AND dispatched_at IS NOT NULL`, f.ws, f.repo, event.EventId).Scan(&outboxID); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DispatchOutbox(t.Context(), f.ws, outboxID); err != nil {
 		t.Fatal(err)
 	}
 	owner.call(t, "PATCH", path, map[string]bool{"draft": true}, 409, nil)
@@ -337,7 +343,17 @@ func TestGitReleasesAndWebhooks(t *testing.T) {
 	checkState("drifted")
 	// The privacy transition intentionally invalidates all work still queued.
 	var beforePrivacy generated.GitWebhookDeliveryList
-	owner.call(t, "GET", hookPath+"/deliveries", nil, 200, &beforePrivacy)
+	// The privacy transition can disable events still in the outbox. Wait for all three tag changes and the publication.
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		owner.call(t, "GET", hookPath+"/deliveries", nil, 200, &beforePrivacy)
+		if len(beforePrivacy.Items) == 4 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("undispatched events: %+v", beforePrivacy.Items)
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
 	for _, v := range beforePrivacy.Items {
 		waitWebhook(t, owner, hookPath, v.EventType, v.Id, "succeeded", 1)
 	}
@@ -453,5 +469,36 @@ func TestGitReleasesAndWebhooks(t *testing.T) {
 	owner.call(t, "DELETE", f.path, map[string]string{"confirmName": "code"}, 204, nil)
 	for _, path := range []string{public, public + "/" + annotated.Id, publicFile} {
 		owner.call(t, "GET", path, nil, 404, nil)
+	}
+}
+
+func TestGitNativePushWebhook(t *testing.T) {
+	f := startPullFixture(t)
+	defer f.stop()
+	var receiver webhookReceiver
+	server := receiver.serve(t)
+	_, secret, store := setupReleaseWorker(t, f, server)
+	var hook generated.GitWebhook
+	f.owner.call(t, "POST", f.path+"/webhooks", map[string]any{"targetUrl": server.URL, "events": []string{"push"}, "secretId": secret}, 201, &hook)
+	var token generated.IssuedGitCredential
+	f.owner.call(t, "POST", f.path+"/credentials", map[string]any{"kind": "token", "writable": true, "expiresInHours": 1}, 201, &token)
+	f.git(token.Token, true, "clone", "https://"+f.webAddr+"/"+f.ws+"/code.git", "native")
+	f.git(token.Token, true, "-C", "native", "push", "origin", "HEAD:refs/heads/webhook-test")
+	delivered := waitWebhook(t, f.owner, f.path+"/webhooks/"+hook.Id, "push", "", "succeeded", 1)
+	receiver.mu.Lock()
+	raw := receiver.bodies[delivered.Id]
+	receiver.mu.Unlock()
+	var event delivery.WebhookEvent
+	if json.Unmarshal([]byte(raw), &event) != nil || event.Action != "git.push" || event.ID != delivered.EventId || !strings.Contains(raw, "refs/heads/webhook-test") || strings.Contains(raw, *token.Token) {
+		t.Fatalf("invalid native push envelope: %s", raw)
+	}
+	var key string
+	if err := f.pool.QueryRow(t.Context(), `SELECT o.id FROM delivery.webhook_outbox o JOIN delivery.git_pushes p
+ ON p.workspace_id=o.workspace_id AND p.repository_id=o.repository_id AND p.id=o.event_id
+ WHERE o.workspace_id=$1 AND o.repository_id=$2 AND o.event_id=$3 AND o.dispatched_at IS NOT NULL AND p.finished_at IS NOT NULL`, f.ws, f.repo, event.ID).Scan(&key); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DispatchOutbox(t.Context(), f.ws, key); err != nil || receiver.requests.Load() != 1 {
+		t.Fatalf("duplicate dispatch: %v", err)
 	}
 }

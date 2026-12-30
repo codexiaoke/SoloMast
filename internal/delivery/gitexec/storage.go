@@ -25,6 +25,7 @@ exec "$SOLOMAST_HOOK_BIN" git hook "$@"
 // Storage accepts only server-generated repository identifiers.
 type Storage struct {
 	root, git, executable string
+	quarantine            string
 }
 
 // Initialize creates a new private root. A missing mount must never be initialized during startup.
@@ -129,6 +130,9 @@ func (s *Storage) command(ctx context.Context, args ...string) *exec.Cmd {
 		"GIT_CONFIG_GLOBAL=/dev/null",
 		"GIT_TERMINAL_PROMPT=0",
 		"SOLOMAST_HOOK_BIN=" + s.executable,
+	}
+	if s.quarantine != "" {
+		cmd.Env = append(cmd.Env, "GIT_ALTERNATE_OBJECT_DIRECTORIES="+s.quarantine)
 	}
 	cmd.WaitDelay = 3 * time.Second
 	return cmd

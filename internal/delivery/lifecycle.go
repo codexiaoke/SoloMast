@@ -93,7 +93,15 @@ func (r Repository) ready() error {
 	return nil
 }
 
+// RepositoryRestoring blocks competing writers until the original operation has a durable receipt.
+func RepositoryRestoring() error {
+	return apperr.Conflict("REPOSITORY_RESTORING", "The repository is awaiting restore verification.")
+}
+
 func (r Repository) writable() error {
+	if r.RestoreOperationID != "" {
+		return RepositoryRestoring()
+	}
 	if err := r.ready(); err != nil {
 		return err
 	}

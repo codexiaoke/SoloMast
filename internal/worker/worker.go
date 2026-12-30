@@ -89,6 +89,7 @@ func New(cfg Config) (*Runner, error) {
 	river.AddWorker(workers, mirrorWorker)
 	webhookWorker := &gitWebhookWorker{}
 	river.AddWorker(workers, webhookWorker)
+	river.AddWorker(workers, &gitWebhookOutboxWorker{delivery: webhookWorker})
 	river.AddWorker(workers, gitWorker)
 	river.AddWorker(workers, rWorker)
 	river.AddWorker(workers, nWorker)
@@ -262,7 +263,17 @@ func (r *Runner) EnqueueGitImport(ctx context.Context, job delivery.RepositoryIm
 func (r *Runner) BindGitWebhookHandler(service *delivery.WebhookService) {
 	if r.webhookWorker != nil {
 		r.webhookWorker.service = service
+		r.client.PeriodicJobs().Add(river.NewPeriodicJob(river.PeriodicInterval(3*time.Second), func() (river.JobArgs, *river.InsertOpts) { return gitWebhookOutboxArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}))
 	}
+}
+
+// EnqueueGitWebhookOutboxTx makes the wake-up visible only after the business transaction commits.
+func (r *Runner) EnqueueGitWebhookOutboxTx(ctx context.Context, tx pgx.Tx, ws, key string) error {
+	if r.client == nil || r.webhookWorker.service == nil {
+		return errors.New("webhook worker unavailable")
+	}
+	_, err := r.client.InsertTx(ctx, tx, gitWebhookOutboxArgs{WorkspaceID: ws, OutboxID: key}, nil)
+	return err
 }
 
 // EnqueueGitWebhookTx keeps the River job and its delivery record inseparable.

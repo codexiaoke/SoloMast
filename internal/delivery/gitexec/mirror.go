@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -142,6 +143,30 @@ func (s *Storage) syncMirror(ctx context.Context, repo delivery.Repository, opID
 		}
 		err = local.pushMirrorRefs(ctx, remote, updates, &result)
 		return result, err
+	}
+	var tips []string
+	for _, ref := range updates {
+		if ref.SourceOID != "" {
+			tips = append(tips, ref.SourceOID)
+		}
+	}
+	result.MissingLFS, err = s.missingRevisionLFS(ctx, repo, history, tips...)
+	if err != nil {
+		return result, err
+	}
+	if len(result.MissingLFS) > 0 {
+		result.Partial = true
+		return result, nil
+	}
+	// Repeat the guard after the history walk so a late policy change cannot authorize the original plan.
+	if guard.Recheck != nil {
+		current, e := guard.Recheck(ctx)
+		if e != nil {
+			return result, e
+		}
+		if !reflect.DeepEqual(rules, current) {
+			return result, delivery.MirrorChanged()
+		}
 	}
 	if err = local.publishMirrorRefs(ctx, repo, history.dir, updates); err != nil {
 		return result, err

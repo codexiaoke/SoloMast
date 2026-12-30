@@ -2294,6 +2294,8 @@ export const previewGitBackupRestore = <ThrowOnError extends boolean = true>(opt
 
 /**
  * Restore privately or explicitly replace the original repository
+ *
+ * Overwrite requires previewToken returned by restore-preview. A stale preview, conflicting attachment or pending restore returns 409.
  */
 export const restoreGitBackup = <ThrowOnError extends boolean = true>(options: Options<RestoreGitBackupData, ThrowOnError>): RequestResult<RestoreGitBackupResponses, RestoreGitBackupErrors, ThrowOnError, 'data'> => (options.client ?? client).post<RestoreGitBackupResponses, RestoreGitBackupErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',

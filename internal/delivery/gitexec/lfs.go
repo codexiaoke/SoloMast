@@ -77,7 +77,7 @@ func (r lfsReader) Read(p []byte) (int, error) {
 }
 
 // PutLFSObject publishes only complete content, even if the client disconnects or retries.
-func (s *Storage) PutLFSObject(ctx context.Context, r delivery.Repository, oid string, expectedSize int64, body io.Reader, maxObjectSize int64) error {
+func (s *Storage) PutLFSObject(ctx context.Context, r delivery.Repository, oid string, expectedSize int64, body io.Reader, maxObjectSize int64, beforePublish func(context.Context) error) error {
 	if !delivery.ValidLFSOID(oid) {
 		return delivery.ErrLFSInvalidOID
 	}
@@ -137,10 +137,14 @@ func (s *Storage) PutLFSObject(ctx context.Context, r delivery.Repository, oid s
 		return err
 	}
 	dst := filepath.Join(dir, oid)
-	if info, err := lfsStat(dst); err == nil && info.Size() == expectedSize {
-		return nil
-	} else if err != nil && !errors.Is(err, delivery.ErrLFSObjectNotFound) {
+	if _, err := lfsStat(dst); err != nil && !errors.Is(err, delivery.ErrLFSObjectNotFound) {
 		return err
+	}
+	// Replacing even a duplicate refreshes its grace period for the upcoming push.
+	if beforePublish != nil {
+		if err := beforePublish(ctx); err != nil {
+			return err
+		}
 	}
 	return os.Rename(tmp.Name(), dst)
 }
@@ -306,8 +310,8 @@ func (s *Storage) MissingLFSObjects(ctx context.Context, r delivery.Repository, 
 // cannot change between the history scan and removal of old orphan objects.
 func (s *Storage) GCLFSObjects(ctx context.Context, r delivery.Repository, gracePeriod time.Duration, keepOIDs map[string]bool) (delivery.LFSGCResult, error) {
 	var result delivery.LFSGCResult
-	if gracePeriod < 0 {
-		return result, errors.New("negative LFS grace period")
+	if gracePeriod < time.Hour {
+		return result, errors.New("LFS grace period below one hour")
 	}
 	cutoff := time.Now().Add(-gracePeriod)
 	b, err := s.browse(r)
@@ -368,4 +372,103 @@ func (s *Storage) GCLFSObjects(ctx context.Context, r delivery.Repository, grace
 		return nil
 	})
 	return result, err
+}
+
+type missingLFSError struct{ oid string }
+
+func (e *missingLFSError) Error() string { return "missing LFS object: " + e.oid }
+func (e *missingLFSError) Unwrap() error { return delivery.ErrLFSObjectNotFound }
+
+func (s *Storage) missingRevisionLFS(ctx context.Context, r delivery.Repository, b browseRepo, revs ...string) ([]delivery.LFSPointerRef, error) {
+	pointers, err := revisionLFS(ctx, b, revs...)
+	if err != nil {
+		return nil, err
+	}
+	var missing []delivery.LFSPointerRef
+	for _, p := range pointers {
+		found, size, err := s.HasLFSObject(r, p.OID)
+		if err != nil {
+			return nil, err
+		}
+		if !found || size != p.Size {
+			missing = append(missing, p)
+		}
+	}
+	return missing, nil
+}
+
+// CheckPushLFS reads only newly reachable commits while receive-pack still owns the quarantine.
+func (s Storage) CheckPushLFS(ctx context.Context, r delivery.Repository, changes []delivery.Change, quarantine string) error {
+	var tips []string
+	for _, c := range changes {
+		if strings.Trim(c.New, "0") == "" {
+			continue
+		}
+		if !fullOID(c.New) {
+			return ErrInvalidQuery
+		}
+		tips = append(tips, c.New)
+	}
+	if len(tips) == 0 {
+		return nil
+	}
+	b, err := s.browse(r)
+	if err != nil {
+		return err
+	}
+	// The hook supplies a basename only. Never import an arbitrary alternate object store.
+	if quarantine != "" {
+		if (!strings.HasPrefix(quarantine, "tmp_objdir-incoming-") && !strings.HasPrefix(quarantine, "incoming-")) || !backupName.MatchString(quarantine) {
+			return ErrInvalidQuery
+		}
+		s.quarantine = filepath.Join(b.dir, "objects", quarantine)
+		if err = checkDir(s.quarantine, false); err != nil {
+			return err
+		}
+	}
+	missing, err := s.missingRevisionLFS(ctx, r, b, append(tips, "--not", "--branches", "--tags")...)
+	if err != nil {
+		return err
+	}
+	if len(missing) > 0 {
+		return &missingLFSError{missing[0].OID}
+	}
+	return nil
+}
+
+// ReviewLFSOIDs protects snapshots outside the live bare repository's ref namespace.
+func (s *Storage) ReviewLFSOIDs(ctx context.Context, r delivery.Repository) (map[string]bool, error) {
+	if _, err := s.browse(r); err != nil {
+		return nil, err
+	}
+	dir, err := lfsDir(s.root, false, "reviews", r.ID)
+	if errors.Is(err, delivery.ErrLFSObjectNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	keep := map[string]bool{}
+	for _, entry := range entries {
+		pr, ok := strings.CutSuffix(entry.Name(), ".git")
+		if !ok {
+			continue
+		}
+		b, e := s.reviewRepo(ctx, r, pr, "")
+		if e != nil {
+			return nil, e
+		}
+		pointers, e := missingLFS(ctx, b)
+		if e != nil {
+			return nil, e
+		}
+		for _, p := range pointers {
+			keep[p.OID] = true
+		}
+	}
+	return keep, nil
 }

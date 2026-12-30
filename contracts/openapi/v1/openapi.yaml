@@ -4516,6 +4516,7 @@ paths:
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/backups/{backupId}/restore:
     post:
       operationId: restoreGitBackup
+      description: Overwrite requires previewToken returned by restore-preview. A stale preview, conflicting attachment or pending restore returns 409.
       summary: Restore privately or explicitly replace the original repository
       tags:
         - git
@@ -10057,7 +10058,7 @@ components:
       properties:
         graceHours:
           type: integer
-          minimum: 0
+          minimum: 1
           maximum: 8760
           default: 24
     GitLfsGcResult:
@@ -10254,7 +10255,7 @@ components:
             $ref: '#/components/schemas/GitBackup'
     GitBackupRestoreRequest:
       type: object
-      description: Restore into a fresh private repository by default. Only execution of an overwrite requires both confirmations.
+      description: Restore into a fresh private repository by default. Overwrite execution requires both confirmations and the matching previewToken. Supply operationId only to reconcile an earlier overwrite without repeating it.
       properties:
         overwrite:
           type: boolean
@@ -10268,6 +10269,13 @@ components:
           maxLength: 63
         confirmOverwrite:
           type: boolean
+        previewToken:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        operationId:
+          type: string
+          description: Existing pre-restore operation to reconcile
+          maxLength: 30
     GitBackupRefDiff:
       type: object
       required:
@@ -10287,6 +10295,7 @@ components:
         - backupId
         - targetRepositoryId
         - overwrite
+        - previewToken
         - addedRefs
         - updatedRefs
         - removedRefs
@@ -10299,6 +10308,9 @@ components:
           description: A provisional identifier for a new repository.
         overwrite:
           type: boolean
+        previewToken:
+          type: string
+          pattern: ^[a-f0-9]{64}$
         addedRefs:
           type: array
           items:

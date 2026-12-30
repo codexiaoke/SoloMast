@@ -306,9 +306,6 @@ func (s *Service) saveRelease(ctx context.Context, r Repository, a Scope, v Rele
 	if err != nil {
 		return Release{}, err
 	}
-	if publish {
-		s.emit(ctx, r, saved.ID, "release", "published", map[string]any{"releaseId": saved.ID, "tagName": saved.TagName, "tagOid": saved.TagOID, "commitOid": saved.CommitOID, "prerelease": saved.Prerelease})
-	}
 	items := []Release{saved}
 	s.tagStates(ctx, r, items)
 	return items[0], nil

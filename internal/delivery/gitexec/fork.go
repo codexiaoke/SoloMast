@@ -90,43 +90,54 @@ func (s *Storage) ForkRepository(ctx context.Context, opID string, upstream, for
 	if err = os.WriteFile(filepath.Join(dir, "solomast-id"), []byte(identity(fork)), 0600); err != nil {
 		return err
 	}
-	if err = s.copyForkLFS(ctx, upstream, fork, dir); err != nil {
+	if err = s.copyForkLFS(ctx, upstream, fork, stage, "--all"); err != nil {
 		return err
 	}
 	return os.Rename(dir, dst)
 }
 
-func (s *Storage) copyForkLFS(ctx context.Context, upstream, fork delivery.Repository, stage string) error {
-	oids, err := s.ReferencedLFSOIDs(ctx, upstream)
+func (s *Storage) copyForkLFS(ctx context.Context, upstream, fork delivery.Repository, stage browseRepo, revs ...string) error {
+	pointers, err := revisionLFS(ctx, stage, revs...)
 	if err != nil {
 		return err
 	}
-	for oid := range oids {
-		src, _, err := s.lfsObject(upstream, oid)
-		// Imports may contain pointers with no local payload.
+	for _, p := range pointers {
+		src, info, err := s.lfsObject(upstream, p.OID)
 		if errors.Is(err, delivery.ErrLFSObjectNotFound) {
-			continue
+			return &missingLFSError{p.OID}
 		}
 		if err != nil {
 			return err
 		}
-		dir, err := lfsDir(s.root, true, "lfs", fork.ID, oid[:2], oid[2:4])
+		if info.Size() != p.Size {
+			return delivery.ErrLFSSizeMismatch
+		}
+		dir, err := lfsDir(s.root, true, "lfs", fork.ID, p.OID[:2], p.OID[2:4])
 		if err != nil {
 			return err
 		}
-		tmp := filepath.Join(stage, "lfs-"+oid)
-		sum, err := checksumFile(ctx, src, tmp)
-		if err != nil {
-			return err
-		}
-		if sum.SHA256 != oid {
-			return delivery.ErrLFSDigestMismatch
-		}
-		if err = os.Rename(tmp, filepath.Join(dir, oid)); err != nil {
+		if err = copyLFS(ctx, src, dir, p.OID); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func copyLFS(ctx context.Context, src, dir, oid string) error {
+	tmp, err := os.MkdirTemp(dir, ".copy-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	file := filepath.Join(tmp, oid)
+	sum, err := checksumFile(ctx, src, file)
+	if err != nil {
+		return err
+	}
+	if sum.SHA256 != oid {
+		return delivery.ErrLFSDigestMismatch
+	}
+	return os.Rename(file, filepath.Join(dir, oid))
 }
 
 func (s *Storage) forkPair(ctx context.Context, a, b delivery.Repository) (browseRepo, browseRepo, string, error) {
@@ -253,6 +264,9 @@ func (s *Storage) SyncForkBranch(ctx context.Context, upstream, fork delivery.Re
 		return out, err
 	}
 	if err = dst.fetchLocal(ctx, src, out.UpstreamOID); err != nil {
+		return out, err
+	}
+	if err = s.copyForkLFS(ctx, upstream, fork, dst, out.UpstreamOID, "--not", "--branches", "--tags"); err != nil {
 		return out, err
 	}
 	if err = dst.changeRef(ctx, delivery.Change{Ref: heads + branch, Old: out.ForkOID, New: out.UpstreamOID}, refGuard{}); err != nil {
@@ -430,7 +444,7 @@ func (s *Storage) CheckCrossRepoMerge(ctx context.Context, target delivery.Repos
 }
 
 // MergeCrossRepoPR runs under both host leases. Only the target receives the reviewed objects and ref change.
-func (s *Storage) MergeCrossRepoPR(ctx context.Context, target, source delivery.Repository, prID string, req delivery.MergeRequest, record func(delivery.MergeResult) error) (delivery.MergeResult, error) {
+func (s *Storage) MergeCrossRepoPR(ctx context.Context, target, source delivery.Repository, prID string, req delivery.MergeRequest, beforeUpdate func(context.Context, delivery.MergeResult) error) (delivery.MergeResult, error) {
 	var result delivery.MergeResult
 	if !req.Committer.Valid() {
 		return result, ErrInvalidQuery
@@ -470,8 +484,11 @@ func (s *Storage) MergeCrossRepoPR(ctx context.Context, target, source delivery.
 	if err != nil {
 		return delivery.MergeResult{}, err
 	}
+	if err = s.copyForkLFS(ctx, source, target, dst, result.ResultOID, "--not", "--branches", "--tags"); err != nil {
+		return delivery.MergeResult{}, err
+	}
 	if _, err = src.branchTip(ctx, req.SourceBranch, head); err != nil {
 		return delivery.MergeResult{}, err
 	}
-	return dst.publishMerge(ctx, result, refGuard{}, record)
+	return dst.publishMerge(ctx, result, refGuard{}, beforeUpdate)
 }

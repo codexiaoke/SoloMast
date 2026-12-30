@@ -26,9 +26,9 @@ import (
 
 type writeStore struct {
 	browseStore
-	archived, recoveryFailed, holdNext atomic.Bool
-	granted, protected, inactive       atomic.Bool
-	started, release                   chan struct{}
+	archived, recoveryFailed, holdNext   atomic.Bool
+	mirror, granted, protected, inactive atomic.Bool
+	started, release                     chan struct{}
 }
 
 func (s *writeStore) ByID(ctx context.Context, ws, repo string) (delivery.Repository, error) {
@@ -199,6 +199,21 @@ func TestWriteControlOverUnixSocket(t *testing.T) {
 	_, err = f.MergePullRequest(ctx, r, id.UserID(f.repo.OwnerID), req)
 	expectWriteFailure(t, err, 409, "REF_CHANGED")
 	req.ExpectedHeadOID = advanced.CommitOID
+	check := f.server.recordCandidate(r, r.OwnerID, req)
+	_, err = f.server.disk.MergePullRequest(ctx, r, req, func(ctx context.Context, result delivery.MergeResult) error {
+		if result.ResultOID == "" {
+			t.Fatal("candidate missing")
+		}
+		f.store.mirror.Store(true)
+		defer f.store.mirror.Store(false)
+		return check(ctx, result)
+	})
+	if err == nil || err.Error() != delivery.PullMirrorReadOnly().Error() {
+		t.Fatalf("late mirror enablement: %v", err)
+	}
+	if tip, e := f.server.disk.ResolveCommit(ctx, r, "main"); e != nil || tip != first.CommitOID {
+		t.Fatalf("merge changed target: %s %v", tip, e)
+	}
 	merged, err := f.MergePullRequest(ctx, r, id.UserID(f.repo.OwnerID), req)
 	if err != nil || merged.ResultOID == "" || merged.HeadOID != advanced.CommitOID || merged.BaseOID != first.CommitOID {
 		t.Fatal(merged, err)

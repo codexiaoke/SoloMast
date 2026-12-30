@@ -390,7 +390,7 @@ func TestPushMirrorMissingLFS(t *testing.T) {
 	if result.Partial || len(result.MissingLFS) != 0 || f.git(t, "", "for-each-ref", "--format=%(refname)") != heads+"main" {
 		t.Fatalf("unrelated history blocked a scoped push: %+v", result)
 	}
-	if err := f.PutLFSObject(t.Context(), f.repo, oid, 456, strings.NewReader(body), 0); err != nil {
+	if err := f.PutLFSObject(t.Context(), f.repo, oid, 456, strings.NewReader(body), 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	completed, _ := mirrorSync(t, f, delivery.MirrorPush, delivery.MirrorScope{}, result.NewBaseline, nil)
@@ -444,5 +444,20 @@ func TestPullMirrorStagingOwnershipAndSourceDrift(t *testing.T) {
 	result, err := f.SyncPullMirror(t.Context(), f.repo, id.NewOperation().String(), f.locator, delivery.MirrorScope{}, nil, f.auth, f.policy, MirrorGuard{})
 	if !errors.Is(err, ErrRefChanged) || len(result.Applied) != 0 || local.git(t, "", "for-each-ref") != "" {
 		t.Fatalf("moving source was published: %+v %v", result, err)
+	}
+}
+
+func TestPullMirrorMissingLFS(t *testing.T) {
+	t.Parallel()
+	f, local := newMirrorFixture(t)
+	first := f.commit(t, "", map[string]string{"README": "one"})
+	f.git(t, "", "update-ref", heads+"main", first)
+	initial, _ := mirrorSync(t, f, delivery.MirrorPull, delivery.MirrorScope{}, nil, nil)
+	oid := digest([]byte("abc"))
+	next := f.commit(t, first, map[string]string{"asset": "version https://git-lfs.github.com/spec/v1\noid sha256:" + oid + "\nsize 3\n"})
+	f.git(t, "", "update-ref", heads+"main", next)
+	result, _ := mirrorSync(t, f, delivery.MirrorPull, delivery.MirrorScope{}, initial.NewBaseline, nil)
+	if !result.Partial || len(result.MissingLFS) != 1 || result.MissingLFS[0].OID != oid || len(result.Applied) != 0 || local.git(t, "", "rev-parse", heads+"main") != first {
+		t.Fatalf("incomplete mirror: %+v", result)
 	}
 }

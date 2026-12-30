@@ -95,6 +95,10 @@ func (s *Server) maintenance(w http.ResponseWriter, req *http.Request) {
 		busy()
 		return
 	}
+	if write && r.RestoreOperationID != "" {
+		writeControlError(w, delivery.RepositoryRestoring())
+		return
+	}
 	if write && r.ArchivedAt != nil {
 		controlError(w, 409, "REPOSITORY_ARCHIVED", "Repository is archived.")
 		return
@@ -125,13 +129,17 @@ func (s *Server) maintenance(w http.ResponseWriter, req *http.Request) {
 		if in == nil {
 			return
 		}
-		if in.GraceHours == nil || *in.GraceHours < 0 || *in.GraceHours > 8760 || len(req.Header.Values(gitlocal.ActorHeader)) != 1 {
+		if in.GraceHours == nil || *in.GraceHours < 1 || *in.GraceHours > 8760 || len(req.Header.Values(gitlocal.ActorHeader)) != 1 {
 			controlError(w, 400, "INVALID_GIT_REQUEST", "Specify an administrator and a valid grace period.")
 			return
 		}
 		_ = rc.SetReadDeadline(time.Time{})
 		if err = s.checkAdmin(ctx, r, req.Header.Get(gitlocal.ActorHeader)); err == nil {
-			result, err = s.disk.GCLFSObjects(ctx, r, time.Duration(*in.GraceHours)*time.Hour, nil)
+			var keep map[string]bool
+			keep, err = s.disk.ReviewLFSOIDs(ctx, r)
+			if err == nil {
+				result, err = s.disk.GCLFSObjects(ctx, r, time.Duration(*in.GraceHours)*time.Hour, keep)
+			}
 		}
 	}
 	if err != nil {
@@ -217,6 +225,9 @@ func (s *Server) syncMirror(ctx context.Context, r delivery.Repository, in gitlo
 		if e != nil {
 			return nil, e
 		}
+		if repo.RestoreOperationID != "" {
+			return nil, delivery.RepositoryRestoring()
+		}
 		if e = s.checkAdmin(ctx, repo, m.OperationActor, action); e != nil {
 			return nil, e
 		}
@@ -228,10 +239,6 @@ func (s *Server) syncMirror(ctx context.Context, r delivery.Repository, in gitlo
 	switch {
 	case m.Direction == delivery.MirrorPull:
 		result, err = s.disk.SyncPullMirror(ctx, r, task.OperationID, loc, m.MirrorScope, m.LastBaseline, auth, s.policy, guard)
-		if err == nil {
-			result.MissingLFS, err = s.disk.MissingLFSObjects(ctx, r)
-			result.Partial = result.Partial || len(result.MissingLFS) > 0
-		}
 	case m.Direction == delivery.MirrorPush && m.ConfirmExternalPublish:
 		result, err = s.disk.SyncPushMirror(ctx, r, task.OperationID, loc, m.MirrorScope, m.LastBaseline, auth, s.policy, guard)
 	default:

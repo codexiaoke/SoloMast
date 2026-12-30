@@ -193,7 +193,9 @@ func (h LFSHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ss, err := s.authorizeLFS(ctx, r, req)
 	if err != nil {
-		if app, ok := apperr.As(err); errors.Is(err, errDenied) || ok && app.Kind == apperr.KindNotFound {
+		if app, ok := apperr.As(err); ok && app.Kind == apperr.KindConflict {
+			lfsError(w, http.StatusConflict)
+		} else if errors.Is(err, errDenied) || ok && app.Kind == apperr.KindNotFound {
 			w.Header().Set("LFS-Authenticate", `Basic realm="SoloMast Git"`)
 			lfsError(w, http.StatusUnauthorized)
 		} else {
@@ -218,8 +220,31 @@ func (h LFSHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "batch":
 		h.batch(ctx, w, ss, req)
 	case "upload":
-		err := s.disk.PutLFSObject(ctx, ss.repo, req.spec.OID, req.spec.Size, r.Body, h.MaxObjectSize)
-		if errors.Is(err, delivery.ErrLFSObjectTooLarge) {
+		err := s.disk.PutLFSObject(ctx, ss.repo, req.spec.OID, req.spec.Size, r.Body, h.MaxObjectSize, func(ctx context.Context) error {
+			// Uploads can take minutes. Revalidate the signed ticket and its backing credential at publication.
+			current, e := s.currentWriter(ctx, ss.repo)
+			if e != nil {
+				return e
+			}
+			if scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " "); strings.EqualFold(scheme, "Bearer") {
+				if _, e = parseLFSTicket(token); e != nil {
+					return errDenied
+				}
+			}
+			key, e := s.store.Authorize(ctx, current, ss.kind, ss.fp, true)
+			if e != nil {
+				return e
+			}
+			if key != ss.credential {
+				return errDenied
+			}
+			return nil
+		})
+		if app, ok := apperr.As(err); ok && app.Kind == apperr.KindConflict {
+			lfsError(w, http.StatusConflict)
+		} else if errors.Is(err, errDenied) || ok && (app.Kind == apperr.KindForbidden || app.Kind == apperr.KindNotFound) {
+			lfsError(w, http.StatusForbidden)
+		} else if errors.Is(err, delivery.ErrLFSObjectTooLarge) {
 			lfsError(w, http.StatusRequestEntityTooLarge)
 		} else if errors.Is(err, delivery.ErrLFSSizeMismatch) || errors.Is(err, delivery.ErrLFSDigestMismatch) {
 			lfsError(w, http.StatusUnprocessableEntity)

@@ -654,7 +654,15 @@ var lfsPointer = regexp.MustCompile(`^version https://git-lfs\.github\.com/spec/
 // Inspect each changed regular blob once, including files gone from every tip.
 // NUL framing keeps tabs, newlines and Git's path quoting out of the parser.
 func missingLFS(ctx context.Context, b browseRepo) ([]delivery.LFSPointerRef, error) {
-	out, over, err := b.read(ctx, 64<<20, "log", "--all", "--format=%H", "--raw", "--root", "-m", "-z", "--no-renames", "--no-abbrev", "--diff-filter=AMT")
+	return revisionLFS(ctx, b, "--all")
+}
+
+func revisionLFS(ctx context.Context, b browseRepo, revs ...string) ([]delivery.LFSPointerRef, error) {
+	if len(revs) == 0 {
+		return nil, nil
+	}
+	args := []string{"log", "--format=%H", "--raw", "--root", "-m", "-z", "--no-renames", "--no-abbrev", "--diff-filter=AMT"}
+	out, over, err := b.read(ctx, 64<<20, append(append(args, revs...), "--")...)
 	if err != nil {
 		return nil, err
 	}
@@ -693,17 +701,21 @@ func missingLFS(ctx context.Context, b browseRepo) ([]delivery.LFSPointerRef, er
 		return nil, errMalformed
 	}
 	var missing []delivery.LFSPointerRef
-	seen := make(map[string]bool)
+	seen := make(map[string]int64)
 	for batch := range slices.Chunk(ids, 2048) {
 		pointers, err := scanPointers(ctx, b, batch, locations)
 		if err != nil {
 			return nil, err
 		}
 		for _, p := range pointers {
-			if !seen[p.OID] {
-				missing = append(missing, p)
-				seen[p.OID] = true
+			if size, ok := seen[p.OID]; ok {
+				if size != p.Size {
+					return nil, delivery.ErrLFSSizeMismatch
+				}
+				continue
 			}
+			missing = append(missing, p)
+			seen[p.OID] = p.Size
 		}
 	}
 	return missing, nil

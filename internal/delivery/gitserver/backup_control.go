@@ -3,10 +3,13 @@ package gitserver
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"path"
+	"slices"
 	"time"
 
 	"solomast/internal/delivery"
@@ -70,6 +73,7 @@ func (s *Server) backupControl(w http.ResponseWriter, req *http.Request) {
 	_ = rc.SetReadDeadline(time.Now().Add(10 * time.Second))
 	var plan delivery.RestorePlan
 	var data json.RawMessage
+	var selection delivery.ExportSelection
 	repos := []string{repo}
 	switch op {
 	case "backups":
@@ -83,13 +87,12 @@ func (s *Server) backupControl(w http.ResponseWriter, req *http.Request) {
 		}
 		key, data = in.BackupID, in.Metadata
 	case "export":
-		if req.ContentLength != 0 {
-			in := decodeWrite[json.RawMessage](w, req, 32<<20)
-			if in == nil {
-				return
-			}
-			data = *in
+		in := decodeWrite[delivery.ExportSelection](w, req, 64<<20)
+		if in == nil {
+			return
 		}
+		selection = *in
+		data = selection.Metadata
 	default:
 		in := decodeWrite[delivery.RestorePlan](w, req, 4096)
 		if in == nil {
@@ -112,7 +115,13 @@ func (s *Server) backupControl(w http.ResponseWriter, req *http.Request) {
 	}
 	_ = rc.SetReadDeadline(time.Time{})
 	_ = rc.SetWriteDeadline(time.Now().Add(30 * time.Minute))
-	busy := func() { controlError(w, 503, "UNAVAILABLE", "Git hosting is busy or draining.") }
+	busy := func() {
+		if op == "restore" && plan.Overwrite && !plan.Reconcile {
+			controlError(w, 503, "RESTORE_BUSY", "Git hosting is busy or draining.")
+			return
+		}
+		controlError(w, 503, "UNAVAILABLE", "Git hosting is busy or draining.")
+	}
 	write := op == "backups" || op == "restore"
 	if !write {
 		stop, ok := s.watchRead(cancel, requestConn(req))
@@ -164,11 +173,15 @@ func (s *Server) backupControl(w http.ResponseWriter, req *http.Request) {
 		writeControlError(w, err)
 		return
 	}
+	if r.RestoreOperationID != "" && op != "verify" && (op != "restore" || !plan.Overwrite || r.RestoreOperationID != plan.OperationID) {
+		writeControlError(w, delivery.RepositoryRestoring())
+		return
+	}
 	var result any
 	switch op {
 	case "backups", "export":
 		if op == "backups" {
-			if err = s.reconcile(ctx, r); err != nil {
+			if err = s.reconcilePush(ctx, r); err != nil {
 				writeControlError(w, err)
 				return
 			}
@@ -179,6 +192,25 @@ func (s *Server) backupControl(w http.ResponseWriter, req *http.Request) {
 		if e != nil {
 			busy()
 			return
+		}
+		if op == "export" {
+			// Never accept an expanded file list or a stale release grant from the panel.
+			perms, e := delivery.RepositoryPermissions(ctx, s.store, r, actor)
+			if e != nil {
+				busy()
+				return
+			}
+			allowed, e := delivery.SelectExport(snapshot, perms[delivery.ActionRelease])
+			if e != nil {
+				busy()
+				return
+			}
+			if !slices.Equal(selection.Attachments, allowed.Attachments) {
+				controlError(w, 409, "REPOSITORY_CHANGED", "Attachment inventory changed.")
+				return
+			}
+			selection = allowed
+			snapshot = allowed.Metadata
 		}
 		if len(data) > 0 {
 			expected, e := json.Marshal(snapshot)
@@ -191,7 +223,7 @@ func (s *Server) backupControl(w http.ResponseWriter, req *http.Request) {
 		if op == "export" {
 			w.Header().Set("Content-Type", "application/gzip")
 			stream := &archiveWriter{w: w}
-			if err = s.disk.ExportRepository(ctx, r, snapshot, stream); err != nil {
+			if err = s.disk.ExportRepository(ctx, r, selection, stream); err != nil {
 				if stream.started {
 					panic(http.ErrAbortHandler)
 				}
@@ -245,7 +277,23 @@ func (s *Server) useBackup(ctx context.Context, r delivery.Repository, op, actor
 		}
 		return v, nil
 	}
+	if plan.Reconcile {
+		if op != "restore" || !plan.Overwrite || r.RestoreOperationID != plan.OperationID {
+			return nil, delivery.RepositoryRestoring()
+		}
+		if err = s.checkOverwriteAccess(ctx, r, actor); err != nil {
+			return nil, err
+		}
+		m.BackupID = archiveID
+		if err = s.disk.ReconcileRestore(ctx, plan.OperationID, r, m); err != nil {
+			return nil, delivery.RepositoryRestoring()
+		}
+		return s.safetyReceipt(ctx, r, plan.OperationID)
+	}
 	if !plan.SourceUpdatedAt.Equal(r.UpdatedAt) || plan.PolicyVersion != r.PolicyVersion {
+		if plan.Overwrite {
+			return nil, stalePreview()
+		}
 		return nil, apperr.Conflict("REPOSITORY_CHANGED", "Repository changed.")
 	}
 	target := r
@@ -256,8 +304,14 @@ func (s *Server) useBackup(ctx context.Context, r delivery.Repository, op, actor
 		if plan.TargetName != r.Name {
 			return nil, apperr.Conflict("REPOSITORY_CHANGED", "Repository name changed.")
 		}
+		if err = s.checkOverwriteAccess(ctx, r, actor); err != nil {
+			return nil, err
+		}
 		if op == "restore" {
-			if err = s.reconcile(ctx, r); err != nil {
+			if r.RestoreOperationID != plan.OperationID {
+				return nil, delivery.RepositoryRestoring()
+			}
+			if err = s.reconcilePush(ctx, r); err != nil {
 				return nil, err
 			}
 		}
@@ -287,8 +341,21 @@ func (s *Server) useBackup(ctx context.Context, r delivery.Repository, op, actor
 		return nil, invalid
 	}
 	preview.BackupID = key
+	token, metadata, items, err := s.previewState(ctx, r, actor, key, plan.ManifestDigest)
+	if err != nil {
+		return nil, err
+	}
+	preview.PreviewToken = token
 	if op == "restore-preview" {
 		return preview, nil
+	}
+	if plan.Overwrite {
+		if token != plan.PreviewToken {
+			return nil, stalePreview()
+		}
+		if err = m.CheckAttachments(items); err != nil {
+			return nil, err
+		}
 	}
 	if preview.ObjectFormatMismatch {
 		return nil, apperr.Conflict("GIT_OBJECT_FORMAT_MISMATCH", "Git object formats differ.")
@@ -299,26 +366,107 @@ func (s *Server) useBackup(ctx context.Context, r delivery.Repository, op, actor
 		return nil, err
 	}
 	if current.DeletedAt != nil || !current.UpdatedAt.Equal(r.UpdatedAt) || current.PolicyVersion != r.PolicyVersion {
+		if plan.Overwrite {
+			return nil, stalePreview()
+		}
 		return nil, apperr.Conflict("REPOSITORY_CHANGED", "Repository changed.")
 	}
 	if err = s.checkAdmin(ctx, current, actor); err != nil {
 		return nil, err
 	}
-	if err = s.disk.RestoreBackup(ctx, archiveID, plan.OperationID, target, plan.Overwrite); err != nil {
-		return nil, err
+	m.BackupID = archiveID
+	guard := gitexec.RestoreGuard{ManifestDigest: delivery.ManifestDigest(m), Metadata: metadata, BeforeSwap: func(ctx context.Context) error {
+		// Staging includes a second full drill. The fence must still be ours when it finishes.
+		current, e := s.store.ByID(ctx, r.WorkspaceID, r.ID)
+		if e != nil {
+			return e
+		}
+		if current.RestoreOperationID != plan.OperationID || !current.UpdatedAt.Equal(r.UpdatedAt) {
+			return delivery.RepositoryRestoring()
+		}
+		if e = s.checkOverwriteAccess(ctx, current, actor); e != nil {
+			return e
+		}
+		latest, _, _, e := s.previewState(ctx, current, actor, key, plan.ManifestDigest)
+		if e != nil {
+			return e
+		}
+		if latest != token {
+			return stalePreview()
+		}
+		return nil
+	}}
+	if err = s.disk.RestoreBackup(ctx, archiveID, plan.OperationID, target, plan.Overwrite, guard); err != nil {
+		if errors.Is(err, gitexec.ErrRestoreUncertain) {
+			return nil, apperr.Conflict("RESTORE_RECONCILIATION_REQUIRED", "Check the restore journal.")
+		}
+		if _, ok := apperr.As(err); ok {
+			return nil, err
+		}
+		return nil, apperr.Conflict("RESTORE_NOT_APPLIED", "Restore was not applied.")
 	}
 	if !plan.Overwrite {
 		return delivery.BackupResult{}, nil
 	}
+	return s.safetyReceipt(ctx, r, plan.OperationID)
+}
+
+func stalePreview() error {
+	return apperr.Conflict("RESTORE_PREVIEW_STALE", "Preview the current repository again.")
+}
+
+func (s *Server) checkOverwriteAccess(ctx context.Context, r delivery.Repository, actor string) error {
+	if r.State != "ready" || r.ArchivedAt != nil || r.DeletedAt != nil {
+		return delivery.RepositoryRestoring()
+	}
+	locked, err := s.store.HasPullMirror(ctx, r)
+	if err != nil {
+		return err
+	}
+	if locked {
+		return delivery.PullMirrorReadOnly()
+	}
+	if r.Visibility == "public" {
+		return s.checkAdmin(ctx, r, actor, delivery.ActionPublish)
+	}
+	return s.checkAdmin(ctx, r, actor)
+}
+
+func (s *Server) previewState(ctx context.Context, r delivery.Repository, actor, key, digest string) (string, json.RawMessage, []delivery.AttachmentExportItem, error) {
+	refs, err := s.disk.Refs(ctx, r)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	data, err := s.store.BackupMetadata(ctx, r)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	snapshot, err := delivery.SelectExport(data, true)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	raw, err := json.Marshal([]any{actor, r.WorkspaceID, r.ID, key, digest, r.DefaultBranch, refs, snapshot.Attachments, r.PolicyVersion})
+	if err != nil {
+		return "", nil, nil, err
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), data, snapshot.Attachments, nil
+}
+
+func (s *Server) safetyReceipt(ctx context.Context, r delivery.Repository, operation string) (delivery.BackupResult, error) {
 	// Recover the automatic snapshot even if the caller disconnects after the exchange.
 	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Minute)
 	defer cancel()
-	safetyID := delivery.PreRestoreID(plan.OperationID)
+	uncertain := apperr.Conflict("RESTORE_RECONCILIATION_REQUIRED", "Check the restore journal.")
+	safetyID := delivery.PreRestoreID(operation)
 	before, err := s.disk.BackupInventory(safetyID)
-	if err != nil || before.RepositoryID != r.ID || before.WorkspaceID != r.WorkspaceID || before.BackupID != "pre-restore-"+plan.OperationID {
-		return nil, errors.New("missing pre-restore inventory")
+	if err != nil || before.RepositoryID != r.ID || before.WorkspaceID != r.WorkspaceID || before.BackupID != "pre-restore-"+operation {
+		return delivery.BackupResult{}, uncertain
 	}
 	v, err := s.disk.VerifyBackup(finish, before.BackupID)
+	if err != nil || !v.Valid {
+		return delivery.BackupResult{}, uncertain
+	}
 	before.BackupID, v.BackupID = safetyID, safetyID
-	return delivery.BackupResult{Manifest: before, Verification: v}, err
+	return delivery.BackupResult{Manifest: before, Verification: v}, nil
 }

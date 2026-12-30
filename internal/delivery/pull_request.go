@@ -25,7 +25,7 @@ type PullRequestStore interface {
 	ListPullRequests(context.Context, Repository, PullFilter) ([]PullRequest, error)
 	PullRequest(context.Context, Repository, int32) (PullRequest, error)
 	PullRevision(context.Context, Repository, string, int32) (PullRevision, error)
-	UpdatePullRequest(ctx context.Context, r Repository, actor string, p PullRequest, refresh, validateReviewers bool) (PullRequest, error)
+	UpdatePullRequest(ctx context.Context, r Repository, actor string, p PullRequest, refresh, validateReviewers bool, previous string) (PullRequest, error)
 	CountUnresolvedPRThreads(context.Context, Repository, string) (int, error)
 	ListPRThreads(context.Context, Repository, PullRequest) ([]PRThread, error)
 	CreatePRThread(context.Context, Repository, PullRequest, PRThread, PRComment) (PRThread, error)
@@ -287,11 +287,7 @@ func (s *Service) CreatePullRequest(ctx context.Context, a Scope, repo string, i
 	if err != nil {
 		return PullRequest{}, err
 	}
-	saved, err := s.store.CreatePullRequest(ctx, r, p)
-	if err == nil {
-		s.pullEvent(ctx, r, saved, "opened")
-	}
-	return saved, err
+	return s.store.CreatePullRequest(ctx, r, p)
 }
 
 func (s *Service) pulls(ctx context.Context, r Repository, filter PullFilter) ([]PullRequest, error) {
@@ -408,14 +404,7 @@ func (s *Service) UpdatePullRequest(ctx context.Context, a Scope, repo string, n
 	}
 	previous := p.State
 	p.State = next
-	saved, err := s.store.UpdatePullRequest(ctx, r, a.User.String(), p, false, patch.ReviewerIDs != nil)
-	if err == nil && next != previous {
-		action := next
-		if previous == "closed" {
-			action = "reopened"
-		}
-		s.pullEvent(ctx, r, saved, action)
-	}
+	saved, err := s.store.UpdatePullRequest(ctx, r, a.User.String(), p, false, patch.ReviewerIDs != nil, previous)
 	return visibleProposal(saved, perms), err
 }
 
@@ -435,7 +424,7 @@ func (s *Service) refresh(ctx context.Context, r Repository, actor string, p Pul
 	if err != nil || !changed {
 		return p, err
 	}
-	return s.store.UpdatePullRequest(ctx, r, actor, p, true, false)
+	return s.store.UpdatePullRequest(ctx, r, actor, p, true, false, p.State)
 }
 
 // RefreshPullRequest appends a revision only when one of the live OIDs changes.
@@ -841,9 +830,6 @@ func (s *Service) reconcilePRMerge(ctx context.Context, r Repository, p PullRequ
 		// pre-publish candidate also recovers the original rebase mapping.
 		if c != nil && tip == c.ResultOID && c.BaseOID == v.BaseOID && c.HeadOID == v.HeadOID && c.Strategy == p.MergeStrategy && c.TargetBranch == p.TargetBranch {
 			saved, err := s.store.FinishPRMerge(ctx, r, p, p.MergeActorID, p.MergeOperationID, c)
-			if err == nil {
-				s.pullEvent(ctx, r, saved, "merged")
-			}
 			return saved, err
 		}
 	}
@@ -923,7 +909,7 @@ func (s *Service) MergePullRequest(ctx context.Context, a Scope, repo string, nu
 	if err != nil {
 		return out, pendingReceipt(err)
 	}
-	s.pullEvent(ctx, r, out.PullRequest, "merged")
+
 	if in.DeleteSourceBranch {
 		// Cleanup needs a fresh write grant, deletion policy and a separate expected-tip check.
 		if p.crossRepo(r) {

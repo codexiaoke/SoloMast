@@ -428,6 +428,12 @@ func verifyMirrorLFS(t *testing.T, f mirrorFixture, repo, remote string) {
 	}
 	git("add", ".")
 	git("commit", "-m", "reference LFS history")
+	before := git("ls-remote", remote, "refs/heads/main")
+	if reply := f.git(nil, false, "-C", "source", "push", remote, "main"); !strings.Contains(reply, missing.OID) || before != git("ls-remote", remote, "refs/heads/main") {
+		t.Fatalf("missing LFS object did not block push: %s", reply)
+	}
+	git("rm", "missing.dat")
+	git("commit", "--amend", "--no-edit")
 	git("push", remote, "main")
 	items = batch("download", a, b)
 	if items[0].Actions == nil || items[0].Actions.Download == nil || items[1].Error == nil || items[1].Error.Code != 404 {
@@ -438,7 +444,7 @@ func verifyMirrorLFS(t *testing.T, f mirrorFixture, repo, remote string) {
 	}
 	var status generated.GitLfsStatus
 	f.panel.call(t, "GET", repo+"/lfs/status", nil, 200, &status)
-	if !status.LfsEnabled || status.ObjectCount != 2 || status.TotalBytes != a.Size+b.Size || len(status.MissingObjects) != 1 || status.MissingObjects[0].Oid != missing.OID || status.MissingObjects[0].Path != "missing.dat" {
+	if !status.LfsEnabled || status.ObjectCount != 2 || status.TotalBytes != a.Size+b.Size || len(status.MissingObjects) != 0 {
 		t.Fatalf("LFS status: %+v", status)
 	}
 	f.panel.call(t, "POST", repo+"/lfs/gc", map[string]int{"graceHours": 8761}, 400, nil)
@@ -450,12 +456,26 @@ func verifyMirrorLFS(t *testing.T, f mirrorFixture, repo, remote string) {
 	git("rm", "video.dat")
 	git("commit", "-m", "leave pointer in history")
 	git("push", remote, "main")
-	f.panel.call(t, "POST", repo+"/lfs/gc", map[string]int{"graceHours": 0}, 200, &gc)
+	f.panel.call(t, "POST", repo+"/lfs/gc", map[string]int{"graceHours": 0}, 400, nil)
+	path := func(oid string) string {
+		return filepath.Join(f.dir, "root", "lfs", filepath.Base(repo), oid[:2], oid[2:4], oid)
+	}
+	old := time.Now().Add(-2 * time.Hour)
+	for _, obj := range []delivery.LFSObjectSpec{a, b} {
+		if err := os.Chtimes(path(obj.OID), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.panel.call(t, "POST", repo+"/lfs/gc", map[string]int{"graceHours": 1}, 200, &gc)
 	if gc.DeletedObjects != 1 || gc.RetainedObjects != 1 || gc.ReclaimedBytes != b.Size || gc.ScannedObjects != 2 {
 		t.Fatalf("GC: %+v", gc)
 	}
 	f.panel.call(t, "GET", repo+"/lfs/status", nil, 200, &status)
 	if status.ObjectCount != 1 || status.TotalBytes != a.Size || string(request(*items[0].Actions.Download, "GET", nil, 200)) != live {
 		t.Fatal("GC removed historical content")
+	}
+	// Simulate storage loss after the receiving hook has accepted a complete history.
+	if err := os.Remove(path(a.OID)); err != nil {
+		t.Fatal(err)
 	}
 }

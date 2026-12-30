@@ -242,5 +242,5 @@ func (s *Server) crossWrite(ctx context.Context, op, pr string, target, source d
 	if err := s.authorizeWrite(ctx, target, in.ActorID, "merge", *in.Merge); err != nil {
 		return nil, err
 	}
-	return s.disk.MergeCrossRepoPR(ctx, target, source, pr, *in.Merge, s.recordCandidate(ctx, target, in.ActorID, *in.Merge))
+	return s.disk.MergeCrossRepoPR(ctx, target, source, pr, *in.Merge, s.recordCandidate(target, in.ActorID, *in.Merge))
 }

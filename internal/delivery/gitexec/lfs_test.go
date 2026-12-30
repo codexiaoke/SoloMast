@@ -34,7 +34,7 @@ func lfsPath(f *browseFixture, oid string) string {
 func putLFS(t *testing.T, f *browseFixture, content string) string {
 	t.Helper()
 	oid := lfsDigest(content)
-	expectError(t, f.PutLFSObject(t.Context(), f.repo, oid, int64(len(content)), strings.NewReader(content), 0), nil)
+	expectError(t, f.PutLFSObject(t.Context(), f.repo, oid, int64(len(content)), strings.NewReader(content), 0, nil), nil)
 	return oid
 }
 
@@ -82,7 +82,7 @@ func TestLFSAtomicStreaming(t *testing.T) {
 		sent += n
 		return n, nil
 	})
-	expectError(t, f.PutLFSObject(ctx, r, oid, total, body, total), nil)
+	expectError(t, f.PutLFSObject(ctx, r, oid, total, body, total, nil), nil)
 	assertNoTemp(t, f)
 	if found, size, err := f.HasLFSObject(r, oid); err != nil || !found || size != total {
 		t.Fatalf("stored object: %v %d %v", found, size, err)
@@ -105,7 +105,7 @@ func TestLFSAtomicStreaming(t *testing.T) {
 	if n, err := io.Copy(digest, file); n != total || size != total || err != nil || fmt.Sprintf("%x", digest.Sum(nil)) != oid {
 		t.Fatalf("corrupt read: %d %d %v", n, size, err)
 	}
-	expectError(t, f.PutLFSObject(ctx, r, oid, total, io.LimitReader(file, 0), 0), delivery.ErrLFSSizeMismatch)
+	expectError(t, f.PutLFSObject(ctx, r, oid, total, io.LimitReader(file, 0), 0, nil), delivery.ErrLFSSizeMismatch)
 	putLFS(t, f, "duplicate")
 	putLFS(t, f, "duplicate")
 	empty := putLFS(t, f, "")
@@ -139,7 +139,7 @@ func TestLFSRejectedUploads(t *testing.T) {
 		{oid[:63], 3, 0, nil, delivery.ErrLFSInvalidOID},
 		{"../" + oid, 3, 0, nil, delivery.ErrLFSInvalidOID},
 	} {
-		expectError(t, f.PutLFSObject(ctx, r, tc.oid, tc.size, tc.body, tc.max), tc.want)
+		expectError(t, f.PutLFSObject(ctx, r, tc.oid, tc.size, tc.body, tc.max, nil), tc.want)
 		assertNoTemp(t, f)
 		if found, _, err := f.HasLFSObject(r, oid); err != nil || found {
 			t.Fatalf("rejected upload visible: %v %v", found, err)
@@ -153,7 +153,7 @@ func TestLFSRejectedUploads(t *testing.T) {
 		cancel()
 		return copy(p, "abc"), nil
 	})
-	expectError(t, f.PutLFSObject(cancelled, r, oid, 3, body, 0), context.Canceled)
+	expectError(t, f.PutLFSObject(cancelled, r, oid, 3, body, 0, nil), context.Canceled)
 	assertNoTemp(t, f)
 	_, _, err := f.OpenLFSObject(ctx, r, oid)
 	expectError(t, err, delivery.ErrLFSObjectNotFound)
@@ -179,10 +179,10 @@ func TestLFSIsolation(t *testing.T) {
 	if _, _, err := f.OpenLFSObject(ctx, r, oid); err == nil {
 		t.Fatal("followed shard link")
 	}
-	if err := f.PutLFSObject(ctx, r, oid, 3, strings.NewReader("abc"), 0); err == nil {
+	if err := f.PutLFSObject(ctx, r, oid, 3, strings.NewReader("abc"), 0, nil); err == nil {
 		t.Fatal("published through shard link")
 	}
-	result, err := f.GCLFSObjects(ctx, r, 0, nil)
+	result, err := f.GCLFSObjects(ctx, r, time.Hour, nil)
 	if err != nil || result.ScannedObjects != 0 {
 		t.Fatalf("GC traversed shard link: %+v %v", result, err)
 	}
@@ -254,7 +254,7 @@ func TestLFSGCScanFailure(t *testing.T) {
 	oid := putLFS(t, f, "must survive")
 	old := time.Now().Add(-24 * time.Hour)
 	expectError(t, os.Chtimes(lfsPath(f, oid), old, old), nil)
-	for _, grace := range []time.Duration{-time.Minute, time.Hour} {
+	for _, grace := range []time.Duration{-time.Minute, 0, time.Hour} {
 		if grace > 0 {
 			// A missing Git commit makes reachability unknown, even for an old object.
 			broken := filepath.Join(f.dir, "refs", "heads", "broken")

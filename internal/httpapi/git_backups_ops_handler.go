@@ -139,7 +139,7 @@ func (h *apiHandler) VerifyGitBackup(ctx context.Context, req generated.VerifyGi
 
 func restoreOptions(body *generated.GitBackupRestoreRequest) delivery.RestoreOptions {
 	return delivery.RestoreOptions{Overwrite: derefBool(body.Overwrite), ConfirmOverwrite: derefBool(body.ConfirmOverwrite),
-		TargetName: derefString(body.TargetName), ConfirmName: derefString(body.ConfirmName)}
+		PreviewToken: derefString(body.PreviewToken), OperationID: derefString(body.OperationId), TargetName: derefString(body.TargetName), ConfirmName: derefString(body.ConfirmName)}
 }
 
 // PreviewGitBackupRestore shows exactly which references an overwrite would displace.
@@ -155,7 +155,7 @@ func (h *apiHandler) PreviewGitBackupRestore(ctx context.Context, req generated.
 	if err != nil {
 		return nil, err
 	}
-	out := generated.PreviewGitBackupRestore200JSONResponse{BackupId: p.BackupID, TargetRepositoryId: p.TargetRepositoryID, Overwrite: p.Overwrite, ObjectFormatMismatch: p.ObjectFormatMismatch,
+	out := generated.PreviewGitBackupRestore200JSONResponse{PreviewToken: p.PreviewToken, BackupId: p.BackupID, TargetRepositoryId: p.TargetRepositoryID, Overwrite: p.Overwrite, ObjectFormatMismatch: p.ObjectFormatMismatch,
 		AddedRefs: backupRefs(p.AddedRefs), RemovedRefs: backupRefs(p.RemovedRefs), UpdatedRefs: make([]generated.GitBackupRefDiff, len(p.UpdatedRefs))}
 	for i, d := range p.UpdatedRefs {
 		out.UpdatedRefs[i] = generated.GitBackupRefDiff{Name: d.Name, BackupOid: d.BackupOID, CurrentOid: d.CurrentOID}

@@ -30,6 +30,7 @@ type Repository struct {
 	ForkPrivateUpstream                                              bool
 	PolicyVersion                                                    int64
 	AllowPrivateFork                                                 bool
+	RestoreOperationID                                               string
 }
 
 // Credential stores only a token digest or a public key fingerprint.
@@ -99,10 +100,9 @@ type Membership interface {
 
 // Service coordinates management operations on a repository.
 type Service struct {
-	store    Store
-	access   Membership
-	host     Hosting
-	webhooks *WebhookService
+	store  Store
+	access Membership
+	host   Hosting
 }
 
 // New assembles the panel's repository service.
@@ -189,6 +189,16 @@ func hostError(err error) error {
 			}
 		case http.StatusConflict:
 			switch code {
+			case "REPOSITORY_RESTORING":
+				return RepositoryRestoring()
+			case "RESTORE_ATTACHMENT_CONFLICT":
+				return apperr.Conflict(code, "An active attachment is missing or differs from the backup.")
+			case "RESTORE_PREVIEW_STALE":
+				return apperr.Conflict(code, "The restore preview is stale. Preview again.")
+			case "RESTORE_NOT_APPLIED":
+				return apperr.Conflict(code, "Restore was rejected before publication.")
+			case "LFS_OBJECT_MISSING":
+				return apperr.Conflict(code, "The source repository is missing required LFS objects.")
 			case "GIT_BACKUP_NOT_READY":
 				return unavailableBackup()
 			case "GIT_OBJECT_FORMAT_MISMATCH":

@@ -34,7 +34,7 @@ func (s *Store) BackupMetadata(ctx context.Context, r delivery.Repository) (json
 
 func backupRow(row dbgen.DeliveryRepositoryBackup) (delivery.RepositoryBackup, error) {
 	b := delivery.RepositoryBackup{ID: row.ID, WorkspaceID: row.WorkspaceID, RepositoryID: row.RepositoryID,
-		CreatedBy: row.CreatedBy, TriggerKind: row.TriggerKind, Status: row.Status, OperationID: row.OperationID,
+		RestoreSourceID: row.RestoreSourceID, CreatedBy: row.CreatedBy, TriggerKind: row.TriggerKind, Status: row.Status, OperationID: row.OperationID,
 		SizeBytes: row.SizeBytes, ErrorCode: row.ErrorCode, ErrorMessage: row.ErrorMessage,
 		CreatedAt: row.CreatedAt, VerifiedAt: row.VerifiedAt, FinishedAt: row.FinishedAt}
 	if row.Manifest != nil {
@@ -142,8 +142,24 @@ func (s *Store) StartBackup(ctx context.Context, r delivery.Repository, b delive
 	var row dbgen.DeliveryRepositoryBackup
 	err := pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		if err := lockAuthorized(ctx, q, r, b.CreatedBy, false, delivery.ActionAdmin); err != nil {
+		actions := []delivery.RepositoryAction{delivery.ActionAdmin}
+		if b.TriggerKind == "pre_restore" && r.Visibility == "public" {
+			actions = append(actions, delivery.ActionPublish)
+		}
+		if err := lockAuthorized(ctx, q, r, b.CreatedBy, false, actions...); err != nil {
 			return err
+		}
+		if b.TriggerKind == "pre_restore" {
+			if !id.ValidGitBackup(b.RestoreSourceID) || b.ID != delivery.PreRestoreID(b.OperationID) {
+				return delivery.BackupMissing()
+			}
+			n, err := q.FenceRestore(ctx, dbgen.FenceRestoreParams{WorkspaceID: r.WorkspaceID, ID: r.ID, RestoreOperationID: b.OperationID})
+			if err != nil {
+				return err
+			}
+			if n != 1 {
+				return delivery.PullMirrorReadOnly()
+			}
 		}
 		if b.TriggerKind == "scheduled" {
 			schedule, err := q.GetBackupSchedule(ctx, dbgen.GetBackupScheduleParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID})
@@ -169,7 +185,7 @@ func (s *Store) StartBackup(ctx context.Context, r delivery.Repository, b delive
 		}
 		var err error
 		row, err = q.InsertBackup(ctx, dbgen.InsertBackupParams{ID: b.ID, WorkspaceID: r.WorkspaceID, RepositoryID: r.ID,
-			OperationID: b.OperationID, TriggerKind: b.TriggerKind, CreatedBy: b.CreatedBy})
+			RestoreSourceID: b.RestoreSourceID, OperationID: b.OperationID, TriggerKind: b.TriggerKind, CreatedBy: b.CreatedBy})
 		return err
 	})
 	if err != nil {
@@ -198,14 +214,27 @@ func (s *Store) FinishBackup(ctx context.Context, r delivery.Repository, b deliv
 	var row dbgen.DeliveryRepositoryBackup
 	err := pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		if err := lockAuthorized(ctx, q, r, b.CreatedBy, false, delivery.ActionAdmin); err != nil {
+		// This is a system receipt, not a new operation by the original administrator.
+		if _, err := q.LockRepository(ctx, dbgen.LockRepositoryParams{WorkspaceID: r.WorkspaceID, ID: r.ID}); err != nil {
 			return err
 		}
 		var err error
 		if row, err = finishBackup(ctx, q, r, b); err != nil {
 			return err
 		}
-		if b.TriggerKind == "scheduled" && b.Status == "ready" {
+		if row.TriggerKind == "pre_restore" {
+			if b.Status != "failed" {
+				return delivery.RepositoryRestoring()
+			}
+			n, err := q.AbortRestore(ctx, dbgen.AbortRestoreParams{WorkspaceID: r.WorkspaceID, ID: r.ID, RestoreOperationID: b.OperationID})
+			if err != nil {
+				return err
+			}
+			if n != 1 {
+				return delivery.RepositoryRestoring()
+			}
+		}
+		if row.TriggerKind == "scheduled" && row.Status == "ready" {
 			retain, err := q.CompleteScheduledBackup(ctx, dbgen.CompleteScheduledBackupParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID})
 			if err != nil {
 				return err
@@ -214,7 +243,7 @@ func (s *Store) FinishBackup(ctx context.Context, r delivery.Repository, b deliv
 				return err
 			}
 		}
-		return s.backupAudit(ctx, tx, r, b.CreatedBy, b.OperationID, "git.backup.create", b.ID, b.Status == "ready")
+		return s.backupAudit(ctx, tx, r, row.CreatedBy, row.OperationID, "git.backup.create", b.ID, b.Status == "ready")
 	})
 	if err != nil {
 		return delivery.RepositoryBackup{}, err
@@ -301,18 +330,37 @@ func (s *Store) PublishRestore(ctx context.Context, r, target delivery.Repositor
 				return err
 			}
 		}
-		if err := lockAuthorized(ctx, q, r, actor, false, delivery.ActionAdmin); err != nil {
-			return err
-		}
 		var err error
 		action := "git.backup.restore"
 		if safety != nil {
+			// The immutable operation owns publication even if the initiating session expired after the swap.
+			row, err = q.LockRepository(ctx, dbgen.LockRepositoryParams{WorkspaceID: r.WorkspaceID, ID: r.ID})
+			if err != nil {
+				return err
+			}
+			saved, e := q.GetBackup(ctx, dbgen.GetBackupParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: delivery.PreRestoreID(op)})
+			if e != nil {
+				return e
+			}
+			if saved.OperationID != op || saved.TriggerKind != "pre_restore" || saved.RestoreSourceID != key || safety.ID != saved.ID || safety.OperationID != op || target.ID != r.ID || target.WorkspaceID != r.WorkspaceID {
+				return delivery.BackupMissing()
+			}
+			if saved.Status == "ready" {
+				return nil
+			}
+			if row.RestoreOperationID != op || safety.Status != "ready" {
+				return delivery.RepositoryRestoring()
+			}
 			action = "git.backup.restore_overwrite"
+			actor = saved.CreatedBy
 			if _, err = finishBackup(ctx, q, r, *safety); err != nil {
 				return err
 			}
-			row, err = q.SetDefaultBranch(ctx, dbgen.SetDefaultBranchParams{WorkspaceID: r.WorkspaceID, ID: r.ID, OwnerID: r.OwnerID, ActorID: actor, UpdatedAt: r.UpdatedAt, DefaultBranch: target.DefaultBranch})
+			row, err = q.CompleteRestore(ctx, dbgen.CompleteRestoreParams{WorkspaceID: r.WorkspaceID, ID: r.ID, RestoreOperationID: op, DefaultBranch: target.DefaultBranch})
 		} else {
+			if err = lockAuthorized(ctx, q, r, actor, false, delivery.ActionAdmin); err != nil {
+				return err
+			}
 			if err = claimPath(ctx, q, target, target.Name); err != nil {
 				return err
 			}

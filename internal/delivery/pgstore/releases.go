@@ -65,7 +65,7 @@ func (s *Store) ReleaseAttachment(ctx context.Context, r delivery.Repository, f 
 	return attachment(row), err
 }
 
-func (s *Store) releaseMutation(ctx context.Context, r delivery.Repository, actor, action, key, file string, publish bool, apply func(*dbgen.Queries) error) error {
+func (s *Store) releaseMutation(ctx context.Context, r delivery.Repository, actor, action, key, file string, publish bool, apply func(*dbgen.Queries) error, events ...*delivery.WebhookEvent) error {
 	info := map[string]any{"releaseId": key}
 	if file != "" {
 		info["attachmentId"] = file
@@ -88,7 +88,7 @@ func (s *Store) releaseMutation(ctx context.Context, r delivery.Repository, acto
 			return 0, apperr.Conflict("RELEASE_CONFLICT", "The release tag or attachment filename already exists.")
 		}
 		return 1, err
-	})
+	}, events...)
 }
 
 // SaveRelease compares the version read before resolving Git refs to prevent stale publication.
@@ -99,6 +99,10 @@ func (s *Store) SaveRelease(ctx context.Context, r delivery.Repository, actor st
 	}
 	if !v.Draft && v.PublishedAt == nil {
 		action = "git.release.publish"
+	}
+	var event delivery.WebhookEvent
+	if action == "git.release.publish" {
+		event = delivery.WebhookEvent{ID: v.ID, RepositoryID: r.ID, Type: "release", Action: "published", Data: map[string]any{"releaseId": v.ID, "tagName": v.TagName, "tagOid": v.TagOID, "commitOid": v.CommitOID, "prerelease": v.Prerelease}}
 	}
 	var items [1]delivery.Release
 	err := s.releaseMutation(ctx, r, actor, action, v.ID, "", action == "git.release.publish" && v.HasPublicAttachments(), func(q *dbgen.Queries) error {
@@ -117,7 +121,7 @@ func (s *Store) SaveRelease(ctx context.Context, r delivery.Repository, actor st
 		}
 		items[0] = release(row)
 		return attachFiles(ctx, q, r, items[:], true)
-	})
+	}, &event)
 	return items[0], err
 }
 

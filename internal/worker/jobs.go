@@ -341,3 +341,33 @@ func (w *gitBackupWorker) Work(ctx context.Context, job *river.Job[GitBackupJobA
 	}
 	return nil
 }
+
+type gitWebhookOutboxArgs struct {
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	OutboxID    string `json:"outboxId,omitempty"`
+}
+
+func (gitWebhookOutboxArgs) Kind() string { return "git.webhook.outbox" }
+func (gitWebhookOutboxArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: QueueNotify, MaxAttempts: 3}
+}
+
+type gitWebhookOutboxWorker struct {
+	river.WorkerDefaults[gitWebhookOutboxArgs]
+	delivery *gitWebhookWorker
+}
+
+func (w *gitWebhookOutboxWorker) Work(ctx context.Context, job *river.Job[gitWebhookOutboxArgs]) error {
+	args := job.Args
+	if args.WorkspaceID != "" || args.OutboxID != "" {
+		_, wsErr := id.ParseWorkspace(args.WorkspaceID)
+		_, eventErr := id.ParseEvent(args.OutboxID)
+		if wsErr != nil || eventErr != nil {
+			return river.JobCancel(errors.New("invalid webhook outbox job"))
+		}
+	}
+	if w.delivery.service == nil || w.delivery.service.DispatchOutbox(ctx, args.WorkspaceID, args.OutboxID) != nil {
+		return errors.New("webhook dispatch unavailable")
+	}
+	return nil
+}

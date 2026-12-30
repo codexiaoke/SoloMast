@@ -85,12 +85,14 @@ schemas:
       items: { type: array, items: { $ref: "#/schemas/GitBackup" } }
   GitBackupRestoreRequest:
     type: object
-    description: Restore into a fresh private repository by default. Only execution of an overwrite requires both confirmations.
+    description: Restore into a fresh private repository by default. Overwrite execution requires both confirmations and the matching previewToken. Supply operationId only to reconcile an earlier overwrite without repeating it.
     properties:
       overwrite: { type: boolean, default: false }
       targetName: { type: string, minLength: 1, maxLength: 63 }
       confirmName: { type: string, maxLength: 63 }
       confirmOverwrite: { type: boolean }
+      previewToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+      operationId: { type: string, description: Existing pre-restore operation to reconcile, maxLength: 30 }
   GitBackupRefDiff:
     type: object
     required: [name, currentOid, backupOid]
@@ -100,11 +102,12 @@ schemas:
       backupOid: { type: string }
   GitBackupRestorePreview:
     type: object
-    required: [backupId, targetRepositoryId, overwrite, addedRefs, updatedRefs, removedRefs, objectFormatMismatch]
+    required: [backupId, targetRepositoryId, overwrite, previewToken, addedRefs, updatedRefs, removedRefs, objectFormatMismatch]
     properties:
       backupId: { type: string }
       targetRepositoryId: { type: string, description: A provisional identifier for a new repository. }
       overwrite: { type: boolean }
+      previewToken: { type: string, pattern: "^[a-f0-9]{64}$" }
       addedRefs: *refs
       updatedRefs: { type: array, items: { $ref: "#/schemas/GitBackupRefDiff" } }
       removedRefs: *refs

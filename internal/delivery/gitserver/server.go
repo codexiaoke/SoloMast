@@ -392,6 +392,9 @@ func (s *Server) authorize(ctx context.Context, path, kind, fp string, write boo
 	if r.State != "ready" || r.DeletedAt != nil || write && r.ArchivedAt != nil {
 		return session{}, errDenied
 	}
+	if write && r.RestoreOperationID != "" {
+		return session{}, delivery.RepositoryRestoring()
+	}
 	ss := session{repo: r, kind: kind, fp: fp}
 	if !write && r.Visibility == "public" && kind == "" {
 		return ss, nil
@@ -420,7 +423,7 @@ func (s *Server) transfer(ctx context.Context, ss session, t gitexec.Transfer) e
 		ID: id.NewOperation().String(), CredentialID: ss.credential.ID,
 		ActorID: ss.credential.UserID, Protocol: ss.kind,
 	}
-	check := func(prepared bool, changes []delivery.Change) error {
+	check := func(prepared bool, changes []delivery.Change, quarantine string) error {
 		checkCtx, cancel := context.WithTimeout(ctx, 7*time.Second)
 		defer cancel()
 		// Credentials, the active path and write policy can change during upload or before commit.
@@ -465,6 +468,9 @@ func (s *Server) transfer(ctx context.Context, ss session, t gitexec.Transfer) e
 		}
 		if !validPush(changes, refs, ss.repo.DefaultBranch) {
 			return errDenied
+		}
+		if err = s.disk.CheckPushLFS(checkCtx, ss.repo, changes, quarantine); err != nil {
+			return err
 		}
 		p.Changes = changes
 		return s.store.BeginPush(checkCtx, ss.repo, p)
@@ -518,6 +524,9 @@ func allowed(c delivery.Change, branch string) bool {
 func zero(oid string) bool { return len(oid) > 0 && strings.Trim(oid, "0") == "" }
 
 func (s *Server) reconcile(ctx context.Context, r delivery.Repository) error {
+	if r.RestoreOperationID != "" {
+		return delivery.RepositoryRestoring()
+	}
 	// Recheck after host admission because the panel may have enabled replication during upload.
 	locked, err := s.store.HasPullMirror(ctx, r)
 	if err != nil {

@@ -522,20 +522,16 @@ func checkPayload(ctx context.Context, dir string, m delivery.BackupManifest) er
 			return errors.New("metadata.json checksum mismatch")
 		}
 	}
-	return checkAssets(ctx, dir, "", m)
+	return checkAssets(ctx, dir, m)
 }
 
-func checkAssets(ctx context.Context, dir, dest string, m delivery.BackupManifest) error {
+func checkAssets(ctx context.Context, dir string, m delivery.BackupManifest) error {
 	for _, group := range []struct {
 		name  string
 		files []delivery.BackupFileChecksum
 	}{{"lfs", m.LFSObjects}, {"attachments", m.Attachments}} {
-		var target string
-		if dest != "" {
-			target = filepath.Join(dest, group.name)
-		}
 		// Never open a manifest path. Enumerating the tree also detects injected files.
-		got, err := assets(ctx, filepath.Join(dir, group.name), target, group.name == "lfs")
+		got, err := assets(ctx, filepath.Join(dir, group.name), "", group.name == "lfs")
 		if err != nil {
 			return fmt.Errorf("read %s: %w", group.name, err)
 		}
@@ -546,7 +542,7 @@ func checkAssets(ctx context.Context, dir, dest string, m delivery.BackupManifes
 	return nil
 }
 
-func (s *Storage) unpack(ctx context.Context, target, bundle string, m delivery.BackupManifest) error {
+func (s *Storage) unpack(ctx context.Context, target, bundle string, m delivery.BackupManifest, drill bool) error {
 	if err := s.command(ctx, "-c", "core.hooksPath=/dev/null", "init", "--bare", "--template=",
 		"--object-format="+m.ObjectFormat, "--initial-branch="+m.DefaultBranch, target).Run(); err != nil {
 		return fmt.Errorf("initialize recovery repository: %w", err)
@@ -571,6 +567,10 @@ func (s *Storage) unpack(ctx context.Context, target, bundle string, m delivery.
 		cmd := b.command(ctx, "-c", "core.hooksPath=/dev/null", "-c", "fetch.fsckObjects=true",
 			"fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--no-auto-maintenance",
 			"--", bundle, heads+"*:"+heads+"*", tags+"*:"+tags+"*")
+		// Only a disposable drill needs the private refs in a full bundle for LFS reachability.
+		if drill {
+			cmd.Args = append(cmd.Args, "refs/*:refs/verification/*")
+		}
 		cmd.Env = append(cmd.Env, "GIT_ALLOW_PROTOCOL=file")
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("fetch Git bundle: %w", err)
@@ -580,7 +580,7 @@ func (s *Storage) unpack(ctx context.Context, target, bundle string, m delivery.
 	if err != nil || head != heads+m.DefaultBranch+"\n" {
 		return errors.New("restored HEAD differs from backup")
 	}
-	out, err := b.output(ctx, "for-each-ref", "--format=%(objectname) %(refname)")
+	out, err := b.output(ctx, "for-each-ref", "--format=%(objectname) %(refname)", heads, tags)
 	if err != nil {
 		return err
 	}
@@ -621,7 +621,7 @@ func sampleBlobs(ctx context.Context, b browseRepo, m delivery.BackupManifest) (
 	return count, nil
 }
 
-func (s *Storage) drill(ctx context.Context, dir string, m delivery.BackupManifest, v *delivery.BackupVerification) error {
+func (s *Storage) drill(ctx context.Context, dir string, m delivery.BackupManifest, v *delivery.BackupVerification, portable *[]delivery.LFSPointerRef) error {
 	tmp, err := s.stagingPath(id.NewOperation().String(), true)
 	if err != nil {
 		return err
@@ -630,7 +630,18 @@ func (s *Storage) drill(ctx context.Context, dir string, m delivery.BackupManife
 		return err
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	if err = s.unpack(ctx, tmp, filepath.Join(dir, bundleFile), m); err != nil {
+	if err = s.unpack(ctx, tmp, filepath.Join(dir, bundleFile), m, true); err != nil {
+		return err
+	}
+	b := browseRepo{s, tmp}
+	// Scan the frozen bundle, including historical pointers that vanished from the latest trees.
+	pointers, err := missingLFS(ctx, b)
+	if err != nil {
+		return err
+	}
+	if portable != nil {
+		*portable = pointers
+	} else if err = checkInventory(dir, m, pointers); err != nil {
 		return err
 	}
 	v.FsckPassed = true
@@ -685,7 +696,7 @@ func (s *Storage) verifyBackup(ctx context.Context, backupID, dir string) (m del
 		return m, v, err
 	}
 	v.ChecksumMatches = true
-	err = s.drill(ctx, dir, m, &v)
+	err = s.drill(ctx, dir, m, &v, nil)
 	return m, v, err
 }
 
@@ -800,7 +811,7 @@ func publishRestore(moves []restoreMove) error {
 		if err := move.apply(false); err != nil {
 			for _, prev := range slices.Backward(moves[:i]) {
 				if undo := prev.apply(true); undo != nil {
-					err = errors.Join(err, fmt.Errorf("roll back restored assets: %w", undo))
+					err = errors.Join(ErrRestoreUncertain, err, fmt.Errorf("roll back restored assets: %w", undo))
 				}
 			}
 			return err
@@ -811,46 +822,48 @@ func publishRestore(moves []restoreMove) error {
 
 func (s *Storage) assetMoves(tmp, repoID string, overwrite bool) ([]restoreMove, error) {
 	var moves []restoreMove
-	for _, name := range []string{"lfs", "attachments"} {
-		base := filepath.Join(s.root, name)
-		if err := checkDir(base, false); err != nil && !errors.Is(err, os.ErrNotExist) {
+	const name = "lfs"
+	base := filepath.Join(s.root, name)
+	if err := checkDir(base, false); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	live := filepath.Join(base, repoID)
+	staged := filepath.Join(tmp, name)
+	err := checkDir(live, false)
+	if err == nil {
+		if !overwrite {
+			return nil, ErrPathExists
+		}
+		// An empty recovery point must displace any post-backup files too.
+		if err := ensureDir(staged); err != nil {
 			return nil, err
 		}
-		live := filepath.Join(base, repoID)
-		staged := filepath.Join(tmp, name)
-		err := checkDir(live, false)
-		if err == nil {
-			if !overwrite {
-				return nil, ErrPathExists
-			}
-			// An empty recovery point must displace any post-backup files too.
-			if err := ensureDir(staged); err != nil {
-				return nil, err
-			}
-			moves = append(moves, restoreMove{staged, live, true})
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return nil, err
-		} else if err := checkDir(staged, true); err == nil {
-			if err := os.Mkdir(base, 0700); err != nil && !errors.Is(err, os.ErrExist) {
-				return nil, err
-			}
-			moves = append(moves, restoreMove{staged, live, false})
-		} else if !errors.Is(err, os.ErrNotExist) {
+		moves = append(moves, restoreMove{staged, live, true})
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	} else if err := checkDir(staged, true); err == nil {
+		if err := os.Mkdir(base, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 			return nil, err
 		}
+		moves = append(moves, restoreMove{staged, live, false})
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
 	}
 	return moves, nil
 }
 
 // RestoreBackup requires exclusive ownership of the target through publication.
 // A verified pre-restore-<operation> backup remains available after an overwrite.
-func (s *Storage) RestoreBackup(ctx context.Context, backupID, opID string, target delivery.Repository, overwrite bool) error {
+func (s *Storage) RestoreBackup(ctx context.Context, backupID, opID string, target delivery.Repository, overwrite bool, guard RestoreGuard) error {
 	if _, err := id.ParseOperation(opID); err != nil {
 		return err
 	}
 	m, _, err := s.verifyBackup(ctx, backupID, "")
 	if err != nil {
 		return err
+	}
+	if guard.ManifestDigest != "" && guard.ManifestDigest != delivery.ManifestDigest(m) {
+		return errors.New("backup changed after preview")
 	}
 	p, err := s.preview(ctx, m, target, overwrite)
 	if err != nil {
@@ -866,8 +879,9 @@ func (s *Storage) RestoreBackup(ctx context.Context, backupID, opID string, targ
 	if err = os.Mkdir(dir, 0700); err != nil {
 		return err
 	}
+	preserve := false
 	defer func() {
-		if dir != "" {
+		if dir != "" && !preserve {
 			_ = os.RemoveAll(dir)
 		}
 	}()
@@ -875,7 +889,11 @@ func (s *Storage) RestoreBackup(ctx context.Context, backupID, opID string, targ
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.RemoveAll(tmp) }()
+	defer func() {
+		if !preserve {
+			_ = os.RemoveAll(tmp)
+		}
+	}()
 	source, err := s.backupPath(backupID, false)
 	if err != nil {
 		return err
@@ -891,13 +909,15 @@ func (s *Storage) RestoreBackup(ctx context.Context, backupID, opID string, targ
 			return errors.New("bundle changed after verification")
 		}
 	}
-	if err = s.unpack(ctx, dir, bundle, m); err != nil {
+	if err = s.unpack(ctx, dir, bundle, m, false); err != nil {
 		return err
 	}
 	if err = os.WriteFile(filepath.Join(dir, "solomast-id"), []byte(identity(target)), 0600); err != nil {
 		return err
 	}
-	if err = checkAssets(ctx, source, tmp, m); err != nil {
+	// A new registration has no release rows. On overwrite, the pre-restore drill
+	// checks all live attachments, so replacing their directory would only resurrect deleted files.
+	if err = restoreLFS(ctx, source, tmp, m); err != nil {
 		return err
 	}
 	moves, err := s.assetMoves(tmp, target.ID, overwrite)
@@ -909,7 +929,10 @@ func (s *Storage) RestoreBackup(ctx context.Context, backupID, opID string, targ
 		return err
 	}
 	if overwrite {
-		if _, _, err := s.CreateBackup(ctx, target, "pre-restore-"+opID, nil); err != nil {
+		if err = os.WriteFile(filepath.Join(dir, "solomast-restore"), []byte(opID), 0600); err != nil {
+			return err
+		}
+		if _, _, err := s.CreateBackup(ctx, target, "pre-restore-"+opID, guard.Metadata); err != nil {
 			return fmt.Errorf("create pre-restore backup: %w", err)
 		}
 	} else if err = requireAbsent(dst); err != nil {
@@ -918,11 +941,50 @@ func (s *Storage) RestoreBackup(ctx context.Context, backupID, opID string, targ
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	err = publishRestore(append(moves, restoreMove{dir, dst, overwrite}))
-	if err == nil && !overwrite {
-		dir = ""
+	journal := restoreJournal{OperationID: opID, WorkspaceID: target.WorkspaceID, RepositoryID: target.ID, BackupID: backupID, ManifestDigest: delivery.ManifestDigest(m), AssetStage: filepath.Base(tmp)}
+	if overwrite {
+		if err = journal.save(s.root, "staged"); err != nil {
+			return err
+		}
+		if guard.BeforeSwap != nil {
+			if err = guard.BeforeSwap(ctx); err != nil {
+				return err
+			}
+		}
+		if err = journal.save(s.root, "swapping"); err != nil {
+			return err
+		}
 	}
-	return err
+	err = publishRestore(append(moves, restoreMove{dir, dst, overwrite}))
+	if err != nil {
+		preserve = errors.Is(err, ErrRestoreUncertain)
+		return err
+	}
+	if !overwrite {
+		dir = ""
+		return nil
+	}
+	// From this point no error authorizes removal of the previous directories or release of the fence.
+	preserve = true
+	if err = journal.save(s.root, "swapped"); err != nil {
+		return errors.Join(ErrRestoreUncertain, err)
+	}
+	if err = s.verifyPublication(ctx, target, m, journal); err != nil {
+		return errors.Join(ErrRestoreUncertain, err)
+	}
+	preserve = false
+	return nil
+}
+
+func restoreLFS(ctx context.Context, source, tmp string, m delivery.BackupManifest) error {
+	got, err := assets(ctx, filepath.Join(source, "lfs"), filepath.Join(tmp, "lfs"), true)
+	if err != nil {
+		return err
+	}
+	if !slices.Equal(got, m.LFSObjects) {
+		return errors.New("LFS inventory changed after verification")
+	}
+	return nil
 }
 
 func tarEntry(ctx context.Context, w *tar.Writer, name string, size int64, r io.Reader) error {
@@ -952,9 +1014,58 @@ func tarFile(ctx context.Context, w *tar.Writer, name, path string) error {
 	return tarEntry(ctx, w, name, st.Size(), f)
 }
 
+func lfsRelative(oid string) string { return oid[:2] + "/" + oid[2:4] + "/" + oid }
+
+func checkInventory(dir string, m delivery.BackupManifest, pointers []delivery.LFSPointerRef) error {
+	files := make(map[string]delivery.BackupFileChecksum, len(m.LFSObjects))
+	for _, f := range m.LFSObjects {
+		files[f.RelativePath] = f
+	}
+	for _, p := range pointers {
+		f, ok := files[lfsRelative(p.OID)]
+		if !ok || f.Size != p.Size || f.SHA256 != p.OID {
+			return fmt.Errorf("missing or corrupt LFS object: %s", p.OID)
+		}
+	}
+	if m.MetadataSHA256 == "" {
+		return nil
+	}
+	data, err := readBackupFile(filepath.Join(dir, metadataFile), manifestLimit)
+	if err != nil {
+		return err
+	}
+	selection, err := delivery.SelectExport(data, true)
+	if err != nil {
+		return err
+	}
+	return m.CheckAttachments(selection.Attachments)
+}
+
+func tarAsset(ctx context.Context, w *tar.Writer, name, path string, size int64, want string) error {
+	f, err := openRegular(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	sum := sha256.New()
+	// A truncated response can still expose bytes. Check the approved digest before emitting a header.
+	n, err := io.Copy(sum, backupReader{ctx, f})
+	if err != nil {
+		return err
+	}
+	if n != size || hex.EncodeToString(sum.Sum(nil)) != want {
+		return errors.New("export asset checksum mismatch")
+	}
+	if _, err = f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	return tarEntry(ctx, w, name, size, f)
+}
+
 // ExportRepository streams a portable archive under the same writer lease as
 // CreateBackup. The caller must discard partial output on any error.
-func (s *Storage) ExportRepository(ctx context.Context, repo delivery.Repository, metadataJSON []byte, w io.Writer) error {
+func (s *Storage) ExportRepository(ctx context.Context, repo delivery.Repository, selection delivery.ExportSelection, w io.Writer) error {
+	metadataJSON := selection.Metadata
 	if w == nil {
 		return ErrInvalidQuery
 	}
@@ -979,7 +1090,8 @@ func (s *Storage) ExportRepository(ctx context.Context, repo delivery.Repository
 	if err != nil {
 		return err
 	}
-	if err = s.drill(ctx, dir, m, &delivery.BackupVerification{}); err != nil {
+	var pointers []delivery.LFSPointerRef
+	if err = s.drill(ctx, dir, m, &delivery.BackupVerification{}, &pointers); err != nil {
 		return err
 	}
 	export := delivery.ExportManifest{RepositoryID: m.RepositoryID, RepositoryName: m.RepositoryName, DefaultBranch: m.DefaultBranch,
@@ -995,18 +1107,25 @@ func (s *Storage) ExportRepository(ctx context.Context, repo delivery.Repository
 	if err = tarEntry(ctx, tw, metadataFile, int64(len(metadataJSON)), bytes.NewReader(metadataJSON)); err != nil {
 		return err
 	}
-	for _, group := range []struct {
-		name  string
-		count *int
-	}{{"lfs", &export.LFSCount}, {"attachments", &export.AttachmentCount}} {
-		base := filepath.Join(s.root, group.name, repo.ID)
-		err = walkAssets(ctx, base, func(rel string) error {
-			*group.count++
-			return tarFile(ctx, tw, group.name+"/"+filepath.ToSlash(rel), filepath.Join(base, rel))
-		})
-		if err != nil {
-			return err
+	for _, p := range pointers {
+		path, _, e := s.lfsObject(repo, p.OID)
+		if e != nil {
+			return e
 		}
+		if e = tarAsset(ctx, tw, "lfs/"+lfsRelative(p.OID), path, p.Size, p.OID); e != nil {
+			return e
+		}
+		export.LFSCount++
+	}
+	for _, item := range selection.Attachments {
+		path, e := s.attachmentPath(repo, item.ID, false)
+		if e != nil {
+			return e
+		}
+		if e = tarAsset(ctx, tw, "attachments/"+item.ID, path, item.SizeBytes, item.SHA256); e != nil {
+			return e
+		}
+		export.AttachmentCount++
 	}
 	data, err := json.Marshal(export)
 	if err != nil {

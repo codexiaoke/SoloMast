@@ -195,25 +195,27 @@ type DeliveryRepository struct {
 	ForkPrivateUpstream    bool
 	PolicyVersion          int64
 	AllowPrivateFork       bool
+	RestoreOperationID     string
 }
 
 type DeliveryRepositoryBackup struct {
-	ID           string
-	WorkspaceID  string
-	RepositoryID string
-	TriggerKind  string
-	Status       string
-	OperationID  string
-	Manifest     []byte
-	Verification []byte
-	SizeBytes    int64
-	ErrorCode    string
-	ErrorMessage string
-	CreatedBy    string
-	VerifiedAt   *time.Time
-	CreatedAt    time.Time
-	FinishedAt   *time.Time
-	ExpiredAt    *time.Time
+	ID              string
+	WorkspaceID     string
+	RepositoryID    string
+	TriggerKind     string
+	Status          string
+	OperationID     string
+	Manifest        []byte
+	Verification    []byte
+	SizeBytes       int64
+	ErrorCode       string
+	ErrorMessage    string
+	CreatedBy       string
+	VerifiedAt      *time.Time
+	CreatedAt       time.Time
+	FinishedAt      *time.Time
+	ExpiredAt       *time.Time
+	RestoreSourceID string
 }
 
 type DeliveryRepositoryBackupSchedule struct {
@@ -354,4 +356,15 @@ type DeliveryWebhookDelivery struct {
 	UpdatedAt            time.Time
 	DeliveredAt          *time.Time
 	WebhookConfigVersion int64
+}
+
+type DeliveryWebhookOutbox struct {
+	ID           string
+	WorkspaceID  string
+	RepositoryID string
+	EventID      string
+	EventType    string
+	Payload      []byte
+	CreatedAt    time.Time
+	DispatchedAt *time.Time
 }

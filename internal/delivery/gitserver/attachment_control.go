@@ -79,6 +79,10 @@ func (s *Server) attachment(w http.ResponseWriter, req *http.Request) {
 		}
 		return
 	}
+	if write && r.RestoreOperationID != "" {
+		writeControlError(w, delivery.RepositoryRestoring())
+		return
+	}
 	if r.ArchivedAt != nil {
 		controlError(w, http.StatusConflict, "REPOSITORY_ARCHIVED", "Repository is archived.")
 		return

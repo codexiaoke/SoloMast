@@ -34,6 +34,7 @@ type RepositoryBackup struct {
 	ID, WorkspaceID, RepositoryID string
 	TriggerKind, Status           string
 	OperationID, CreatedBy        string
+	RestoreSourceID               string
 	Manifest                      *BackupManifest
 	Verification                  *BackupVerification
 	SizeBytes                     int64
@@ -70,10 +71,13 @@ type BackupTask struct {
 type RestoreOptions struct {
 	Overwrite, ConfirmOverwrite bool
 	TargetName, ConfirmName     string
+	PreviewToken, OperationID   string
 }
 
 // RestorePlan binds the target reservation and operation to the checked source.
 type RestorePlan struct {
+	PreviewToken     string    `json:"previewToken,omitempty"`
+	Reconcile        bool      `json:"reconcile,omitempty"`
 	TargetID         string    `json:"targetId"`
 	TargetName       string    `json:"targetName"`
 	Overwrite        bool      `json:"overwrite"`
@@ -105,7 +109,7 @@ type BackupHosting interface {
 	VerifyBackup(context.Context, Repository, string, string, string) (BackupVerification, error)
 	PreviewRestore(context.Context, Repository, string, string, RestorePlan) (RestorePreview, error)
 	RestoreBackup(context.Context, Repository, string, string, RestorePlan) (BackupResult, error)
-	ExportRepository(context.Context, Repository, string, json.RawMessage, io.Writer) error
+	ExportRepository(context.Context, Repository, string, ExportSelection, io.Writer) error
 }
 
 // BackupStore keeps Git I/O outside transactional authorization and durable publication.
@@ -253,7 +257,7 @@ func (s *Service) VerifyBackup(ctx context.Context, a Scope, repo, key string) (
 
 func (s *Service) planRestore(ctx context.Context, a Scope, repo, key string, opts RestoreOptions, execute bool) (Repository, Repository, RestorePlan, error) {
 	r, b, err := s.backup(ctx, a, repo, key)
-	plan := RestorePlan{Overwrite: opts.Overwrite, ConfirmOverwrite: opts.ConfirmOverwrite}
+	plan := RestorePlan{Overwrite: opts.Overwrite, ConfirmOverwrite: opts.ConfirmOverwrite, PreviewToken: opts.PreviewToken, OperationID: opts.OperationID, Reconcile: opts.OperationID != ""}
 	target := r
 	if err != nil {
 		return r, target, plan, err
@@ -262,11 +266,27 @@ func (s *Service) planRestore(ctx context.Context, a Scope, repo, key string, op
 		return r, target, plan, unavailableBackup()
 	}
 	invalid := apperr.InvalidArgument("INVALID_GIT_RESTORE", "Specify a new repository name or confirm overwrite with the current name.")
+	if r.RestoreOperationID != "" && (!plan.Reconcile || r.RestoreOperationID != opts.OperationID) {
+		return r, target, plan, RepositoryRestoring()
+	}
+	if plan.Reconcile {
+		if _, e := id.ParseOperation(opts.OperationID); e != nil || !execute || !opts.Overwrite {
+			return r, target, plan, invalid
+		}
+	}
 	if opts.Overwrite {
-		if err = r.writable(); err != nil {
+		if !plan.Reconcile {
+			err = r.writable()
+		}
+		if err != nil {
 			return r, target, plan, err
 		}
-		if opts.TargetName != "" || execute && (!opts.ConfirmOverwrite || opts.ConfirmName != r.Name) {
+		if r.Visibility == "public" {
+			if _, err = s.authorizeRepo(ctx, a, repo, ActionPublish); err != nil {
+				return r, target, plan, err
+			}
+		}
+		if opts.TargetName != "" || execute && (!opts.ConfirmOverwrite || opts.ConfirmName != r.Name || !ValidLFSOID(opts.PreviewToken)) {
 			return r, target, plan, invalid
 		}
 	} else {
@@ -309,12 +329,32 @@ func (s *Service) RestoreBackup(ctx context.Context, a Scope, repo, key string, 
 		return Repository{}, err
 	}
 	actor := a.User.String()
-	plan.OperationID = id.NewOperation().String()
+	if !plan.Reconcile {
+		plan.OperationID = id.NewOperation().String()
+	}
 	var safety *RepositoryBackup
 	if plan.Overwrite {
-		before, e := s.store.StartBackup(ctx, r, point(r, actor, "pre_restore", plan.OperationID))
-		if e != nil {
-			return Repository{}, e
+		before := point(r, actor, "pre_restore", plan.OperationID)
+		before.RestoreSourceID = key
+		if plan.Reconcile {
+			before, err = s.store.GetBackup(ctx, r, before.ID)
+			if err != nil {
+				return Repository{}, err
+			}
+			if before.OperationID != plan.OperationID || before.TriggerKind != "pre_restore" || before.RestoreSourceID != key {
+				return Repository{}, BackupMissing()
+			}
+			if before.Status == "ready" {
+				return r, nil
+			}
+			if before.Status != "running" || r.RestoreOperationID != plan.OperationID {
+				return Repository{}, unavailableBackup()
+			}
+		} else {
+			before, err = s.store.StartBackup(ctx, r, before)
+			if err != nil {
+				return Repository{}, err
+			}
 		}
 		safety = &before
 	} else if err = s.store.ReserveRestore(ctx, r, target, actor); err != nil {
@@ -329,6 +369,10 @@ func (s *Service) RestoreBackup(ctx context.Context, a Scope, repo, key string, 
 	defer cancel()
 	if err != nil {
 		if safety != nil {
+			// Only a definite rejection before the swap can release the durable fence.
+			if plan.Reconcile || !rejectedRestore(err) {
+				return Repository{}, restorePending(plan.OperationID)
+			}
 			safety.Status, safety.ErrorCode, safety.ErrorMessage = "failed", "GIT_RESTORE_FAILED", "Check the host for a pre-restore recovery point."
 			if _, e := s.store.FinishBackup(finish, r, *safety); e != nil {
 				return Repository{}, e
@@ -340,10 +384,29 @@ func (s *Service) RestoreBackup(ctx context.Context, a Scope, repo, key string, 
 	}
 	if safety != nil {
 		if err = safety.accept(result); err != nil {
-			return Repository{}, err
+			return Repository{}, restorePending(plan.OperationID)
 		}
 	}
-	return s.store.PublishRestore(finish, r, target, actor, key, plan.OperationID, safety)
+	saved, err := s.store.PublishRestore(finish, r, target, actor, key, plan.OperationID, safety)
+	if err != nil && safety != nil {
+		return Repository{}, restorePending(plan.OperationID)
+	}
+	return saved, err
+}
+
+func rejectedRestore(err error) bool {
+	failure, ok := errors.AsType[controlError](err)
+	if !ok {
+		return false
+	}
+	status, code := failure.ControlStatus()
+	return status >= 400 && status < 500 && code != "RESTORE_RECONCILIATION_REQUIRED" || code == "RESTORE_BUSY"
+}
+
+func restorePending(op string) error {
+	e := apperr.Conflict("RESTORE_RECONCILIATION_REQUIRED", "Check the restore receipt before writing again.")
+	e.Details = map[string]any{"operationId": op}
+	return e
 }
 
 // ExportRepository sends only the approved collaboration projection alongside portable Git data.
@@ -356,7 +419,15 @@ func (s *Service) ExportRepository(ctx context.Context, a Scope, repo string, w 
 	if err != nil {
 		return err
 	}
-	return hostError(s.host.ExportRepository(ctx, r, a.User.String(), data, w))
+	perms, err := RepositoryPermissions(ctx, s.store, r, a.User.String())
+	if err != nil {
+		return err
+	}
+	selection, err := SelectExport(data, perms[ActionRelease])
+	if err != nil {
+		return err
+	}
+	return hostError(s.host.ExportRepository(ctx, r, a.User.String(), selection, w))
 }
 
 // GetBackupSchedule returns disabled defaults for an unconfigured repository.

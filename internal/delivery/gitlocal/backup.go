@@ -59,12 +59,16 @@ func (c *Client) RestoreBackup(ctx context.Context, r delivery.Repository, actor
 }
 
 // ExportRepository streams the response without buffering the portable archive.
-func (c *Client) ExportRepository(ctx context.Context, r delivery.Repository, actor string, data json.RawMessage, w io.Writer) error {
+func (c *Client) ExportRepository(ctx context.Context, r delivery.Repository, actor string, selection delivery.ExportSelection, w io.Writer) error {
 	if w == nil {
 		return errors.New("missing export destination")
 	}
 	// A portable archive can include multiple LFS objects larger than the ordinary
 	// stream limit. Keep an independent cap without buffering the response.
+	data, err := json.Marshal(selection)
+	if err != nil {
+		return err
+	}
 	stream, h, err := c.openBackup(ctx, http.MethodGet, browsePath(r, "export", nil), actor, data, 1<<40)
 	if err != nil {
 		return err

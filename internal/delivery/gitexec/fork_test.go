@@ -1,11 +1,13 @@
 package gitexec_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitexec"
@@ -197,4 +199,58 @@ func TestForkSHA256AndUnbornHEAD(t *testing.T) {
 	expectError(t, err, gitexec.ErrInvalidQuery)
 	_, err = f.CheckCrossRepoMerge(ctx, f.repo, pr, tip, head[:40])
 	expectError(t, err, gitexec.ErrRefChanged)
+}
+
+func TestForkAndReviewLFSPublication(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	f := newWriteFixture(t)
+	root := f.edit(t, "main", "", createFile("a", "a"))
+	fork := independentFork(t, f)
+	pointer := func(oid string) string {
+		return "version https://git-lfs.github.com/spec/v1\noid sha256:" + oid + "\nsize 3\n"
+	}
+	up := lfsDigest("abc")
+	tip := f.edit(t, "main", root, createFile("video", pointer(up)))
+	other := delivery.Repository{ID: id.NewRepository(), WorkspaceID: f.repo.WorkspaceID, DefaultBranch: "main", State: "provisioning"}
+	expectError(t, f.ForkRepository(ctx, id.NewOperation().String(), f.repo, other), delivery.ErrLFSObjectNotFound)
+	_, err := f.SyncForkBranch(ctx, f.repo, fork.repo, "main", root)
+	expectError(t, err, delivery.ErrLFSObjectNotFound)
+	fork.expectTip(t, "main", root)
+	putLFS(t, f, "abc")
+	_, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", root)
+	expectError(t, err, nil)
+	if data, e := os.ReadFile(lfsPath(fork, up)); e != nil || string(data) != "abc" {
+		t.Fatal("missing fork sync payload", e)
+	}
+	down := lfsDigest("xyz")
+	head := fork.edit(t, "main", tip, createFile("audio", pointer(down)))
+	pr := id.NewPullRequest()
+	_, err = f.SyncCrossRepoPRSnapshot(ctx, f.repo, fork.repo, pr, "main", "main")
+	expectError(t, err, nil)
+	req := mergeRequest(delivery.MergeCommit, tip, head)
+	req.SourceBranch = "main"
+	_, err = f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req, acceptCandidate)
+	expectError(t, err, delivery.ErrLFSObjectNotFound)
+	f.expectTip(t, "main", tip)
+	putLFS(t, fork, "xyz")
+	// The rejected candidate has already copied the payload, but only the isolated review references it.
+	_, err = f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req, func(context.Context, delivery.MergeResult) error { return gitexec.ErrRefChanged })
+	expectError(t, err, gitexec.ErrRefChanged)
+	old := time.Now().Add(-2 * time.Hour)
+	expectError(t, os.Chtimes(lfsPath(f, down), old, old), nil)
+	keep, err := f.ReviewLFSOIDs(ctx, f.repo)
+	expectError(t, err, nil)
+	if !keep[down] {
+		t.Fatal("review pin missing")
+	}
+	result, err := f.GCLFSObjects(ctx, f.repo, time.Hour, keep)
+	if err != nil || result.DeletedObjects != 0 {
+		t.Fatal("lost review payload", result, err)
+	}
+	_, err = f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req, acceptCandidate)
+	expectError(t, err, nil)
+	if data, e := os.ReadFile(lfsPath(f, down)); e != nil || string(data) != "xyz" {
+		t.Fatal("missing cross-repository payload", e)
+	}
 }

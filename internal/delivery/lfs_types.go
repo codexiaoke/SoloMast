@@ -123,7 +123,7 @@ type LFSGCResult struct {
 
 // LFSStorage keeps object existence separate from permission to download its contents.
 type LFSStorage interface {
-	PutLFSObject(ctx context.Context, repo Repository, oid string, expectedSize int64, body io.Reader, maxObjectSize int64) error
+	PutLFSObject(ctx context.Context, repo Repository, oid string, expectedSize int64, body io.Reader, maxObjectSize int64, beforePublish func(context.Context) error) error
 	OpenLFSObject(ctx context.Context, repo Repository, oid string) (*os.File, int64, error)
 	HasLFSObject(repo Repository, oid string) (bool, int64, error)
 	ReferencedLFSOIDs(ctx context.Context, repo Repository) (map[string]bool, error)

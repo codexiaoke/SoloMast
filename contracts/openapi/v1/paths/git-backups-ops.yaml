@@ -166,6 +166,7 @@ preview:
 restore:
   post:
     operationId: restoreGitBackup
+    description: Overwrite requires previewToken returned by restore-preview. A stale preview, conflicting attachment or pending restore returns 409.
     summary: Restore privately or explicitly replace the original repository
     tags: [git]
     parameters:

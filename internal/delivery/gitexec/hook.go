@@ -17,8 +17,9 @@ import (
 )
 
 type check struct {
-	Prepared bool
-	Changes  []delivery.Change
+	Prepared   bool
+	Quarantine string
+	Changes    []delivery.Change
 }
 
 // RunHook asks the parent process for a fresh decision without inheriting its database credentials.
@@ -30,6 +31,9 @@ func RunHook(ctx context.Context, args []string, in io.Reader) error {
 		return errors.New("invalid Git hook stage")
 	}
 	request := check{Prepared: len(args) == 1}
+	if q := os.Getenv("GIT_QUARANTINE_PATH"); q != "" {
+		request.Quarantine = filepath.Base(q)
+	}
 	data, err := io.ReadAll(io.LimitReader(in, 1<<20+1))
 	if err != nil || len(data) > 1<<20 || !utf8.Valid(data) {
 		return errors.New("invalid push metadata")
@@ -53,6 +57,9 @@ func RunHook(ctx context.Context, args []string, in io.Reader) error {
 		return err
 	}
 	reply, err := bufio.NewReader(conn).ReadString('\n')
+	if oid, ok := strings.CutPrefix(strings.TrimSpace(reply), "missing "); ok && delivery.ValidLFSOID(oid) {
+		return errors.New("missing LFS object: " + oid)
+	}
 	if err != nil || reply != "ok\n" {
 		return errors.New("git update rejected by repository policy")
 	}
@@ -60,7 +67,7 @@ func RunHook(ctx context.Context, args []string, in io.Reader) error {
 }
 
 // WithHooks provides a private, single-push callback channel for the native hooks.
-func WithHooks(ctx context.Context, checkRefs func(bool, []delivery.Change) error, run func(string) error) error {
+func WithHooks(ctx context.Context, checkRefs func(bool, []delivery.Change, string) error, run func(string) error) error {
 	const prefix = "sm-push-"
 	base := os.TempDir()
 	// Leave room for MkdirTemp's random suffix and the terminator in Darwin's 104-byte sun_path.
@@ -87,8 +94,13 @@ func WithHooks(ctx context.Context, checkRefs func(bool, []delivery.Change) erro
 			}
 			_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
 			var req check
-			if json.NewDecoder(io.LimitReader(conn, 2<<20)).Decode(&req) == nil && checkRefs(req.Prepared, req.Changes) == nil {
-				_, _ = io.WriteString(conn, "ok\n")
+			if json.NewDecoder(io.LimitReader(conn, 2<<20)).Decode(&req) == nil {
+				e := checkRefs(req.Prepared, req.Changes, req.Quarantine)
+				if e == nil {
+					_, _ = io.WriteString(conn, "ok\n")
+				} else if missing, ok := errors.AsType[*missingLFSError](e); ok {
+					_, _ = io.WriteString(conn, "missing "+missing.oid+"\n")
+				}
 			}
 			_ = conn.Close()
 		}

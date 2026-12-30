@@ -55,7 +55,7 @@ type WebhookStore interface {
 	Webhooks(context.Context, Repository, string) ([]Webhook, error)
 	SaveWebhook(context.Context, Repository, string, Webhook) (Webhook, error)
 	DeleteWebhook(context.Context, Repository, string, string) error
-	Dispatch(context.Context, Repository, WebhookEvent) error
+	DispatchOutbox(context.Context, string, string) error
 	QueueWebhook(context.Context, Repository, string, string, string) (WebhookDelivery, error)
 	Deliveries(context.Context, Repository, string, int32, int32) ([]WebhookDelivery, error)
 	WebhookJob(context.Context, string, string, int64) (WebhookDelivery, Webhook, error)
@@ -67,40 +67,18 @@ type WebhookService struct {
 	git     *Service
 	store   WebhookStore
 	secrets SecretResolver
-	onError func(string)
 	// Policy is zero in production. Loopback exceptions are injected only by tests.
 	Policy OutboundPolicy
 }
 
-// NewWebhookService connects post-commit events before the panel starts serving.
-func NewWebhookService(git *Service, store WebhookStore, secrets SecretResolver, onError func(string)) *WebhookService {
-	h := &WebhookService{git: git, store: store, secrets: secrets, onError: onError}
-	git.webhooks = h
-	return h
+// NewWebhookService connects subscription management and deferred delivery.
+func NewWebhookService(git *Service, store WebhookStore, secrets SecretResolver) *WebhookService {
+	return &WebhookService{git: git, store: store, secrets: secrets}
 }
 
-func (s *Service) emit(ctx context.Context, r Repository, key, kind, action string, data map[string]any) {
-	if s.webhooks == nil {
-		return
-	}
-	// A completed Git mutation survives both disconnects and queue failures.
-	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-	event := WebhookEvent{ID: key, Type: kind, RepositoryID: r.ID, Action: action, Data: data}
-	if err := s.webhooks.store.Dispatch(finish, r, event); err != nil && s.webhooks.onError != nil {
-		s.webhooks.onError(kind)
-	}
-}
-
-func (s *Service) pullEvent(ctx context.Context, r Repository, p PullRequest, action string) {
-	key := id.NewEvent().String()
-	if action == "merged" {
-		key = p.ID
-	}
-	s.emit(ctx, r, key, "pull_request", action, map[string]any{"pullRequestId": p.ID, "number": p.Number, "state": p.State, "headOid": p.CurrentRevision.HeadOID, "targetBranch": p.TargetBranch})
-	if action == "merged" {
-		s.emit(ctx, r, "merge:"+p.ID, "push", "merge", map[string]any{"branch": p.TargetBranch, "commitOid": p.MergeCommitOID})
-	}
+// DispatchOutbox fans out one committed event or sweeps pending native push receipts.
+func (h *WebhookService) DispatchOutbox(ctx context.Context, workspace, key string) error {
+	return h.store.DispatchOutbox(ctx, workspace, key)
 }
 
 func (h *WebhookService) admin(ctx context.Context, a Scope, repo string) (Repository, error) {

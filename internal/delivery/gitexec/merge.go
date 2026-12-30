@@ -178,7 +178,7 @@ func (b browseRepo) mergeCommit(ctx context.Context, base, head string, req deli
 }
 
 // MergePullRequest publishes the candidate only while both reviewed tips are current.
-func (s *Storage) MergePullRequest(ctx context.Context, r delivery.Repository, req delivery.MergeRequest, record func(delivery.MergeResult) error) (delivery.MergeResult, error) {
+func (s *Storage) MergePullRequest(ctx context.Context, r delivery.Repository, req delivery.MergeRequest, beforeUpdate func(context.Context, delivery.MergeResult) error) (delivery.MergeResult, error) {
 	var result delivery.MergeResult
 	if !delivery.ValidBranch(req.SourceBranch) || !delivery.ValidBranch(req.TargetBranch) ||
 		req.SourceBranch == req.TargetBranch || !req.Committer.Valid() {
@@ -216,7 +216,7 @@ func (s *Storage) MergePullRequest(ctx context.Context, r delivery.Repository, r
 		return delivery.MergeResult{}, err
 	}
 	guard := refGuard{name: heads + req.SourceBranch, expected: head}
-	return b.publishMerge(ctx, result, guard, record)
+	return b.publishMerge(ctx, result, guard, beforeUpdate)
 }
 
 func (b browseRepo) mergeCandidate(ctx context.Context, base, head string, req delivery.MergeRequest) (delivery.MergeResult, error) {
@@ -230,9 +230,12 @@ func (b browseRepo) mergeCandidate(ctx context.Context, base, head string, req d
 	return result, err
 }
 
-func (b browseRepo) publishMerge(ctx context.Context, result delivery.MergeResult, guard refGuard, record func(delivery.MergeResult) error) (delivery.MergeResult, error) {
+func (b browseRepo) publishMerge(ctx context.Context, result delivery.MergeResult, guard refGuard, beforeUpdate func(context.Context, delivery.MergeResult) error) (delivery.MergeResult, error) {
 	// A disconnect after update-ref must be recoverable by exact object ID, including rebases.
-	if err := record(result); err != nil {
+	if beforeUpdate == nil {
+		return delivery.MergeResult{}, ErrInvalidQuery
+	}
+	if err := beforeUpdate(ctx, result); err != nil {
 		return delivery.MergeResult{}, err
 	}
 	change := delivery.Change{Ref: heads + result.TargetBranch, Old: result.BaseOID, New: result.ResultOID}

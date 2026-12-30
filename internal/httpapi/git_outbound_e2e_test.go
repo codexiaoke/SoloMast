@@ -51,7 +51,7 @@ func TestGitOutboundRevocation(t *testing.T) {
 	// Hold each committed job until the intervening policy change has completed.
 	var job int64
 	hooks := deliverypg.NewWebhookStore(store, func(context.Context, pgx.Tx, string, string) (int64, error) { job++; return job, nil })
-	service := delivery.NewWebhookService(git, hooks, auth, nil)
+	service := delivery.NewWebhookService(git, hooks, auth)
 	ca := filepath.Join(f.dir, "receiver.pem")
 	importFile(t, ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: receiver.Certificate().Raw}))
 	service.Policy = delivery.OutboundPolicy{AllowLoopbackForTest: true, TestCAFile: ca}

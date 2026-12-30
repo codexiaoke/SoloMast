@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -26,9 +27,16 @@ import (
 
 type lfsStore struct {
 	Store
-	repo, other                             delivery.Repository
-	public, archived, revoked, readOnly     atomic.Bool
-	replaceCredential, replaceUser, offline atomic.Bool
+	repo, other                                 delivery.Repository
+	mirror, public, archived, revoked, readOnly atomic.Bool
+	replaceCredential, replaceUser, offline     atomic.Bool
+}
+
+func (s *lfsStore) ByID(ctx context.Context, ws, _ string) (delivery.Repository, error) {
+	return s.ByName(ctx, ws, s.repo.Name)
+}
+func (s *lfsStore) HasPullMirror(context.Context, delivery.Repository) (bool, error) {
+	return s.mirror.Load(), nil
 }
 
 func (s *lfsStore) ByName(_ context.Context, ws, name string) (delivery.Repository, error) {
@@ -73,6 +81,7 @@ func (s *lfsStore) Authorize(_ context.Context, _ delivery.Repository, kind, fp 
 }
 
 type lfsFixture struct {
+	root  string
 	host  *httptest.Server
 	s     *Server
 	store *lfsStore
@@ -111,7 +120,7 @@ func newLFSFixture(t *testing.T) *lfsFixture {
 	host.Client().Timeout = 10 * time.Second
 	t.Cleanup(host.Close)
 	path := "/" + r.WorkspaceID + "/" + r.Name + ".git"
-	return &lfsFixture{host: host, s: server, store: store, path: path, base: base + path + lfsObjects,
+	return &lfsFixture{root: root, host: host, s: server, store: store, path: path, base: base + path + lfsObjects,
 		basic: "Basic " + base64.StdEncoding.EncodeToString([]byte("git:git-test-token"))}
 }
 
@@ -393,5 +402,46 @@ func TestParseSSHAuthCommand(t *testing.T) {
 		if _, _, ok := ParseSSHAuthCommand(invalid); ok {
 			t.Errorf("accepted %q", invalid)
 		}
+	}
+}
+
+type changeDuringRead struct {
+	io.Reader
+	change func()
+}
+
+func (r changeDuringRead) Read(p []byte) (int, error) {
+	n, err := r.Reader.Read(p)
+	if n > 0 {
+		r.change()
+	}
+	return n, err
+}
+
+func TestLFSUploadRechecksBeforePublish(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		change func(*lfsStore)
+	}{
+		{"revoked", 403, func(s *lfsStore) { s.revoked.Store(true) }},
+		{"pull mirror", 409, func(s *lfsStore) { s.mirror.Store(true) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newLFSFixture(t)
+			spec := lfsSpec("payload")
+			req := httptest.NewRequestWithContext(t.Context(), "PUT", f.base+spec.OID, strings.NewReader("payload"))
+			req.Header.Set("Authorization", f.basic)
+			req.Body = io.NopCloser(changeDuringRead{req.Body, func() { tc.change(f.store) }})
+			rec := httptest.NewRecorder()
+			f.s.ServeLFSHTTP(rec, req, f.base)
+			found, _, err := f.s.disk.HasLFSObject(f.store.repo, spec.OID)
+			if rec.Code != tc.status || err != nil || found {
+				t.Fatalf("status=%d published=%t err=%v", rec.Code, found, err)
+			}
+			if files, err := os.ReadDir(filepath.Join(f.root, "lfs", f.store.repo.ID, ".tmp")); err != nil || len(files) != 0 {
+				t.Fatalf("upload temporary files: %v %v", files, err)
+			}
+		})
 	}
 }

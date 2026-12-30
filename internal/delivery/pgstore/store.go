@@ -27,6 +27,7 @@ type Store struct {
 	q             *dbgen.Queries
 	audit         AuditWriter
 	enqueueBackup BackupEnqueuer
+	enqueueOutbox func(context.Context, pgx.Tx, string, string) error
 }
 
 // New creates a Git store with an access-domain audit hook.
@@ -62,6 +63,18 @@ func lockRepositoryPair(ctx context.Context, q *dbgen.Queries, a, b delivery.Rep
 	return a, b, nil
 }
 
+// Writers that do not change repository metadata must still serialize with the restore fence.
+func lockAgainstRestore(ctx context.Context, q *dbgen.Queries, r delivery.Repository) error {
+	current, err := repository(q.LockRepository(ctx, dbgen.LockRepositoryParams{WorkspaceID: r.WorkspaceID, ID: r.ID}))
+	if err != nil {
+		return err
+	}
+	if current.RestoreOperationID != "" {
+		return delivery.RepositoryRestoring()
+	}
+	return nil
+}
+
 // Lock the repository before reading grants. At READ COMMITTED a separate statement
 // after the wait sees revocations committed by the previous lock holder.
 func lockAuthorized(ctx context.Context, q *dbgen.Queries, expected delivery.Repository, actor string, restore bool, actions ...delivery.RepositoryAction) error {
@@ -73,6 +86,9 @@ func lockAuthorized(ctx context.Context, q *dbgen.Queries, expected delivery.Rep
 }
 
 func authorizeLocked(ctx context.Context, q *dbgen.Queries, r, expected delivery.Repository, actor string, restore bool, actions ...delivery.RepositoryAction) error {
+	if r.RestoreOperationID != "" {
+		return delivery.RepositoryRestoring()
+	}
 	if !r.UpdatedAt.Equal(expected.UpdatedAt) || r.OwnerID != expected.OwnerID || r.State != "ready" || (r.DeletedAt != nil) != restore {
 		return apperr.Conflict("REPOSITORY_CHANGED", "Repository changed. Reload and retry.")
 	}
@@ -152,7 +168,7 @@ func (s *Store) List(ctx context.Context, ws, user string, limit, offset int32, 
 	return out, nil
 }
 
-func (s *Store) mutate(ctx context.Context, r delivery.Repository, actor, op, action string, info map[string]any, fn func(*dbgen.Queries) (int64, error)) error {
+func (s *Store) mutate(ctx context.Context, r delivery.Repository, actor, op, action string, info map[string]any, fn func(*dbgen.Queries) (int64, error), events ...*delivery.WebhookEvent) error {
 	return pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		entry := access.AuditEntry{
 			WorkspaceID: id.WorkspaceID(r.WorkspaceID),
@@ -170,6 +186,13 @@ func (s *Store) mutate(ctx context.Context, r delivery.Repository, actor, op, ac
 		}
 		if err != nil || n == 0 {
 			return err
+		}
+		for _, event := range events {
+			if event.ID != "" {
+				if err := s.enqueueWebhookOutboxTx(ctx, tx, r, *event); err != nil {
+					return err
+				}
+			}
 		}
 		if action == "git.delete" {
 			// A later undelete must not reactivate an old administrator's timer.
@@ -219,6 +242,9 @@ func (s *Store) Publish(ctx context.Context, r delivery.Repository, actor string
 // Issue stores only the digest or public key fingerprint.
 func (s *Store) Issue(ctx context.Context, r delivery.Repository, actor string, c delivery.Credential) error {
 	return s.mutate(ctx, r, actor, id.NewOperation().String(), "git.credential.issue", map[string]any{"credentialId": c.ID, "kind": c.Kind, "writable": c.Writable}, func(q *dbgen.Queries) (int64, error) {
+		if err := lockAgainstRestore(ctx, q, r); err != nil {
+			return 0, err
+		}
 		_, err := q.InsertCredential(ctx, dbgen.InsertCredentialParams{
 			ID:           c.ID,
 			WorkspaceID:  r.WorkspaceID,
@@ -345,6 +371,15 @@ func (s *Store) FinishPush(ctx context.Context, r delivery.Repository, p deliver
 	}
 	// Recovery can run under a different session after the original actor has lost access.
 	return s.mutate(ctx, r, p.ActorID, p.ID, action, map[string]any{"credentialId": p.CredentialID, "protocol": p.Protocol, "changes": applied}, func(q *dbgen.Queries) (int64, error) {
-		return q.FinishPush(ctx, dbgen.FinishPushParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: p.ID, ActorID: p.ActorID, Applied: changes})
+		n, e := q.FinishPush(ctx, dbgen.FinishPushParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: p.ID, ActorID: p.ActorID, Applied: changes})
+		if e == nil && n == 1 && len(applied) > 0 {
+			// Hosting has no River client or subscription access. The panel periodically claims these events.
+			refs := make([]map[string]string, len(applied))
+			for i, c := range applied {
+				refs[i] = map[string]string{"ref": c.Ref, "oldOid": c.Old, "newOid": c.New}
+			}
+			_, e = insertOutbox(ctx, q, r, delivery.WebhookEvent{ID: p.ID, Type: "push", RepositoryID: r.ID, Action: "git.push", Data: map[string]any{"protocol": p.Protocol, "changes": refs}})
+		}
+		return n, e
 	})
 }

@@ -119,6 +119,14 @@ func saveRevision(ctx context.Context, q *dbgen.Queries, r delivery.Repository, 
 	return pull(row, v)
 }
 
+func pullEvent(r delivery.Repository, p delivery.PullRequest, action string) delivery.WebhookEvent {
+	key := id.NewEvent().String()
+	if action == "merged" {
+		key = p.ID
+	}
+	return delivery.WebhookEvent{ID: key, RepositoryID: r.ID, Type: "pull_request", Action: action, Data: map[string]any{"pullRequestId": p.ID, "number": p.Number, "state": p.State, "headOid": p.CurrentRevision.HeadOID, "targetBranch": p.TargetBranch}}
+}
+
 func pullAudit(p delivery.PullRequest) map[string]any {
 	v := p.CurrentRevision
 	return map[string]any{"pullRequestId": p.ID, "number": p.Number, "revisionId": v.ID, "headOid": v.HeadOID, "baseOid": v.BaseOID, "state": p.State}
@@ -128,7 +136,7 @@ func pullAudit(p delivery.PullRequest) map[string]any {
 // before rechecking grants, visibility and the policy versions used for the Git read.
 func lockContribution(ctx context.Context, q *dbgen.Queries, target delivery.Repository, p delivery.PullRequest, actor string, assigns bool) error {
 	if p.SourceRepositoryID == target.ID {
-		return nil
+		return lockAgainstRestore(ctx, q, target)
 	}
 	source := p.CurrentRevision.SourceSnapshot
 	var required []delivery.RepositoryAction
@@ -171,6 +179,7 @@ func lockContribution(ctx context.Context, q *dbgen.Queries, target delivery.Rep
 // CreatePullRequest rolls back number allocation together with any failed insert or audit.
 func (s *Store) CreatePullRequest(ctx context.Context, r delivery.Repository, p delivery.PullRequest) (delivery.PullRequest, error) {
 	var result delivery.PullRequest
+	var event delivery.WebhookEvent
 	if p.SourceRepositoryID == "" {
 		p.SourceWorkspaceID, p.SourceRepositoryID = r.WorkspaceID, r.ID
 	}
@@ -198,14 +207,16 @@ func (s *Store) CreatePullRequest(ctx context.Context, r delivery.Repository, p 
 			return 0, pullError(err)
 		}
 		result, err = saveRevision(ctx, q, r, row, v)
+		event = pullEvent(r, result, "opened")
 		return 1, err
-	})
+	}, &event)
 	return result, err
 }
 
 // UpdatePullRequest rejects stale observations before appending a new revision.
-func (s *Store) UpdatePullRequest(ctx context.Context, r delivery.Repository, actor string, p delivery.PullRequest, refresh, validateReviewers bool) (delivery.PullRequest, error) {
+func (s *Store) UpdatePullRequest(ctx context.Context, r delivery.Repository, actor string, p delivery.PullRequest, refresh, validateReviewers bool, previous string) (delivery.PullRequest, error) {
 	var result delivery.PullRequest
+	var event delivery.WebhookEvent
 	action := "git.pr.update"
 	if refresh {
 		action = "git.pr.refresh"
@@ -231,8 +242,15 @@ func (s *Store) UpdatePullRequest(ctx context.Context, r delivery.Repository, ac
 			return 0, pullError(err)
 		}
 		result, err = saveRevision(ctx, q, r, row, v)
+		if !refresh && previous != p.State {
+			transition := p.State
+			if previous == "closed" {
+				transition = "reopened"
+			}
+			event = pullEvent(r, result, transition)
+		}
 		return 1, err
-	})
+	}, &event)
 	return result, err
 }
 
@@ -255,19 +273,30 @@ func (s *Store) BeginPRMerge(ctx context.Context, r delivery.Repository, p deliv
 
 // RecordPRMergeCandidate fences delayed control requests before Git changes the target.
 func (s *Store) RecordPRMergeCandidate(ctx context.Context, r delivery.Repository, actor string, req delivery.MergeRequest, result delivery.MergeResult) error {
+	if req.PolicyVersion != r.PolicyVersion {
+		return apperr.Conflict("POLICY_CHANGED", "Repository policy changed. Reload and retry.")
+	}
 	raw, err := json.Marshal(result)
 	if err != nil {
 		return err
 	}
-	n, err := s.q.RecordPRMergeCandidate(ctx, dbgen.RecordPRMergeCandidateParams{
-		WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: req.PullRequestID, MergeOperationID: req.OperationID,
-		MergeCandidate: raw, MergeActorID: actor, MergeStrategy: string(result.Strategy), HeadOid: result.HeadOID,
-		BaseOid: result.BaseOID, TargetBranch: result.TargetBranch, SourceBranch: req.SourceBranch,
+	return pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		// Take the policy writer's lock first. A separate statement then observes any newly enabled mirror.
+		if err := lockAuthorized(ctx, q, r, actor, false, delivery.ActionMerge); err != nil {
+			return err
+		}
+		n, err := q.RecordPRMergeCandidate(ctx, dbgen.RecordPRMergeCandidateParams{
+			PolicyVersion: r.PolicyVersion, RepositoryUpdatedAt: r.UpdatedAt,
+			WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: req.PullRequestID, MergeOperationID: req.OperationID,
+			MergeCandidate: raw, MergeActorID: actor, MergeStrategy: string(result.Strategy), HeadOid: result.HeadOID,
+			BaseOid: result.BaseOID, TargetBranch: result.TargetBranch, SourceBranch: req.SourceBranch,
+		})
+		if err == nil && n != 1 {
+			return pullChanged()
+		}
+		return err
 	})
-	if err == nil && n != 1 {
-		return pullChanged()
-	}
-	return err
 }
 
 // FinishPRMerge releases only this operation's reservation and commits its audit in the same transaction.
@@ -318,6 +347,12 @@ func (s *Store) FinishPRMerge(ctx context.Context, r delivery.Repository, p deli
 		entry.Result = "success"
 		details["strategy"], details["mergeCommitOid"], details["state"] = result.Strategy, result.ResultOID, merged.State
 		details["rebasedCommits"] = mapping
+		if err = s.enqueueWebhookOutboxTx(ctx, tx, r, pullEvent(r, merged, "merged")); err != nil {
+			return err
+		}
+		if err = s.enqueueWebhookOutboxTx(ctx, tx, r, delivery.WebhookEvent{ID: "merge:" + merged.ID, Type: "push", RepositoryID: r.ID, Action: "merge", Data: map[string]any{"branch": merged.TargetBranch, "commitOid": merged.MergeCommitOID}}); err != nil {
+			return err
+		}
 		return s.audit(ctx, tx, entry)
 	})
 	return merged, err
@@ -325,7 +360,10 @@ func (s *Store) FinishPRMerge(ctx context.Context, r delivery.Repository, p deli
 
 func (s *Store) changeReview(ctx context.Context, r delivery.Repository, p delivery.PullRequest, actor, action string, details map[string]any, apply func(*dbgen.Queries) error) error {
 	return s.mutate(ctx, r, actor, id.NewOperation().String(), action, details, func(q *dbgen.Queries) (int64, error) {
-		// Always lock the parent first so that a merge cannot claim a partial set of votes.
+		// Match the repository-then-PR order used by merge admission and restore fencing.
+		if err := lockAgainstRestore(ctx, q, r); err != nil {
+			return 0, err
+		}
 		n, err := q.TouchPullRequest(ctx, dbgen.TouchPullRequestParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: p.ID, CurrentRevisionID: p.CurrentRevision.ID})
 		if err != nil {
 			return 0, err

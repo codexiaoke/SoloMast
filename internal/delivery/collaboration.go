@@ -372,9 +372,6 @@ func (s *Service) write(ctx context.Context, a Scope, repo, action string, targe
 	if auditErr := s.store.AuditWrite(finish, r, a.User.String(), op, action, result, details); auditErr != nil {
 		return auditErr
 	}
-	if err == nil {
-		s.emit(ctx, r, op, "push", action, details)
-	}
 	return hostError(err)
 }
 

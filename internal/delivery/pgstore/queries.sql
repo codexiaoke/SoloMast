@@ -167,7 +167,7 @@ JOIN delivery.repositories r ON r.id = c.repository_id AND r.workspace_id = c.wo
 JOIN access.git_principals p ON p.workspace_id = c.workspace_id AND p.user_id = c.user_id
 WHERE c.workspace_id = $1 AND c.repository_id = $2 AND c.kind = $3 AND c.fingerprint = $4
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.name = sqlc.arg(repository_name)
-AND (NOT sqlc.arg(writing)::boolean OR (c.writable AND r.archived_at IS NULL))
+AND (NOT sqlc.arg(writing)::boolean OR (c.writable AND r.archived_at IS NULL AND r.restore_operation_id = ''))
 AND c.revoked_at IS NULL AND c.expires_at > now()
 ORDER BY c.created_at DESC, c.id DESC LIMIT 1;
 
@@ -366,10 +366,14 @@ WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4
 
 -- name: RecordPRMergeCandidate :execrows
 -- A delayed writer must still own the original reservation before moving the ref.
-UPDATE delivery.pull_requests SET merge_candidate = $5
-WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND merge_operation_id = $4
+UPDATE delivery.pull_requests AS p SET merge_candidate = $5
+WHERE p.workspace_id = $1 AND p.repository_id = $2 AND p.id = $3 AND merge_operation_id = $4
   AND merge_candidate IS NULL AND merge_actor_id = $6 AND merge_strategy = $7
-  AND head_oid = $8 AND base_oid = $9 AND target_branch = $10 AND source_branch = $11;
+  AND head_oid = $8 AND base_oid = $9 AND target_branch = $10 AND source_branch = $11
+  AND EXISTS (SELECT 1 FROM delivery.repositories r WHERE r.workspace_id = $1 AND r.id = $2
+      AND r.state = 'ready' AND r.archived_at IS NULL AND r.deleted_at IS NULL AND r.restore_operation_id = ''
+      AND r.policy_version = sqlc.arg(policy_version) AND r.updated_at = sqlc.arg(repository_updated_at))
+  AND NOT EXISTS (SELECT 1 FROM delivery.repository_mirrors m WHERE m.workspace_id = $1 AND m.repository_id = $2 AND m.direction = 'pull' AND m.enabled);
 
 -- name: CancelPRMerge :execrows
 -- A new candidate after the recovery snapshot may already be entering update-ref.
@@ -516,7 +520,7 @@ DELETE FROM delivery.webhooks WHERE workspace_id = $1 AND repository_id = $2 AND
 -- name: WebhookSubscribers :many
 SELECT w.id, w.config_version FROM delivery.webhooks w JOIN delivery.repositories r ON r.workspace_id = w.workspace_id AND r.id = w.repository_id
 WHERE w.workspace_id = $1 AND w.repository_id = $2 AND w.active AND r.deleted_at IS NULL AND r.state = 'ready'
-  AND w.events ? sqlc.arg(event_type)::text ORDER BY w.id FOR SHARE OF w;
+  AND w.updated_at <= sqlc.arg(event_at)::timestamptz AND w.events ? sqlc.arg(event_type)::text ORDER BY w.id FOR SHARE OF w;
 
 -- name: InsertWebhookDelivery :one
 INSERT INTO delivery.webhook_deliveries (id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, webhook_config_version)
@@ -634,8 +638,8 @@ SELECT count(*) FROM delivery.git_pushes p JOIN delivery.repositories r
 WHERE p.finished_at IS NULL;
 
 -- name: InsertBackup :one
-INSERT INTO delivery.repository_backups (workspace_id, repository_id, id, operation_id, trigger_kind, status, created_by)
-VALUES ($1, $2, $3, $4, $5, 'running', $6)
+INSERT INTO delivery.repository_backups (workspace_id, repository_id, id, operation_id, trigger_kind, status, created_by, restore_source_id)
+VALUES ($1, $2, $3, $4, $5, 'running', $6, $7)
 RETURNING *;
 
 -- name: ListBackups :many
@@ -707,3 +711,32 @@ UPDATE delivery.repository_backup_schedules
 SET enabled = false, scheduled_operation_id = '', next_backup_at = NULL, updated_at = now()
 WHERE workspace_id = $1 AND repository_id = $2 AND enabled
     AND (sqlc.arg(timer_id)::text = '' OR scheduled_operation_id = sqlc.arg(timer_id));
+
+-- name: FenceRestore :execrows
+UPDATE delivery.repositories AS r SET restore_operation_id = $3
+WHERE r.workspace_id = $1 AND r.id = $2 AND restore_operation_id = '' AND archived_at IS NULL AND deleted_at IS NULL AND state = 'ready'
+AND NOT EXISTS (SELECT 1 FROM delivery.repository_mirrors m WHERE m.workspace_id = $1 AND m.repository_id = $2 AND m.direction = 'pull' AND m.enabled);
+
+-- name: CompleteRestore :one
+UPDATE delivery.repositories SET restore_operation_id = '', default_branch = $4, updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND id = $2 AND restore_operation_id = $3 AND restore_operation_id <> ''
+RETURNING *;
+
+-- name: AbortRestore :execrows
+UPDATE delivery.repositories SET restore_operation_id = ''
+WHERE workspace_id = $1 AND id = $2 AND restore_operation_id = $3 AND restore_operation_id <> '';
+
+-- name: InsertWebhookOutbox :execrows
+INSERT INTO delivery.webhook_outbox (id, workspace_id, repository_id, event_id, event_type, payload)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (workspace_id, repository_id, event_id) DO NOTHING;
+
+-- name: PendingWebhookOutbox :many
+-- Only the panel sweep discovers pending keys across workspaces. Dispatch stays tenant-scoped.
+SELECT o.workspace_id, o.id FROM delivery.webhook_outbox o
+JOIN delivery.repositories r ON r.workspace_id = o.workspace_id AND r.id = o.repository_id
+WHERE o.dispatched_at IS NULL ORDER BY o.created_at, o.id LIMIT 100;
+
+-- name: ClaimWebhookOutbox :one
+UPDATE delivery.webhook_outbox SET dispatched_at = clock_timestamp()
+WHERE workspace_id = $1 AND id = $2 AND dispatched_at IS NULL RETURNING *;

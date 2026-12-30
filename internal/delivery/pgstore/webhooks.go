@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -116,28 +117,90 @@ func insertEvent(ctx context.Context, q *dbgen.Queries, r delivery.Repository, h
 	return q.InsertWebhookDelivery(ctx, dbgen.InsertWebhookDeliveryParams{ID: id.NewGitWebhookDelivery(), WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, WebhookID: hook, WebhookConfigVersion: version, EventID: event.ID, EventType: event.Type, Payload: payload})
 }
 
-// Dispatch queues only newly inserted event/subscription pairs.
-func (s *WebhookStore) Dispatch(ctx context.Context, r delivery.Repository, event delivery.WebhookEvent) error {
+// BindWebhookOutboxQueue attaches the panel-only wake-up job before serving requests.
+func (s *Store) BindWebhookOutboxQueue(enqueue func(context.Context, pgx.Tx, string, string) error) {
+	s.enqueueOutbox = enqueue
+}
+
+func insertOutbox(ctx context.Context, q *dbgen.Queries, r delivery.Repository, event delivery.WebhookEvent) (string, error) {
+	data, err := json.Marshal(event)
+	if err != nil {
+		return "", err
+	}
+	key := id.NewEvent().String()
+	n, err := q.InsertWebhookOutbox(ctx, dbgen.InsertWebhookOutboxParams{ID: key, WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, EventID: event.ID, EventType: event.Type, Payload: data})
+	if err != nil || n == 0 {
+		return "", err
+	}
+	return key, nil
+}
+
+func (s *Store) enqueueWebhookOutboxTx(ctx context.Context, tx pgx.Tx, r delivery.Repository, event delivery.WebhookEvent) error {
+	key, err := insertOutbox(ctx, s.q.WithTx(tx), r, event)
+	if err != nil || key == "" || s.enqueueOutbox == nil {
+		return err
+	}
+	return s.enqueueOutbox(ctx, tx, r.WorkspaceID, key)
+}
+
+// DispatchOutbox claims each event in its own transaction. Duplicate wake-ups cannot
+// recreate deliveries and a failed enqueue rolls back the dispatch mark too.
+func (s *WebhookStore) DispatchOutbox(ctx context.Context, ws, key string) error {
+	if key != "" {
+		return s.dispatchOne(ctx, ws, key)
+	}
+	pending, err := s.q.PendingWebhookOutbox(ctx)
+	if err != nil {
+		return err
+	}
+	for _, v := range pending {
+		if e := s.dispatchOne(ctx, v.WorkspaceID, v.ID); e != nil {
+			err = errors.Join(err, e)
+		}
+	}
+	return err
+}
+
+func (s *WebhookStore) dispatchOne(ctx context.Context, ws, key string) error {
 	return pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		hooks, err := q.WebhookSubscribers(ctx, dbgen.WebhookSubscribersParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, EventType: event.Type})
+		row, err := s.q.WithTx(tx).ClaimWebhookOutbox(ctx, dbgen.ClaimWebhookOutboxParams{WorkspaceID: ws, ID: key})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-		for _, hook := range hooks {
-			v, err := insertEvent(ctx, q, r, hook.ID, hook.ConfigVersion, event)
-			if errors.Is(err, pgx.ErrNoRows) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			if _, err = s.queue(ctx, tx, v); err != nil {
-				return err
-			}
+		var event delivery.WebhookEvent
+		if err = json.Unmarshal(row.Payload, &event); err != nil {
+			return err
 		}
-		return nil
+		if event.ID != row.EventID || event.Type != row.EventType || event.RepositoryID != row.RepositoryID {
+			return errors.New("invalid webhook outbox event")
+		}
+		return s.dispatch(ctx, tx, delivery.Repository{WorkspaceID: ws, ID: row.RepositoryID}, event, row.CreatedAt)
 	})
+}
+
+func (s *WebhookStore) dispatch(ctx context.Context, tx pgx.Tx, r delivery.Repository, event delivery.WebhookEvent, at time.Time) error {
+	q := s.q.WithTx(tx)
+	// A subscription created or repointed after commit must not receive historical content.
+	hooks, err := q.WebhookSubscribers(ctx, dbgen.WebhookSubscribersParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, EventType: event.Type, EventAt: at})
+	if err != nil {
+		return err
+	}
+	for _, hook := range hooks {
+		v, e := insertEvent(ctx, q, r, hook.ID, hook.ConfigVersion, event)
+		if errors.Is(e, pgx.ErrNoRows) {
+			continue
+		}
+		if e != nil {
+			return e
+		}
+		if _, err = s.queue(ctx, tx, v); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // QueueWebhook coalesces concurrent retries under the repository and delivery locks.

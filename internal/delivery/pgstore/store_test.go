@@ -128,6 +128,16 @@ func TestRepositoryLifecycle(t *testing.T) {
 	if err := store.FinishPush(ctx, r, pending, pending.Changes); !errors.Is(err, auditErr) {
 		t.Fatalf("finish without audit: %v", err)
 	}
+	assertPushEvents := func(want int) {
+		t.Helper()
+		var got int
+		err := pool.QueryRow(ctx, `SELECT count(*) FROM delivery.webhook_outbox
+			WHERE workspace_id=$1 AND repository_id=$2 AND event_id=$3 AND event_type='push'`, ws, r.ID, push.ID).Scan(&got)
+		if err != nil || got != want {
+			t.Fatalf("push outbox count = %d, want %d: %v", got, want, err)
+		}
+	}
+	assertPushEvents(0)
 	auditErr = nil
 	pending, err = store.PendingPush(ctx, r)
 	if err != nil || pending.ID != push.ID {
@@ -138,6 +148,7 @@ func TestRepositoryLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	assertPushEvents(1)
 	if p, err := store.PendingPush(ctx, r); err != nil || p.ID != "" {
 		t.Fatalf("pending after finish: %+v, %v", p, err)
 	}
@@ -391,6 +402,16 @@ func TestPullRequestTransactions(t *testing.T) {
 		t.Fatalf("audit failure: %v", err)
 	}
 	fail = false
+	queueErr := errors.New("notify unavailable")
+	store.BindWebhookOutboxQueue(func(context.Context, pgx.Tx, string, string) error { return queueErr })
+	if _, err = create("a"); !errors.Is(err, queueErr) {
+		t.Fatalf("outbox enqueue failure: %v", err)
+	}
+	store.BindWebhookOutboxQueue(nil)
+	var events int
+	if err = pool.QueryRow(ctx, "SELECT count(*) FROM delivery.webhook_outbox WHERE workspace_id=$1 AND repository_id=$2", ws, repo).Scan(&events); err != nil || events != 0 {
+		t.Fatalf("outbox survived rollback: %d %v", events, err)
+	}
 	type outcome struct {
 		p   delivery.PullRequest
 		err error
@@ -433,6 +454,21 @@ func TestPullRequestTransactions(t *testing.T) {
 		t.Fatal("PR leaked to another workspace")
 	}
 	v := delivery.PRReviewEntry{ID: id.NewPRReview(), ReviewerID: owner, RevisionID: p.CurrentRevision.ID, HeadOID: p.CurrentRevision.HeadOID, State: "approved"}
+	fence := func(op string) {
+		t.Helper()
+		if _, e := pool.Exec(ctx, "UPDATE delivery.repositories SET restore_operation_id=$3 WHERE workspace_id=$1 AND id=$2", ws, repo, op); e != nil {
+			t.Fatal(e)
+		}
+	}
+	fence(id.NewOperation().String())
+	_, reviewErr := store.SubmitPRReview(ctx, r, p, v)
+	_, createErr := create("during-restore")
+	for _, e := range []error{reviewErr, createErr, store.Issue(ctx, r, owner, delivery.Credential{})} {
+		if problem, ok := apperr.As(e); !ok || problem.Code != "REPOSITORY_RESTORING" {
+			t.Fatalf("writer bypassed restore fence: %v", e)
+		}
+	}
+	fence("")
 	if _, err = store.SubmitPRReview(ctx, r, p, v); err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +486,7 @@ func TestPullRequestTransactions(t *testing.T) {
 	if err = store.DismissPRReview(ctx, r, p, owner, v.ID, true); err == nil {
 		t.Fatal("review changed during Git I/O")
 	}
-	if _, err = store.UpdatePullRequest(ctx, r, owner, p, false, false); err == nil {
+	if _, err = store.UpdatePullRequest(ctx, r, owner, p, false, false, p.State); err == nil {
 		t.Fatal("metadata changed during Git I/O")
 	}
 	if _, err = store.FinishPRMerge(ctx, r, p, owner, id.NewOperation().String(), nil); err == nil {
@@ -468,7 +504,18 @@ func TestPullRequestTransactions(t *testing.T) {
 		t.Fatal(pending, err)
 	}
 	result := &delivery.MergeResult{Strategy: delivery.MergeCommit, ResultOID: strings.Repeat("c", 40), HeadOID: p.CurrentRevision.HeadOID, BaseOID: p.CurrentRevision.BaseOID, TargetBranch: p.TargetBranch}
-	req := delivery.MergeRequest{OperationID: op, PullRequestID: p.ID, SourceBranch: p.SourceBranch}
+	req := delivery.MergeRequest{OperationID: op, PullRequestID: p.ID, SourceBranch: p.SourceBranch, PolicyVersion: r.PolicyVersion}
+	if _, err = pool.Exec(ctx, "UPDATE delivery.repositories SET policy_version=policy_version+1 WHERE workspace_id=$1 AND id=$2", ws, repo); err != nil {
+		t.Fatal(err)
+	}
+	if problem, ok := apperr.As(store.RecordPRMergeCandidate(ctx, r, owner, req, *result)); !ok || problem.Code != "POLICY_CHANGED" {
+		t.Fatalf("late policy change: %v", problem)
+	}
+	r, err = store.ByID(ctx, ws, repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.PolicyVersion = r.PolicyVersion
 	if err = store.RecordPRMergeCandidate(ctx, r, owner, req, *result); err != nil {
 		t.Fatal(err)
 	}
@@ -636,9 +683,20 @@ func TestReleaseAndWebhookTransactions(t *testing.T) {
 		t.Fatal(err)
 	}
 	failAudit = false
-	event := delivery.WebhookEvent{ID: id.NewEvent().String(), RepositoryID: r.ID, Type: "push", Action: "git.web_commit"}
+	op := id.NewOperation().String()
+	var outboxID string
+	store.BindWebhookOutboxQueue(func(_ context.Context, _ pgx.Tx, workspace, key string) error {
+		if workspace != ws || key == "" {
+			t.Fatal("unexpected outbox wake-up")
+		}
+		outboxID = key
+		return nil
+	})
+	if err = store.AuditWrite(ctx, r, owner, op, "git.web_commit", "success", nil); err != nil || outboxID == "" {
+		t.Fatal("missing outbox wake-up", err)
+	}
 	failEnqueue = true
-	if err = hooks.Dispatch(ctx, r, event); !errors.Is(err, unavailable) {
+	if err = hooks.DispatchOutbox(ctx, ws, outboxID); !errors.Is(err, unavailable) {
 		t.Fatal(err)
 	}
 	if rows, e := hooks.Deliveries(ctx, r, hook.ID, 10, 0); e != nil || len(rows) != 0 {
@@ -646,7 +704,7 @@ func TestReleaseAndWebhookTransactions(t *testing.T) {
 	}
 	failEnqueue = false
 	for range 2 {
-		if err = hooks.Dispatch(ctx, r, event); err != nil {
+		if err = hooks.DispatchOutbox(ctx, ws, outboxID); err != nil {
 			t.Fatal(err)
 		}
 	}

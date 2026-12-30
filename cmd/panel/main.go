@@ -122,9 +122,8 @@ func run(parent context.Context) error {
 		bgWorker.BindGitBackupHandler(gitSvc)
 		gitMirrors = delivery.NewMirrorService(gitSvc, deliverypg.NewMirrorStore(gitStore, bgWorker.EnqueueGitMirrorTx), accessSvc, gitHost)
 		bgWorker.BindGitMirrorHandler(gitMirrors)
-		gitWebhooks = delivery.NewWebhookService(gitSvc, deliverypg.NewWebhookStore(gitStore, bgWorker.EnqueueGitWebhookTx), accessSvc, func(kind string) {
-			logger.Error("Git webhook enqueue failed", "event_type", kind)
-		})
+		gitStore.BindWebhookOutboxQueue(bgWorker.EnqueueGitWebhookOutboxTx)
+		gitWebhooks = delivery.NewWebhookService(gitSvc, deliverypg.NewWebhookStore(gitStore, bgWorker.EnqueueGitWebhookTx), accessSvc)
 		bgWorker.BindGitWebhookHandler(gitWebhooks)
 		systemStore := systempg.New(pool, bgWorker.EnqueueTaskJobTx)
 		systemSvc, err = system.New(

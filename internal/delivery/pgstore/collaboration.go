@@ -221,6 +221,14 @@ func (s *Store) DeleteProtectionRule(ctx context.Context, r delivery.Repository,
 // AuditWrite links the request and result without holding a transaction across Git I/O.
 func (s *Store) AuditWrite(ctx context.Context, r delivery.Repository, actor, operation, action, result string, details map[string]any) error {
 	return pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if result == "success" {
+			switch action {
+			case "git.branch.create", "git.branch.delete", "git.tag.create", "git.tag.delete", "git.web_commit", "git.cherry_pick", "git.pr.revert":
+				if err := s.enqueueWebhookOutboxTx(ctx, tx, r, delivery.WebhookEvent{ID: operation, Type: "push", RepositoryID: r.ID, Action: action, Data: details}); err != nil {
+					return err
+				}
+			}
+		}
 		return s.audit(ctx, tx, access.AuditEntry{
 			ID: id.NewAudit(), WorkspaceID: id.WorkspaceID(r.WorkspaceID), ActorID: id.UserID(actor),
 			OperationID: id.OperationID(operation), Action: action, TargetType: "repository", TargetID: r.ID,

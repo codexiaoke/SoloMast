@@ -1,6 +1,7 @@
 package gitexec_test
 
 import (
+	"context"
 	"errors"
 	"os/exec"
 	"strings"
@@ -13,7 +14,7 @@ import (
 	"solomast/internal/delivery/gitexec"
 )
 
-func acceptCandidate(delivery.MergeResult) error { return nil }
+func acceptCandidate(context.Context, delivery.MergeResult) error { return nil }
 
 func mergeRequest(strategy delivery.MergeStrategy, base, head string) delivery.MergeRequest {
 	return delivery.MergeRequest{Strategy: strategy, SourceBranch: "topic", ExpectedHeadOID: head,
@@ -320,7 +321,7 @@ func TestMergeCandidateMustBeDurableBeforePublication(t *testing.T) {
 	t.Parallel()
 	f := diverge(t)
 	unavailable := errors.New("candidate unavailable")
-	_, err := f.MergePullRequest(t.Context(), f.repo, mergeRequest(delivery.MergeCommit, f.main, f.tip), func(result delivery.MergeResult) error {
+	_, err := f.MergePullRequest(t.Context(), f.repo, mergeRequest(delivery.MergeCommit, f.main, f.tip), func(_ context.Context, result delivery.MergeResult) error {
 		if result.ResultOID == "" || result.HeadOID != f.tip || result.BaseOID != f.main {
 			t.Fatal(result)
 		}

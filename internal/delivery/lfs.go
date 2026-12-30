@@ -40,8 +40,8 @@ func (s *Service) RunLFSGC(ctx context.Context, a Scope, repo string, graceHours
 	if err = r.writable(); err != nil {
 		return LFSGCResult{}, err
 	}
-	if graceHours < 0 || graceHours > 8760 {
-		return LFSGCResult{}, apperr.InvalidArgument("INVALID_LFS_GRACE_PERIOD", "Choose a grace period between 0 and 8760 hours.")
+	if graceHours < 1 || graceHours > 8760 {
+		return LFSGCResult{}, apperr.InvalidArgument("INVALID_LFS_GRACE_PERIOD", "Choose a grace period between 1 and 8760 hours.")
 	}
 	op := id.NewOperation().String()
 	details := map[string]any{"graceHours": graceHours}

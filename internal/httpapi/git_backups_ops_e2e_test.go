@@ -68,7 +68,8 @@ func startBackupPanel(t *testing.T, f pullFixture) (*delivery.Service, string) {
 	runner.BindGitBackupHandler(git)
 	mirrors := delivery.NewMirrorService(git, deliverypg.NewMirrorStore(store, runner.EnqueueGitMirrorTx), auth, f.client)
 	runner.BindGitMirrorHandler(mirrors)
-	hooks := delivery.NewWebhookService(git, deliverypg.NewWebhookStore(store, runner.EnqueueGitWebhookTx), auth, func(kind string) { t.Errorf("unexpected webhook failure: %s", kind) })
+	hooks := delivery.NewWebhookService(git, deliverypg.NewWebhookStore(store, runner.EnqueueGitWebhookTx), auth)
+	store.BindWebhookOutboxQueue(runner.EnqueueGitWebhookOutboxTx)
 	runner.BindGitWebhookHandler(hooks)
 	handler := httpapi.NewServer(httpapi.Deps{Access: auth, Git: git, GitHost: f.client, GitMirrors: mirrors, GitWebhooks: hooks, Logger: logger})
 	f.owner.handler, f.dev.handler, f.reviewer.handler = handler, handler, handler
@@ -222,7 +223,10 @@ func TestGitBackupsAndOperations(t *testing.T) {
 	p.call(t, "POST", target+"/credentials", map[string]any{"kind": "token", "expiresInHours": 1}, 201, &fresh)
 	f.git(fresh.Token, true, "clone", url, "isolated")
 	checkBackupClone(t, f, "isolated", initial.CommitOid, pr.HeadOid)
-	if f.read(filepath.Join(f.dir, "root", "attachments", recovered.Id, file.Id)) != "release asset" || f.read(filepath.Join(f.dir, "root", "lfs", recovered.Id, oid[:2], oid[2:4], oid)) != asset {
+	if _, err := os.Stat(filepath.Join(f.dir, "root", "attachments", recovered.Id)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("new repository inherited unregistered release bytes")
+	}
+	if f.read(filepath.Join(f.dir, "root", "lfs", recovered.Id, oid[:2], oid[2:4], oid)) != asset {
 		t.Fatal("missing restored assets")
 	}
 	changed := f.edit(t, "main", initial.CommitOid, "after backup\n")
@@ -237,6 +241,11 @@ func TestGitBackupsAndOperations(t *testing.T) {
 	overwrite["confirmOverwrite"], overwrite["confirmName"] = true, "wrong"
 	p.call(t, "POST", item+"/restore", overwrite, 400, nil)
 	overwrite["confirmName"] = "code"
+	p.call(t, "POST", item+"/restore", overwrite, 400, nil)
+	if !delivery.ValidLFSOID(preview.PreviewToken) {
+		t.Fatal("missing preview token")
+	}
+	overwrite["previewToken"] = preview.PreviewToken
 	p.call(t, "POST", item+"/restore", overwrite, 200, &recovered)
 	if recovered.Id != f.repo || recovered.DefaultBranch != "main" || f.readme(t).CommitOid != initial.CommitOid {
 		t.Fatal("overwrite did not rewind HEAD")
@@ -466,7 +475,7 @@ func checkBackupSchedule(t *testing.T, f pullFixture, service *delivery.Service)
 
 type interruptedExport struct{ delivery.Hosting }
 
-func (interruptedExport) ExportRepository(_ context.Context, _ delivery.Repository, _ string, _ json.RawMessage, w io.Writer) error {
+func (interruptedExport) ExportRepository(_ context.Context, _ delivery.Repository, _ string, _ delivery.ExportSelection, w io.Writer) error {
 	if _, err := io.WriteString(w, strings.Repeat("x", 32768)); err != nil {
 		return err
 	}
@@ -494,5 +503,207 @@ func checkBackupInterruption(t *testing.T, f pullFixture) {
 	data, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if res.StatusCode != 200 || err == nil || len(data) == 0 || len(bytes.Trim(data, "x")) != 0 {
 		t.Fatalf("partial export returned %d, %d bytes, %v", res.StatusCode, len(data), err)
+	}
+}
+
+// lostRestoreReceipt cuts the response after the real host has verified the exchange.
+type lostRestoreReceipt struct{ delivery.Hosting }
+
+func (h lostRestoreReceipt) RestoreBackup(ctx context.Context, r delivery.Repository, actor, key string, plan delivery.RestorePlan) (delivery.BackupResult, error) {
+	_, err := h.Hosting.RestoreBackup(ctx, r, actor, key, plan)
+	if err != nil {
+		return delivery.BackupResult{}, err
+	}
+	return delivery.BackupResult{}, io.ErrUnexpectedEOF
+}
+
+func TestGitRestoreFencingAndReconciliation(t *testing.T) {
+	f := startPullFixture(t)
+	defer f.stop()
+	p := f.owner
+	var b generated.GitBackup
+	base := f.path + "/backups"
+	p.call(t, "POST", base, nil, 201, &b)
+	item := base + "/" + b.Id
+	opts := map[string]any{"overwrite": true, "confirmOverwrite": true, "confirmName": "code"}
+	preview := func() {
+		var v generated.GitBackupRestorePreview
+		p.call(t, "POST", item+"/restore-preview", map[string]bool{"overwrite": true}, 200, &v)
+		opts["previewToken"] = v.PreviewToken
+	}
+	reject := func(path, code string, body any) {
+		t.Helper()
+		if got := p.call(t, "POST", path, body, 409, nil).Body.String(); !strings.Contains(got, code) {
+			t.Fatalf("expected %s, got %s", code, got)
+		}
+	}
+	var token generated.IssuedGitCredential
+	p.call(t, "POST", f.path+"/credentials", map[string]any{"kind": "token", "writable": true, "expiresInHours": 1}, 201, &token)
+	url := "https://" + f.webAddr + "/" + f.ws + "/code.git"
+	f.git(token.Token, true, "clone", url, "writer")
+	preview()
+	f.git(token.Token, true, "-C", "writer", "push", "origin", "HEAD:refs/heads/late")
+	reject(item+"/restore", "RESTORE_PREVIEW_STALE", opts)
+	if !strings.Contains(f.git(token.Token, true, "ls-remote", url), "refs/heads/late") {
+		t.Fatal("stale restore displaced a new branch")
+	}
+	preview()
+	p.call(t, "POST", f.path+"/protection-rules", map[string]any{"pattern": "protected", "denyDelete": true}, 201, nil)
+	reject(item+"/restore", "RESTORE_PREVIEW_STALE", opts)
+	var release generated.GitRelease
+	p.call(t, "POST", f.path+"/releases", map[string]string{"tagName": "after", "targetRef": "main", "title": "new"}, 201, &release)
+	path := f.path + "/releases/" + release.Id
+	preview()
+	file := uploadReleaseFile(t, p, path, "asset", "live", "", false, 201)
+	reject(item+"/restore", "RESTORE_PREVIEW_STALE", opts)
+	preview()
+	reject(item+"/restore", "RESTORE_ATTACHMENT_CONFLICT", opts)
+	if f.read(filepath.Join(f.dir, "root", "attachments", f.repo, file.Id)) != "live" {
+		t.Fatal("active attachment destroyed")
+	}
+	p.call(t, "DELETE", path, nil, 204, nil)
+	preview()
+	original := p.handler
+	p.handler = f.panelWithHost(lostRestoreReceipt{f.client})
+	reject(item+"/restore", "RESTORE_RECONCILIATION_REQUIRED", opts)
+	p.handler = original
+	var op string
+	if err := f.pool.QueryRow(t.Context(), `SELECT restore_operation_id FROM delivery.repositories WHERE workspace_id=$1 AND id=$2`, f.ws, f.repo).Scan(&op); err != nil || op == "" {
+		t.Fatalf("lost fence: %s %v", op, err)
+	}
+	if !strings.Contains(f.read(filepath.Join(f.dir, "root", ".restore-journal", op+".json")), `"phase":"verified"`) {
+		t.Fatal("missing verified journal")
+	}
+	safety := base + "/" + delivery.PreRestoreID(op)
+	var before generated.GitBackup
+	p.call(t, "GET", safety, nil, 200, &before)
+	if before.Status != "running" {
+		t.Fatal("premature safety receipt", before.Status)
+	}
+	reject(item+"/restore", "REPOSITORY_RESTORING", opts)
+	reject(f.path+"/branches", "REPOSITORY_RESTORING", map[string]string{"name": "blocked", "startRef": "main"})
+	f.git(token.Token, false, "-C", "writer", "push", "origin", "HEAD:refs/heads/blocked")
+	if _, err := f.pool.Exec(t.Context(), `UPDATE delivery.repositories SET description='concurrent',updated_at=clock_timestamp(),policy_version=policy_version+1 WHERE workspace_id=$1 AND id=$2`, f.ws, f.repo); err != nil {
+		t.Fatal(err)
+	}
+	opts["operationId"] = op
+	for range 2 {
+		p.call(t, "POST", item+"/restore", opts, 200, nil)
+	}
+	p.call(t, "GET", safety, nil, 200, &before)
+	if before.Status != "ready" || before.Manifest == nil {
+		t.Fatalf("receipt not recovered: %+v", before)
+	}
+	p.call(t, "POST", f.path+"/branches", map[string]string{"name": "unblocked", "startRef": "main"}, 204, nil)
+	if strings.Contains(f.git(token.Token, true, "ls-remote", url), "refs/heads/late") {
+		t.Fatal("lost receipt for original swap")
+	}
+	var count int
+	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM access.audit_logs WHERE workspace_id=$1 AND operation_id=$2 AND action='git.backup.restore_overwrite'`, f.ws, op).Scan(&count); err != nil || count != 1 {
+		t.Fatal("duplicate receipt", count, err)
+	}
+}
+
+func TestGitRestrictedExportAndPublicRestore(t *testing.T) {
+	f := startPullFixture(t)
+	defer f.stop()
+	p := f.owner
+	p.call(t, "POST", f.path+"/grants", map[string]any{"userId": f.reviewerID, "role": "viewer", "extraActions": []string{"admin"}}, 201, nil)
+	var draft, public generated.GitRelease
+	p.call(t, "POST", f.path+"/releases", map[string]any{"tagName": "hidden-release", "targetRef": "main", "title": "draft"}, 201, &draft)
+	p.call(t, "POST", f.path+"/releases", map[string]any{"tagName": "published", "targetRef": "main", "title": "published", "draft": false}, 201, &public)
+	hidden := uploadReleaseFile(t, p, f.path+"/releases/"+draft.Id, "hidden", "hidden", "", false, 201)
+	pubPath := f.path + "/releases/" + public.Id
+	live := uploadReleaseFile(t, p, pubPath, "live", "allowed", "", false, 201)
+	deleted := uploadReleaseFile(t, p, pubPath, "deleted", "deleted", "", false, 201)
+	p.call(t, "DELETE", pubPath+"/attachments/"+deleted.Id, nil, 204, nil)
+	importFile(t, filepath.Join(f.dir, "root", "attachments", f.repo, deleted.Id), []byte("deleted"))
+	oid := fmt.Sprintf("%x", sha256.Sum256([]byte("orphan")))
+	dir := filepath.Join(f.dir, "root", "lfs", f.repo, oid[:2], oid[2:4])
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	importFile(t, filepath.Join(dir, oid), []byte("orphan"))
+	rec := f.reviewer.call(t, "GET", f.path+"/export", nil, 200, nil)
+	gz, err := gzip.NewReader(rec.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = gz.Close() }()
+	tr := tar.NewReader(gz)
+	seen := map[string]string{}
+	for {
+		h, e := tr.Next()
+		if errors.Is(e, io.EOF) {
+			break
+		}
+		if e != nil {
+			t.Fatal(e)
+		}
+		data, e := io.ReadAll(io.LimitReader(tr, 1<<20))
+		if e != nil {
+			t.Fatal(e)
+		}
+		seen[h.Name] = string(data)
+	}
+	if len(seen) != 4 || seen["attachments/"+live.Id] != "allowed" || !strings.Contains(seen["metadata.json"], live.Id) {
+		t.Fatalf("wrong export inventory: %d", len(seen))
+	}
+	for _, forbidden := range []string{hidden.Id, deleted.Id, "hidden-release", oid} {
+		if strings.Contains(seen["metadata.json"], forbidden) {
+			t.Fatal("unauthorized metadata", forbidden)
+		}
+	}
+	p.call(t, "PATCH", f.path, map[string]any{"visibility": "public", "confirmPublicHistory": true}, 200, nil)
+	var b generated.GitBackup
+	p.call(t, "POST", f.path+"/backups", nil, 201, &b)
+	item := f.path + "/backups/" + b.Id
+	var v generated.GitBackupRestorePreview
+	p.call(t, "POST", item+"/restore-preview", map[string]bool{"overwrite": true}, 200, &v)
+	f.reviewer.call(t, "POST", item+"/restore", map[string]any{"overwrite": true, "confirmName": "code", "confirmOverwrite": true, "previewToken": v.PreviewToken}, 403, nil)
+}
+
+type changeAfterBackup struct {
+	delivery.Hosting
+	change func()
+}
+
+func (h changeAfterBackup) CreateBackup(ctx context.Context, r delivery.Repository, actor, key string, data json.RawMessage) (delivery.BackupResult, error) {
+	result, err := h.Hosting.CreateBackup(ctx, r, actor, key, data)
+	if err == nil {
+		h.change()
+	}
+	return result, err
+}
+
+func TestGitPullMirrorBackupReceipts(t *testing.T) {
+	f := startPullFixture(t)
+	service, _ := startBackupPanel(t, f)
+	var grant generated.GitGrant
+	f.owner.call(t, "POST", f.path+"/grants", map[string]any{"userId": f.devID, "extraActions": []string{"admin"}}, 201, &grant)
+	f.owner.call(t, "POST", f.path+"/mirrors", map[string]any{"direction": "pull", "remoteUrl": "https://example.org/read-only.git"}, 201, nil)
+	f.dev.handler = f.panelWithHost(changeAfterBackup{f.client, func() {
+		f.owner.call(t, "PATCH", f.path, map[string]string{"description": "changed after capture"}, 200, nil)
+		f.owner.call(t, "DELETE", f.path+"/grants/"+grant.Id, nil, 204, nil)
+	}})
+	var b generated.GitBackup
+	f.dev.call(t, "POST", f.path+"/backups", nil, 201, &b)
+	if b.Status != "ready" || b.FinishedAt == nil || b.CreatedBy != f.devID {
+		t.Fatal("lost backup receipt", b)
+	}
+	f.dev.call(t, "POST", f.path+"/backups", nil, 403, nil)
+	f.owner.call(t, "POST", f.path+"/backups/"+b.Id+"/restore-preview", map[string]bool{"overwrite": true}, 409, nil)
+	f.owner.call(t, "PUT", f.path+"/backup-schedule", map[string]any{"enabled": true, "intervalHours": 1, "retainCount": 2}, 200, nil)
+	task := delivery.BackupTask{WorkspaceID: f.ws, RepositoryID: f.repo}
+	if err := f.pool.QueryRow(t.Context(), `UPDATE delivery.repository_backup_schedules SET next_backup_at=now() WHERE workspace_id=$1 AND repository_id=$2 RETURNING scheduled_operation_id`, f.ws, f.repo).Scan(&task.OperationID); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.ExecuteBackup(t.Context(), task); err != nil {
+		t.Fatal(err)
+	}
+	var list generated.GitBackupList
+	f.owner.call(t, "GET", f.path+"/backups", nil, 200, &list)
+	if len(list.Items) != 2 || list.Items[0].TriggerKind != "scheduled" || list.Items[0].Status != "ready" {
+		t.Fatal("scheduled mirror backup missing", list)
 	}
 }

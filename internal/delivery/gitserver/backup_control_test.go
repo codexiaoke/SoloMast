@@ -31,6 +31,7 @@ func TestBackupControlAdmission(t *testing.T) {
 	expectWriteFailure(t, err, 503, "UNAVAILABLE")
 	f.store.recoveryFailed.Store(false)
 	f.store.archived.Store(true)
+	f.store.mirror.Store(true)
 	if _, err = f.CreateBackup(ctx, r, r.OwnerID, key, data); err != nil {
 		t.Fatal(err)
 	}
@@ -43,6 +44,7 @@ func TestBackupControlAdmission(t *testing.T) {
 	_, err = f.RestoreBackup(ctx, r, r.OwnerID, key, plan)
 	expectWriteFailure(t, err, 409, "REPOSITORY_ARCHIVED")
 	f.store.archived.Store(false)
+	f.store.mirror.Store(false)
 	f.store.inactive.Store(true)
 	_, err = f.VerifyBackup(ctx, r, r.OwnerID, key, digest)
 	expectWriteFailure(t, err, 403, "FORBIDDEN")
@@ -52,14 +54,14 @@ func TestBackupControlAdmission(t *testing.T) {
 	}
 	_, err = f.VerifyBackup(ctx, r, r.OwnerID, key, digest)
 	expectWriteFailure(t, err, 503, "UNAVAILABLE")
-	err = f.ExportRepository(ctx, r, r.OwnerID, data, io.Discard)
+	err = f.ExportRepository(ctx, r, r.OwnerID, delivery.ExportSelection{Metadata: data}, io.Discard)
 	expectWriteFailure(t, err, 503, "UNAVAILABLE")
 	f.server.leave(r.ID, true)
 	if !f.server.enter(r.ID, false) {
 		t.Fatal("reader unavailable")
 	}
 	_, err = f.RestoreBackup(ctx, r, r.OwnerID, key, plan)
-	expectWriteFailure(t, err, 503, "UNAVAILABLE")
+	expectWriteFailure(t, err, 503, "RESTORE_BUSY")
 	report, err := f.Diagnostics(ctx)
 	if err != nil || report.PendingPushes != 3 || report.ActiveTransfers != 1 {
 		t.Fatal(report, err)

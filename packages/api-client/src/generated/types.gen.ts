@@ -1822,13 +1822,18 @@ export type GitBackupList = {
 };
 
 /**
- * Restore into a fresh private repository by default. Only execution of an overwrite requires both confirmations.
+ * Restore into a fresh private repository by default. Overwrite execution requires both confirmations and the matching previewToken. Supply operationId only to reconcile an earlier overwrite without repeating it.
  */
 export type GitBackupRestoreRequest = {
     overwrite?: boolean;
     targetName?: string;
     confirmName?: string;
     confirmOverwrite?: boolean;
+    previewToken?: string;
+    /**
+     * Existing pre-restore operation to reconcile
+     */
+    operationId?: string;
 };
 
 export type GitBackupRefDiff = {
@@ -1844,6 +1849,7 @@ export type GitBackupRestorePreview = {
      */
     targetRepositoryId: string;
     overwrite: boolean;
+    previewToken: string;
     addedRefs: Array<GitRef>;
     updatedRefs: Array<GitBackupRefDiff>;
     removedRefs: Array<GitRef>;

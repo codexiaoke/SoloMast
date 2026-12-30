@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -169,7 +170,7 @@ func TestBackupRestore(t *testing.T) {
 			if err != nil || p.Overwrite || p.TargetRepositoryID != target.ID || !cmp.Equal(p.AddedRefs, m.Refs) {
 				t.Fatalf("preview %+v, %v", p, err)
 			}
-			if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, false); err != nil {
+			if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, false, RestoreGuard{}); err != nil {
 				t.Fatal(err)
 			}
 			got, err := f.Refs(ctx, target)
@@ -177,7 +178,10 @@ func TestBackupRestore(t *testing.T) {
 				t.Fatalf("refs %+v, %v", got, err)
 			}
 			checkStandaloneClone(t, f, filepath.Join(f.root, "repositories", target.ID+".git"), m)
-			for group, file := range map[string]string{"lfs": "objects/ab/blob", "attachments": "pr/notes.txt"} {
+			if _, err := os.Stat(filepath.Join(f.root, "attachments", target.ID)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("orphan attachments installed")
+			}
+			for group, file := range map[string]string{"lfs": "objects/ab/blob"} {
 				restored := filepath.Join(f.root, group, target.ID, file)
 				original := filepath.Join(f.root, group, f.repo.ID, file)
 				backup := filepath.Join(archive, group, file)
@@ -193,7 +197,7 @@ func TestBackupRestore(t *testing.T) {
 			if _, err := f.PreviewRestore(ctx, m.BackupID, target, false); err == nil {
 				t.Fatal("preview accepted existing target")
 			}
-			if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, false); err == nil {
+			if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, false, RestoreGuard{}); err == nil {
 				t.Fatal("overwrote target without permission")
 			}
 		})
@@ -214,7 +218,7 @@ func TestBackupEmpty(t *testing.T) {
 		}
 	}
 	target := newRestoreTarget(f)
-	if err = f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, false); err != nil {
+	if err = f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, false, RestoreGuard{}); err != nil {
 		t.Fatal(err)
 	}
 	if refs, err := f.Refs(ctx, target); err != nil || len(refs) != 0 {
@@ -228,7 +232,7 @@ func TestBackupEmpty(t *testing.T) {
 func unpackTestExport(t *testing.T, f *remoteFixture, metadata []byte) (delivery.ExportManifest, map[string]string) {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := f.ExportRepository(t.Context(), f.repo, metadata, &buf); err != nil {
+	if err := f.ExportRepository(t.Context(), f.repo, delivery.ExportSelection{Metadata: metadata}, &buf); err != nil {
 		t.Fatal(err)
 	}
 	gz, err := gzip.NewReader(&buf)
@@ -274,9 +278,9 @@ func TestExportRepository(t *testing.T) {
 	f.git(t, "", "update-ref", "refs/reviews/private", f.commit(t, "", map[string]string{"hidden": "internal"}))
 	m, files := unpackTestExport(t, f, []byte(collaboration))
 	refs, err := f.Refs(t.Context(), f.repo)
-	if err != nil || len(files) != 5 || m.BundleFile != bundleFile || m.MetadataFile != metadataFile || m.LFSCount != 1 || m.AttachmentCount != 1 ||
+	if err != nil || len(files) != 3 || m.BundleFile != bundleFile || m.MetadataFile != metadataFile || m.LFSCount != 0 || m.AttachmentCount != 0 ||
 		m.DefaultBranch != "trunk" || m.ObjectFormat != "sha1" || !cmp.Equal(m.Refs, refs) || m.RepositoryID != f.repo.ID || m.GeneratedAt.IsZero() ||
-		files[metadataFile] != collaboration || files["lfs/objects/ab/blob"] != "large\x00object" || files["attachments/pr/notes.txt"] != "comment" {
+		files[metadataFile] != collaboration {
 		t.Fatalf("export %+v %v", m, err)
 	}
 	bundle := filepath.Join(t.TempDir(), bundleFile)
@@ -285,6 +289,18 @@ func TestExportRepository(t *testing.T) {
 		t.Fatal("exported internal refs")
 	}
 	checkStandaloneClone(t, f, bundle, delivery.BackupManifest{Refs: m.Refs, DefaultBranch: m.DefaultBranch})
+}
+
+func TestExportRejectsReplacedBytesBeforeWriting(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "file")
+	putBackupFile(t, path, "hidden")
+	var buf bytes.Buffer
+	w := tar.NewWriter(&buf)
+	err := tarAsset(t.Context(), w, "allowed", path, 6, fmt.Sprintf("%x", sha256.Sum256([]byte("public"))))
+	if err == nil || buf.Len() != 0 {
+		t.Fatalf("exported unapproved bytes: %d %v", buf.Len(), err)
+	}
 }
 
 func TestExportRepositoryEmptyAndInterrupted(t *testing.T) {
@@ -298,7 +314,7 @@ func TestExportRepositoryEmptyAndInterrupted(t *testing.T) {
 	if err := reader.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.ExportRepository(t.Context(), f.repo, nil, writer); !errors.Is(err, io.ErrClosedPipe) {
+	if err := f.ExportRepository(t.Context(), f.repo, delivery.ExportSelection{}, writer); !errors.Is(err, io.ErrClosedPipe) {
 		t.Fatalf("lost downstream error: %v", err)
 	}
 	if entries, err := os.ReadDir(filepath.Join(f.root, "staging")); err != nil || len(entries) != 0 {
@@ -342,14 +358,14 @@ func TestBackupOverwrite(t *testing.T) {
 	}
 	op := id.NewOperation().String()
 	safety := "pre-restore-" + op
-	if err := f.RestoreBackup(ctx, m.BackupID, op, f.repo, true); err != nil {
+	if err := f.RestoreBackup(ctx, m.BackupID, op, f.repo, true, RestoreGuard{}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := f.Refs(ctx, f.repo)
 	if diff := cmp.Diff(m.Refs, got); err != nil || diff != "" {
 		t.Fatalf("restored refs: %s %v", diff, err)
 	}
-	if backupFileText(t, attachment) != "comment" || f.git(t, "", "show", "HEAD:main") != "v2" {
+	if backupFileText(t, attachment) != "modified" || f.git(t, "", "show", "HEAD:main") != "v2" {
 		t.Fatal("live data differs from recovery point")
 	}
 	if _, err = os.Lstat(late); !errors.Is(err, os.ErrNotExist) {
@@ -359,14 +375,14 @@ func TestBackupOverwrite(t *testing.T) {
 		t.Fatalf("pre-restore backup: %+v %v", v, err)
 	}
 	target := newRestoreTarget(f)
-	if err = f.RestoreBackup(ctx, safety, id.NewOperation().String(), target, false); err != nil {
+	if err = f.RestoreBackup(ctx, safety, id.NewOperation().String(), target, false, RestoreGuard{}); err != nil {
 		t.Fatal(err)
 	}
 	got, err = f.Refs(ctx, target)
 	if diff := cmp.Diff(now, got); err != nil || diff != "" {
 		t.Fatalf("pre-restore refs: %s %v", diff, err)
 	}
-	if backupFileText(t, filepath.Join(f.root, "attachments", target.ID, "pr", "notes.txt")) != "modified" ||
+	if backupFileText(t, filepath.Join(f.root, "backups", safety, "attachments", "pr", "notes.txt")) != "modified" ||
 		backupFileText(t, filepath.Join(f.root, "lfs", target.ID, "later")) != "new asset" {
 		t.Fatal("pre-restore snapshot lost assets")
 	}
@@ -426,7 +442,7 @@ func TestBackupCorruption(t *testing.T) {
 			if _, err := f.PreviewRestore(ctx, m.BackupID, f.repo, true); err == nil {
 				t.Fatal("preview accepted corruption")
 			}
-			if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), f.repo, true); err == nil {
+			if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), f.repo, true, RestoreGuard{}); err == nil {
 				t.Fatal("restored corrupt backup")
 			}
 		})
@@ -462,7 +478,7 @@ func TestBackupRejectsUnsafeInputs(t *testing.T) {
 			t.Fatal("unsafe backup metadata")
 		}
 		var buf bytes.Buffer
-		if err := f.ExportRepository(ctx, f.repo, []byte(metadata), &buf); err == nil || buf.Len() != 0 {
+		if err := f.ExportRepository(ctx, f.repo, delivery.ExportSelection{Metadata: []byte(metadata)}, &buf); err == nil || buf.Len() != 0 {
 			t.Fatal("exported unsafe metadata")
 		}
 	}
@@ -474,11 +490,11 @@ func TestBackupRejectsUnsafeInputs(t *testing.T) {
 		t.Fatal("verified arbitrary directory")
 	}
 	target := newRestoreTarget(f)
-	if err := f.RestoreBackup(ctx, m.BackupID, "../other", target, false); err == nil {
+	if err := f.RestoreBackup(ctx, m.BackupID, "../other", target, false, RestoreGuard{}); err == nil {
 		t.Fatal("accepted unsafe operation ID")
 	}
 	target.WorkspaceID = id.NewWorkspace().String()
-	if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, false); err == nil {
+	if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, false, RestoreGuard{}); err == nil {
 		t.Fatal("accepted foreign workspace")
 	}
 	if _, _, err := f.CreateBackup(ctx, delivery.Repository{ID: f.repo.ID, WorkspaceID: target.WorkspaceID}, "foreign", nil); err == nil {
@@ -529,7 +545,7 @@ func TestBackupRejectsLinksAndUndeclaredFiles(t *testing.T) {
 		if _, _, err := f.CreateBackup(ctx, f.repo, "unsafe", nil); err == nil {
 			t.Fatal("accepted linked backup source")
 		}
-		if err := f.ExportRepository(ctx, f.repo, nil, io.Discard); err == nil {
+		if err := f.ExportRepository(ctx, f.repo, delivery.ExportSelection{}, io.Discard); err == nil && strings.HasPrefix(path, f.source) {
 			t.Fatal("accepted linked export source")
 		}
 		if err := os.Remove(path); err != nil {
@@ -557,7 +573,7 @@ func TestBackupRejectsFormatMismatch(t *testing.T) {
 	if err != nil || !p.ObjectFormatMismatch {
 		t.Fatalf("preview %+v %v", p, err)
 	}
-	if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, true); err == nil {
+	if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, true, RestoreGuard{}); err == nil {
 		t.Fatal("overwrote incompatible repository")
 	}
 	if refs, err := f.Refs(ctx, target); err != nil || len(refs) != 0 {
@@ -575,7 +591,7 @@ func TestBackupRefusesOverwriteWithoutSafetyCopy(t *testing.T) {
 	op := id.NewOperation().String()
 	reserved := filepath.Join(f.root, "backups", "pre-restore-"+op, "existing")
 	putBackupFile(t, reserved, "occupied")
-	if err := f.RestoreBackup(ctx, m.BackupID, op, f.repo, true); !errors.Is(err, ErrPathExists) {
+	if err := f.RestoreBackup(ctx, m.BackupID, op, f.repo, true, RestoreGuard{}); !errors.Is(err, ErrPathExists) {
 		t.Fatalf("expected conflict on safety backup, got %v", err)
 	}
 	if backupFileText(t, reserved) != "occupied" || backupFileText(t, filepath.Join(f.root, "attachments", f.repo.ID, "pr", "notes.txt")) != "comment" ||
@@ -602,7 +618,7 @@ func TestBackupInternalRefs(t *testing.T) {
 		t.Fatal("missing internal ref in safety bundle")
 	}
 	target := newRestoreTarget(f)
-	if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, false); err != nil {
+	if err := f.RestoreBackup(ctx, m.BackupID, id.NewOperation().String(), target, false, RestoreGuard{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.git(t, "", "--git-dir="+filepath.Join(f.root, "repositories", target.ID+".git"), "for-each-ref"); got != "" {
@@ -616,5 +632,86 @@ func TestBackupRejectsBrokenRefs(t *testing.T) {
 	putBackupFile(t, filepath.Join(f.source, "refs", "heads", "trunk"), "corrupt\n")
 	if _, _, err := f.CreateBackup(t.Context(), f.repo, "broken", nil); err == nil {
 		t.Fatal("mistook a broken branch for an empty repository")
+	}
+}
+
+func TestBackupChecksIndependentInventories(t *testing.T) {
+	t.Parallel()
+	f := backupFixture(t, "sha1", false)
+	ctx := t.Context()
+	oid := digest([]byte("abc"))
+	commit := f.commit(t, "", map[string]string{"pointer": "version https://git-lfs.github.com/spec/v1\noid sha256:" + oid + "\nsize 3\n"})
+	f.git(t, "", "update-ref", heads+"history", f.commit(t, commit, map[string]string{"gone": "deleted"}))
+	path := filepath.Join(f.root, "lfs", f.repo.ID, lfsRelative(oid))
+	key := id.NewGitAttachment()
+	metadata := []byte(fmt.Sprintf(`{"releases":[{"draft":true,"attachments":[{"id":"%s","sizeBytes":3,"sha256":"%s"}]}]}`, key, oid))
+	reject := func(name string, data []byte) {
+		t.Helper()
+		if _, v, err := f.CreateBackup(ctx, f.repo, name, data); err == nil || v.Valid {
+			t.Fatalf("%s succeeded", name)
+		}
+		if _, err := os.Stat(filepath.Join(f.root, "backups", name)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatal("incomplete backup published")
+		}
+	}
+	reject("missing-lfs", nil)
+	f.git(t, "", "update-ref", "refs/review/private", commit)
+	f.git(t, "", "update-ref", "-d", heads+"history")
+	reject("missing-private-lfs", nil)
+	putBackupFile(t, path, "bad")
+	reject("bad-lfs", nil)
+	putBackupFile(t, path, "abc")
+	reject("missing-attachment", metadata)
+	file := filepath.Join(f.root, "attachments", f.repo.ID, key)
+	putBackupFile(t, file, "bad")
+	reject("bad-attachment", metadata)
+	putBackupFile(t, file, "abc")
+	m, _, err := f.CreateBackup(ctx, f.repo, "complete", metadata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Even a self-consistent sidecar and inventory cannot hide a missing historical object.
+	dir := filepath.Join(f.root, "backups", m.BackupID)
+	if err = os.RemoveAll(filepath.Join(dir, "lfs")); err != nil {
+		t.Fatal(err)
+	}
+	m.LFSObjects = nil
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putBackupFile(t, filepath.Join(dir, manifestFile), string(raw))
+	putBackupFile(t, filepath.Join(dir, manifestDigest), digest(raw))
+	if v, e := f.VerifyBackup(ctx, m.BackupID); e == nil || v.Valid {
+		t.Fatal("drill trusted a rewritten inventory")
+	}
+}
+
+func TestBackupPreservesFailedRollback(t *testing.T) {
+	t.Parallel()
+	f := backupFixture(t, "sha1", false)
+	addBackupAssets(t, f)
+	m := createTestBackup(t, f, "rollback")
+	op := id.NewOperation().String()
+	var stage string
+	guard := RestoreGuard{BeforeSwap: func(context.Context) error {
+		var j restoreJournal
+		if err := json.Unmarshal([]byte(backupFileText(t, filepath.Join(f.root, ".restore-journal", op+".json"))), &j); err != nil {
+			return err
+		}
+		if j.Phase != "staged" {
+			t.Fatal(j)
+		}
+		stage = filepath.Join(f.root, "staging", j.AssetStage, "lfs")
+		// A failed final move followed by an invalid reverse exchange must preserve the old tree.
+		if err := os.RemoveAll(stage); err != nil {
+			return err
+		}
+		putBackupFile(t, stage, "invalid")
+		return os.RemoveAll(filepath.Join(f.root, "staging", op))
+	}}
+	err := f.RestoreBackup(t.Context(), m.BackupID, op, f.repo, true, guard)
+	if !errors.Is(err, ErrRestoreUncertain) || backupFileText(t, filepath.Join(stage, "objects", "ab", "blob")) != "large\x00object" {
+		t.Fatal("lost rollback evidence", err)
 	}
 }

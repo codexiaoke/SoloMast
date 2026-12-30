@@ -57,7 +57,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ss, err := s.authorize(ctx, path, kind, fp, write)
 	if err != nil {
-		if app, ok := apperr.As(err); ok && app.Code == "REPOSITORY_PULL_MIRROR_READONLY" {
+		if app, ok := apperr.As(err); ok && app.Kind == apperr.KindConflict {
 			http.Error(w, app.Code+" "+app.Message, http.StatusConflict)
 			return
 		}
