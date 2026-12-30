@@ -1,0 +1,249 @@
+agents:
+  get:
+    operationId: listExternalAgents
+    summary: List workspace external coding agents with active project grants and latest check-in reports
+    tags:
+      - agents
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: External agent list
+        content:
+          application/json:
+            schema:
+              $ref: "../components/agents.yaml#/schemas/ExternalAgentListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+  post:
+    operationId: createExternalAgent
+    summary: Register a new external agent identity and issue a one-time scoped bearer token
+    tags:
+      - agents
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/agents.yaml#/schemas/CreateExternalAgentRequest"
+    responses:
+      "201":
+        description: Created external agent with one-time plaintext token
+        content:
+          application/json:
+            schema:
+              $ref: "../components/agents.yaml#/schemas/ExternalAgentTokenResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+agentById:
+  delete:
+    operationId: deleteExternalAgent
+    summary: Permanently remove an external agent identity and its grants
+    tags:
+      - agents
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/AgentId"
+    responses:
+      "204":
+        description: External agent deleted
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+agentRevoke:
+  post:
+    operationId: revokeExternalAgent
+    summary: Immediately revoke an external agent credential so subsequent MCP or API calls fail
+    tags:
+      - agents
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/AgentId"
+    responses:
+      "200":
+        description: Revoked external agent
+        content:
+          application/json:
+            schema:
+              $ref: "../components/agents.yaml#/schemas/ExternalAgent"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+agentRestore:
+  post:
+    operationId: restoreExternalAgent
+    summary: Restore a previously revoked external agent credential
+    tags:
+      - agents
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/AgentId"
+    responses:
+      "200":
+        description: Restored external agent
+        content:
+          application/json:
+            schema:
+              $ref: "../components/agents.yaml#/schemas/ExternalAgent"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+agentRotateToken:
+  post:
+    operationId: rotateExternalAgentToken
+    summary: Rotate an external agent bearer token, invalidating the previous credential immediately
+    tags:
+      - agents
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/AgentId"
+    responses:
+      "200":
+        description: Updated agent with newly issued one-time token
+        content:
+          application/json:
+            schema:
+              $ref: "../components/agents.yaml#/schemas/ExternalAgentTokenResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+agentReports:
+  get:
+    operationId: listAgentReports
+    summary: List progress and handover check-in reports for an external agent
+    tags:
+      - agents
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/AgentId"
+    responses:
+      "200":
+        description: Agent report history
+        content:
+          application/json:
+            schema:
+              $ref: "../components/agents.yaml#/schemas/AgentReportListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+  post:
+    operationId: createAgentReport
+    summary: Push a progress or handover report under an external agent identity
+    tags:
+      - agents
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/AgentId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/agents.yaml#/schemas/CreateAgentReportRequest"
+    responses:
+      "201":
+        description: Recorded agent report
+        content:
+          application/json:
+            schema:
+              $ref: "../components/agents.yaml#/schemas/AgentReport"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+projectAgentGrant:
+  put:
+    operationId: upsertAgentProjectGrant
+    summary: Grant or update an external agent's permission level on a specific project
+    tags:
+      - agents
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+      - $ref: "../components/common.yaml#/parameters/AgentId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/agents.yaml#/schemas/UpsertAgentProjectGrantRequest"
+    responses:
+      "200":
+        description: Active project permission grant
+        content:
+          application/json:
+            schema:
+              $ref: "../components/agents.yaml#/schemas/AgentProjectGrant"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+  delete:
+    operationId: deleteAgentProjectGrant
+    summary: Revoke an external agent's access grant on a specific project
+    tags:
+      - agents
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+      - $ref: "../components/common.yaml#/parameters/AgentId"
+    responses:
+      "204":
+        description: Project grant revoked
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"

@@ -9,6 +9,7 @@ import { DetailPanelSkeleton } from '../../../../shared/components/ui/skeleton';
 import { EmptyState, SegmentedControl } from '../../../../shared/components/ui/surface-card';
 import { EditProjectDialog } from './dialogs/edit-project-dialog';
 import { HandoverSection } from './sections/handover-section';
+import { ProjectAgentsSection } from './sections/project-agents-section';
 import { TasksSection } from './sections/tasks-section';
 import { type ProjectDetailTab, useProjectDetailPage } from './use-project-detail-page';
 
@@ -38,6 +39,9 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
   }
 
   const { project, apiProject } = state;
+  const authorizedAgentCount = state.externalAgents.filter(
+    (a) => a.allProjects || a.grants.some((g) => g.projectId === projectId),
+  ).length;
 
   return (
     <PageShell
@@ -67,7 +71,7 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
           options={[
             { id: 'handover', label: '交接与记忆', count: state.memories.length },
             { id: 'tasks', label: '任务清单', count: state.tasks.length },
-            { id: 'agents', label: 'Agent 权限' },
+            { id: 'agents', label: 'Agent 权限', count: authorizedAgentCount },
             { id: 'envs', label: '部署与环境' },
           ]}
         />
@@ -115,10 +119,20 @@ export function ProjectDetailPage({ projectId, initialTab = 'handover' }: Projec
           onChangeDueDate={state.handleChangeTaskDueDate}
           onDeleteTask={state.handleDeleteTask}
         />
+      ) : state.tab === 'agents' ? (
+        <ProjectAgentsSection
+          projectId={projectId}
+          agents={state.externalAgents}
+          loading={state.loadingAgents}
+          savingGrant={state.savingAgentGrant}
+          onUpsertGrant={state.handleUpsertAgentGrant}
+          onRemoveGrant={state.handleRemoveAgentGrant}
+          onOpenAgentCenter={state.handleOpenAgentCenter}
+        />
       ) : (
         <NotConnectedState
-          title={state.tab === 'agents' ? '项目 Agent 权限暂未接入' : '部署与环境暂未接入'}
-          description="该子模块将在后续里程碑接入，当前可使用「交接与记忆」与「任务清单」。"
+          title="部署与环境暂未接入"
+          description="该子模块将在后续里程碑接入，当前可使用「交接与记忆」「任务清单」与「Agent 权限」。"
           actionLabel="前往任务清单"
           onAction={() => state.setTab('tasks')}
         />

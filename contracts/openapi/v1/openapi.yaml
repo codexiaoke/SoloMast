@@ -1573,6 +1573,249 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/agents:
+    get:
+      operationId: listExternalAgents
+      summary: List workspace external coding agents with active project grants and latest check-in reports
+      tags:
+        - agents
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: External agent list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalAgentListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createExternalAgent
+      summary: Register a new external agent identity and issue a one-time scoped bearer token
+      tags:
+        - agents
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExternalAgentRequest'
+      responses:
+        '201':
+          description: Created external agent with one-time plaintext token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalAgentTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}:
+    delete:
+      operationId: deleteExternalAgent
+      summary: Permanently remove an external agent identity and its grants
+      tags:
+        - agents
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/AgentId'
+      responses:
+        '204':
+          description: External agent deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}/revoke:
+    post:
+      operationId: revokeExternalAgent
+      summary: Immediately revoke an external agent credential so subsequent MCP or API calls fail
+      tags:
+        - agents
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/AgentId'
+      responses:
+        '200':
+          description: Revoked external agent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalAgent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}/restore:
+    post:
+      operationId: restoreExternalAgent
+      summary: Restore a previously revoked external agent credential
+      tags:
+        - agents
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/AgentId'
+      responses:
+        '200':
+          description: Restored external agent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalAgent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}/rotate-token:
+    post:
+      operationId: rotateExternalAgentToken
+      summary: Rotate an external agent bearer token, invalidating the previous credential immediately
+      tags:
+        - agents
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/AgentId'
+      responses:
+        '200':
+          description: Updated agent with newly issued one-time token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalAgentTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}/reports:
+    get:
+      operationId: listAgentReports
+      summary: List progress and handover check-in reports for an external agent
+      tags:
+        - agents
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/AgentId'
+      responses:
+        '200':
+          description: Agent report history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentReportListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createAgentReport
+      summary: Push a progress or handover report under an external agent identity
+      tags:
+        - agents
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/AgentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAgentReportRequest'
+      responses:
+        '201':
+          description: Recorded agent report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId}:
+    put:
+      operationId: upsertAgentProjectGrant
+      summary: Grant or update an external agent's permission level on a specific project
+      tags:
+        - agents
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/AgentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertAgentProjectGrantRequest'
+      responses:
+        '200':
+          description: Active project permission grant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentProjectGrant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteAgentProjectGrant
+      summary: Revoke an external agent's access grant on a specific project
+      tags:
+        - agents
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/AgentId'
+      responses:
+        '204':
+          description: Project grant revoked
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
     sessionCookie:
@@ -3756,6 +3999,262 @@ components:
         metadata:
           type: object
           additionalProperties: true
+    AgentKind:
+      type: string
+      enum:
+        - external_mcp
+        - external_cli
+    AgentClientType:
+      type: string
+      enum:
+        - claude_code
+        - codex
+        - cursor
+        - custom
+    AgentPermissionMode:
+      type: string
+      enum:
+        - read_only
+        - develop
+        - ops
+    AgentProjectGrant:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - agentId
+        - projectId
+        - permissionMode
+        - expiresAt
+        - createdAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        agentId:
+          type: string
+        projectId:
+          type: string
+        permissionMode:
+          $ref: '#/components/schemas/AgentPermissionMode'
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    AgentReportStatus:
+      type: string
+      enum:
+        - working
+        - blocked
+        - handoff
+        - completed
+    AgentReport:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - agentId
+        - projectId
+        - status
+        - summary
+        - handoverNote
+        - branch
+        - syncState
+        - createdAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        agentId:
+          type: string
+        projectId:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/AgentReportStatus'
+        summary:
+          type: string
+        handoverNote:
+          type: string
+        branch:
+          type: string
+        syncState:
+          $ref: '#/components/schemas/ProjectSourceSyncState'
+        createdAt:
+          type: string
+          format: date-time
+    ExternalAgent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - name
+        - kind
+        - clientType
+        - deviceLabel
+        - permissionMode
+        - allProjects
+        - tokenHint
+        - expiresAt
+        - revokedAt
+        - lastSeenAt
+        - grants
+        - createdBy
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          example: agt_01j9abc0000000000000000000
+        workspaceId:
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/AgentKind'
+        clientType:
+          $ref: '#/components/schemas/AgentClientType'
+        deviceLabel:
+          type: string
+        permissionMode:
+          $ref: '#/components/schemas/AgentPermissionMode'
+        allProjects:
+          type: boolean
+        tokenHint:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastSeenAt:
+          type: string
+          format: date-time
+          nullable: true
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentProjectGrant'
+        latestReport:
+          $ref: '#/components/schemas/AgentReport'
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ExternalAgentListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExternalAgent'
+    CreateExternalAgentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind:
+          $ref: '#/components/schemas/AgentKind'
+        clientType:
+          $ref: '#/components/schemas/AgentClientType'
+        deviceLabel:
+          type: string
+          maxLength: 100
+        permissionMode:
+          $ref: '#/components/schemas/AgentPermissionMode'
+        allProjects:
+          type: boolean
+        projectIds:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+        expiresInHours:
+          type: integer
+          minimum: 1
+          maximum: 8760
+          nullable: true
+    ExternalAgentTokenResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - agent
+        - token
+      properties:
+        agent:
+          $ref: '#/components/schemas/ExternalAgent'
+        token:
+          type: string
+          description: Plaintext bearer token shown exactly once upon creation or rotation
+    AgentReportListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentReport'
+    CreateAgentReportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - summary
+      properties:
+        projectId:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/AgentReportStatus'
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        handoverNote:
+          type: string
+          maxLength: 2000
+        branch:
+          type: string
+          maxLength: 120
+        syncState:
+          $ref: '#/components/schemas/ProjectSourceSyncState'
+    UpsertAgentProjectGrantRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - permissionMode
+      properties:
+        permissionMode:
+          $ref: '#/components/schemas/AgentPermissionMode'
+        expiresInHours:
+          type: integer
+          minimum: 1
+          maximum: 8760
+          nullable: true
   responses:
     ServiceUnavailable:
       description: Panel dependency degraded or temporarily unavailable
@@ -3893,5 +4392,12 @@ components:
       in: path
       required: true
       description: Harness conversation session TypeID (cnv_...)
+      schema:
+        type: string
+    AgentId:
+      name: agentId
+      in: path
+      required: true
+      description: External agent TypeID (agt_...)
       schema:
         type: string

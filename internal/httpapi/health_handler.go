@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"solomast/internal/access"
+	"solomast/internal/agents"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/platform/apperr"
@@ -24,6 +25,7 @@ type apiHandler struct {
 	db       DatabasePinger
 	clock    clock.Clock
 	access   *access.Service
+	agents   *agents.Service
 	projects *projects.Service
 	system   *system.Service
 	harness  *harness.Service

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BootstrapAdminData, BootstrapAdminErrors, BootstrapAdminResponses, CancelBackgroundTaskData, CancelBackgroundTaskErrors, CancelBackgroundTaskResponses, CommitProjectImportData, CommitProjectImportErrors, CommitProjectImportResponses, CompactHarnessSessionData, CompactHarnessSessionErrors, CompactHarnessSessionResponses, ConfirmTotpData, ConfirmTotpErrors, ConfirmTotpResponses, ConvertIdeaToProjectData, ConvertIdeaToProjectErrors, ConvertIdeaToProjectResponses, CreateAiModelData, CreateAiModelErrors, CreateAiModelResponses, CreateHarnessSessionData, CreateHarnessSessionErrors, CreateHarnessSessionResponses, CreateIdeaCategoryData, CreateIdeaCategoryErrors, CreateIdeaCategoryResponses, CreateIdeaData, CreateIdeaErrors, CreateIdeaResponses, CreateProjectData, CreateProjectErrors, CreateProjectMemoryData, CreateProjectMemoryErrors, CreateProjectMemoryResponses, CreateProjectResponses, CreateSecretData, CreateSecretErrors, CreateSecretResponses, CreateWorkItemData, CreateWorkItemErrors, CreateWorkItemResponses, DeleteAiModelData, DeleteAiModelErrors, DeleteAiModelResponses, DeleteIdeaCategoryData, DeleteIdeaCategoryErrors, DeleteIdeaCategoryResponses, DeleteSecretData, DeleteSecretErrors, DeleteSecretResponses, DeleteWorkItemData, DeleteWorkItemErrors, DeleteWorkItemResponses, DisableTotpData, DisableTotpErrors, DisableTotpResponses, GetAiModelData, GetAiModelErrors, GetAiModelResponses, GetAiUsageSummaryData, GetAiUsageSummaryErrors, GetAiUsageSummaryResponses, GetAuthMeData, GetAuthMeErrors, GetAuthMeResponses, GetBackgroundTaskData, GetBackgroundTaskErrors, GetBackgroundTaskResponses, GetBootstrapStatusData, GetBootstrapStatusErrors, GetBootstrapStatusResponses, GetHarnessSessionData, GetHarnessSessionErrors, GetHarnessSessionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIdeaData, GetIdeaErrors, GetIdeaResearchReportData, GetIdeaResearchReportErrors, GetIdeaResearchReportResponses, GetIdeaResponses, GetProjectData, GetProjectErrors, GetProjectResponses, ListAiModelsData, ListAiModelsErrors, ListAiModelsResponses, ListAuthSessionsData, ListAuthSessionsErrors, ListAuthSessionsResponses, ListBackgroundTasksData, ListBackgroundTasksErrors, ListBackgroundTasksResponses, ListHarnessSessionsData, ListHarnessSessionsErrors, ListHarnessSessionsResponses, ListIdeaCategoriesData, ListIdeaCategoriesErrors, ListIdeaCategoriesResponses, ListIdeaResearchReportsData, ListIdeaResearchReportsErrors, ListIdeaResearchReportsResponses, ListIdeasData, ListIdeasErrors, ListIdeasResponses, ListProjectMemoriesData, ListProjectMemoriesErrors, ListProjectMemoriesResponses, ListProjectsData, ListProjectsErrors, ListProjectSourcesData, ListProjectSourcesErrors, ListProjectSourcesResponses, ListProjectsResponses, ListSecretsData, ListSecretsErrors, ListSecretsResponses, ListTimelineEventsData, ListTimelineEventsErrors, ListTimelineEventsResponses, ListWorkItemsData, ListWorkItemsErrors, ListWorkItemsResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, LoginWithPasswordData, LoginWithPasswordErrors, LoginWithPasswordResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewProjectImportData, PreviewProjectImportErrors, PreviewProjectImportResponses, ProbeAiModelData, ProbeAiModelErrors, ProbeAiModelResponses, RevokeAuthSessionData, RevokeAuthSessionErrors, RevokeAuthSessionResponses, SendHarnessMessageData, SendHarnessMessageErrors, SendHarnessMessageResponses, SetupTotpData, SetupTotpErrors, SetupTotpResponses, StartIdeaResearchData, StartIdeaResearchErrors, StartIdeaResearchResponses, SwitchHarnessSessionModelData, SwitchHarnessSessionModelErrors, SwitchHarnessSessionModelResponses, UpdateAiModelData, UpdateAiModelErrors, UpdateAiModelResponses, UpdateIdeaCategoryData, UpdateIdeaCategoryErrors, UpdateIdeaCategoryResponses, UpdateIdeaData, UpdateIdeaErrors, UpdateIdeaResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateWorkItemData, UpdateWorkItemErrors, UpdateWorkItemResponses, VerifyLoginTotpData, VerifyLoginTotpErrors, VerifyLoginTotpResponses } from './types.gen';
+import type { BootstrapAdminData, BootstrapAdminErrors, BootstrapAdminResponses, CancelBackgroundTaskData, CancelBackgroundTaskErrors, CancelBackgroundTaskResponses, CommitProjectImportData, CommitProjectImportErrors, CommitProjectImportResponses, CompactHarnessSessionData, CompactHarnessSessionErrors, CompactHarnessSessionResponses, ConfirmTotpData, ConfirmTotpErrors, ConfirmTotpResponses, ConvertIdeaToProjectData, ConvertIdeaToProjectErrors, ConvertIdeaToProjectResponses, CreateAgentReportData, CreateAgentReportErrors, CreateAgentReportResponses, CreateAiModelData, CreateAiModelErrors, CreateAiModelResponses, CreateExternalAgentData, CreateExternalAgentErrors, CreateExternalAgentResponses, CreateHarnessSessionData, CreateHarnessSessionErrors, CreateHarnessSessionResponses, CreateIdeaCategoryData, CreateIdeaCategoryErrors, CreateIdeaCategoryResponses, CreateIdeaData, CreateIdeaErrors, CreateIdeaResponses, CreateProjectData, CreateProjectErrors, CreateProjectMemoryData, CreateProjectMemoryErrors, CreateProjectMemoryResponses, CreateProjectResponses, CreateSecretData, CreateSecretErrors, CreateSecretResponses, CreateWorkItemData, CreateWorkItemErrors, CreateWorkItemResponses, DeleteAgentProjectGrantData, DeleteAgentProjectGrantErrors, DeleteAgentProjectGrantResponses, DeleteAiModelData, DeleteAiModelErrors, DeleteAiModelResponses, DeleteExternalAgentData, DeleteExternalAgentErrors, DeleteExternalAgentResponses, DeleteIdeaCategoryData, DeleteIdeaCategoryErrors, DeleteIdeaCategoryResponses, DeleteSecretData, DeleteSecretErrors, DeleteSecretResponses, DeleteWorkItemData, DeleteWorkItemErrors, DeleteWorkItemResponses, DisableTotpData, DisableTotpErrors, DisableTotpResponses, GetAiModelData, GetAiModelErrors, GetAiModelResponses, GetAiUsageSummaryData, GetAiUsageSummaryErrors, GetAiUsageSummaryResponses, GetAuthMeData, GetAuthMeErrors, GetAuthMeResponses, GetBackgroundTaskData, GetBackgroundTaskErrors, GetBackgroundTaskResponses, GetBootstrapStatusData, GetBootstrapStatusErrors, GetBootstrapStatusResponses, GetHarnessSessionData, GetHarnessSessionErrors, GetHarnessSessionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIdeaData, GetIdeaErrors, GetIdeaResearchReportData, GetIdeaResearchReportErrors, GetIdeaResearchReportResponses, GetIdeaResponses, GetProjectData, GetProjectErrors, GetProjectResponses, ListAgentReportsData, ListAgentReportsErrors, ListAgentReportsResponses, ListAiModelsData, ListAiModelsErrors, ListAiModelsResponses, ListAuthSessionsData, ListAuthSessionsErrors, ListAuthSessionsResponses, ListBackgroundTasksData, ListBackgroundTasksErrors, ListBackgroundTasksResponses, ListExternalAgentsData, ListExternalAgentsErrors, ListExternalAgentsResponses, ListHarnessSessionsData, ListHarnessSessionsErrors, ListHarnessSessionsResponses, ListIdeaCategoriesData, ListIdeaCategoriesErrors, ListIdeaCategoriesResponses, ListIdeaResearchReportsData, ListIdeaResearchReportsErrors, ListIdeaResearchReportsResponses, ListIdeasData, ListIdeasErrors, ListIdeasResponses, ListProjectMemoriesData, ListProjectMemoriesErrors, ListProjectMemoriesResponses, ListProjectsData, ListProjectsErrors, ListProjectSourcesData, ListProjectSourcesErrors, ListProjectSourcesResponses, ListProjectsResponses, ListSecretsData, ListSecretsErrors, ListSecretsResponses, ListTimelineEventsData, ListTimelineEventsErrors, ListTimelineEventsResponses, ListWorkItemsData, ListWorkItemsErrors, ListWorkItemsResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, LoginWithPasswordData, LoginWithPasswordErrors, LoginWithPasswordResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewProjectImportData, PreviewProjectImportErrors, PreviewProjectImportResponses, ProbeAiModelData, ProbeAiModelErrors, ProbeAiModelResponses, RestoreExternalAgentData, RestoreExternalAgentErrors, RestoreExternalAgentResponses, RevokeAuthSessionData, RevokeAuthSessionErrors, RevokeAuthSessionResponses, RevokeExternalAgentData, RevokeExternalAgentErrors, RevokeExternalAgentResponses, RotateExternalAgentTokenData, RotateExternalAgentTokenErrors, RotateExternalAgentTokenResponses, SendHarnessMessageData, SendHarnessMessageErrors, SendHarnessMessageResponses, SetupTotpData, SetupTotpErrors, SetupTotpResponses, StartIdeaResearchData, StartIdeaResearchErrors, StartIdeaResearchResponses, SwitchHarnessSessionModelData, SwitchHarnessSessionModelErrors, SwitchHarnessSessionModelResponses, UpdateAiModelData, UpdateAiModelErrors, UpdateAiModelResponses, UpdateIdeaCategoryData, UpdateIdeaCategoryErrors, UpdateIdeaCategoryResponses, UpdateIdeaData, UpdateIdeaErrors, UpdateIdeaResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateWorkItemData, UpdateWorkItemErrors, UpdateWorkItemResponses, UpsertAgentProjectGrantData, UpsertAgentProjectGrantErrors, UpsertAgentProjectGrantResponses, VerifyLoginTotpData, VerifyLoginTotpErrors, VerifyLoginTotpResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -898,6 +898,158 @@ export const createProjectMemory = <ThrowOnError extends boolean = true>(options
             type: 'apiKey'
         }],
     url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/memories',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List workspace external coding agents with active project grants and latest check-in reports
+ */
+export const listExternalAgents = <ThrowOnError extends boolean = true>(options: Options<ListExternalAgentsData, ThrowOnError>): RequestResult<ListExternalAgentsResponses, ListExternalAgentsErrors, ThrowOnError, 'data'> => (options.client ?? client).get<ListExternalAgentsResponses, ListExternalAgentsErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/agents',
+    ...options
+});
+
+/**
+ * Register a new external agent identity and issue a one-time scoped bearer token
+ */
+export const createExternalAgent = <ThrowOnError extends boolean = true>(options: Options<CreateExternalAgentData, ThrowOnError>): RequestResult<CreateExternalAgentResponses, CreateExternalAgentErrors, ThrowOnError, 'data'> => (options.client ?? client).post<CreateExternalAgentResponses, CreateExternalAgentErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/agents',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Permanently remove an external agent identity and its grants
+ */
+export const deleteExternalAgent = <ThrowOnError extends boolean = true>(options: Options<DeleteExternalAgentData, ThrowOnError>): RequestResult<DeleteExternalAgentResponses, DeleteExternalAgentErrors, ThrowOnError, 'data'> => (options.client ?? client).delete<DeleteExternalAgentResponses, DeleteExternalAgentErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}',
+    ...options
+});
+
+/**
+ * Immediately revoke an external agent credential so subsequent MCP or API calls fail
+ */
+export const revokeExternalAgent = <ThrowOnError extends boolean = true>(options: Options<RevokeExternalAgentData, ThrowOnError>): RequestResult<RevokeExternalAgentResponses, RevokeExternalAgentErrors, ThrowOnError, 'data'> => (options.client ?? client).post<RevokeExternalAgentResponses, RevokeExternalAgentErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}/revoke',
+    ...options
+});
+
+/**
+ * Restore a previously revoked external agent credential
+ */
+export const restoreExternalAgent = <ThrowOnError extends boolean = true>(options: Options<RestoreExternalAgentData, ThrowOnError>): RequestResult<RestoreExternalAgentResponses, RestoreExternalAgentErrors, ThrowOnError, 'data'> => (options.client ?? client).post<RestoreExternalAgentResponses, RestoreExternalAgentErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}/restore',
+    ...options
+});
+
+/**
+ * Rotate an external agent bearer token, invalidating the previous credential immediately
+ */
+export const rotateExternalAgentToken = <ThrowOnError extends boolean = true>(options: Options<RotateExternalAgentTokenData, ThrowOnError>): RequestResult<RotateExternalAgentTokenResponses, RotateExternalAgentTokenErrors, ThrowOnError, 'data'> => (options.client ?? client).post<RotateExternalAgentTokenResponses, RotateExternalAgentTokenErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}/rotate-token',
+    ...options
+});
+
+/**
+ * List progress and handover check-in reports for an external agent
+ */
+export const listAgentReports = <ThrowOnError extends boolean = true>(options: Options<ListAgentReportsData, ThrowOnError>): RequestResult<ListAgentReportsResponses, ListAgentReportsErrors, ThrowOnError, 'data'> => (options.client ?? client).get<ListAgentReportsResponses, ListAgentReportsErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}/reports',
+    ...options
+});
+
+/**
+ * Push a progress or handover report under an external agent identity
+ */
+export const createAgentReport = <ThrowOnError extends boolean = true>(options: Options<CreateAgentReportData, ThrowOnError>): RequestResult<CreateAgentReportResponses, CreateAgentReportErrors, ThrowOnError, 'data'> => (options.client ?? client).post<CreateAgentReportResponses, CreateAgentReportErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}/reports',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Revoke an external agent's access grant on a specific project
+ */
+export const deleteAgentProjectGrant = <ThrowOnError extends boolean = true>(options: Options<DeleteAgentProjectGrantData, ThrowOnError>): RequestResult<DeleteAgentProjectGrantResponses, DeleteAgentProjectGrantErrors, ThrowOnError, 'data'> => (options.client ?? client).delete<DeleteAgentProjectGrantResponses, DeleteAgentProjectGrantErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId}',
+    ...options
+});
+
+/**
+ * Grant or update an external agent's permission level on a specific project
+ */
+export const upsertAgentProjectGrant = <ThrowOnError extends boolean = true>(options: Options<UpsertAgentProjectGrantData, ThrowOnError>): RequestResult<UpsertAgentProjectGrantResponses, UpsertAgentProjectGrantErrors, ThrowOnError, 'data'> => (options.client ?? client).put<UpsertAgentProjectGrantResponses, UpsertAgentProjectGrantErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

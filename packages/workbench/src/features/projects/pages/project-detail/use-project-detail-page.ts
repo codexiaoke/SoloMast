@@ -1,4 +1,5 @@
 import {
+  type AgentPermissionMode,
   formatApiError,
   type ProjectStage,
   type UpdateProjectRequest,
@@ -6,8 +7,14 @@ import {
   type WorkItemPriority,
   type WorkItemStatus,
 } from '@solomast/api-client';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 
+import {
+  useDeleteAgentProjectGrant,
+  useExternalAgents,
+  useUpsertAgentProjectGrant,
+} from '../../../../core/agents-api';
 import { mapApiProjectToRecord } from '../../../../core/project-adapter';
 import {
   useCreateWorkItem,
@@ -31,6 +38,7 @@ export type ProjectDetailTab = 'handover' | 'tasks' | 'agents' | 'envs';
 /** Orchestrates real project detail, stage/info editing, persisted memories, sources, and project tasks. */
 export function useProjectDetailPage(projectId: string, initialTab: ProjectDetailTab = 'handover') {
   const { workspace } = useWorkspace();
+  const navigate = useNavigate();
   const showToast = useToastStore((s) => s.show);
 
   const [tab, setTab] = useState<ProjectDetailTab>(initialTab);
@@ -40,6 +48,7 @@ export function useProjectDetailPage(projectId: string, initialTab: ProjectDetai
   const memoriesQuery = useProjectMemories(workspace.id, projectId);
   const sourcesQuery = useProjectSources(workspace.id, projectId);
   const tasksQuery = useWorkItems(workspace.id, { projectId });
+  const agentsQuery = useExternalAgents(workspace.id);
 
   const createMemory = useCreateProjectMemory(workspace.id, projectId);
   const updateStage = useUpdateProjectStage(workspace.id, projectId);
@@ -47,11 +56,14 @@ export function useProjectDetailPage(projectId: string, initialTab: ProjectDetai
   const createTask = useCreateWorkItem(workspace.id);
   const updateTask = useUpdateWorkItem(workspace.id);
   const deleteTask = useDeleteWorkItem(workspace.id);
+  const upsertGrant = useUpsertAgentProjectGrant(workspace.id);
+  const deleteGrant = useDeleteAgentProjectGrant(workspace.id);
 
   const apiProject = detailQuery.data;
   const memories = memoriesQuery.data ?? [];
   const sources = sourcesQuery.data ?? [];
   const tasks = tasksQuery.data ?? [];
+  const externalAgents = agentsQuery.data ?? [];
   const project = apiProject ? mapApiProjectToRecord(apiProject, memories) : undefined;
 
   const handleAddMemory = (input: {
@@ -143,6 +155,30 @@ export function useProjectDetailPage(projectId: string, initialTab: ProjectDetai
     });
   };
 
+  const handleUpsertAgentGrant = (agentId: string, permissionMode: AgentPermissionMode) => {
+    upsertGrant.mutate(
+      { projectId, agentId, body: { permissionMode } },
+      {
+        onSuccess: () => showToast('已更新项目 Agent 权限'),
+        onError: (err) => showToast(formatApiError(err, '更新项目权限失败')),
+      },
+    );
+  };
+
+  const handleRemoveAgentGrant = (agentId: string) => {
+    deleteGrant.mutate(
+      { projectId, agentId },
+      {
+        onSuccess: () => showToast('已撤回该 Agent 在本项目的权限'),
+        onError: (err) => showToast(formatApiError(err, '撤回权限失败')),
+      },
+    );
+  };
+
+  const handleOpenAgentCenter = () => {
+    void navigate({ to: '/agents', search: { tab: 'agents' } });
+  };
+
   return {
     apiProject,
     project,
@@ -154,6 +190,9 @@ export function useProjectDetailPage(projectId: string, initialTab: ProjectDetai
     tasks,
     loadingTasks: tasksQuery.isLoading,
     creatingTask: createTask.isPending,
+    externalAgents,
+    loadingAgents: agentsQuery.isLoading,
+    savingAgentGrant: upsertGrant.isPending || deleteGrant.isPending,
     editOpen,
     setEditOpen,
     updatingProject: updateProject.isPending,
@@ -168,5 +207,8 @@ export function useProjectDetailPage(projectId: string, initialTab: ProjectDetai
     handleChangeTaskPriority,
     handleChangeTaskDueDate,
     handleDeleteTask,
+    handleUpsertAgentGrant,
+    handleRemoveAgentGrant,
+    handleOpenAgentCenter,
   };
 }

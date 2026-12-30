@@ -1,7 +1,9 @@
 import { PageShell } from '../../../../shared/components/layout/page-shell';
-import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
+import { CreateAgentDialog } from './dialogs/create-agent-dialog';
 import { CreateModelDialog } from './dialogs/create-model-dialog';
+import { AgentWorkSection } from './sections/agent-work-section';
 import { CloudSessionsSection } from './sections/cloud-sessions-section';
+import { McpSetupSection } from './sections/mcp-setup-section';
 import { ModelCenterSection } from './sections/model-center-section';
 import { type AgentsCenterTab, useAgentsPage } from './use-agents-page';
 
@@ -16,18 +18,27 @@ export interface AgentsCenterPageProps {
   initialTab?: AgentsCenterTab;
 }
 
-/** Focused AI views: real Model Center and Cloud Sessions plus clean placeholders for unbuilt tabs. */
+/** Unified AI workspace hosting Model Center, Cloud Sessions, External Agent Center, and Remote MCP Setup. */
 export function AgentsCenterPage({ initialTab = 'models' }: AgentsCenterPageProps) {
   const state = useAgentsPage(initialTab);
 
   return (
     <PageShell title={VIEW_TITLES[state.tab]}>
       {state.tab === 'agents' ? (
-        <NotConnectedState
-          title="外部 Agent 中心暂未接入"
-          description="外部 Claude Code / Codex 接力回报与独立凭证管理尚未接入后端。"
-          actionLabel="前往模型管理"
-          onAction={() => state.setTab('models')}
+        <AgentWorkSection
+          agents={state.externalAgents}
+          projects={state.projects}
+          loading={state.loadingAgents}
+          issuedToken={state.issuedToken}
+          busyAgentId={state.busyAgentId}
+          onOpenCreate={() => state.setCreateAgentOpen(true)}
+          onOpenMcpSetup={() => state.setTab('mcp')}
+          onCopyToken={(token) => state.handleCopyText('访问令牌', token)}
+          onDismissToken={() => state.setIssuedToken(null)}
+          onToggleRevoke={state.handleToggleRevokeAgent}
+          onRotateToken={state.handleRotateAgentToken}
+          onDeleteAgent={state.handleDeleteAgent}
+          onOpenProject={state.handleOpenProject}
         />
       ) : null}
 
@@ -74,13 +85,21 @@ export function AgentsCenterPage({ initialTab = 'models' }: AgentsCenterPageProp
       ) : null}
 
       {state.tab === 'mcp' ? (
-        <NotConnectedState
-          title="MCP 接入向导暂未接入"
-          description="远程 MCP 凭证签发与客户端配置管理尚未接入后端。"
-          actionLabel="前往云端会话"
-          onAction={() => state.setTab('sessions')}
+        <McpSetupSection
+          agents={state.externalAgents}
+          issuedToken={state.issuedToken}
+          onCopy={state.handleCopyText}
+          onOpenCreateAgent={() => state.setCreateAgentOpen(true)}
         />
       ) : null}
+
+      <CreateAgentDialog
+        open={state.createAgentOpen}
+        submitting={state.creatingAgent}
+        projects={state.projects}
+        onClose={() => state.setCreateAgentOpen(false)}
+        onSubmit={state.handleCreateAgent}
+      />
     </PageShell>
   );
 }

@@ -45,6 +45,27 @@ func (s *Service) ListWorkItems(ctx context.Context, actorID id.UserID, filter L
 	return WorkItemPage{Items: items, Total: total}, nil
 }
 
+// GetWorkItem returns a single work item visible to actorID inside workspaceID.
+func (s *Service) GetWorkItem(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, workItemID id.WorkItemID) (WorkItem, error) {
+	if workspaceID.IsZero() || workItemID.IsZero() {
+		return WorkItem{}, apperr.InvalidArgument("INVALID_ID", "Workspace ID and work item ID are required.")
+	}
+	if err := s.access.CanReadWorkspace(ctx, actorID, workspaceID); err != nil {
+		return WorkItem{}, err
+	}
+	item, err := s.store.GetWorkItem(ctx, workspaceID, workItemID)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return WorkItem{}, apperr.NotFound("WORK_ITEM_NOT_FOUND", "Work item not found in this workspace.")
+		}
+		return WorkItem{}, fmt.Errorf("get work item: %w", err)
+	}
+	if item.PersonalOnly && item.CreatedBy != actorID {
+		return WorkItem{}, apperr.NotFound("WORK_ITEM_NOT_FOUND", "Work item not found in this workspace.")
+	}
+	return item, nil
+}
+
 // CreateWorkItem creates a project task, personal task, or quick inbox entry.
 func (s *Service) CreateWorkItem(ctx context.Context, in CreateWorkItemInput) (WorkItem, error) {
 	if in.WorkspaceID.IsZero() {

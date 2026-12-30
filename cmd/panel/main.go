@@ -18,6 +18,8 @@ import (
 
 	"solomast/internal/access"
 	accesspg "solomast/internal/access/pgstore"
+	"solomast/internal/agents"
+	agentspg "solomast/internal/agents/pgstore"
 	"solomast/internal/harness"
 	harnesspg "solomast/internal/harness/pgstore"
 	"solomast/internal/httpapi"
@@ -71,9 +73,11 @@ func run(parent context.Context) error {
 	var (
 		pinger      httpapi.DatabasePinger
 		accessSvc   *access.Service
+		agentsSvc   *agents.Service
 		projectsSvc *projects.Service
 		systemSvc   *system.Service
 		harnessSvc  *harness.Service
+		mcpGateway  *mcp.Gateway
 		bgWorker    *worker.Runner
 	)
 	sseBroker := httpapi.NewSSEBroker()
@@ -176,6 +180,49 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init projects service: %w", err)
 		}
 
+		agentsStore := agentspg.New(pool, agentspg.TxHooks{
+			OnTimeline: func(txCtx context.Context, tx pgx.Tx, rec agents.TimelineRecord) error {
+				return systemStore.InsertTimelineEventTx(txCtx, tx, system.TimelineEvent{
+					ID:           rec.ID,
+					WorkspaceID:  rec.WorkspaceID,
+					OperationID:  rec.OperationID,
+					EventType:    rec.EventType,
+					ActorID:      rec.ActorID,
+					ProjectID:    rec.ProjectID,
+					ResourceType: rec.ResourceType,
+					ResourceID:   rec.ResourceID,
+					Summary:      rec.Summary,
+					Metadata:     rec.Metadata,
+					OccurredAt:   rec.OccurredAt,
+					ReceivedAt:   clk.Now().UTC(),
+				})
+			},
+			OnAudit: func(txCtx context.Context, tx pgx.Tx, rec agents.AuditRecord) error {
+				return accessStore.InsertAuditLogTx(txCtx, tx, access.AuditEntry{
+					ID:          rec.ID,
+					WorkspaceID: rec.WorkspaceID,
+					OperationID: rec.OperationID,
+					ActorID:     rec.ActorID,
+					Action:      rec.Action,
+					TargetType:  rec.TargetType,
+					TargetID:    rec.TargetID,
+					Result:      access.AuditResult(rec.Result),
+					IPAddr:      rec.IPAddr,
+					Details:     rec.Details,
+				})
+			},
+		})
+		agentsSvc, err = agents.New(agentsStore, accessSvc, clk)
+		if err != nil {
+			return fmt.Errorf("init agents service: %w", err)
+		}
+		mcpGateway = mcp.NewGateway(mcp.Config{
+			Agents:   agentsSvc,
+			Projects: projectsSvc,
+			Logger:   logger,
+			Version:  panelVersion,
+		})
+
 		harnessSvc, err = harness.New(
 			harnessStore,
 			accessSvc,
@@ -210,10 +257,11 @@ func run(parent context.Context) error {
 		DB:                pinger,
 		Clock:             clock.Real(),
 		Access:            accessSvc,
+		Agents:            agentsSvc,
 		Projects:          projectsSvc,
 		System:            systemSvc,
 		Harness:           harnessSvc,
-		MCP:               mcp.NewGateway(),
+		MCP:               mcpGateway,
 		SSE:               sseBroker,
 		CookieSecure:      envBool("SOLOMAST_COOKIE_SECURE"),
 		RequireAdminEntry: envBool("SOLOMAST_REQUIRE_ADMIN_ENTRY"),

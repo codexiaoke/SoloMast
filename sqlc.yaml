@@ -88,3 +88,14 @@ sql:
         sql_package: "pgx/v5"
         emit_json_tags: false
         emit_empty_slices: false
+
+  - engine: "postgresql"
+    queries: "internal/agents/pgstore/queries.sql"
+    schema: "internal/migrations"
+    gen:
+      go:
+        package: "dbgen"
+        out: "internal/agents/pgstore/dbgen"
+        sql_package: "pgx/v5"
+        emit_json_tags: false
+        emit_empty_slices: false

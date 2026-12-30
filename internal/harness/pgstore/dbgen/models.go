@@ -10,6 +10,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AgentProjectGrant struct {
+	ID             string
+	WorkspaceID    string
+	AgentID        string
+	ProjectID      string
+	PermissionMode string
+	ExpiresAt      *time.Time
+	CreatedBy      string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type AgentReport struct {
+	ID           string
+	WorkspaceID  string
+	AgentID      string
+	ProjectID    *string
+	Status       string
+	Summary      string
+	HandoverNote string
+	Branch       string
+	SyncState    string
+	CreatedAt    time.Time
+}
+
 type AiModel struct {
 	ID                    string
 	WorkspaceID           string
@@ -103,6 +128,25 @@ type BackgroundTask struct {
 	CancelRequestedBy *string
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+}
+
+type ExternalAgent struct {
+	ID             string
+	WorkspaceID    string
+	Name           string
+	Kind           string
+	ClientType     string
+	DeviceLabel    string
+	PermissionMode string
+	AllProjects    bool
+	TokenHash      string
+	TokenHint      string
+	ExpiresAt      *time.Time
+	RevokedAt      *time.Time
+	LastSeenAt     *time.Time
+	CreatedBy      string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 type HarnessMessage struct {

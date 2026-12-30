@@ -13,6 +13,7 @@ export interface TimelineFeedPayload {
 function classifyPerspective(eventType: string): TimelineEventRecord['type'] {
   if (eventType.startsWith('idea') || eventType.startsWith('research.')) return 'approval';
   if (eventType.startsWith('project.') || eventType.startsWith('work_item.')) return 'deploy';
+  if (eventType.startsWith('agent.')) return 'device';
   if (
     eventType.startsWith('auth.') ||
     eventType.startsWith('secret.') ||
@@ -25,6 +26,7 @@ function classifyPerspective(eventType: string): TimelineEventRecord['type'] {
 }
 
 function labelEventCategory(eventType: string): string {
+  if (eventType.startsWith('agent.')) return '外部 Agent';
   if (eventType.startsWith('idea_category.')) return '想法分类';
   if (eventType.startsWith('idea.')) return '想法';
   if (eventType.startsWith('research.')) return '云端调研';
@@ -96,7 +98,11 @@ function buildDailyActivity(events: readonly TimelineEvent[]): DailyActivityPoin
     const key = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const bucket = buckets.get(key);
     if (!bucket) continue;
-    if (ev.eventType.startsWith('idea') || ev.eventType.startsWith('research.')) {
+    if (
+      ev.eventType.startsWith('agent.') ||
+      ev.eventType.startsWith('idea') ||
+      ev.eventType.startsWith('research.')
+    ) {
       bucket.agentReports += 1;
     } else if (ev.eventType.startsWith('auth.') || ev.eventType.startsWith('secret.')) {
       bucket.approvals += 1;

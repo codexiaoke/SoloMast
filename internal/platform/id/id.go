@@ -93,6 +93,15 @@ type WorkItemID string
 // ProjectSourceID uniquely identifies a linked Git repository, local directory, or service source.
 type ProjectSourceID string
 
+// AgentID uniquely identifies a registered external coding agent identity.
+type AgentID string
+
+// AgentGrantID uniquely identifies a project-level permission grant for an external agent.
+type AgentGrantID string
+
+// AgentReportID uniquely identifies a progress or handover report pushed by an external agent.
+type AgentReportID string
+
 // NewWorkspace generates a new prefixed workspace identifier.
 func NewWorkspace() WorkspaceID { return WorkspaceID(mustGenerate("wks")) }
 
@@ -155,6 +164,15 @@ func NewWorkItem() WorkItemID { return WorkItemID(mustGenerate("wit")) }
 
 // NewProjectSource generates a new prefixed project source identifier.
 func NewProjectSource() ProjectSourceID { return ProjectSourceID(mustGenerate("psrc")) }
+
+// NewAgent generates a new prefixed external agent identifier.
+func NewAgent() AgentID { return AgentID(mustGenerate("agt")) }
+
+// NewAgentGrant generates a new prefixed agent project grant identifier.
+func NewAgentGrant() AgentGrantID { return AgentGrantID(mustGenerate("agrt")) }
+
+// NewAgentReport generates a new prefixed agent report identifier.
+func NewAgentReport() AgentReportID { return AgentReportID(mustGenerate("arep")) }
 
 // ParseWorkspace validates that raw is a well-formed workspace TypeID.
 func ParseWorkspace(raw string) (WorkspaceID, error) {
@@ -316,6 +334,30 @@ func ParseProjectSource(raw string) (ProjectSourceID, error) {
 	return ProjectSourceID(raw), nil
 }
 
+// ParseAgent validates that raw is a well-formed external agent TypeID.
+func ParseAgent(raw string) (AgentID, error) {
+	if err := validate(raw, "agt"); err != nil {
+		return "", err
+	}
+	return AgentID(raw), nil
+}
+
+// ParseAgentGrant validates that raw is a well-formed agent grant TypeID.
+func ParseAgentGrant(raw string) (AgentGrantID, error) {
+	if err := validate(raw, "agrt"); err != nil {
+		return "", err
+	}
+	return AgentGrantID(raw), nil
+}
+
+// ParseAgentReport validates that raw is a well-formed agent report TypeID.
+func ParseAgentReport(raw string) (AgentReportID, error) {
+	if err := validate(raw, "arep"); err != nil {
+		return "", err
+	}
+	return AgentReportID(raw), nil
+}
+
 // String returns the canonical string representation.
 func (v WorkspaceID) String() string { return string(v) }
 
@@ -441,6 +483,24 @@ func (v ProjectSourceID) String() string { return string(v) }
 
 // IsZero reports whether the identifier is empty.
 func (v ProjectSourceID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v AgentID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v AgentID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v AgentGrantID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v AgentGrantID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v AgentReportID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v AgentReportID) IsZero() bool { return v == "" }
 
 func mustGenerate(prefix string) string {
 	u, err := uuid.NewV7()

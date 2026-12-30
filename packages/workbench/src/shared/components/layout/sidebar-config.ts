@@ -74,14 +74,8 @@ export function getDomainSidebarItems(
     return [
       { key: 'ai-models', label: '模型管理', to: '/agents?tab=models', icon: SlidersIcon },
       { key: 'ai-sessions', label: '云端会话', to: '/agents?tab=sessions', icon: SparkIcon },
-      {
-        key: 'ai-agents',
-        label: 'Agent 中心',
-        to: '/agents?tab=agents',
-        icon: TerminalIcon,
-        unconnected: true,
-      },
-      { key: 'ai-mcp', label: 'MCP 接入', to: '/agents?tab=mcp', icon: KeyIcon, unconnected: true },
+      { key: 'ai-agents', label: 'Agent 中心', to: '/agents?tab=agents', icon: TerminalIcon },
+      { key: 'ai-mcp', label: 'MCP 接入', to: '/agents?tab=mcp', icon: KeyIcon },
     ];
   }
 

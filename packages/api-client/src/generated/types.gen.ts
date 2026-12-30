@@ -806,6 +806,98 @@ export type CreateProjectMemoryRequest = {
     };
 };
 
+export type AgentKind = 'external_mcp' | 'external_cli';
+
+export type AgentClientType = 'claude_code' | 'codex' | 'cursor' | 'custom';
+
+export type AgentPermissionMode = 'read_only' | 'develop' | 'ops';
+
+export type AgentProjectGrant = {
+    id: string;
+    workspaceId: string;
+    agentId: string;
+    projectId: string;
+    permissionMode: AgentPermissionMode;
+    expiresAt: string | null;
+    createdAt: string;
+};
+
+export type AgentReportStatus = 'working' | 'blocked' | 'handoff' | 'completed';
+
+export type AgentReport = {
+    id: string;
+    workspaceId: string;
+    agentId: string;
+    projectId: string | null;
+    status: AgentReportStatus;
+    summary: string;
+    handoverNote: string;
+    branch: string;
+    syncState: ProjectSourceSyncState;
+    createdAt: string;
+};
+
+export type ExternalAgent = {
+    id: string;
+    workspaceId: string;
+    name: string;
+    kind: AgentKind;
+    clientType: AgentClientType;
+    deviceLabel: string;
+    permissionMode: AgentPermissionMode;
+    allProjects: boolean;
+    tokenHint: string;
+    expiresAt: string | null;
+    revokedAt: string | null;
+    lastSeenAt: string | null;
+    grants: Array<AgentProjectGrant>;
+    latestReport?: AgentReport;
+    createdBy: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type ExternalAgentListResponse = {
+    items: Array<ExternalAgent>;
+};
+
+export type CreateExternalAgentRequest = {
+    name: string;
+    kind?: AgentKind;
+    clientType?: AgentClientType;
+    deviceLabel?: string;
+    permissionMode?: AgentPermissionMode;
+    allProjects?: boolean;
+    projectIds?: Array<string>;
+    expiresInHours?: number | null;
+};
+
+export type ExternalAgentTokenResponse = {
+    agent: ExternalAgent;
+    /**
+     * Plaintext bearer token shown exactly once upon creation or rotation
+     */
+    token: string;
+};
+
+export type AgentReportListResponse = {
+    items: Array<AgentReport>;
+};
+
+export type CreateAgentReportRequest = {
+    projectId?: string | null;
+    status?: AgentReportStatus;
+    summary: string;
+    handoverNote?: string;
+    branch?: string;
+    syncState?: ProjectSourceSyncState;
+};
+
+export type UpsertAgentProjectGrantRequest = {
+    permissionMode: AgentPermissionMode;
+    expiresInHours?: number | null;
+};
+
 /**
  * Workspace TypeID (wks_...)
  */
@@ -865,6 +957,11 @@ export type ReportId = string;
  * Harness conversation session TypeID (cnv_...)
  */
 export type ConversationId = string;
+
+/**
+ * External agent TypeID (agt_...)
+ */
+export type AgentId = string;
 
 export type GetHealthData = {
     body?: never;
@@ -3333,3 +3430,455 @@ export type CreateProjectMemoryResponses = {
 };
 
 export type CreateProjectMemoryResponse = CreateProjectMemoryResponses[keyof CreateProjectMemoryResponses];
+
+export type ListExternalAgentsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/agents';
+};
+
+export type ListExternalAgentsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListExternalAgentsError = ListExternalAgentsErrors[keyof ListExternalAgentsErrors];
+
+export type ListExternalAgentsResponses = {
+    /**
+     * External agent list
+     */
+    200: ExternalAgentListResponse;
+};
+
+export type ListExternalAgentsResponse = ListExternalAgentsResponses[keyof ListExternalAgentsResponses];
+
+export type CreateExternalAgentData = {
+    body: CreateExternalAgentRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/agents';
+};
+
+export type CreateExternalAgentErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type CreateExternalAgentError = CreateExternalAgentErrors[keyof CreateExternalAgentErrors];
+
+export type CreateExternalAgentResponses = {
+    /**
+     * Created external agent with one-time plaintext token
+     */
+    201: ExternalAgentTokenResponse;
+};
+
+export type CreateExternalAgentResponse = CreateExternalAgentResponses[keyof CreateExternalAgentResponses];
+
+export type DeleteExternalAgentData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * External agent TypeID (agt_...)
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}';
+};
+
+export type DeleteExternalAgentErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteExternalAgentError = DeleteExternalAgentErrors[keyof DeleteExternalAgentErrors];
+
+export type DeleteExternalAgentResponses = {
+    /**
+     * External agent deleted
+     */
+    204: void;
+};
+
+export type DeleteExternalAgentResponse = DeleteExternalAgentResponses[keyof DeleteExternalAgentResponses];
+
+export type RevokeExternalAgentData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * External agent TypeID (agt_...)
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}/revoke';
+};
+
+export type RevokeExternalAgentErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type RevokeExternalAgentError = RevokeExternalAgentErrors[keyof RevokeExternalAgentErrors];
+
+export type RevokeExternalAgentResponses = {
+    /**
+     * Revoked external agent
+     */
+    200: ExternalAgent;
+};
+
+export type RevokeExternalAgentResponse = RevokeExternalAgentResponses[keyof RevokeExternalAgentResponses];
+
+export type RestoreExternalAgentData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * External agent TypeID (agt_...)
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}/restore';
+};
+
+export type RestoreExternalAgentErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type RestoreExternalAgentError = RestoreExternalAgentErrors[keyof RestoreExternalAgentErrors];
+
+export type RestoreExternalAgentResponses = {
+    /**
+     * Restored external agent
+     */
+    200: ExternalAgent;
+};
+
+export type RestoreExternalAgentResponse = RestoreExternalAgentResponses[keyof RestoreExternalAgentResponses];
+
+export type RotateExternalAgentTokenData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * External agent TypeID (agt_...)
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}/rotate-token';
+};
+
+export type RotateExternalAgentTokenErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type RotateExternalAgentTokenError = RotateExternalAgentTokenErrors[keyof RotateExternalAgentTokenErrors];
+
+export type RotateExternalAgentTokenResponses = {
+    /**
+     * Updated agent with newly issued one-time token
+     */
+    200: ExternalAgentTokenResponse;
+};
+
+export type RotateExternalAgentTokenResponse = RotateExternalAgentTokenResponses[keyof RotateExternalAgentTokenResponses];
+
+export type ListAgentReportsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * External agent TypeID (agt_...)
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}/reports';
+};
+
+export type ListAgentReportsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type ListAgentReportsError = ListAgentReportsErrors[keyof ListAgentReportsErrors];
+
+export type ListAgentReportsResponses = {
+    /**
+     * Agent report history
+     */
+    200: AgentReportListResponse;
+};
+
+export type ListAgentReportsResponse = ListAgentReportsResponses[keyof ListAgentReportsResponses];
+
+export type CreateAgentReportData = {
+    body: CreateAgentReportRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * External agent TypeID (agt_...)
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/agents/{agentId}/reports';
+};
+
+export type CreateAgentReportErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type CreateAgentReportError = CreateAgentReportErrors[keyof CreateAgentReportErrors];
+
+export type CreateAgentReportResponses = {
+    /**
+     * Recorded agent report
+     */
+    201: AgentReport;
+};
+
+export type CreateAgentReportResponse = CreateAgentReportResponses[keyof CreateAgentReportResponses];
+
+export type DeleteAgentProjectGrantData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+        /**
+         * External agent TypeID (agt_...)
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId}';
+};
+
+export type DeleteAgentProjectGrantErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteAgentProjectGrantError = DeleteAgentProjectGrantErrors[keyof DeleteAgentProjectGrantErrors];
+
+export type DeleteAgentProjectGrantResponses = {
+    /**
+     * Project grant revoked
+     */
+    204: void;
+};
+
+export type DeleteAgentProjectGrantResponse = DeleteAgentProjectGrantResponses[keyof DeleteAgentProjectGrantResponses];
+
+export type UpsertAgentProjectGrantData = {
+    body: UpsertAgentProjectGrantRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+        /**
+         * External agent TypeID (agt_...)
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId}';
+};
+
+export type UpsertAgentProjectGrantErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpsertAgentProjectGrantError = UpsertAgentProjectGrantErrors[keyof UpsertAgentProjectGrantErrors];
+
+export type UpsertAgentProjectGrantResponses = {
+    /**
+     * Active project permission grant
+     */
+    200: AgentProjectGrant;
+};
+
+export type UpsertAgentProjectGrantResponse = UpsertAgentProjectGrantResponses[keyof UpsertAgentProjectGrantResponses];

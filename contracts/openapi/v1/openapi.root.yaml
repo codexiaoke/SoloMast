@@ -109,6 +109,21 @@ paths:
   /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories:
     $ref: "./paths/harness.yaml#/projectMemories"
 
+  /api/v1/workspaces/{workspaceId}/agents:
+    $ref: "./paths/agents.yaml#/agents"
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}:
+    $ref: "./paths/agents.yaml#/agentById"
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}/revoke:
+    $ref: "./paths/agents.yaml#/agentRevoke"
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}/restore:
+    $ref: "./paths/agents.yaml#/agentRestore"
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}/rotate-token:
+    $ref: "./paths/agents.yaml#/agentRotateToken"
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}/reports:
+    $ref: "./paths/agents.yaml#/agentReports"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId}:
+    $ref: "./paths/agents.yaml#/projectAgentGrant"
+
 components:
   securitySchemes:
     sessionCookie:

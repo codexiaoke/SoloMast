@@ -67,6 +67,93 @@ func (e AIModelProvider) Valid() bool {
 	}
 }
 
+// Defines values for AgentClientType.
+const (
+	ClaudeCode AgentClientType = "claude_code"
+	Codex      AgentClientType = "codex"
+	Cursor     AgentClientType = "cursor"
+	Custom     AgentClientType = "custom"
+)
+
+// Valid indicates whether the value is a known member of the AgentClientType enum.
+func (e AgentClientType) Valid() bool {
+	switch e {
+	case ClaudeCode:
+		return true
+	case Codex:
+		return true
+	case Cursor:
+		return true
+	case Custom:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentKind.
+const (
+	ExternalCli AgentKind = "external_cli"
+	ExternalMcp AgentKind = "external_mcp"
+)
+
+// Valid indicates whether the value is a known member of the AgentKind enum.
+func (e AgentKind) Valid() bool {
+	switch e {
+	case ExternalCli:
+		return true
+	case ExternalMcp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPermissionMode.
+const (
+	Develop  AgentPermissionMode = "develop"
+	Ops      AgentPermissionMode = "ops"
+	ReadOnly AgentPermissionMode = "read_only"
+)
+
+// Valid indicates whether the value is a known member of the AgentPermissionMode enum.
+func (e AgentPermissionMode) Valid() bool {
+	switch e {
+	case Develop:
+		return true
+	case Ops:
+		return true
+	case ReadOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentReportStatus.
+const (
+	AgentReportStatusBlocked   AgentReportStatus = "blocked"
+	AgentReportStatusCompleted AgentReportStatus = "completed"
+	AgentReportStatusHandoff   AgentReportStatus = "handoff"
+	AgentReportStatusWorking   AgentReportStatus = "working"
+)
+
+// Valid indicates whether the value is a known member of the AgentReportStatus enum.
+func (e AgentReportStatus) Valid() bool {
+	switch e {
+	case AgentReportStatusBlocked:
+		return true
+	case AgentReportStatusCompleted:
+		return true
+	case AgentReportStatusHandoff:
+		return true
+	case AgentReportStatusWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackgroundTaskStatus.
 const (
 	BackgroundTaskStatusCanceled  BackgroundTaskStatus = "canceled"
@@ -717,6 +804,48 @@ type AIUsageSummaryResponse struct {
 	UnknownCostRequests int                     `json:"unknownCostRequests"`
 }
 
+// AgentClientType defines model for AgentClientType.
+type AgentClientType string
+
+// AgentKind defines model for AgentKind.
+type AgentKind string
+
+// AgentPermissionMode defines model for AgentPermissionMode.
+type AgentPermissionMode string
+
+// AgentProjectGrant defines model for AgentProjectGrant.
+type AgentProjectGrant struct {
+	AgentId        string              `json:"agentId"`
+	CreatedAt      time.Time           `json:"createdAt"`
+	ExpiresAt      *time.Time          `json:"expiresAt"`
+	Id             string              `json:"id"`
+	PermissionMode AgentPermissionMode `json:"permissionMode"`
+	ProjectId      string              `json:"projectId"`
+	WorkspaceId    string              `json:"workspaceId"`
+}
+
+// AgentReport defines model for AgentReport.
+type AgentReport struct {
+	AgentId      string                 `json:"agentId"`
+	Branch       string                 `json:"branch"`
+	CreatedAt    time.Time              `json:"createdAt"`
+	HandoverNote string                 `json:"handoverNote"`
+	Id           string                 `json:"id"`
+	ProjectId    *string                `json:"projectId"`
+	Status       AgentReportStatus      `json:"status"`
+	Summary      string                 `json:"summary"`
+	SyncState    ProjectSourceSyncState `json:"syncState"`
+	WorkspaceId  string                 `json:"workspaceId"`
+}
+
+// AgentReportListResponse defines model for AgentReportListResponse.
+type AgentReportListResponse struct {
+	Items []AgentReport `json:"items"`
+}
+
+// AgentReportStatus defines model for AgentReportStatus.
+type AgentReportStatus string
+
 // AuthMeResponse defines model for AuthMeResponse.
 type AuthMeResponse struct {
 	// AdminEntryPath Populated for super_admin users to inspect the active secure entry segment.
@@ -910,6 +1039,28 @@ type CreateAIModelRequest struct {
 	SecretId            *string           `json:"secretId"`
 }
 
+// CreateAgentReportRequest defines model for CreateAgentReportRequest.
+type CreateAgentReportRequest struct {
+	Branch       *string                 `json:"branch,omitempty"`
+	HandoverNote *string                 `json:"handoverNote,omitempty"`
+	ProjectId    *string                 `json:"projectId"`
+	Status       *AgentReportStatus      `json:"status,omitempty"`
+	Summary      string                  `json:"summary"`
+	SyncState    *ProjectSourceSyncState `json:"syncState,omitempty"`
+}
+
+// CreateExternalAgentRequest defines model for CreateExternalAgentRequest.
+type CreateExternalAgentRequest struct {
+	AllProjects    *bool                `json:"allProjects,omitempty"`
+	ClientType     *AgentClientType     `json:"clientType,omitempty"`
+	DeviceLabel    *string              `json:"deviceLabel,omitempty"`
+	ExpiresInHours *int                 `json:"expiresInHours"`
+	Kind           *AgentKind           `json:"kind,omitempty"`
+	Name           string               `json:"name"`
+	PermissionMode *AgentPermissionMode `json:"permissionMode,omitempty"`
+	ProjectIds     *[]string            `json:"projectIds,omitempty"`
+}
+
 // CreateHarnessSessionRequest defines model for CreateHarnessSessionRequest.
 type CreateHarnessSessionRequest struct {
 	IdeaId    *string `json:"ideaId"`
@@ -991,6 +1142,42 @@ type ErrorResponse struct {
 	// RequestId Example: req_01h42ve5p67asdfghjklqwerty
 	RequestId string `json:"requestId"`
 	Retryable bool   `json:"retryable"`
+}
+
+// ExternalAgent defines model for ExternalAgent.
+type ExternalAgent struct {
+	AllProjects bool                `json:"allProjects"`
+	ClientType  AgentClientType     `json:"clientType"`
+	CreatedAt   time.Time           `json:"createdAt"`
+	CreatedBy   string              `json:"createdBy"`
+	DeviceLabel string              `json:"deviceLabel"`
+	ExpiresAt   *time.Time          `json:"expiresAt"`
+	Grants      []AgentProjectGrant `json:"grants"`
+
+	// Id Example: agt_01j9abc0000000000000000000
+	Id             string              `json:"id"`
+	Kind           AgentKind           `json:"kind"`
+	LastSeenAt     *time.Time          `json:"lastSeenAt"`
+	LatestReport   *AgentReport        `json:"latestReport,omitempty"`
+	Name           string              `json:"name"`
+	PermissionMode AgentPermissionMode `json:"permissionMode"`
+	RevokedAt      *time.Time          `json:"revokedAt"`
+	TokenHint      string              `json:"tokenHint"`
+	UpdatedAt      time.Time           `json:"updatedAt"`
+	WorkspaceId    string              `json:"workspaceId"`
+}
+
+// ExternalAgentListResponse defines model for ExternalAgentListResponse.
+type ExternalAgentListResponse struct {
+	Items []ExternalAgent `json:"items"`
+}
+
+// ExternalAgentTokenResponse defines model for ExternalAgentTokenResponse.
+type ExternalAgentTokenResponse struct {
+	Agent ExternalAgent `json:"agent"`
+
+	// Token Plaintext bearer token shown exactly once upon creation or rotation
+	Token string `json:"token"`
 }
 
 // HarnessMessage defines model for HarnessMessage.
@@ -1509,6 +1696,12 @@ type UpdateWorkItemRequest struct {
 	Title            *string           `json:"title,omitempty"`
 }
 
+// UpsertAgentProjectGrantRequest defines model for UpsertAgentProjectGrantRequest.
+type UpsertAgentProjectGrantRequest struct {
+	ExpiresInHours *int                `json:"expiresInHours"`
+	PermissionMode AgentPermissionMode `json:"permissionMode"`
+}
+
 // UserRole defines model for UserRole.
 type UserRole string
 
@@ -1576,6 +1769,9 @@ type WorkspaceListResponse struct {
 
 // WorkspaceRole defines model for WorkspaceRole.
 type WorkspaceRole string
+
+// AgentId defines model for AgentId.
+type AgentId = string
 
 // CategoryId defines model for CategoryId.
 type CategoryId = string
@@ -1751,6 +1947,12 @@ type DisableTotpJSONRequestBody = TotpDisableRequest
 // ConfirmTotpJSONRequestBody defines body for ConfirmTotp for application/json ContentType.
 type ConfirmTotpJSONRequestBody = TotpConfirmRequest
 
+// CreateExternalAgentJSONRequestBody defines body for CreateExternalAgent for application/json ContentType.
+type CreateExternalAgentJSONRequestBody = CreateExternalAgentRequest
+
+// CreateAgentReportJSONRequestBody defines body for CreateAgentReport for application/json ContentType.
+type CreateAgentReportJSONRequestBody = CreateAgentReportRequest
+
 // CreateHarnessSessionJSONRequestBody defines body for CreateHarnessSession for application/json ContentType.
 type CreateHarnessSessionJSONRequestBody = CreateHarnessSessionRequest
 
@@ -1798,6 +2000,9 @@ type PreviewProjectImportJSONRequestBody = PreviewProjectImportRequest
 
 // UpdateProjectJSONRequestBody defines body for UpdateProject for application/json ContentType.
 type UpdateProjectJSONRequestBody = UpdateProjectRequest
+
+// UpsertAgentProjectGrantJSONRequestBody defines body for UpsertAgentProjectGrant for application/json ContentType.
+type UpsertAgentProjectGrantJSONRequestBody = UpsertAgentProjectGrantRequest
 
 // CreateProjectMemoryJSONRequestBody defines body for CreateProjectMemory for application/json ContentType.
 type CreateProjectMemoryJSONRequestBody = CreateProjectMemoryRequest
@@ -1852,6 +2057,30 @@ type ServerInterface interface {
 	// ListWorkspaces List workspaces accessible to the current user
 	// (GET /api/v1/workspaces)
 	ListWorkspaces(w http.ResponseWriter, r *http.Request)
+	// ListExternalAgents List workspace external coding agents with active project grants and latest check-in reports
+	// (GET /api/v1/workspaces/{workspaceId}/agents)
+	ListExternalAgents(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// CreateExternalAgent Register a new external agent identity and issue a one-time scoped bearer token
+	// (POST /api/v1/workspaces/{workspaceId}/agents)
+	CreateExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// DeleteExternalAgent Permanently remove an external agent identity and its grants
+	// (DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId})
+	DeleteExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId)
+	// ListAgentReports List progress and handover check-in reports for an external agent
+	// (GET /api/v1/workspaces/{workspaceId}/agents/{agentId}/reports)
+	ListAgentReports(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId)
+	// CreateAgentReport Push a progress or handover report under an external agent identity
+	// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/reports)
+	CreateAgentReport(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId)
+	// RestoreExternalAgent Restore a previously revoked external agent credential
+	// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/restore)
+	RestoreExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId)
+	// RevokeExternalAgent Immediately revoke an external agent credential so subsequent MCP or API calls fail
+	// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/revoke)
+	RevokeExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId)
+	// RotateExternalAgentToken Rotate an external agent bearer token, invalidating the previous credential immediately
+	// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/rotate-token)
+	RotateExternalAgentToken(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId)
 	// ListHarnessSessions List the caller's private cloud harness sessions in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/harness/sessions)
 	ListHarnessSessions(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
@@ -1945,6 +2174,12 @@ type ServerInterface interface {
 	// UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
 	// (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
 	UpdateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
+	// DeleteAgentProjectGrant Revoke an external agent's access grant on a specific project
+	// (DELETE /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
+	DeleteAgentProjectGrant(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, agentId AgentId)
+	// UpsertAgentProjectGrant Grant or update an external agent's permission level on a specific project
+	// (PUT /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
+	UpsertAgentProjectGrant(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, agentId AgentId)
 	// ListProjectMemories List project memory records including idea origin and carried-over research reports
 	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
 	ListProjectMemories(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId)
@@ -2067,6 +2302,54 @@ func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
 // ListWorkspaces List workspaces accessible to the current user
 // (GET /api/v1/workspaces)
 func (_ Unimplemented) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListExternalAgents List workspace external coding agents with active project grants and latest check-in reports
+// (GET /api/v1/workspaces/{workspaceId}/agents)
+func (_ Unimplemented) ListExternalAgents(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateExternalAgent Register a new external agent identity and issue a one-time scoped bearer token
+// (POST /api/v1/workspaces/{workspaceId}/agents)
+func (_ Unimplemented) CreateExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteExternalAgent Permanently remove an external agent identity and its grants
+// (DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId})
+func (_ Unimplemented) DeleteExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAgentReports List progress and handover check-in reports for an external agent
+// (GET /api/v1/workspaces/{workspaceId}/agents/{agentId}/reports)
+func (_ Unimplemented) ListAgentReports(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAgentReport Push a progress or handover report under an external agent identity
+// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/reports)
+func (_ Unimplemented) CreateAgentReport(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestoreExternalAgent Restore a previously revoked external agent credential
+// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/restore)
+func (_ Unimplemented) RestoreExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeExternalAgent Immediately revoke an external agent credential so subsequent MCP or API calls fail
+// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/revoke)
+func (_ Unimplemented) RevokeExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RotateExternalAgentToken Rotate an external agent bearer token, invalidating the previous credential immediately
+// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/rotate-token)
+func (_ Unimplemented) RotateExternalAgentToken(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2253,6 +2536,18 @@ func (_ Unimplemented) GetProject(w http.ResponseWriter, r *http.Request, worksp
 // UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
 // (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
 func (_ Unimplemented) UpdateProject(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteAgentProjectGrant Revoke an external agent's access grant on a specific project
+// (DELETE /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
+func (_ Unimplemented) DeleteAgentProjectGrant(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, agentId AgentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpsertAgentProjectGrant Grant or update an external agent's permission level on a specific project
+// (PUT /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
+func (_ Unimplemented) UpsertAgentProjectGrant(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, agentId AgentId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2534,6 +2829,268 @@ func (siw *ServerInterfaceWrapper) ListWorkspaces(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListWorkspaces(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExternalAgents operation middleware
+func (siw *ServerInterfaceWrapper) ListExternalAgents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExternalAgents(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateExternalAgent operation middleware
+func (siw *ServerInterfaceWrapper) CreateExternalAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateExternalAgent(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteExternalAgent operation middleware
+func (siw *ServerInterfaceWrapper) DeleteExternalAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", chi.URLParam(r, "agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteExternalAgent(w, r, workspaceId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgentReports operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentReports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", chi.URLParam(r, "agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentReports(w, r, workspaceId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAgentReport operation middleware
+func (siw *ServerInterfaceWrapper) CreateAgentReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", chi.URLParam(r, "agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAgentReport(w, r, workspaceId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreExternalAgent operation middleware
+func (siw *ServerInterfaceWrapper) RestoreExternalAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", chi.URLParam(r, "agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreExternalAgent(w, r, workspaceId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeExternalAgent operation middleware
+func (siw *ServerInterfaceWrapper) RevokeExternalAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", chi.URLParam(r, "agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeExternalAgent(w, r, workspaceId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateExternalAgentToken operation middleware
+func (siw *ServerInterfaceWrapper) RotateExternalAgentToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", chi.URLParam(r, "agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateExternalAgentToken(w, r, workspaceId, agentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3750,6 +4307,94 @@ func (siw *ServerInterfaceWrapper) UpdateProject(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteAgentProjectGrant operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAgentProjectGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", chi.URLParam(r, "agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAgentProjectGrant(w, r, workspaceId, projectId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpsertAgentProjectGrant operation middleware
+func (siw *ServerInterfaceWrapper) UpsertAgentProjectGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", chi.URLParam(r, "agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpsertAgentProjectGrant(w, r, workspaceId, projectId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProjectMemories operation middleware
 func (siw *ServerInterfaceWrapper) ListProjectMemories(w http.ResponseWriter, r *http.Request) {
 
@@ -4759,6 +5404,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/memories", wrapper.CreateProjectMemory)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents", wrapper.ListExternalAgents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents", wrapper.CreateExternalAgent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}", wrapper.DeleteExternalAgent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/revoke", wrapper.RevokeExternalAgent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/restore", wrapper.RestoreExternalAgent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/rotate-token", wrapper.RotateExternalAgentToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/reports", wrapper.ListAgentReports)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/reports", wrapper.CreateAgentReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId}", wrapper.DeleteAgentProjectGrant)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId}", wrapper.UpsertAgentProjectGrant)
+	})
 
 	return r
 }
@@ -5400,6 +6075,604 @@ func (response ListWorkspaces401JSONResponse) VisitListWorkspacesResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExternalAgentsRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+}
+
+type ListExternalAgentsResponseObject interface {
+	VisitListExternalAgentsResponse(w http.ResponseWriter) error
+}
+
+type ListExternalAgents200JSONResponse ExternalAgentListResponse
+
+func (response ListExternalAgents200JSONResponse) VisitListExternalAgentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExternalAgents400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListExternalAgents400JSONResponse) VisitListExternalAgentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExternalAgents401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListExternalAgents401JSONResponse) VisitListExternalAgentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExternalAgents403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListExternalAgents403JSONResponse) VisitListExternalAgentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateExternalAgentRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Body        *CreateExternalAgentJSONRequestBody
+}
+
+type CreateExternalAgentResponseObject interface {
+	VisitCreateExternalAgentResponse(w http.ResponseWriter) error
+}
+
+type CreateExternalAgent201JSONResponse ExternalAgentTokenResponse
+
+func (response CreateExternalAgent201JSONResponse) VisitCreateExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateExternalAgent400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateExternalAgent400JSONResponse) VisitCreateExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateExternalAgent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateExternalAgent401JSONResponse) VisitCreateExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateExternalAgent403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateExternalAgent403JSONResponse) VisitCreateExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteExternalAgentRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	AgentId     AgentId     `json:"agentId"`
+}
+
+type DeleteExternalAgentResponseObject interface {
+	VisitDeleteExternalAgentResponse(w http.ResponseWriter) error
+}
+
+type DeleteExternalAgent204Response struct {
+}
+
+func (response DeleteExternalAgent204Response) VisitDeleteExternalAgentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteExternalAgent400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DeleteExternalAgent400JSONResponse) VisitDeleteExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteExternalAgent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteExternalAgent401JSONResponse) VisitDeleteExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteExternalAgent403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteExternalAgent403JSONResponse) VisitDeleteExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteExternalAgent404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteExternalAgent404JSONResponse) VisitDeleteExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentReportsRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	AgentId     AgentId     `json:"agentId"`
+}
+
+type ListAgentReportsResponseObject interface {
+	VisitListAgentReportsResponse(w http.ResponseWriter) error
+}
+
+type ListAgentReports200JSONResponse AgentReportListResponse
+
+func (response ListAgentReports200JSONResponse) VisitListAgentReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentReports400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListAgentReports400JSONResponse) VisitListAgentReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentReports401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListAgentReports401JSONResponse) VisitListAgentReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentReports403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListAgentReports403JSONResponse) VisitListAgentReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentReports404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListAgentReports404JSONResponse) VisitListAgentReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentReportRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	AgentId     AgentId     `json:"agentId"`
+	Body        *CreateAgentReportJSONRequestBody
+}
+
+type CreateAgentReportResponseObject interface {
+	VisitCreateAgentReportResponse(w http.ResponseWriter) error
+}
+
+type CreateAgentReport201JSONResponse AgentReport
+
+func (response CreateAgentReport201JSONResponse) VisitCreateAgentReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentReport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateAgentReport400JSONResponse) VisitCreateAgentReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentReport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateAgentReport401JSONResponse) VisitCreateAgentReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentReport403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateAgentReport403JSONResponse) VisitCreateAgentReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentReport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateAgentReport404JSONResponse) VisitCreateAgentReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreExternalAgentRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	AgentId     AgentId     `json:"agentId"`
+}
+
+type RestoreExternalAgentResponseObject interface {
+	VisitRestoreExternalAgentResponse(w http.ResponseWriter) error
+}
+
+type RestoreExternalAgent200JSONResponse ExternalAgent
+
+func (response RestoreExternalAgent200JSONResponse) VisitRestoreExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreExternalAgent400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RestoreExternalAgent400JSONResponse) VisitRestoreExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreExternalAgent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RestoreExternalAgent401JSONResponse) VisitRestoreExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreExternalAgent403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RestoreExternalAgent403JSONResponse) VisitRestoreExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreExternalAgent404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RestoreExternalAgent404JSONResponse) VisitRestoreExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeExternalAgentRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	AgentId     AgentId     `json:"agentId"`
+}
+
+type RevokeExternalAgentResponseObject interface {
+	VisitRevokeExternalAgentResponse(w http.ResponseWriter) error
+}
+
+type RevokeExternalAgent200JSONResponse ExternalAgent
+
+func (response RevokeExternalAgent200JSONResponse) VisitRevokeExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeExternalAgent400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RevokeExternalAgent400JSONResponse) VisitRevokeExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeExternalAgent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RevokeExternalAgent401JSONResponse) VisitRevokeExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeExternalAgent403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RevokeExternalAgent403JSONResponse) VisitRevokeExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeExternalAgent404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RevokeExternalAgent404JSONResponse) VisitRevokeExternalAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateExternalAgentTokenRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	AgentId     AgentId     `json:"agentId"`
+}
+
+type RotateExternalAgentTokenResponseObject interface {
+	VisitRotateExternalAgentTokenResponse(w http.ResponseWriter) error
+}
+
+type RotateExternalAgentToken200JSONResponse ExternalAgentTokenResponse
+
+func (response RotateExternalAgentToken200JSONResponse) VisitRotateExternalAgentTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateExternalAgentToken400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RotateExternalAgentToken400JSONResponse) VisitRotateExternalAgentTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateExternalAgentToken401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RotateExternalAgentToken401JSONResponse) VisitRotateExternalAgentTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateExternalAgentToken403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RotateExternalAgentToken403JSONResponse) VisitRotateExternalAgentTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateExternalAgentToken404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RotateExternalAgentToken404JSONResponse) VisitRotateExternalAgentTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -7848,6 +9121,161 @@ func (response UpdateProject409JSONResponse) VisitUpdateProjectResponse(w http.R
 	return err
 }
 
+type DeleteAgentProjectGrantRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ProjectId   ProjectId   `json:"projectId"`
+	AgentId     AgentId     `json:"agentId"`
+}
+
+type DeleteAgentProjectGrantResponseObject interface {
+	VisitDeleteAgentProjectGrantResponse(w http.ResponseWriter) error
+}
+
+type DeleteAgentProjectGrant204Response struct {
+}
+
+func (response DeleteAgentProjectGrant204Response) VisitDeleteAgentProjectGrantResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAgentProjectGrant400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DeleteAgentProjectGrant400JSONResponse) VisitDeleteAgentProjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentProjectGrant401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteAgentProjectGrant401JSONResponse) VisitDeleteAgentProjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentProjectGrant403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteAgentProjectGrant403JSONResponse) VisitDeleteAgentProjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentProjectGrant404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteAgentProjectGrant404JSONResponse) VisitDeleteAgentProjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpsertAgentProjectGrantRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	ProjectId   ProjectId   `json:"projectId"`
+	AgentId     AgentId     `json:"agentId"`
+	Body        *UpsertAgentProjectGrantJSONRequestBody
+}
+
+type UpsertAgentProjectGrantResponseObject interface {
+	VisitUpsertAgentProjectGrantResponse(w http.ResponseWriter) error
+}
+
+type UpsertAgentProjectGrant200JSONResponse AgentProjectGrant
+
+func (response UpsertAgentProjectGrant200JSONResponse) VisitUpsertAgentProjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpsertAgentProjectGrant400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpsertAgentProjectGrant400JSONResponse) VisitUpsertAgentProjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpsertAgentProjectGrant401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpsertAgentProjectGrant401JSONResponse) VisitUpsertAgentProjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpsertAgentProjectGrant403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpsertAgentProjectGrant403JSONResponse) VisitUpsertAgentProjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpsertAgentProjectGrant404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpsertAgentProjectGrant404JSONResponse) VisitUpsertAgentProjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProjectMemoriesRequestObject struct {
 	WorkspaceId WorkspaceId `json:"workspaceId"`
 	ProjectId   ProjectId   `json:"projectId"`
@@ -8957,6 +10385,30 @@ type StrictServerInterface interface {
 	// ListWorkspaces List workspaces accessible to the current user
 	// (GET /api/v1/workspaces)
 	ListWorkspaces(ctx context.Context, request ListWorkspacesRequestObject) (ListWorkspacesResponseObject, error)
+	// ListExternalAgents List workspace external coding agents with active project grants and latest check-in reports
+	// (GET /api/v1/workspaces/{workspaceId}/agents)
+	ListExternalAgents(ctx context.Context, request ListExternalAgentsRequestObject) (ListExternalAgentsResponseObject, error)
+	// CreateExternalAgent Register a new external agent identity and issue a one-time scoped bearer token
+	// (POST /api/v1/workspaces/{workspaceId}/agents)
+	CreateExternalAgent(ctx context.Context, request CreateExternalAgentRequestObject) (CreateExternalAgentResponseObject, error)
+	// DeleteExternalAgent Permanently remove an external agent identity and its grants
+	// (DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId})
+	DeleteExternalAgent(ctx context.Context, request DeleteExternalAgentRequestObject) (DeleteExternalAgentResponseObject, error)
+	// ListAgentReports List progress and handover check-in reports for an external agent
+	// (GET /api/v1/workspaces/{workspaceId}/agents/{agentId}/reports)
+	ListAgentReports(ctx context.Context, request ListAgentReportsRequestObject) (ListAgentReportsResponseObject, error)
+	// CreateAgentReport Push a progress or handover report under an external agent identity
+	// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/reports)
+	CreateAgentReport(ctx context.Context, request CreateAgentReportRequestObject) (CreateAgentReportResponseObject, error)
+	// RestoreExternalAgent Restore a previously revoked external agent credential
+	// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/restore)
+	RestoreExternalAgent(ctx context.Context, request RestoreExternalAgentRequestObject) (RestoreExternalAgentResponseObject, error)
+	// RevokeExternalAgent Immediately revoke an external agent credential so subsequent MCP or API calls fail
+	// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/revoke)
+	RevokeExternalAgent(ctx context.Context, request RevokeExternalAgentRequestObject) (RevokeExternalAgentResponseObject, error)
+	// RotateExternalAgentToken Rotate an external agent bearer token, invalidating the previous credential immediately
+	// (POST /api/v1/workspaces/{workspaceId}/agents/{agentId}/rotate-token)
+	RotateExternalAgentToken(ctx context.Context, request RotateExternalAgentTokenRequestObject) (RotateExternalAgentTokenResponseObject, error)
 	// ListHarnessSessions List the caller's private cloud harness sessions in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/harness/sessions)
 	ListHarnessSessions(ctx context.Context, request ListHarnessSessionsRequestObject) (ListHarnessSessionsResponseObject, error)
@@ -9050,6 +10502,12 @@ type StrictServerInterface interface {
 	// UpdateProject Update project name, summary, lifecycle stage, repository URL, or metadata
 	// (PATCH /api/v1/workspaces/{workspaceId}/projects/{projectId})
 	UpdateProject(ctx context.Context, request UpdateProjectRequestObject) (UpdateProjectResponseObject, error)
+	// DeleteAgentProjectGrant Revoke an external agent's access grant on a specific project
+	// (DELETE /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
+	DeleteAgentProjectGrant(ctx context.Context, request DeleteAgentProjectGrantRequestObject) (DeleteAgentProjectGrantResponseObject, error)
+	// UpsertAgentProjectGrant Grant or update an external agent's permission level on a specific project
+	// (PUT /api/v1/workspaces/{workspaceId}/projects/{projectId}/agents/{agentId})
+	UpsertAgentProjectGrant(ctx context.Context, request UpsertAgentProjectGrantRequestObject) (UpsertAgentProjectGrantResponseObject, error)
 	// ListProjectMemories List project memory records including idea origin and carried-over research reports
 	// (GET /api/v1/workspaces/{workspaceId}/projects/{projectId}/memories)
 	ListProjectMemories(ctx context.Context, request ListProjectMemoriesRequestObject) (ListProjectMemoriesResponseObject, error)
@@ -9478,6 +10936,234 @@ func (sh *strictHandler) ListWorkspaces(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListWorkspacesResponseObject); ok {
 		if err := validResponse.VisitListWorkspacesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListExternalAgents operation middleware
+func (sh *strictHandler) ListExternalAgents(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request ListExternalAgentsRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListExternalAgents(ctx, request.(ListExternalAgentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListExternalAgents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListExternalAgentsResponseObject); ok {
+		if err := validResponse.VisitListExternalAgentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateExternalAgent operation middleware
+func (sh *strictHandler) CreateExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request CreateExternalAgentRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	var body CreateExternalAgentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateExternalAgent(ctx, request.(CreateExternalAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateExternalAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateExternalAgentResponseObject); ok {
+		if err := validResponse.VisitCreateExternalAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteExternalAgent operation middleware
+func (sh *strictHandler) DeleteExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	var request DeleteExternalAgentRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteExternalAgent(ctx, request.(DeleteExternalAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteExternalAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteExternalAgentResponseObject); ok {
+		if err := validResponse.VisitDeleteExternalAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAgentReports operation middleware
+func (sh *strictHandler) ListAgentReports(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	var request ListAgentReportsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAgentReports(ctx, request.(ListAgentReportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgentReports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentReportsResponseObject); ok {
+		if err := validResponse.VisitListAgentReportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAgentReport operation middleware
+func (sh *strictHandler) CreateAgentReport(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	var request CreateAgentReportRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.AgentId = agentId
+
+	var body CreateAgentReportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAgentReport(ctx, request.(CreateAgentReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAgentReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAgentReportResponseObject); ok {
+		if err := validResponse.VisitCreateAgentReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreExternalAgent operation middleware
+func (sh *strictHandler) RestoreExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	var request RestoreExternalAgentRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreExternalAgent(ctx, request.(RestoreExternalAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreExternalAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreExternalAgentResponseObject); ok {
+		if err := validResponse.VisitRestoreExternalAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeExternalAgent operation middleware
+func (sh *strictHandler) RevokeExternalAgent(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	var request RevokeExternalAgentRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeExternalAgent(ctx, request.(RevokeExternalAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeExternalAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeExternalAgentResponseObject); ok {
+		if err := validResponse.VisitRevokeExternalAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RotateExternalAgentToken operation middleware
+func (sh *strictHandler) RotateExternalAgentToken(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, agentId AgentId) {
+	var request RotateExternalAgentTokenRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RotateExternalAgentToken(ctx, request.(RotateExternalAgentTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RotateExternalAgentToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RotateExternalAgentTokenResponseObject); ok {
+		if err := validResponse.VisitRotateExternalAgentTokenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -10431,6 +12117,69 @@ func (sh *strictHandler) UpdateProject(w http.ResponseWriter, r *http.Request, w
 	}
 }
 
+// DeleteAgentProjectGrant operation middleware
+func (sh *strictHandler) DeleteAgentProjectGrant(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, agentId AgentId) {
+	var request DeleteAgentProjectGrantRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ProjectId = projectId
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAgentProjectGrant(ctx, request.(DeleteAgentProjectGrantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAgentProjectGrant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAgentProjectGrantResponseObject); ok {
+		if err := validResponse.VisitDeleteAgentProjectGrantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpsertAgentProjectGrant operation middleware
+func (sh *strictHandler) UpsertAgentProjectGrant(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId, agentId AgentId) {
+	var request UpsertAgentProjectGrantRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.ProjectId = projectId
+	request.AgentId = agentId
+
+	var body UpsertAgentProjectGrantJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpsertAgentProjectGrant(ctx, request.(UpsertAgentProjectGrantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpsertAgentProjectGrant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpsertAgentProjectGrantResponseObject); ok {
+		if err := validResponse.VisitUpsertAgentProjectGrantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListProjectMemories operation middleware
 func (sh *strictHandler) ListProjectMemories(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, projectId ProjectId) {
 	var request ListProjectMemoriesRequestObject
@@ -10840,169 +12589,188 @@ func (sh *strictHandler) UpdateWorkItem(w http.ResponseWriter, r *http.Request, 
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7H1pc9w20vBfQc37Vm1SNTrsHE/W+aTITla1VqyV5Ce1tZVyQWTPDDwkQAPgyLMu//encJEgBzznsKR4",
-	"v6yVIYlGX+hu9PFpErE0YxSoFJMXnyYZ5jgFCVz/dY4lzBlfX8TqrxhExEkmCaOTF5OLGDCK7APodp3B",
-	"xUv0DYmwfHd8fPztZDoh6rEMy8VkOqE4hcmLSVR+cDrh8CEnHOLJC8lzmE5EtIAUq5XkOlNPC8kJnU8+",
-	"f55OzhldARdYLR6C5h+YUxACRd5zSIAQ6v8dcBFdtcBmnx4MmkJEI4IKvMSAW9Ym5hvDFn5NUiI3173E",
-	"H0map4jm6R1wxGaIQ8R4LJBkiIPMOUXfPDt6dnpaAPMhB74uoUn0h/3FY5jhPJGTF89Pp5PULDB58exU",
-	"/UWo/WvqYCRUwhy4BvKSxZCE0HN2gVL1G8o4m5EEClSlcdKCqdR+bxiq3sxmAgK4+j2EI7EkGZox9Z/V",
-	"WyjDc0I1RzXgyzwXRpiPodMghq44ew+RDOHI/lSgJuPvW1CTFR8ahpxryBiXjSzMQQDm0QJx/VwBDM/a",
-	"JJ27jw6D5QYiDkFYzC/F6gKiVlm2nxm2+i0Wy9Dav+BoOecspzGSWCwLIKRYtgAhzdeGgfAH48sLCWkI",
-	"DPUbIhLSAoB70kaD+/Jbw4EQGY6gCQr9YwnFUnRA4T42BIzP6mGRMSpAH0a/4PgaPuQgtBxHjEqg+p84",
-	"yxJ17hBGT94LBeMn77P/n8Ns8mLy/07Kg+7E/CpOXnHO+LVdxCxZEwC6wgmJETcLI0KzXE7MeTRLSHRA",
-	"UG4kloAYRzklH3Jwp52B4vN08ivjdySOgR4OpLNcLoBK9XWIUYSTBDhKcLQUKAOeEnP6Kk0qF4Ak5nOQ",
-	"Sp2wnEegYL6gEjjFiV7pcHC/pfAxg0gBLYCvgCPQAHyeTn5n8lcl54cD5raKFhQzEIgyieAjEVIRnJi/",
-	"V0SQuwQQoRqdhVhNtNrkKxLBW4pXmCT4LoHDbeAKU0hQDBnQGGi0RjHMOY4hVrBLSDPGMSfJGuUedErZ",
-	"MnaJ6drKtDgcwHZFxJVAaVtHQXrHcwlHM6ZoIBecSZkAgo8RQAyxgvctxblcME7+Cwdkj0slRXQ+RfAx",
-	"U3pzqmDlsGJLiBEuBVBJWsQhVn/iRGg1bhdRMJxdaENMAxvHRD2OkyvOMuCSKP06w4mAqbIhiv/0aYKj",
-	"CIRQb3btw37/rHzh83RyhwW85UlAuU8nERPyn5TdU+/XO8YSwFT/zEEplTON3hnjKZaTF5MYSziSJIXJ",
-	"NPBF88ov6+B6MSgBeY3vIAwPUMWXcRgaov87fMRplmgjNE7enT57/3d8F51u/i8EnD44zpmQV8CfpW9F",
-	"XN0Xy5VQFO8Z0129l+KPt2wJVFwB906/uhk5NXbx7/rEDewuZVQukvUveTwH2bg6zROrO8zZvAENbfo+",
-	"y+W4/bF7CvytAG4sjQYIyoUyzlYkBt6TH6/c40oaGk3La5gBB6oEnyFMEdCIrzNzPGij06rclTLpf0ZZ",
-	"ghXiP0p0dnWBlrAWCHNAFNRJYhwsiI+b8VnuJs/ioVx+XzXNNm230sD6j+Lbac3+0iT08OhzTimxU1/0",
-	"q1Sa+sa1L1WlDIXYPcgjvhoIMGmY/X1J9xWFj84/C8yxO+UTKcxtqigl01Q5Zv+ZZMCFUokK5YDTyXSS",
-	"sAgn3odKEtgPvSZCFpp7mF5VNnz1Hz14WS1tYcGc4/UmtfXHWrZ+5QmP2zjLgGLyTi2LJTFSiqk6ADMS",
-	"TaaTOSj3VZEvSXCK2xDyVuA5/MIBL2Or1wegBIQkqaKeYpDxGkoznmGZFj0ZlJ0uHWr4t+3bvnLaeN26",
-	"EOcspw0qXDKJk7bv53SpREVhyLeaAjEFny3KiEmD0Fcgq6KwtusqjNNNooVhDLOkZpebPE0xX4+Uo7t1",
-	"YdUMkaQao27I1fRg3NjNUxrhbdTeG99UV94HX0wLAgY5JJeLSxjJGThOCX1FJV9fYbkIRNZYlifabVXu",
-	"qcgz4O/0OygXwHUYkFChnER98uNIkhUocyDngEB9FwmYp0DlcdAWzTkHKm+KkHLYJNUxwiKe0sW9f/ge",
-	"n2Qye9Vms6p9dMpDLhfqWN+gvX65ukgA3sA+mwhpnxhIxTFegIEojBPjQ4kh36ub/gLEUNM/O4vj8JmQ",
-	"YCFvAOgQgBRpzubVLbaZf+XzBSglliog+PjxDasOmh7ODvL4aAtbqPzKSKjrctAg3qJk+QG72oXYBgAs",
-	"wWnCyVu78H7FMyYiS/C60ciqi1su+FBxE2daWYc1AGdJp55VmLhmSU81O9yFU1Rq8KSbBNh6bT727F68",
-	"Ddf1dX/XqLzfuMViOThIJBlvkAEsJaRZk+ESYRqBMzFacdjpSY8/KW4kZOGIEOeMn1s/MfzrJQhlSgYf",
-	"mBFKxGK7XdWlQYrlUGkoLqc7F1sSGiaiIrZ38V6Cw7KhwplxNucgND80XCOfNuKl6mmVd6adO/uQQw4N",
-	"TpmJujewr/v5Vv8QfkDf8jYJTAWgUt6ExHxLhhcSy7zzyKwK9o15R6k1IpPwjr5ASMrnL8uGjmYO0mK/",
-	"VbH1GKpGrAppp5Wr8SLXwimugoy+zNck3FNlPvkqYh5SaOO18MHMqpryD3jDiUs0CTiwRWJFg1/aw9E0",
-	"ULrnp0X6if12N6puCllwUS3NPZqyOaWKDR1t/H/rB0Qe2Sue6WSGifqPoRDXL4xJITnOvCD8Dt3RN5n5",
-	"EIpyIVnqHE3jkVbczZ/RHKiSF4gRxzRmabJG9wugiKVEShN4TvHH10DnaqUfv++2wrzHtS7eVNtYiHvG",
-	"4/rDz3/Sitv9/VOHsVMDy3vzuza10hPMgC3sgt0O/CArlZTdUaRht47+w3EjlBKsbrbdqygwa+Rza/ye",
-	"Mzoj85w3meJ3br0s/ERtl5XHp+F1Qts6Z2lKpMvaSnWak4R0uNVsqep0ljkolPQC1yeOWJIsqIzuOKbR",
-	"YkMYQ5Jbu/bsfN4ZgW18Y7d+o4/Xf6oXPpvrEmmSOLxFfnj2vCLnzwJLBrRDGDZhYsWbqiD0sMk2uRpg",
-	"J9bYwxKoMEjcBnuyxLhzYtjJ3cSJ5t74wnziB2Nc27+ejY6bBPc4SqKtRdRyE6IloO0BY7BthalrY/MF",
-	"zB0ld1nL8jWUOVim1Y1Vd1H7an8Et7oXgzRLXIBUQhNUL54ohxy4AY6Xfbox2uM7XyOl07fs/eW8j3fK",
-	"boYjaRPIi8jgGOldAmTXEAGV1m2o+rk/+G7u82AucAA6ugIuL2LA42Bq0q4dSlkk+bz22k893pI2GtLn",
-	"+NDPtqr1kF7XWXAkIXLdc53/LV/oxvA2+ixslFie7Anshoi1S4HP/KWQuyWD3K6fsvegI32ZnSWF1Q2F",
-	"oUliLcZNkHfac7z6ZWgFkvk7s7UKDfD81HB18RHPO2vK5RoouP0yvXpE2zazvur47YCkb05YK0Z3lO81",
-	"7HBpz5Hy+L9ZwnZxnAyI3bZltQw7sovIoE/tHzu9bQdAM0aUgnX1ZDs7ymphhOCZxLh8wy0L+THn0+7S",
-	"nA2maN/euG25mrjA1jYVYqUgr9v+IpQ26TshMW90pYedyRLPq6a49873oRdK78Rz9Ar7O8SCzzsVTj17",
-	"RX+kmV72wL2EdDQ/RozOCE+bcOjlh1d1eA/d2ccNv8Q011CW+3DOeAoSx1jiwRcTO0G9dZhd5N7hoZMW",
-	"46gweq8jLWMOGetrvzxZK3qAYjR1e+NoWwmSV/F9OjZ6ZeBxkhJggj4UilgG/Ra60Y8qlOPEXELWEtGK",
-	"ZHKba66fQ8rI0BnojEaAMI2RAJxAjO6JXKCzVzdHz3/48ei380uEde2QrIX9f3r29+fDpNYaPWZrRdTL",
-	"QN1MXVeuuAf6BsOZObzEEvodfjal+w1N1g2+WYLV+dj/i5ww3kNmHFKu3PODrbB+t7tuHe9e91GdxNXi",
-	"p6GHr03gL7IRLn6/fXX9+9nrd6+ur99cB5OPQGKSiMEnRVqmeZTLnVGUl3WE+rIYsUjfTsfBnFCbZl1P",
-	"ouDw4d3ps8X3z1fwQ/bj/2ARz+aL98vkwz1wuQ5/SPK1q/HruOSIzF12Wlxjl1D4HwpRx7owXo7LMNtI",
-	"hnMUR+XqkIaE/bFnv+cvbWVE90knq+LRJZYJ+BAObYvWnGHJlkBf2fTqpmt3lpzjJGn8AmuqcQilavhd",
-	"MRTMRdqZo7D3xcraU7/wwKCwDr5HwK580wASvQC3WAsJqc2VUy66EERIXEAXDHNXXfTB/K2jxhD/AjPG",
-	"4aaJmsVzN6V9tjuBKLVIRFf7ywxriy7UCvh2FX0IsG1XkcMXSFyqlMU5f6dk+yLTqBKnrXPENMRM9YqK",
-	"/llEVbZ+qY+8kWds6t1i9Lpmqx0Zobu1ftkMNdms08J9ZVqC2I2KgyVU1YEffeX6D8CJXIzNUscS32FR",
-	"0ZNsqStxyjJ89VcUSncImaKVr7gi/+A7SuCExGnWXxZXwB1jlFrt9PjZ8elRDKtJl5FZpAe670xLBPjw",
-	"hNB8EQPeIma3bZBu56Xu9bNB954amKfbYvMM9mRawoy93BxFn9LFES0H6Yb7s/lEk4fzEBJhi1zX8mRw",
-	"fGb35uXBOsR61lXgOnBgjbQfpD9ArdYwNo6wHGHjtGSR0Oa8BO/O4EGYGi46UwDmb24X1D7Y6VhhsfFn",
-	"o/rMQWF+HInRNo1BN2wzfd12WM2zAz+FZ3K0nxIIXnFdwf0Li9eNBf1dtHXYcvkJrc5OBvRfOQiFy4EH",
-	"Ta2Ipk/NinBx0abSwr5HsE6E6s/tDiM3RZ+uDStesuwasOg25ItvlW90nuGuB1+3t6h7VIQ+sq26LTw3",
-	"P/xR9POrFqyUZSSl55easJu0TTQKYvpne4V7SyrVuayC7a4wyab4H1RH1jTPdtp9s6oDuzpHsYBkZbK2",
-	"ebQg5p+m9atscElMQuU5pjFRCutCN/Ib2G3ia9p1R9p1+CK4LfuyRpYrDisC96MJM7jtV5ybzm3wZnY1",
-	"yK/ZfNEFVfu/WqrQQL+wGD6GrYdd8MomN6jTPCH/hfh1y1Min89NZVtX9UIwkuDebs4HbjwX6ppDo6e4",
-	"pax+udxpaF9F+US9e1WpmevbbGCTRibYJHGI9V+zORmZGdazHuvZ6HqsZ7uqrrKbHHfFt8BJAnQOr4a3",
-	"7dhrj4bNkBj2O6HaQvx3Bb6CITIms3O3QR3mDbQ8XjAujxJ1viGW4Q85IH2BgjIOAqiE2FT+GXgQEaiy",
-	"7nFT84HRhWF2442EvmVyZIFktIEK/8r5hx87+drdB1cx+ONRTOZEots3t1dIPYIYRxgJQucJHOUCdN/v",
-	"FfC1/rWWRPFd9RT9sUsoapuwQIWw1ZS75bFUDBGxkcwFpjGbzbQ6k2HdeplLdeZU7aZ6X3i1ZrJGWAgy",
-	"16nQSNm5ln1+RoUBpThJgETwMUpyQVaQrNHdGtnwkuuxTxg91k3/uo2zEMT2qN9B0VTkrIcBxmrIGtyi",
-	"bMoDIUTu8F4PYZSHzavxhvkVZ3dl+cBItQ7RclgUIcESaLS+bOrp19KGgy3bQs+19h5NgRh94+G94UPk",
-	"J1eUW2vAnSsFeUhx1Yy/HxiS2Trlsi2psjGJsrF6rPc99raJlbu4I9gq83J3cWSF04rJKw0He+CVVKnk",
-	"aVSwPjbybPd2sOCEV1718GO4FbNgbznph7+HTCEdqGgGuLo7SoBvK76r1qs2/NjYKuhB3TT6N4UN6fqV",
-	"DVWqaUseCyVwjdMEYRtY31wzTuaEmi49Orr4zsyW0Q78EBu5stShVY+V5q0srzKks7sA2cEb7Tekco6P",
-	"ajWutH28q0MbrGmkp7IMgvumeOvBiH5iI2DjwmbFfrZUAR5ZPRUwJ1LLu+vI/i4mXN/L6IEnbXJuvndo",
-	"OW+6NBsn5zc+ixWhVn2aTycxMQnieAFYkfEOFoaettdyK3KcKVyEG4gwgZCJrYswnbLucpLE5p8ShDT/",
-	"SnBOo4VJOcG56OPr101Zv/U+JyvDPrbzfgrpHXAR/FLlttb7yIxFFhBFGg4LoIKsoPUbo1SpoCTLQA49",
-	"4oO+TbBQwjw8LRYK8UjgVtXnD6YMLhOIFBKyd87m1MHDd3e6NNxmxbFc+v3QQujyCqa8RZIkfYcz8m4J",
-	"az0lgAInUcv7B5NDW3ZlPZvxcuiXb4UHRdx7jbFcz4XpBOiKcEbTasljHR1eOngrJmrjChk9EoqzdTdy",
-	"Z3vpFuaBsSX+pBIiAvNJ9hxoqFV3bfy+IDQ4vlIsIUaZCVUhkUcLhAUSy6Pj4+Of8PPZz3Yn8DFjAgSa",
-	"5UnijT5CKZbACU6O+7Xzjvbgk4RrDLty57vjFyPKDr+AheFKCG2swRoZPpUt7ccaDDdA41pByNgC7tEV",
-	"2in+eCMhq3Wyfd4+D9XrENLeF8Qvb/Xb3jam5W6UfTXXXIewN64zn6uy8UrEhlUH4Fyyc1f80BCnHVcw",
-	"sH2OUi6Aj9xYY7WC/83pJv5qqT5V7ARJKXHRucgm3owqof8SvLxlbl7D3ZaAxBRkbowX9kcLB48GP+Ou",
-	"UjbbQxtUEvIaWrvqeY6EztHCzqp246kvXiLJkBJZQvNivqPAqR5ECLjfLDFrzd1AxGhcJcmPVXpMg+FM",
-	"m0o3ru2Lh72efDpK49SSKNvJ0FDJ0nTNUOYddljp4SzASp1ksVAQGfdERgunM8b34WpOVB3Qm+eWpJAQ",
-	"Cq9WbpTlqFThTu4E9f3G2GjdKoOVPNSVlCvZHmIgDc3lHVYxwyEC5UkPgWjbPvZtl1y7be9eMoKfOVsd",
-	"Xd7cx93Lni0Dzx4JK9jr5PeD+aRVKXsUl1C3TGbnJtA/1riON5LMBqbTNGXPVGAb2T3CXmEMEbLW9oEu",
-	"j+icxTCoNKC26XKGpg9j/ftNWHlJhHp9ZxTrzICajs9FrPeybEsjVHu7AZmPbtIeRSynzY1oiRB5w9xG",
-	"JjOcy8VbThpMDuVudytG+1zle8W60wqAIQS81Q7xVn07vzbe/Np4sz9Gh3XPbODXx9jzsWUrT6i/Y6/C",
-	"682k0kfbGrKBql87Dz76/t2GkNv1oYsSwPxl2VsukDilnriq9otreqpM8wydnF873j3JjnebfOmmSPp9",
-	"qso5w8U9t773TjPGlQyFLgzdnkdE5+cUoG8XEndpfOgpjFtdIXrS0RB1vbh5gyKcAI0xRwoS9M2///3v",
-	"fx9dXh69fPmtvjp1dQ0xJESXgsSAY+WujxnReE+Ghq4GS+0WO7VLISVPcZ4AIjSGDGgMVCI2Qw6f0yep",
-	"Gh5XNxg/JuZSQ6qXqEUvmIIWU1/sS/GoslCN5YrWMpXLWE8dDLmadVQ4WGit0I4hco4Kj7Vt68pj+iIT",
-	"ht1rZR6TPNU32/OFTuKZN2WAFJxazy1J13rM/h37qAiZJO1vbxQhujcli5kiPjPZWrbmR/0HrdJak30q",
-	"M+r2W6WyoTmXYg+pGMWGOrMx+vTyLL5WtPFsKk4ZrDCCzTdNmUY1kcL13xwkkyUKwrlMOvWulSEOKtHF",
-	"9MORyVtVOvm96+6pibdVbbA/Q+TQQziJXN8owGz2n7nlO2dsSQJn8T+kzJROLa52I/0g0mG+GOGZBI5c",
-	"oBN9g2mMmDu+b9/cXn2LvEJiW19J1IfNdxwrvJgIlrAUC/muzC1wmMrIP0GhSkfWZmwTyHNGJceRPJoR",
-	"LiT6x+3tFTq7utAGwg1L2CUWEmWYQjJFf8DdFL1KIJKcURSDWEqWTdH564upbkp+eX6FooQo+h0Xx9SL",
-	"SfGZs6sLryefbejnOungjExeTL47Pj3+TmeSyoXG8QnOyMnq2YlCxUkxpFGXvTPj2VXu38oxk2eWprbF",
-	"sesK5GX54MyU5RNGT97bzBDDdp1DcuvzXz9XmVGZLuaiTQuI3sjz02f7WN+KoAag1kteEQ35cy01kTSv",
-	"E/WfJONImwcxItqy/P70tGnlYisnv+C42LV65e/dr5wzOkuIkkVPjiYv/vOnFy6YXFAiic4y1wkPhh21",
-	"i1QFeerG4ZpBuIpRDPfZIv/SrPUzMo31Z0rzJ38qOMKMdVSal3MIsNdvIGuDTCcbdD7dPZ1rM1MD1C4e",
-	"tQXcijg/9KHnBZXAKU50+/VWCp0vIFqi+wXIBXBEDL3q/AQyz9ACC+TnHXdgP2FzQptFWjcT+IPIxZW7",
-	"FNqPVFdacPSS6NNdr91MX/0AKuZTI8aRhU4ogWA0PprpG3TT3WAFnMwsKKNF+1n3K2+poiDj5L8Qm5e+",
-	"637pV8bvSByDgex5Dw1yy9glpu7WQLSy6Q2ZU0SomY3hOpNoDVGctcyxrwSEbTsI162hJ7ueSCZbjqH/",
-	"VfhfF20w9smxfpuNA3Ot1wmljXdvKvxpWNOeRkHT6KAMu2v2O7d6D2k2QXdrs+E1oXOEUaUFiZZhr+FI",
-	"L9ZjplNZo6o0NRw1kn8faCdjMc9hxZYO54MR6Ef8J9f6U/r41jk4VBb0VbTW8XCTzViheve2jY/WdCAr",
-	"LryEyZ75/BLaWPzc7rfS+gcRXYVgolzbIvc3kBp31RWUfnNJrVPDVer8h+1NIkujZlNIuYCeAhCTwyia",
-	"iucZoMSZ7jyDCvB3gHq1JDIdbaxUu69rN8nndztyoiduTz4ViaKfjYQqzbGJaiNYft8p5SFxnIIErhZq",
-	"Eu7bdQYXL9E3AoROdXYeZGbm9Tv/0ctWrR4eU48+dZf4z9Fa5lCmyPfdL/3O5K8spw2aDCORQaQMqSrd",
-	"0R0kjM6VSpdsBP2d7dBEb5u4tUfLIZAe1st2CJBYK53YfOvRENju3WjMapglKNM2WsPhqGJZ96L0ic3d",
-	"az62bfrinuldS+A8sK0YStMMqG9NEJshps8wRk2MtGoqiS9hKg6PdXhWod45yoDGSm3YbXKWJKniMe2s",
-	"lOahbk6ndq93Wdt6T67Trngzz+kEyoLj9kj0aqZmKFDVgBPvhPsSJPsNqMKXOgUqVLOTGTVvmuxN9Pba",
-	"BEw9RcK4t5VWii30XJc2A9dMftknnWqzZRqjiQZWJCjOxIJJE2Tq4fHfmAYNb71hM92RJh11NnasHd5i",
-	"1/fQaWd9VRBaGLnttusf5WN7xGz4xiRot0bKuFCHkreBXVmv5ScRLhdqN148MBrwe/LJu6T+fGJL2fq5",
-	"DtUaTbFp0YY2XD5y4jdzDdiiO5SN5rlRIUcQJwnwv4l6XZ94yFG4TX7RbOG2YntyoChhebyxMUQowkHP",
-	"0j45+fPztMnwCYzH3wEn7N5+apvjf+DLn41paJs8aC6D65R64HHgYdb8luaYxpA62dtYG92ptZSWxCjd",
-	"qCnW5QFBbh+jK+uhgEZbYIeyMu18/Nw093UQHFDP1kYVBqPKhkhmjq+xx3gMXJHGzQF8Shy/EQ0subfO",
-	"t9pzkELH/YhQzBp5hCzRsw/mPbHzK9u8Xf3AA+DkPZwTob15B8XngwlQ8GBw/SOe9NFQEZSiF4RlSwSY",
-	"JwQ4yqmplymkARGqNb0TorK6eA9C4g9TbfLP641ZnoiINPfrOXBEqqX1Tcg/c/1ZkANIq1mbbFdyjWvm",
-	"+NXSMrfxQGNlPhkEG1+hflzlgtC5QqvkRGsnDjg+YjRZI8lYsqdzythven6KNO1QawLod+awSvXS2nxP",
-	"Qg4bO48cWA67z623Vsi+OjRNYla2PNJUNTfF5sbSND5iIcG7X5AEzPwYvlIyqOn5UY4WOBIDPrJlq6Qj",
-	"/uaVAxN4wPGfxrmoAUYtgDKzVFwBL0qIY73HEgAqyHqkG/jFKMqFZGllXwSEy7JSul33LPCVtXq2O/pT",
-	"GQH7cGM/oer1A0d+qsNym+M+Fd576EpyB0EcCve9+HUd4M0RWu3kU1mY35q28VL/993xdw/ToewY0C8/",
-	"46KipsxG4qfrDRqKIExr+llb8jQhdImIRDPO0rJBn+GUoFYLG46b3S4OTvbdK8HmFh4Htha7lKCzFR+V",
-	"EjygpXgNOh9a557qeKluFu2YfUON7kp/dtuCYmsp0altH3LTtt7ltrkijf7c5WqGmz7pYaM5O67hXYnn",
-	"Y15z7VsCr3pNf8Pv2rYwXa/WrzEFHBFathdfwlqnzov8zgCLUqX9nIJEuthLcVUZNgsB86Fr9x0kf617",
-	"1fV48I1pZrd3z6DLI7jCc0JLhfT4HAF1NM5IIoGbk7D5ure/uf/AzfwvaN53mfWPhnf+lZNomaxRhDOZ",
-	"c2elaxlQLiPLJZKczOegdQnOJUuxJBFyY522OWpOPpmJ/a0XqdvzYbcSsnPx9q6EQlyjLXtzN/rUr0HN",
-	"AF/DXHdrdPFSs1gfPdVlwB+UQfZptH9BY73LSP9qmxfs/Com0jmnfxPIkmCKogQLUWSdT1FG6IkyCdEs",
-	"wXMx1WaXnrN8YgcvocLs3V6JnmRlC7PG9PUVmJbut+yqmH3zmCXH29KBbu8rKzbbk1qt32OBcMIBx+ty",
-	"TvfPdpqP0MH/wqNLCDUTdIqZp7u0WYZA7U0UNzftFO6VhWDNGw/Cr+rAtESIIc2YIlJS0LmIXVkcppji",
-	"uYe9nUh8YYQ1ZyfUZzg8cnlvnJ3S68B8vk84Wno+4Gg55zpH0VEMSSyWOsVbj/5SztuHHPInFtPd8pSl",
-	"GiUIozsfgS7lwKSCFgh9z+7cSDViLMLxV6MBETsy42u7w2MlQ5jnn4jrUt1WVzTlBq/Ao43FXZH3SeEe",
-	"hDS9Yx5XlEXojV1ivozZPd3cIZYSRwswycj75cSTT+YfPfznKvEOxZLdT17bDRyafUMse10l5V/LJY+I",
-	"bGHrnehVnd7S0aXADEp4wDkmFsLO4iJGZ2Se88BEs0dWX7QBPtKtwL2aNF181BxstmTvijZbxD7ggHNt",
-	"iseBY84OPy1h5zqpnq7quoY5ERK4rvg1HVOmSAJOdYRFDxzfnCSoE6CKvo1mnDIqZizXubW/RjvJ3bDJ",
-	"xr43F2/VIzfFhdvub0/LiX6Dryz9hsWDXza2yZg3Z5yllff6dVttuK1lwz+132PCp3hrGwW2BFMHBEKS",
-	"FJsaIN1RsRiF/ShOi7P5nMMcS1CSp0eW22zDzb2JHqfFAPn7ZJm/R4rXTk6ZbrP20kpjv9SuDU315LO7",
-	"riFlK53dtbF3ndKl7IoOW6JZ135pCp8e4swP8MzT91bMHgViM7/h04bZE7Y9224QvwjT7OsWcYydehCe",
-	"dXeJfx071ew4pOf+JhDQOGOEyqlrVMNhBhxoBNOir9IswXNt0xpzdVcH5UnG2R00XxpcqZ+fkib1N9Th",
-	"t1OIJFkRuUYaSYiDyBP5dHlUowblmZAccIoiHwPKdEuwBBqtTQgIRc2BjbHMaf2P9sjQlXtoT6mnZox/",
-	"X17yBqltl5HpZhgpQKZIJLmR9r9QaqbFZv/sTIeyR52g6Xi+2REqpKIrcLaTNI69Bs5q0xoPHDhz+GkJ",
-	"nD2ShIYdFJ1yL3DmxqcRDpFM1kW255zpdqkLzvK5qU/VaQwZY0mYP4co+ROSZoxLBb0dnd7YeiQlTutf",
-	"pNvfWu2vjUgdzi9keAchaUtJkNECGWog+AhRLv1eGk/W3DFo0h30jopR7ehOY8OJhE500h3TdOd7lvMI",
-	"UAp8DgJhyVISKWHanTBkdtZXiz2uH3j44hAC9AvJQxiUZoF4CXFu1oLYyYUjzGMxM+yeLTvbTUSYxkT5",
-	"ocK2mpda7bvN6iteQaSpEmfcHgiu1n9bFv9UXC+0JikcKBn1qrjrOIRRGzRki6mlf6HsAqdYe+T8V+3e",
-	"tqDdF2KZfYXtxljJB+FYF7b7mvYrw+G9mhNvfp6ihMwgWkeJzvGfw7RUtGv09vq1dvSLWfQ7VbQnKaTd",
-	"bV0syS/ds09K9epddXaBccpY42utu7fz+Ak3o9RhiCy4aURolORxUSbMOJkTOw4Ic04gPmIrPVihmvC4",
-	"RcjC0Ojx6+/Apr5srMMitjviUeWBp8v3Z1lmu9vpQAhaYBprbqZMT2Di0YIoqzjngGKIiNDFW8z8jiSr",
-	"4WvH2to4mL2U9Y199EnparOpLl39ulIehRzSnrau/o1IYzZMbVab55xN7Vw+PbAB3RE9+aKWgB6oNhrI",
-	"seZusp05b+wz+7ibsdOz+zYKVYCYkeF75VyzUGcRhLnXdUaevrJA31BQmkeBgQkVKEsw0b38vn1ctxlA",
-	"I77OTEfV6jYHJgg7DuuyGgw2H/A9hwHwCx39ZnGXYhpgxld1etlyzqd763EjWdHPwu65ZFqs2wObSzlT",
-	"jqsbsRdM7G5DCvEMcuwADXryyfyjV57iLni9+5i/sQBN+o4I1Dh8itmJ2zFa2axuQyneL4Aiyvy8CZM0",
-	"UST7CETG85bEYtl+Npelp7f62QfQuqsKUlcTrw0D4OGktT+mPIsq0vunW3iVt4bZHpWRkjXuoz0KbbY6",
-	"QAZPPqn/67jkqNJg39r9VgN0SK7qKH3XFe9/3TzlGgeiPTDfSYRpZHvlhy1p/ftfkQ/dLUadCubsQt8Y",
-	"zEGMGEfm34TOv/1q5Hg1G3p7FjmJGVCkOdz0rdCNSnNKCZ3XkTyWt0mqqACt9s2tfejVCugOQhBVpvnV",
-	"ZOvdrYuwk5vTnfH3lTndY42PpvWKjRYrsoy3rehjZuSa8BFHEsUsxYQiUPhE6m30DRzPj/WtwHHRGagJ",
-	"DP2aAnkYEBc0SnJhxrbfK2g078wYRyzSQy/jM4m+uf71HH333Xd/R29vz5HiDiFxmjWBMrrAsAm0PMt2",
-	"BNqYcsVHZm9W5LK/uelk3vDfI28Y8i9Fdc8GLYW6vs12Y9TpwX5qU/1xRCSk3VN1L/RT+3AJt/K+BvqT",
-	"biddnmTGCdNDjId++Mq92AxxxDIYDrB+q/GjTyrP3+25/2AWxcdI8fEjTPV35oI2d6ZFkwL3N+OI0Dv2",
-	"UW+voaNGbb6zleiuILlD8wMOkzsQv1CgvMBQy/V4wXpPOA+6HKxbsmqNUzWjfshJtLTsClRWbr8rjDns",
-	"bDI/KEL0Cojvhq+nvR43QPUMiv9RaKm/zEwWTzO3VuvX1VZbMucXo+++0jlHabnTg2g5Fwr5C2g5m6FZ",
-	"MqwxLadI4SnOE5giZxVqZeeUIRaCzGmqyNCk7dQ6EOXaLlR8akf1nTO2JDB58Z8/FX8J4CvHyLV0FpPO",
-	"AStIWKYWQhmmuto658nkxWQhZfbi5OTZ8/85Pj0+PX724qfTn04nn//8/H8BAAD//w==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

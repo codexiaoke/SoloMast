@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"solomast/internal/access"
+	"solomast/internal/agents"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/mcp"
@@ -24,6 +25,7 @@ type Deps struct {
 	DB                DatabasePinger
 	Clock             clock.Clock
 	Access            *access.Service
+	Agents            *agents.Service
 	Projects          *projects.Service
 	System            *system.Service
 	Harness           *harness.Service
@@ -67,6 +69,7 @@ func NewServer(deps Deps) http.Handler {
 		db:       deps.DB,
 		clock:    clk,
 		access:   deps.Access,
+		agents:   deps.Agents,
 		projects: deps.Projects,
 		system:   deps.System,
 		harness:  deps.Harness,

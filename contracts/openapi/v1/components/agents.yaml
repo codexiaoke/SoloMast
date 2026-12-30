@@ -1,0 +1,269 @@
+schemas:
+  AgentKind:
+    type: string
+    enum:
+      - external_mcp
+      - external_cli
+
+  AgentClientType:
+    type: string
+    enum:
+      - claude_code
+      - codex
+      - cursor
+      - custom
+
+  AgentPermissionMode:
+    type: string
+    enum:
+      - read_only
+      - develop
+      - ops
+
+  AgentReportStatus:
+    type: string
+    enum:
+      - working
+      - blocked
+      - handoff
+      - completed
+
+  AgentProjectGrant:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - agentId
+      - projectId
+      - permissionMode
+      - expiresAt
+      - createdAt
+    properties:
+      id:
+        type: string
+      workspaceId:
+        type: string
+      agentId:
+        type: string
+      projectId:
+        type: string
+      permissionMode:
+        $ref: "#/schemas/AgentPermissionMode"
+      expiresAt:
+        type: string
+        format: date-time
+        nullable: true
+      createdAt:
+        type: string
+        format: date-time
+
+  AgentReport:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - agentId
+      - projectId
+      - status
+      - summary
+      - handoverNote
+      - branch
+      - syncState
+      - createdAt
+    properties:
+      id:
+        type: string
+      workspaceId:
+        type: string
+      agentId:
+        type: string
+      projectId:
+        type: string
+        nullable: true
+      status:
+        $ref: "#/schemas/AgentReportStatus"
+      summary:
+        type: string
+      handoverNote:
+        type: string
+      branch:
+        type: string
+      syncState:
+        $ref: "./projects.yaml#/schemas/ProjectSourceSyncState"
+      createdAt:
+        type: string
+        format: date-time
+
+  ExternalAgent:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - name
+      - kind
+      - clientType
+      - deviceLabel
+      - permissionMode
+      - allProjects
+      - tokenHint
+      - expiresAt
+      - revokedAt
+      - lastSeenAt
+      - grants
+      - createdBy
+      - createdAt
+      - updatedAt
+    properties:
+      id:
+        type: string
+        example: agt_01j9abc0000000000000000000
+      workspaceId:
+        type: string
+      name:
+        type: string
+      kind:
+        $ref: "#/schemas/AgentKind"
+      clientType:
+        $ref: "#/schemas/AgentClientType"
+      deviceLabel:
+        type: string
+      permissionMode:
+        $ref: "#/schemas/AgentPermissionMode"
+      allProjects:
+        type: boolean
+      tokenHint:
+        type: string
+      expiresAt:
+        type: string
+        format: date-time
+        nullable: true
+      revokedAt:
+        type: string
+        format: date-time
+        nullable: true
+      lastSeenAt:
+        type: string
+        format: date-time
+        nullable: true
+      grants:
+        type: array
+        items:
+          $ref: "#/schemas/AgentProjectGrant"
+      latestReport:
+        $ref: "#/schemas/AgentReport"
+      createdBy:
+        type: string
+      createdAt:
+        type: string
+        format: date-time
+      updatedAt:
+        type: string
+        format: date-time
+
+  ExternalAgentListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/ExternalAgent"
+
+  CreateExternalAgentRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - name
+    properties:
+      name:
+        type: string
+        minLength: 1
+        maxLength: 100
+      kind:
+        $ref: "#/schemas/AgentKind"
+      clientType:
+        $ref: "#/schemas/AgentClientType"
+      deviceLabel:
+        type: string
+        maxLength: 100
+      permissionMode:
+        $ref: "#/schemas/AgentPermissionMode"
+      allProjects:
+        type: boolean
+      projectIds:
+        type: array
+        maxItems: 50
+        items:
+          type: string
+      expiresInHours:
+        type: integer
+        minimum: 1
+        maximum: 8760
+        nullable: true
+
+  ExternalAgentTokenResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - agent
+      - token
+    properties:
+      agent:
+        $ref: "#/schemas/ExternalAgent"
+      token:
+        type: string
+        description: Plaintext bearer token shown exactly once upon creation or rotation
+
+  UpsertAgentProjectGrantRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - permissionMode
+    properties:
+      permissionMode:
+        $ref: "#/schemas/AgentPermissionMode"
+      expiresInHours:
+        type: integer
+        minimum: 1
+        maximum: 8760
+        nullable: true
+
+  CreateAgentReportRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - summary
+    properties:
+      projectId:
+        type: string
+        nullable: true
+      status:
+        $ref: "#/schemas/AgentReportStatus"
+      summary:
+        type: string
+        minLength: 1
+        maxLength: 2000
+      handoverNote:
+        type: string
+        maxLength: 2000
+      branch:
+        type: string
+        maxLength: 120
+      syncState:
+        $ref: "./projects.yaml#/schemas/ProjectSourceSyncState"
+
+  AgentReportListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/AgentReport"
