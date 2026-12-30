@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import type { IdeaCategory } from '@solomast/api-client';
+import { useState } from 'react';
 import { z } from 'zod';
 
 import { Button } from '../../../../../shared/components/ui/button';
@@ -13,47 +14,34 @@ const createIdeaSchema = z.object({
   summary: z.string().trim().max(5000, '补充说明过长'),
 });
 
-const STARTER_CATEGORIES = ['开发工具', '效率工具', 'SaaS 产品', '运维工具'] as const;
-
 export interface CreateIdeaDialogProps {
   open: boolean;
   submitting?: boolean;
-  existingCategories?: readonly string[];
+  categories: readonly IdeaCategory[];
   existingTags?: readonly string[];
   onClose: () => void;
+  onManageCategories?: () => void;
   onSubmit: (input: CreateIdeaInput) => void;
 }
 
 const INPUT_CLASS =
   'h-9 w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)]';
 
-/** Lightweight modal for capturing an idea with custom category combobox and interactive tag chips. */
+/** Lightweight modal for capturing an idea with DB-backed custom categories and interactive tag chips. */
 export function CreateIdeaDialog({
   open,
   submitting = false,
-  existingCategories = [],
+  categories,
   existingTags = [],
   onClose,
+  onManageCategories,
   onSubmit,
 }: CreateIdeaDialogProps) {
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
-  const [category, setCategory] = useState('');
+  const [categoryName, setCategoryName] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [errors, setErrors] = useState<{ title?: string; category?: string }>({});
-
-  const categorySuggestions = useMemo(() => {
-    const merged = [...existingCategories, ...STARTER_CATEGORIES];
-    const seen = new Set<string>();
-    return merged.filter((item) => {
-      const cleaned = item.trim();
-      if (!cleaned) return false;
-      const key = cleaned.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }, [existingCategories]);
 
   const resetAndClose = () => {
     setErrors({});
@@ -62,22 +50,27 @@ export function CreateIdeaDialog({
 
   const handleFormSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    const parsed = createIdeaSchema.safeParse({ title, category, summary });
+    const parsed = createIdeaSchema.safeParse({ title, category: categoryName, summary });
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
       setErrors({ title: flat.title?.[0], category: flat.category?.[0] });
       return;
     }
 
+    const matchedCategory = categories.find(
+      (cat) => cat.name.toLowerCase() === parsed.data.category.toLowerCase(),
+    );
+
     onSubmit({
       title: parsed.data.title,
-      category: parsed.data.category,
+      categoryId: matchedCategory?.id ?? null,
+      category: matchedCategory ? matchedCategory.name : parsed.data.category,
       tags,
       summary: parsed.data.summary,
     });
     setTitle('');
     setSummary('');
-    setCategory('');
+    setCategoryName('');
     setTags([]);
     setErrors({});
   };
@@ -152,22 +145,36 @@ export function CreateIdeaDialog({
                 htmlFor="idea-category"
                 className="block text-[12px] font-medium text-[var(--sm-text)]"
               >
-                自定义分类
+                所属分类
               </label>
-              <span className="text-[11px] text-[var(--sm-text-muted)]">
-                可选，支持点选或自由输入
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-[var(--sm-text-muted)]">
+                  可选，直接输入即新建
+                </span>
+                {onManageCategories ? (
+                  <button
+                    type="button"
+                    onClick={onManageCategories}
+                    className="cursor-pointer text-[11px] font-medium text-[var(--sm-tint-indigo-fg)] hover:underline"
+                  >
+                    管理分类
+                  </button>
+                ) : null}
+              </div>
             </div>
             <ComboboxInput
               id="idea-category"
-              ariaLabel="选择或输入自定义分类"
-              value={category}
+              ariaLabel="选择或新建想法分类"
+              value={categoryName}
               onChange={(next) => {
-                setCategory(next);
+                setCategoryName(next);
                 if (errors.category) setErrors((prev) => ({ ...prev, category: undefined }));
               }}
-              suggestions={categorySuggestions}
-              placeholder="例如：开发工具、独立站、硬件…"
+              suggestions={categories.map((c) => c.name)}
+              placeholder={
+                categories.length > 0 ? '选择已有分类，或输入新分类名' : '输入新分类名称（可选）'
+              }
+              emptyHint="当前工作区还没有分类，直接输入名称保存即可自动创建"
             />
             {errors.category ? (
               <p className="text-[11.5px] text-[var(--sm-tint-coral-fg)]">{errors.category}</p>

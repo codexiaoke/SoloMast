@@ -148,6 +148,17 @@ type Idea struct {
 	CreatedBy   string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	CategoryID  *string
+}
+
+type IdeaCategory struct {
+	ID          string
+	WorkspaceID string
+	Name        string
+	SortOrder   int32
+	CreatedBy   string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type IdeaResearchReport struct {

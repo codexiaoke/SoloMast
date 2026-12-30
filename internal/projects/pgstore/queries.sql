@@ -7,22 +7,23 @@ INSERT INTO ideas (
     workspace_id,
     title,
     summary,
+    category_id,
     category,
     tags,
     status,
     starred,
     pinned,
     created_by
-) VALUES ($2, $1, $3, $4, $5, $6, 'active', $7, $8, $9)
-RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at;
+) VALUES ($2, $1, $3, $4, $5, $6, $7, 'active', $8, $9, $10)
+RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id;
 
 -- name: GetIdea :one
-SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at
+SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
 FROM ideas
 WHERE workspace_id = $1 AND id = $2;
 
 -- name: LockIdeaForConversion :one
-SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at
+SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
 FROM ideas
 WHERE workspace_id = $1 AND id = $2
 FOR UPDATE;
@@ -32,14 +33,15 @@ UPDATE ideas
 SET
     title = $3,
     summary = $4,
-    category = $5,
-    tags = $6,
-    status = $7,
-    starred = $8,
-    pinned = $9,
+    category_id = $5,
+    category = $6,
+    tags = $7,
+    status = $8,
+    starred = $9,
+    pinned = $10,
     updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
-RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at;
+RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id;
 
 -- name: LinkIdeaToProject :one
 UPDATE ideas
@@ -48,10 +50,10 @@ SET
     status = 'converted',
     updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
-RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at;
+RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id;
 
 -- name: ListIdeas :many
-SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at
+SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
 FROM ideas
 WHERE workspace_id = $1
   AND (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status')::text)
@@ -175,3 +177,78 @@ SELECT id, workspace_id, project_id, kind, title, content, source_type, source_i
 FROM project_memories
 WHERE workspace_id = $1 AND project_id = $2
 ORDER BY created_at ASC, id ASC;
+
+-- Idea category queries (strictly scoped by workspace_id = $1).
+
+-- name: ListIdeaCategories :many
+SELECT
+    c.id,
+    c.workspace_id,
+    c.name,
+    c.sort_order,
+    COUNT(i.id)::bigint AS idea_count,
+    c.created_by,
+    c.created_at,
+    c.updated_at
+FROM idea_categories c
+LEFT JOIN ideas i
+    ON i.workspace_id = c.workspace_id
+   AND i.category_id = c.id
+WHERE c.workspace_id = $1
+GROUP BY c.id
+ORDER BY c.sort_order ASC, c.created_at ASC, c.id ASC;
+
+-- name: GetIdeaCategory :one
+SELECT
+    c.id,
+    c.workspace_id,
+    c.name,
+    c.sort_order,
+    COUNT(i.id)::bigint AS idea_count,
+    c.created_by,
+    c.created_at,
+    c.updated_at
+FROM idea_categories c
+LEFT JOIN ideas i
+    ON i.workspace_id = c.workspace_id
+   AND i.category_id = c.id
+WHERE c.workspace_id = $1 AND c.id = $2
+GROUP BY c.id;
+
+-- name: GetIdeaCategoryByName :one
+SELECT id, workspace_id, name, sort_order, created_by, created_at, updated_at
+FROM idea_categories
+WHERE workspace_id = $1 AND LOWER(name) = LOWER($2);
+
+-- name: CreateIdeaCategory :one
+INSERT INTO idea_categories (
+    id,
+    workspace_id,
+    name,
+    sort_order,
+    created_by
+) VALUES ($2, $1, $3, $4, $5)
+RETURNING id, workspace_id, name, sort_order, created_by, created_at, updated_at;
+
+-- name: UpdateIdeaCategory :one
+UPDATE idea_categories
+SET
+    name = $3,
+    sort_order = $4,
+    updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, name, sort_order, created_by, created_at, updated_at;
+
+-- name: SyncIdeasCategoryName :exec
+UPDATE ideas
+SET category = $3
+WHERE workspace_id = $1 AND category_id = $2;
+
+-- name: ClearIdeasCategory :exec
+UPDATE ideas
+SET category = '', category_id = NULL
+WHERE workspace_id = $1 AND category_id = $2;
+
+-- name: DeleteIdeaCategory :execrows
+DELETE FROM idea_categories
+WHERE workspace_id = $1 AND id = $2;

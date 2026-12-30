@@ -92,12 +92,21 @@ func (h *apiHandler) CreateIdea(
 	if request.Body.Tags != nil {
 		tags = *request.Body.Tags
 	}
+	var categoryID id.CategoryID
+	if request.Body.CategoryId != nil && *request.Body.CategoryId != "" {
+		parsed, parseErr := id.ParseCategory(*request.Body.CategoryId)
+		if parseErr != nil {
+			return nil, apperr.InvalidArgument("INVALID_CATEGORY_ID", "Invalid idea category identifier.")
+		}
+		categoryID = parsed
+	}
 
 	created, err := svc.CreateIdea(ctx, projects.CreateIdeaInput{
 		ActorID:     actor.UserID,
 		WorkspaceID: wsID,
 		Title:       request.Body.Title,
 		Summary:     derefString(request.Body.Summary),
+		CategoryID:  categoryID,
 		Category:    derefString(request.Body.Category),
 		Tags:        tags,
 		Starred:     derefBool(request.Body.Starred),
@@ -169,6 +178,19 @@ func (h *apiHandler) UpdateIdea(
 		st := projects.IdeaStatus(*request.Body.Status)
 		status = &st
 	}
+	var categoryID *id.CategoryID
+	if request.Body.CategoryId != nil {
+		if *request.Body.CategoryId == "" {
+			empty := id.CategoryID("")
+			categoryID = &empty
+		} else {
+			parsed, parseErr := id.ParseCategory(*request.Body.CategoryId)
+			if parseErr != nil {
+				return nil, apperr.InvalidArgument("INVALID_CATEGORY_ID", "Invalid idea category identifier.")
+			}
+			categoryID = &parsed
+		}
+	}
 
 	updated, err := svc.UpdateIdea(ctx, projects.UpdateIdeaInput{
 		ActorID:     actor.UserID,
@@ -176,6 +198,7 @@ func (h *apiHandler) UpdateIdea(
 		IdeaID:      ideaID,
 		Title:       request.Body.Title,
 		Summary:     request.Body.Summary,
+		CategoryID:  categoryID,
 		Category:    request.Body.Category,
 		Tags:        request.Body.Tags,
 		Status:      status,
@@ -244,6 +267,136 @@ func (h *apiHandler) ConvertIdeaToProject(
 		return generated.ConvertIdeaToProject201JSONResponse(dto), nil
 	}
 	return generated.ConvertIdeaToProject200JSONResponse(dto), nil
+}
+
+// ListIdeaCategories lists persisted custom idea categories in a workspace.
+func (h *apiHandler) ListIdeaCategories(
+	ctx context.Context,
+	request generated.ListIdeaCategoriesRequestObject,
+) (generated.ListIdeaCategoriesResponseObject, error) {
+	svc, err := h.requireProjectsService()
+	if err != nil {
+		return nil, err
+	}
+	actor, ok := actorFromContext(ctx)
+	if !ok {
+		return nil, apperr.Unauthenticated("UNAUTHENTICATED", "Authentication required.")
+	}
+	wsID, err := id.ParseWorkspace(request.WorkspaceId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_WORKSPACE_ID", "Invalid workspace identifier.")
+	}
+
+	cats, err := svc.ListIdeaCategories(ctx, actor.UserID, wsID)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]generated.IdeaCategory, 0, len(cats))
+	for _, cat := range cats {
+		items = append(items, toIdeaCategoryDTO(cat))
+	}
+	return generated.ListIdeaCategories200JSONResponse{Items: items}, nil
+}
+
+// CreateIdeaCategory creates a workspace-scoped custom idea category.
+func (h *apiHandler) CreateIdeaCategory(
+	ctx context.Context,
+	request generated.CreateIdeaCategoryRequestObject,
+) (generated.CreateIdeaCategoryResponseObject, error) {
+	svc, err := h.requireProjectsService()
+	if err != nil {
+		return nil, err
+	}
+	actor, ok := actorFromContext(ctx)
+	if !ok {
+		return nil, apperr.Unauthenticated("UNAUTHENTICATED", "Authentication required.")
+	}
+	wsID, err := id.ParseWorkspace(request.WorkspaceId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_WORKSPACE_ID", "Invalid workspace identifier.")
+	}
+	if request.Body == nil {
+		return nil, apperr.InvalidArgument("INVALID_REQUEST", "Request body is required.")
+	}
+
+	created, err := svc.CreateIdeaCategory(ctx, projects.CreateIdeaCategoryInput{
+		ActorID:     actor.UserID,
+		WorkspaceID: wsID,
+		Name:        request.Body.Name,
+		SortOrder:   derefInt(request.Body.SortOrder),
+		IPAddr:      requestMetaFromContext(ctx).IPAddr,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return generated.CreateIdeaCategory201JSONResponse(toIdeaCategoryDTO(created)), nil
+}
+
+// UpdateIdeaCategory renames or reorders an existing workspace-scoped idea category.
+func (h *apiHandler) UpdateIdeaCategory(
+	ctx context.Context,
+	request generated.UpdateIdeaCategoryRequestObject,
+) (generated.UpdateIdeaCategoryResponseObject, error) {
+	svc, err := h.requireProjectsService()
+	if err != nil {
+		return nil, err
+	}
+	actor, ok := actorFromContext(ctx)
+	if !ok {
+		return nil, apperr.Unauthenticated("UNAUTHENTICATED", "Authentication required.")
+	}
+	wsID, err := id.ParseWorkspace(request.WorkspaceId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_WORKSPACE_ID", "Invalid workspace identifier.")
+	}
+	catID, err := id.ParseCategory(request.CategoryId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_CATEGORY_ID", "Invalid idea category identifier.")
+	}
+	if request.Body == nil {
+		return nil, apperr.InvalidArgument("INVALID_REQUEST", "Request body is required.")
+	}
+
+	updated, err := svc.UpdateIdeaCategory(ctx, projects.UpdateIdeaCategoryInput{
+		ActorID:     actor.UserID,
+		WorkspaceID: wsID,
+		CategoryID:  catID,
+		Name:        request.Body.Name,
+		SortOrder:   request.Body.SortOrder,
+		IPAddr:      requestMetaFromContext(ctx).IPAddr,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return generated.UpdateIdeaCategory200JSONResponse(toIdeaCategoryDTO(updated)), nil
+}
+
+// DeleteIdeaCategory deletes an idea category and clears it from linked ideas.
+func (h *apiHandler) DeleteIdeaCategory(
+	ctx context.Context,
+	request generated.DeleteIdeaCategoryRequestObject,
+) (generated.DeleteIdeaCategoryResponseObject, error) {
+	svc, err := h.requireProjectsService()
+	if err != nil {
+		return nil, err
+	}
+	actor, ok := actorFromContext(ctx)
+	if !ok {
+		return nil, apperr.Unauthenticated("UNAUTHENTICATED", "Authentication required.")
+	}
+	wsID, err := id.ParseWorkspace(request.WorkspaceId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_WORKSPACE_ID", "Invalid workspace identifier.")
+	}
+	catID, err := id.ParseCategory(request.CategoryId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_CATEGORY_ID", "Invalid idea category identifier.")
+	}
+
+	if err := svc.DeleteIdeaCategory(ctx, actor.UserID, wsID, catID, requestMetaFromContext(ctx).IPAddr); err != nil {
+		return nil, err
+	}
+	return generated.DeleteIdeaCategory204Response{}, nil
 }
 
 // ListProjects lists and filters projects within the target workspace.
@@ -537,11 +690,17 @@ func toIdeaDTO(idea projects.Idea) generated.Idea {
 		s := idea.ProjectID.String()
 		prjID = &s
 	}
+	var catID *string
+	if !idea.CategoryID.IsZero() {
+		s := idea.CategoryID.String()
+		catID = &s
+	}
 	return generated.Idea{
 		Id:          idea.ID.String(),
 		WorkspaceId: idea.WorkspaceID.String(),
 		Title:       idea.Title,
 		Summary:     idea.Summary,
+		CategoryId:  catID,
 		Category:    idea.Category,
 		Tags:        tags,
 		Status:      generated.IdeaStatus(idea.Status),
@@ -551,6 +710,19 @@ func toIdeaDTO(idea projects.Idea) generated.Idea {
 		CreatedBy:   idea.CreatedBy.String(),
 		CreatedAt:   idea.CreatedAt,
 		UpdatedAt:   idea.UpdatedAt,
+	}
+}
+
+func toIdeaCategoryDTO(cat projects.IdeaCategory) generated.IdeaCategory {
+	return generated.IdeaCategory{
+		Id:          cat.ID.String(),
+		WorkspaceId: cat.WorkspaceID.String(),
+		Name:        cat.Name,
+		SortOrder:   cat.SortOrder,
+		IdeaCount:   int(cat.IdeaCount),
+		CreatedBy:   cat.CreatedBy.String(),
+		CreatedAt:   cat.CreatedAt,
+		UpdatedAt:   cat.UpdatedAt,
 	}
 }
 

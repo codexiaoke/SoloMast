@@ -1,15 +1,19 @@
 import {
   convertIdeaToProject,
   createIdea,
+  createIdeaCategory,
+  deleteIdeaCategory,
   type Idea,
   type ResearchMode,
   startIdeaResearch,
   updateIdea,
+  updateIdeaCategory,
 } from '@solomast/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../core/api-context';
 import {
+  ideaCategoriesQueryOptions,
   ideaReportsQueryOptions,
   ideaResearchModelsQueryOptions,
   ideasListQueryOptions,
@@ -18,6 +22,7 @@ import { ideasKeys } from './query-keys';
 
 export interface CreateIdeaInput {
   title: string;
+  categoryId?: string | null;
   category: string;
   tags: string[];
   summary: string;
@@ -34,6 +39,7 @@ export interface StartResearchFormInput {
 export interface IdeaViewItem {
   id: string;
   title: string;
+  categoryId: string | null;
   category: string;
   tags: string[];
   starred: boolean;
@@ -74,6 +80,7 @@ function toIdeaViewItem(idea: Idea, runningSet: Set<string>): IdeaViewItem {
   return {
     id: idea.id,
     title: idea.title,
+    categoryId: idea.categoryId ?? null,
     category: idea.category.trim(),
     tags: idea.tags,
     starred: idea.starred,
@@ -110,6 +117,65 @@ export function useIdeaResearchModels(workspaceId: string) {
   return useQuery(ideaResearchModelsQueryOptions(client, workspaceId));
 }
 
+/** Reads workspace-scoped custom idea categories directly from the idea_categories table. */
+export function useIdeaCategories(workspaceId: string) {
+  const client = useApiClient();
+  return useQuery(ideaCategoriesQueryOptions(client, workspaceId));
+}
+
+/** Persists a new workspace-scoped idea category via POST /idea-categories. */
+export function useCreateIdeaCategory(workspaceId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) =>
+      createIdeaCategory({
+        client,
+        path: { workspaceId },
+        body: { name },
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ideasKeys.categories(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
+    },
+  });
+}
+
+/** Renames an existing idea category and refreshes linked ideas atomically. */
+export function useUpdateIdeaCategory(workspaceId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ categoryId, name }: { categoryId: string; name: string }) =>
+      updateIdeaCategory({
+        client,
+        path: { workspaceId, categoryId },
+        body: { name },
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ideasKeys.all(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
+    },
+  });
+}
+
+/** Deletes an idea category and clears it from linked ideas without deleting those ideas. */
+export function useDeleteIdeaCategory(workspaceId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (categoryId: string) =>
+      deleteIdeaCategory({
+        client,
+        path: { workspaceId, categoryId },
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ideasKeys.all(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
+    },
+  });
+}
+
 /** Persists a newly captured idea record via POST /api/v1/workspaces/{workspaceId}/ideas. */
 export function useCreateIdea(workspaceId: string) {
   const client = useApiClient();
@@ -121,7 +187,8 @@ export function useCreateIdea(workspaceId: string) {
         path: { workspaceId },
         body: {
           title: input.title,
-          category: input.category,
+          categoryId: input.categoryId || undefined,
+          category: input.categoryId ? undefined : input.category,
           tags: input.tags,
           summary: input.summary,
         },

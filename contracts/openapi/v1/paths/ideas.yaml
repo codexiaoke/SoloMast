@@ -173,3 +173,105 @@ ideaConvertToProject:
         $ref: "../components/common.yaml#/responses/NotFound"
       "409":
         $ref: "../components/common.yaml#/responses/Conflict"
+
+ideaCategories:
+  get:
+    operationId: listIdeaCategories
+    summary: List workspace-scoped custom idea categories with usage counts
+    tags:
+      - ideas
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Workspace idea category list
+        content:
+          application/json:
+            schema:
+              $ref: "../components/ideas.yaml#/schemas/IdeaCategoryListResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+  post:
+    operationId: createIdeaCategory
+    summary: Create a new workspace-scoped custom idea category
+    tags:
+      - ideas
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/ideas.yaml#/schemas/CreateIdeaCategoryRequest"
+    responses:
+      "201":
+        description: Created idea category
+        content:
+          application/json:
+            schema:
+              $ref: "../components/ideas.yaml#/schemas/IdeaCategory"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+
+ideaCategoryById:
+  patch:
+    operationId: updateIdeaCategory
+    summary: Rename or reorder an existing workspace-scoped idea category
+    tags:
+      - ideas
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/CategoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/ideas.yaml#/schemas/UpdateIdeaCategoryRequest"
+    responses:
+      "200":
+        description: Updated idea category
+        content:
+          application/json:
+            schema:
+              $ref: "../components/ideas.yaml#/schemas/IdeaCategory"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+  delete:
+    operationId: deleteIdeaCategory
+    summary: Delete an idea category and unlink it from existing ideas
+    tags:
+      - ideas
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/CategoryId"
+    responses:
+      "204":
+        description: Idea category deleted
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"

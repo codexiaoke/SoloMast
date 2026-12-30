@@ -3,6 +3,7 @@ import { Badge } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
 import { Drawer } from '../../../../shared/components/ui/dialog-shells';
 import { CreateIdeaDialog } from './dialogs/create-idea-dialog';
+import { ManageCategoriesDialog } from './dialogs/manage-categories-dialog';
 import { StartResearchDialog } from './dialogs/start-research-dialog';
 import { IdeaListSection } from './sections/idea-list-section';
 import { IdeaResearchSection } from './sections/idea-research-section';
@@ -28,20 +29,28 @@ export function IdeaPoolPage({ initialIdeaId }: IdeaPoolPageProps) {
                 轻量记录灵感 · 按需云端调研 · 一键幂等立项
               </span>
             </div>
-            <Button variant="primary" size="sm" onClick={() => state.setCreateOpen(true)}>
-              + 记录新想法
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={() => state.setCategoriesOpen(true)}>
+                管理分类{state.categories.length > 0 ? ` (${state.categories.length})` : ''}
+              </Button>
+              <Button variant="primary" size="sm" onClick={() => state.setCreateOpen(true)}>
+                + 记录新想法
+              </Button>
+            </div>
           </div>
         }
         master={
           <IdeaListSection
             allIdeas={state.allIdeas}
             ideas={state.filteredIdeas}
+            categories={state.categories}
+            categoryFilterId={state.categoryFilterId}
             loading={state.loadingIdeas}
             selectedId={state.selectedIdea?.id}
             filter={state.filter}
             query={state.query}
             onFilterChange={state.setFilter}
+            onCategoryFilterChange={state.setCategoryFilterId}
             onQueryChange={state.setQuery}
             onSelect={(id) => state.selectIdea(id, window.innerWidth < 768)}
             onToggleStar={state.handleToggleStar}
@@ -90,10 +99,26 @@ export function IdeaPoolPage({ initialIdeaId }: IdeaPoolPageProps) {
       <CreateIdeaDialog
         open={state.createOpen}
         submitting={state.creatingIdea}
-        existingCategories={state.existingCategories}
+        categories={state.categories}
         existingTags={state.existingTags}
         onClose={() => state.setCreateOpen(false)}
+        onManageCategories={() => {
+          state.setCreateOpen(false);
+          state.setCategoriesOpen(true);
+        }}
         onSubmit={state.handleCreate}
+      />
+
+      <ManageCategoriesDialog
+        open={state.categoriesOpen}
+        categories={state.categories}
+        creating={state.creatingCategory}
+        updatingId={state.updatingCategoryId}
+        deletingId={state.deletingCategoryId}
+        onClose={() => state.setCategoriesOpen(false)}
+        onCreate={state.handleCreateCategory}
+        onRename={state.handleRenameCategory}
+        onDelete={state.handleDeleteCategory}
       />
 
       <StartResearchDialog

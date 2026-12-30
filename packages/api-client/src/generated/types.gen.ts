@@ -160,6 +160,7 @@ export type Idea = {
     workspaceId: string;
     title: string;
     summary: string;
+    categoryId?: string | null;
     category: string;
     tags: Array<string>;
     status: IdeaStatus;
@@ -181,6 +182,7 @@ export type IdeaListResponse = {
 export type CreateIdeaRequest = {
     title: string;
     summary?: string;
+    categoryId?: string | null;
     category?: string;
     tags?: Array<string>;
     starred?: boolean;
@@ -195,6 +197,7 @@ export type MutableIdeaStatus = 'active' | 'shelved' | 'archived';
 export type UpdateIdeaRequest = {
     title?: string;
     summary?: string;
+    categoryId?: string | null;
     category?: string;
     tags?: Array<string>;
     status?: MutableIdeaStatus;
@@ -236,6 +239,31 @@ export type ConvertIdeaResponse = {
     projectId: string;
     created: boolean;
     project: Project;
+};
+
+export type IdeaCategory = {
+    id: string;
+    workspaceId: string;
+    name: string;
+    sortOrder: number;
+    ideaCount: number;
+    createdBy: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type IdeaCategoryListResponse = {
+    items: Array<IdeaCategory>;
+};
+
+export type CreateIdeaCategoryRequest = {
+    name: string;
+    sortOrder?: number;
+};
+
+export type UpdateIdeaCategoryRequest = {
+    name?: string;
+    sortOrder?: number;
 };
 
 export type ProjectListResponse = {
@@ -648,6 +676,11 @@ export type Offset = number;
  * Idea TypeID (idea_...)
  */
 export type IdeaId = string;
+
+/**
+ * Idea category TypeID (icat_...)
+ */
+export type CategoryId = string;
 
 /**
  * Project TypeID (prj_...)
@@ -1304,6 +1337,182 @@ export type ConvertIdeaToProjectResponses = {
 };
 
 export type ConvertIdeaToProjectResponse = ConvertIdeaToProjectResponses[keyof ConvertIdeaToProjectResponses];
+
+export type ListIdeaCategoriesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/idea-categories';
+};
+
+export type ListIdeaCategoriesErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListIdeaCategoriesError = ListIdeaCategoriesErrors[keyof ListIdeaCategoriesErrors];
+
+export type ListIdeaCategoriesResponses = {
+    /**
+     * Workspace idea category list
+     */
+    200: IdeaCategoryListResponse;
+};
+
+export type ListIdeaCategoriesResponse = ListIdeaCategoriesResponses[keyof ListIdeaCategoriesResponses];
+
+export type CreateIdeaCategoryData = {
+    body: CreateIdeaCategoryRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/idea-categories';
+};
+
+export type CreateIdeaCategoryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type CreateIdeaCategoryError = CreateIdeaCategoryErrors[keyof CreateIdeaCategoryErrors];
+
+export type CreateIdeaCategoryResponses = {
+    /**
+     * Created idea category
+     */
+    201: IdeaCategory;
+};
+
+export type CreateIdeaCategoryResponse = CreateIdeaCategoryResponses[keyof CreateIdeaCategoryResponses];
+
+export type DeleteIdeaCategoryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Idea category TypeID (icat_...)
+         */
+        categoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/idea-categories/{categoryId}';
+};
+
+export type DeleteIdeaCategoryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteIdeaCategoryError = DeleteIdeaCategoryErrors[keyof DeleteIdeaCategoryErrors];
+
+export type DeleteIdeaCategoryResponses = {
+    /**
+     * Idea category deleted
+     */
+    204: void;
+};
+
+export type DeleteIdeaCategoryResponse = DeleteIdeaCategoryResponses[keyof DeleteIdeaCategoryResponses];
+
+export type UpdateIdeaCategoryData = {
+    body: UpdateIdeaCategoryRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Idea category TypeID (icat_...)
+         */
+        categoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/idea-categories/{categoryId}';
+};
+
+export type UpdateIdeaCategoryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type UpdateIdeaCategoryError = UpdateIdeaCategoryErrors[keyof UpdateIdeaCategoryErrors];
+
+export type UpdateIdeaCategoryResponses = {
+    /**
+     * Updated idea category
+     */
+    200: IdeaCategory;
+};
+
+export type UpdateIdeaCategoryResponse = UpdateIdeaCategoryResponses[keyof UpdateIdeaCategoryResponses];
 
 export type ListProjectsData = {
     body?: never;

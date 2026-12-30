@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BootstrapAdminData, BootstrapAdminErrors, BootstrapAdminResponses, CancelBackgroundTaskData, CancelBackgroundTaskErrors, CancelBackgroundTaskResponses, CompactHarnessSessionData, CompactHarnessSessionErrors, CompactHarnessSessionResponses, ConfirmTotpData, ConfirmTotpErrors, ConfirmTotpResponses, ConvertIdeaToProjectData, ConvertIdeaToProjectErrors, ConvertIdeaToProjectResponses, CreateAiModelData, CreateAiModelErrors, CreateAiModelResponses, CreateHarnessSessionData, CreateHarnessSessionErrors, CreateHarnessSessionResponses, CreateIdeaData, CreateIdeaErrors, CreateIdeaResponses, CreateProjectData, CreateProjectErrors, CreateProjectMemoryData, CreateProjectMemoryErrors, CreateProjectMemoryResponses, CreateProjectResponses, CreateSecretData, CreateSecretErrors, CreateSecretResponses, DeleteAiModelData, DeleteAiModelErrors, DeleteAiModelResponses, DeleteSecretData, DeleteSecretErrors, DeleteSecretResponses, DisableTotpData, DisableTotpErrors, DisableTotpResponses, GetAiModelData, GetAiModelErrors, GetAiModelResponses, GetAiUsageSummaryData, GetAiUsageSummaryErrors, GetAiUsageSummaryResponses, GetAuthMeData, GetAuthMeErrors, GetAuthMeResponses, GetBackgroundTaskData, GetBackgroundTaskErrors, GetBackgroundTaskResponses, GetBootstrapStatusData, GetBootstrapStatusErrors, GetBootstrapStatusResponses, GetHarnessSessionData, GetHarnessSessionErrors, GetHarnessSessionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIdeaData, GetIdeaErrors, GetIdeaResearchReportData, GetIdeaResearchReportErrors, GetIdeaResearchReportResponses, GetIdeaResponses, GetProjectData, GetProjectErrors, GetProjectResponses, ListAiModelsData, ListAiModelsErrors, ListAiModelsResponses, ListAuthSessionsData, ListAuthSessionsErrors, ListAuthSessionsResponses, ListBackgroundTasksData, ListBackgroundTasksErrors, ListBackgroundTasksResponses, ListHarnessSessionsData, ListHarnessSessionsErrors, ListHarnessSessionsResponses, ListIdeaResearchReportsData, ListIdeaResearchReportsErrors, ListIdeaResearchReportsResponses, ListIdeasData, ListIdeasErrors, ListIdeasResponses, ListProjectMemoriesData, ListProjectMemoriesErrors, ListProjectMemoriesResponses, ListProjectsData, ListProjectsErrors, ListProjectsResponses, ListSecretsData, ListSecretsErrors, ListSecretsResponses, ListTimelineEventsData, ListTimelineEventsErrors, ListTimelineEventsResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, LoginWithPasswordData, LoginWithPasswordErrors, LoginWithPasswordResponses, LogoutData, LogoutErrors, LogoutResponses, ProbeAiModelData, ProbeAiModelErrors, ProbeAiModelResponses, RevokeAuthSessionData, RevokeAuthSessionErrors, RevokeAuthSessionResponses, SendHarnessMessageData, SendHarnessMessageErrors, SendHarnessMessageResponses, SetupTotpData, SetupTotpErrors, SetupTotpResponses, StartIdeaResearchData, StartIdeaResearchErrors, StartIdeaResearchResponses, SwitchHarnessSessionModelData, SwitchHarnessSessionModelErrors, SwitchHarnessSessionModelResponses, UpdateAiModelData, UpdateAiModelErrors, UpdateAiModelResponses, UpdateIdeaData, UpdateIdeaErrors, UpdateIdeaResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, VerifyLoginTotpData, VerifyLoginTotpErrors, VerifyLoginTotpResponses } from './types.gen';
+import type { BootstrapAdminData, BootstrapAdminErrors, BootstrapAdminResponses, CancelBackgroundTaskData, CancelBackgroundTaskErrors, CancelBackgroundTaskResponses, CompactHarnessSessionData, CompactHarnessSessionErrors, CompactHarnessSessionResponses, ConfirmTotpData, ConfirmTotpErrors, ConfirmTotpResponses, ConvertIdeaToProjectData, ConvertIdeaToProjectErrors, ConvertIdeaToProjectResponses, CreateAiModelData, CreateAiModelErrors, CreateAiModelResponses, CreateHarnessSessionData, CreateHarnessSessionErrors, CreateHarnessSessionResponses, CreateIdeaCategoryData, CreateIdeaCategoryErrors, CreateIdeaCategoryResponses, CreateIdeaData, CreateIdeaErrors, CreateIdeaResponses, CreateProjectData, CreateProjectErrors, CreateProjectMemoryData, CreateProjectMemoryErrors, CreateProjectMemoryResponses, CreateProjectResponses, CreateSecretData, CreateSecretErrors, CreateSecretResponses, DeleteAiModelData, DeleteAiModelErrors, DeleteAiModelResponses, DeleteIdeaCategoryData, DeleteIdeaCategoryErrors, DeleteIdeaCategoryResponses, DeleteSecretData, DeleteSecretErrors, DeleteSecretResponses, DisableTotpData, DisableTotpErrors, DisableTotpResponses, GetAiModelData, GetAiModelErrors, GetAiModelResponses, GetAiUsageSummaryData, GetAiUsageSummaryErrors, GetAiUsageSummaryResponses, GetAuthMeData, GetAuthMeErrors, GetAuthMeResponses, GetBackgroundTaskData, GetBackgroundTaskErrors, GetBackgroundTaskResponses, GetBootstrapStatusData, GetBootstrapStatusErrors, GetBootstrapStatusResponses, GetHarnessSessionData, GetHarnessSessionErrors, GetHarnessSessionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIdeaData, GetIdeaErrors, GetIdeaResearchReportData, GetIdeaResearchReportErrors, GetIdeaResearchReportResponses, GetIdeaResponses, GetProjectData, GetProjectErrors, GetProjectResponses, ListAiModelsData, ListAiModelsErrors, ListAiModelsResponses, ListAuthSessionsData, ListAuthSessionsErrors, ListAuthSessionsResponses, ListBackgroundTasksData, ListBackgroundTasksErrors, ListBackgroundTasksResponses, ListHarnessSessionsData, ListHarnessSessionsErrors, ListHarnessSessionsResponses, ListIdeaCategoriesData, ListIdeaCategoriesErrors, ListIdeaCategoriesResponses, ListIdeaResearchReportsData, ListIdeaResearchReportsErrors, ListIdeaResearchReportsResponses, ListIdeasData, ListIdeasErrors, ListIdeasResponses, ListProjectMemoriesData, ListProjectMemoriesErrors, ListProjectMemoriesResponses, ListProjectsData, ListProjectsErrors, ListProjectsResponses, ListSecretsData, ListSecretsErrors, ListSecretsResponses, ListTimelineEventsData, ListTimelineEventsErrors, ListTimelineEventsResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, LoginWithPasswordData, LoginWithPasswordErrors, LoginWithPasswordResponses, LogoutData, LogoutErrors, LogoutResponses, ProbeAiModelData, ProbeAiModelErrors, ProbeAiModelResponses, RevokeAuthSessionData, RevokeAuthSessionErrors, RevokeAuthSessionResponses, SendHarnessMessageData, SendHarnessMessageErrors, SendHarnessMessageResponses, SetupTotpData, SetupTotpErrors, SetupTotpResponses, StartIdeaResearchData, StartIdeaResearchErrors, StartIdeaResearchResponses, SwitchHarnessSessionModelData, SwitchHarnessSessionModelErrors, SwitchHarnessSessionModelResponses, UpdateAiModelData, UpdateAiModelErrors, UpdateAiModelResponses, UpdateIdeaCategoryData, UpdateIdeaCategoryErrors, UpdateIdeaCategoryResponses, UpdateIdeaData, UpdateIdeaErrors, UpdateIdeaResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, VerifyLoginTotpData, VerifyLoginTotpErrors, VerifyLoginTotpResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -270,6 +270,70 @@ export const convertIdeaToProject = <ThrowOnError extends boolean = true>(option
             type: 'apiKey'
         }],
     url: '/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List workspace-scoped custom idea categories with usage counts
+ */
+export const listIdeaCategories = <ThrowOnError extends boolean = true>(options: Options<ListIdeaCategoriesData, ThrowOnError>): RequestResult<ListIdeaCategoriesResponses, ListIdeaCategoriesErrors, ThrowOnError, 'data'> => (options.client ?? client).get<ListIdeaCategoriesResponses, ListIdeaCategoriesErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/idea-categories',
+    ...options
+});
+
+/**
+ * Create a new workspace-scoped custom idea category
+ */
+export const createIdeaCategory = <ThrowOnError extends boolean = true>(options: Options<CreateIdeaCategoryData, ThrowOnError>): RequestResult<CreateIdeaCategoryResponses, CreateIdeaCategoryErrors, ThrowOnError, 'data'> => (options.client ?? client).post<CreateIdeaCategoryResponses, CreateIdeaCategoryErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/idea-categories',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete an idea category and unlink it from existing ideas
+ */
+export const deleteIdeaCategory = <ThrowOnError extends boolean = true>(options: Options<DeleteIdeaCategoryData, ThrowOnError>): RequestResult<DeleteIdeaCategoryResponses, DeleteIdeaCategoryErrors, ThrowOnError, 'data'> => (options.client ?? client).delete<DeleteIdeaCategoryResponses, DeleteIdeaCategoryErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/idea-categories/{categoryId}',
+    ...options
+});
+
+/**
+ * Rename or reorder an existing workspace-scoped idea category
+ */
+export const updateIdeaCategory = <ThrowOnError extends boolean = true>(options: Options<UpdateIdeaCategoryData, ThrowOnError>): RequestResult<UpdateIdeaCategoryResponses, UpdateIdeaCategoryErrors, ThrowOnError, 'data'> => (options.client ?? client).patch<UpdateIdeaCategoryResponses, UpdateIdeaCategoryErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    security: [{
+            in: 'cookie',
+            name: 'solomast_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/workspaces/{workspaceId}/idea-categories/{categoryId}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

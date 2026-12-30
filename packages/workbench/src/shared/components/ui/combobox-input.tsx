@@ -9,6 +9,7 @@ export interface ComboboxInputProps {
   onChange: (next: string) => void;
   suggestions: readonly string[];
   placeholder?: string;
+  emptyHint?: string;
   ariaLabel?: string;
   maxLength?: number;
   className?: string;
@@ -21,6 +22,7 @@ export function ComboboxInput({
   onChange,
   suggestions,
   placeholder = '选择或直接输入自定义分类',
+  emptyHint,
   ariaLabel,
   maxLength = 64,
   className,
@@ -155,7 +157,7 @@ export function ComboboxInput({
         </button>
       </div>
 
-      {open && (filtered.length > 0 || canCreateCustom) ? (
+      {open && (filtered.length > 0 || canCreateCustom || Boolean(emptyHint)) ? (
         <div
           ref={listRef}
           id={listId}
@@ -164,6 +166,9 @@ export function ComboboxInput({
           style={menuStyle}
           className="z-[70] max-h-[210px] overflow-y-auto rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-elevated)] p-1 shadow-[var(--sm-shadow-dialog)]"
         >
+          {filtered.length === 0 && !canCreateCustom && emptyHint ? (
+            <p className="px-2.5 py-2 text-[12px] text-[var(--sm-text-muted)]">{emptyHint}</p>
+          ) : null}
           {filtered.map((item) => {
             const selected = item.toLowerCase() === normalizedQuery;
             return (

@@ -695,14 +695,21 @@ type CreateHarnessSessionRequest struct {
 	Title     *string `json:"title,omitempty"`
 }
 
+// CreateIdeaCategoryRequest defines model for CreateIdeaCategoryRequest.
+type CreateIdeaCategoryRequest struct {
+	Name      string `json:"name"`
+	SortOrder *int   `json:"sortOrder,omitempty"`
+}
+
 // CreateIdeaRequest defines model for CreateIdeaRequest.
 type CreateIdeaRequest struct {
-	Category *string   `json:"category,omitempty"`
-	Pinned   *bool     `json:"pinned,omitempty"`
-	Starred  *bool     `json:"starred,omitempty"`
-	Summary  *string   `json:"summary,omitempty"`
-	Tags     *[]string `json:"tags,omitempty"`
-	Title    string    `json:"title"`
+	Category   *string   `json:"category,omitempty"`
+	CategoryId *string   `json:"categoryId"`
+	Pinned     *bool     `json:"pinned,omitempty"`
+	Starred    *bool     `json:"starred,omitempty"`
+	Summary    *string   `json:"summary,omitempty"`
+	Tags       *[]string `json:"tags,omitempty"`
+	Title      string    `json:"title"`
 }
 
 // CreateProjectMemoryRequest defines model for CreateProjectMemoryRequest.
@@ -816,9 +823,10 @@ type HealthResponseStatus string
 
 // Idea defines model for Idea.
 type Idea struct {
-	Category  string    `json:"category"`
-	CreatedAt time.Time `json:"createdAt"`
-	CreatedBy string    `json:"createdBy"`
+	Category   string    `json:"category"`
+	CategoryId *string   `json:"categoryId"`
+	CreatedAt  time.Time `json:"createdAt"`
+	CreatedBy  string    `json:"createdBy"`
 
 	// Id Example: idea_01j9abc0000000000000000000
 	Id          string     `json:"id"`
@@ -831,6 +839,25 @@ type Idea struct {
 	Title       string     `json:"title"`
 	UpdatedAt   time.Time  `json:"updatedAt"`
 	WorkspaceId string     `json:"workspaceId"`
+}
+
+// IdeaCategory defines model for IdeaCategory.
+type IdeaCategory struct {
+	CreatedAt time.Time `json:"createdAt"`
+	CreatedBy string    `json:"createdBy"`
+
+	// Id Example: icat_01j9abc0000000000000000000
+	Id          string    `json:"id"`
+	IdeaCount   int       `json:"ideaCount"`
+	Name        string    `json:"name"`
+	SortOrder   int       `json:"sortOrder"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+	WorkspaceId string    `json:"workspaceId"`
+}
+
+// IdeaCategoryListResponse defines model for IdeaCategoryListResponse.
+type IdeaCategoryListResponse struct {
+	Items []IdeaCategory `json:"items"`
 }
 
 // IdeaListResponse defines model for IdeaListResponse.
@@ -1132,11 +1159,18 @@ type UpdateAIModelRequest struct {
 	SecretId            *string  `json:"secretId"`
 }
 
+// UpdateIdeaCategoryRequest defines model for UpdateIdeaCategoryRequest.
+type UpdateIdeaCategoryRequest struct {
+	Name      *string `json:"name,omitempty"`
+	SortOrder *int    `json:"sortOrder,omitempty"`
+}
+
 // UpdateIdeaRequest defines model for UpdateIdeaRequest.
 type UpdateIdeaRequest struct {
-	Category *string `json:"category,omitempty"`
-	Pinned   *bool   `json:"pinned,omitempty"`
-	Starred  *bool   `json:"starred,omitempty"`
+	Category   *string `json:"category,omitempty"`
+	CategoryId *string `json:"categoryId"`
+	Pinned     *bool   `json:"pinned,omitempty"`
+	Starred    *bool   `json:"starred,omitempty"`
 
 	// Status Manually assignable idea status; converted is set exclusively by project conversion.
 	Status  *MutableIdeaStatus `json:"status,omitempty"`
@@ -1182,6 +1216,9 @@ type WorkspaceListResponse struct {
 
 // WorkspaceRole defines model for WorkspaceRole.
 type WorkspaceRole string
+
+// CategoryId defines model for CategoryId.
+type CategoryId = string
 
 // ConversationId defines model for ConversationId.
 type ConversationId = string
@@ -1348,6 +1385,12 @@ type SendHarnessMessageJSONRequestBody = SendHarnessMessageRequest
 // SwitchHarnessSessionModelJSONRequestBody defines body for SwitchHarnessSessionModel for application/json ContentType.
 type SwitchHarnessSessionModelJSONRequestBody = SwitchHarnessModelRequest
 
+// CreateIdeaCategoryJSONRequestBody defines body for CreateIdeaCategory for application/json ContentType.
+type CreateIdeaCategoryJSONRequestBody = CreateIdeaCategoryRequest
+
+// UpdateIdeaCategoryJSONRequestBody defines body for UpdateIdeaCategory for application/json ContentType.
+type UpdateIdeaCategoryJSONRequestBody = UpdateIdeaCategoryRequest
+
 // CreateIdeaJSONRequestBody defines body for CreateIdea for application/json ContentType.
 type CreateIdeaJSONRequestBody = CreateIdeaRequest
 
@@ -1437,6 +1480,18 @@ type ServerInterface interface {
 	// SwitchHarnessSessionModel Manually switch the active model on a harness session while preserving context
 	// (PATCH /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/model)
 	SwitchHarnessSessionModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId)
+	// ListIdeaCategories List workspace-scoped custom idea categories with usage counts
+	// (GET /api/v1/workspaces/{workspaceId}/idea-categories)
+	ListIdeaCategories(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// CreateIdeaCategory Create a new workspace-scoped custom idea category
+	// (POST /api/v1/workspaces/{workspaceId}/idea-categories)
+	CreateIdeaCategory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// DeleteIdeaCategory Delete an idea category and unlink it from existing ideas
+	// (DELETE /api/v1/workspaces/{workspaceId}/idea-categories/{categoryId})
+	DeleteIdeaCategory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, categoryId CategoryId)
+	// UpdateIdeaCategory Rename or reorder an existing workspace-scoped idea category
+	// (PATCH /api/v1/workspaces/{workspaceId}/idea-categories/{categoryId})
+	UpdateIdeaCategory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, categoryId CategoryId)
 	// ListIdeas List and filter ideas in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/ideas)
 	ListIdeas(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListIdeasParams)
@@ -1637,6 +1692,30 @@ func (_ Unimplemented) SendHarnessMessage(w http.ResponseWriter, r *http.Request
 // SwitchHarnessSessionModel Manually switch the active model on a harness session while preserving context
 // (PATCH /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/model)
 func (_ Unimplemented) SwitchHarnessSessionModel(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, sessionId ConversationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListIdeaCategories List workspace-scoped custom idea categories with usage counts
+// (GET /api/v1/workspaces/{workspaceId}/idea-categories)
+func (_ Unimplemented) ListIdeaCategories(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateIdeaCategory Create a new workspace-scoped custom idea category
+// (POST /api/v1/workspaces/{workspaceId}/idea-categories)
+func (_ Unimplemented) CreateIdeaCategory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteIdeaCategory Delete an idea category and unlink it from existing ideas
+// (DELETE /api/v1/workspaces/{workspaceId}/idea-categories/{categoryId})
+func (_ Unimplemented) DeleteIdeaCategory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, categoryId CategoryId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateIdeaCategory Rename or reorder an existing workspace-scoped idea category
+// (PATCH /api/v1/workspaces/{workspaceId}/idea-categories/{categoryId})
+func (_ Unimplemented) UpdateIdeaCategory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, categoryId CategoryId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2194,6 +2273,128 @@ func (siw *ServerInterfaceWrapper) SwitchHarnessSessionModel(w http.ResponseWrit
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SwitchHarnessSessionModel(w, r, workspaceId, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIdeaCategories operation middleware
+func (siw *ServerInterfaceWrapper) ListIdeaCategories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIdeaCategories(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateIdeaCategory operation middleware
+func (siw *ServerInterfaceWrapper) CreateIdeaCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateIdeaCategory(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteIdeaCategory operation middleware
+func (siw *ServerInterfaceWrapper) DeleteIdeaCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId CategoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", chi.URLParam(r, "categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteIdeaCategory(w, r, workspaceId, categoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateIdeaCategory operation middleware
+func (siw *ServerInterfaceWrapper) UpdateIdeaCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId CategoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", chi.URLParam(r, "categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateIdeaCategory(w, r, workspaceId, categoryId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3683,6 +3884,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project", wrapper.ConvertIdeaToProject)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/idea-categories", wrapper.ListIdeaCategories)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/idea-categories", wrapper.CreateIdeaCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/workspaces/{workspaceId}/idea-categories/{categoryId}", wrapper.DeleteIdeaCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/workspaces/{workspaceId}/idea-categories/{categoryId}", wrapper.UpdateIdeaCategory)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/projects", wrapper.ListProjects)
 	})
 	r.Group(func(r chi.Router) {
@@ -4907,6 +5120,316 @@ func (response SwitchHarnessSessionModel404JSONResponse) VisitSwitchHarnessSessi
 type SwitchHarnessSessionModel409JSONResponse struct{ ConflictJSONResponse }
 
 func (response SwitchHarnessSessionModel409JSONResponse) VisitSwitchHarnessSessionModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeaCategoriesRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+}
+
+type ListIdeaCategoriesResponseObject interface {
+	VisitListIdeaCategoriesResponse(w http.ResponseWriter) error
+}
+
+type ListIdeaCategories200JSONResponse IdeaCategoryListResponse
+
+func (response ListIdeaCategories200JSONResponse) VisitListIdeaCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeaCategories400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListIdeaCategories400JSONResponse) VisitListIdeaCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeaCategories401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListIdeaCategories401JSONResponse) VisitListIdeaCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdeaCategories403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListIdeaCategories403JSONResponse) VisitListIdeaCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIdeaCategoryRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	Body        *CreateIdeaCategoryJSONRequestBody
+}
+
+type CreateIdeaCategoryResponseObject interface {
+	VisitCreateIdeaCategoryResponse(w http.ResponseWriter) error
+}
+
+type CreateIdeaCategory201JSONResponse IdeaCategory
+
+func (response CreateIdeaCategory201JSONResponse) VisitCreateIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIdeaCategory400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateIdeaCategory400JSONResponse) VisitCreateIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIdeaCategory401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateIdeaCategory401JSONResponse) VisitCreateIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIdeaCategory403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateIdeaCategory403JSONResponse) VisitCreateIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIdeaCategory409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateIdeaCategory409JSONResponse) VisitCreateIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteIdeaCategoryRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	CategoryId  CategoryId  `json:"categoryId"`
+}
+
+type DeleteIdeaCategoryResponseObject interface {
+	VisitDeleteIdeaCategoryResponse(w http.ResponseWriter) error
+}
+
+type DeleteIdeaCategory204Response struct {
+}
+
+func (response DeleteIdeaCategory204Response) VisitDeleteIdeaCategoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteIdeaCategory400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DeleteIdeaCategory400JSONResponse) VisitDeleteIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteIdeaCategory401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteIdeaCategory401JSONResponse) VisitDeleteIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteIdeaCategory403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteIdeaCategory403JSONResponse) VisitDeleteIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteIdeaCategory404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteIdeaCategory404JSONResponse) VisitDeleteIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdeaCategoryRequestObject struct {
+	WorkspaceId WorkspaceId `json:"workspaceId"`
+	CategoryId  CategoryId  `json:"categoryId"`
+	Body        *UpdateIdeaCategoryJSONRequestBody
+}
+
+type UpdateIdeaCategoryResponseObject interface {
+	VisitUpdateIdeaCategoryResponse(w http.ResponseWriter) error
+}
+
+type UpdateIdeaCategory200JSONResponse IdeaCategory
+
+func (response UpdateIdeaCategory200JSONResponse) VisitUpdateIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdeaCategory400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateIdeaCategory400JSONResponse) VisitUpdateIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdeaCategory401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateIdeaCategory401JSONResponse) VisitUpdateIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdeaCategory403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateIdeaCategory403JSONResponse) VisitUpdateIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdeaCategory404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateIdeaCategory404JSONResponse) VisitUpdateIdeaCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIdeaCategory409JSONResponse struct{ ConflictJSONResponse }
+
+func (response UpdateIdeaCategory409JSONResponse) VisitUpdateIdeaCategoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
@@ -7155,6 +7678,18 @@ type StrictServerInterface interface {
 	// SwitchHarnessSessionModel Manually switch the active model on a harness session while preserving context
 	// (PATCH /api/v1/workspaces/{workspaceId}/harness/sessions/{sessionId}/model)
 	SwitchHarnessSessionModel(ctx context.Context, request SwitchHarnessSessionModelRequestObject) (SwitchHarnessSessionModelResponseObject, error)
+	// ListIdeaCategories List workspace-scoped custom idea categories with usage counts
+	// (GET /api/v1/workspaces/{workspaceId}/idea-categories)
+	ListIdeaCategories(ctx context.Context, request ListIdeaCategoriesRequestObject) (ListIdeaCategoriesResponseObject, error)
+	// CreateIdeaCategory Create a new workspace-scoped custom idea category
+	// (POST /api/v1/workspaces/{workspaceId}/idea-categories)
+	CreateIdeaCategory(ctx context.Context, request CreateIdeaCategoryRequestObject) (CreateIdeaCategoryResponseObject, error)
+	// DeleteIdeaCategory Delete an idea category and unlink it from existing ideas
+	// (DELETE /api/v1/workspaces/{workspaceId}/idea-categories/{categoryId})
+	DeleteIdeaCategory(ctx context.Context, request DeleteIdeaCategoryRequestObject) (DeleteIdeaCategoryResponseObject, error)
+	// UpdateIdeaCategory Rename or reorder an existing workspace-scoped idea category
+	// (PATCH /api/v1/workspaces/{workspaceId}/idea-categories/{categoryId})
+	UpdateIdeaCategory(ctx context.Context, request UpdateIdeaCategoryRequestObject) (UpdateIdeaCategoryResponseObject, error)
 	// ListIdeas List and filter ideas in a workspace
 	// (GET /api/v1/workspaces/{workspaceId}/ideas)
 	ListIdeas(ctx context.Context, request ListIdeasRequestObject) (ListIdeasResponseObject, error)
@@ -7816,6 +8351,126 @@ func (sh *strictHandler) SwitchHarnessSessionModel(w http.ResponseWriter, r *htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SwitchHarnessSessionModelResponseObject); ok {
 		if err := validResponse.VisitSwitchHarnessSessionModelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIdeaCategories operation middleware
+func (sh *strictHandler) ListIdeaCategories(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request ListIdeaCategoriesRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIdeaCategories(ctx, request.(ListIdeaCategoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIdeaCategories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIdeaCategoriesResponseObject); ok {
+		if err := validResponse.VisitListIdeaCategoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateIdeaCategory operation middleware
+func (sh *strictHandler) CreateIdeaCategory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId) {
+	var request CreateIdeaCategoryRequestObject
+
+	request.WorkspaceId = workspaceId
+
+	var body CreateIdeaCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateIdeaCategory(ctx, request.(CreateIdeaCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateIdeaCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateIdeaCategoryResponseObject); ok {
+		if err := validResponse.VisitCreateIdeaCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteIdeaCategory operation middleware
+func (sh *strictHandler) DeleteIdeaCategory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, categoryId CategoryId) {
+	var request DeleteIdeaCategoryRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.CategoryId = categoryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteIdeaCategory(ctx, request.(DeleteIdeaCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteIdeaCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteIdeaCategoryResponseObject); ok {
+		if err := validResponse.VisitDeleteIdeaCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateIdeaCategory operation middleware
+func (sh *strictHandler) UpdateIdeaCategory(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, categoryId CategoryId) {
+	var request UpdateIdeaCategoryRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.CategoryId = categoryId
+
+	var body UpdateIdeaCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateIdeaCategory(ctx, request.(UpdateIdeaCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateIdeaCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateIdeaCategoryResponseObject); ok {
+		if err := validResponse.VisitUpdateIdeaCategoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8653,143 +9308,147 @@ func (sh *strictHandler) ListTimelineEvents(w http.ResponseWriter, r *http.Reque
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"/fx/AQAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -363,3 +363,77 @@ func TestPGFiltersAndCrossWorkspaceIsolation(t *testing.T) {
 		t.Fatalf("userA looking up wsB idea inside wsA err = %v, want 404", err)
 	}
 }
+
+func TestPGIdeaCategoryCRUDAndIdeaSync(t *testing.T) {
+	t.Parallel()
+
+	prjSvc, _, _, userID, wsID, _ := setupProjectsPGStack(t, "")
+	ctx := t.Context()
+
+	// Fresh workspace starts with zero categories (no hardcoded seed rows).
+	cats, err := prjSvc.ListIdeaCategories(ctx, userID, wsID)
+	if err != nil {
+		t.Fatalf("ListIdeaCategories initial: %v", err)
+	}
+	if len(cats) != 0 {
+		t.Fatalf("expected 0 initial categories, got %d", len(cats))
+	}
+
+	// Creating an idea with a custom category name auto-persists an idea_categories row.
+	idea1, err := prjSvc.CreateIdea(ctx, projects.CreateIdeaInput{
+		ActorID:     userID,
+		WorkspaceID: wsID,
+		Title:       "Local SQLite Browser",
+		Category:    "DevTools",
+	})
+	if err != nil {
+		t.Fatalf("CreateIdea with custom category: %v", err)
+	}
+	if idea1.CategoryID.IsZero() || idea1.Category != "DevTools" {
+		t.Fatalf("expected auto-created category link, got id=%q name=%q", idea1.CategoryID, idea1.Category)
+	}
+
+	// Case-insensitive duplicate category creation must fail with 409 conflict.
+	_, err = prjSvc.CreateIdeaCategory(ctx, projects.CreateIdeaCategoryInput{
+		ActorID:     userID,
+		WorkspaceID: wsID,
+		Name:        "devtools",
+	})
+	if ae, ok := apperr.As(err); !ok || ae.Kind != apperr.KindConflict {
+		t.Fatalf("duplicate category err = %v, want 409 conflict", err)
+	}
+
+	// Renaming the category atomically updates linked ideas.
+	renamed := "Engineering Tools"
+	updatedCat, err := prjSvc.UpdateIdeaCategory(ctx, projects.UpdateIdeaCategoryInput{
+		ActorID:     userID,
+		WorkspaceID: wsID,
+		CategoryID:  idea1.CategoryID,
+		Name:        &renamed,
+	})
+	if err != nil {
+		t.Fatalf("UpdateIdeaCategory: %v", err)
+	}
+	if updatedCat.Name != renamed || updatedCat.IdeaCount != 1 {
+		t.Fatalf("unexpected updated category: %+v", updatedCat)
+	}
+	reloadedIdea, err := prjSvc.GetIdea(ctx, userID, wsID, idea1.ID)
+	if err != nil {
+		t.Fatalf("GetIdea after rename: %v", err)
+	}
+	if reloadedIdea.Category != renamed {
+		t.Fatalf("idea.Category = %q, want %q", reloadedIdea.Category, renamed)
+	}
+
+	// Deleting the category unlinks and clears the classification on existing ideas.
+	if err := prjSvc.DeleteIdeaCategory(ctx, userID, wsID, idea1.CategoryID, "127.0.0.1"); err != nil {
+		t.Fatalf("DeleteIdeaCategory: %v", err)
+	}
+	clearedIdea, err := prjSvc.GetIdea(ctx, userID, wsID, idea1.ID)
+	if err != nil {
+		t.Fatalf("GetIdea after delete: %v", err)
+	}
+	if !clearedIdea.CategoryID.IsZero() || clearedIdea.Category != "" {
+		t.Fatalf("expected cleared category after delete, got id=%q name=%q", clearedIdea.CategoryID, clearedIdea.Category)
+	}
+}

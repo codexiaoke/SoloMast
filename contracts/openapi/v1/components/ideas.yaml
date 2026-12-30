@@ -42,6 +42,9 @@ schemas:
         type: string
       summary:
         type: string
+      categoryId:
+        type: string
+        nullable: true
       category:
         type: string
       tags:
@@ -99,6 +102,9 @@ schemas:
       summary:
         type: string
         maxLength: 10000
+      categoryId:
+        type: string
+        nullable: true
       category:
         type: string
         maxLength: 64
@@ -124,6 +130,9 @@ schemas:
       summary:
         type: string
         maxLength: 10000
+      categoryId:
+        type: string
+        nullable: true
       category:
         type: string
         maxLength: 64
@@ -174,3 +183,75 @@ schemas:
         type: boolean
       project:
         $ref: "./projects.yaml#/schemas/Project"
+
+  IdeaCategory:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - name
+      - sortOrder
+      - ideaCount
+      - createdBy
+      - createdAt
+      - updatedAt
+    properties:
+      id:
+        type: string
+        example: icat_01j9abc0000000000000000000
+      workspaceId:
+        type: string
+      name:
+        type: string
+      sortOrder:
+        type: integer
+      ideaCount:
+        type: integer
+      createdBy:
+        type: string
+      createdAt:
+        type: string
+        format: date-time
+      updatedAt:
+        type: string
+        format: date-time
+
+  IdeaCategoryListResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - items
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/IdeaCategory"
+
+  CreateIdeaCategoryRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - name
+    properties:
+      name:
+        type: string
+        minLength: 1
+        maxLength: 64
+      sortOrder:
+        type: integer
+        minimum: 0
+        maximum: 10000
+
+  UpdateIdeaCategoryRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      name:
+        type: string
+        minLength: 1
+        maxLength: 64
+      sortOrder:
+        type: integer
+        minimum: 0
+        maximum: 10000

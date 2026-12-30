@@ -7,7 +7,24 @@ package dbgen
 
 import (
 	"context"
+	"time"
 )
+
+const clearIdeasCategory = `-- name: ClearIdeasCategory :exec
+UPDATE ideas
+SET category = '', category_id = NULL
+WHERE workspace_id = $1 AND category_id = $2
+`
+
+type ClearIdeasCategoryParams struct {
+	WorkspaceID string
+	CategoryID  *string
+}
+
+func (q *Queries) ClearIdeasCategory(ctx context.Context, arg ClearIdeasCategoryParams) error {
+	_, err := q.db.Exec(ctx, clearIdeasCategory, arg.WorkspaceID, arg.CategoryID)
+	return err
+}
 
 const countIdeas = `-- name: CountIdeas :one
 SELECT COUNT(*)::bigint
@@ -83,14 +100,15 @@ INSERT INTO ideas (
     workspace_id,
     title,
     summary,
+    category_id,
     category,
     tags,
     status,
     starred,
     pinned,
     created_by
-) VALUES ($2, $1, $3, $4, $5, $6, 'active', $7, $8, $9)
-RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at
+) VALUES ($2, $1, $3, $4, $5, $6, $7, 'active', $8, $9, $10)
+RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
 `
 
 type CreateIdeaParams struct {
@@ -98,6 +116,7 @@ type CreateIdeaParams struct {
 	ID          string
 	Title       string
 	Summary     string
+	CategoryID  *string
 	Category    string
 	Tags        []string
 	Starred     bool
@@ -113,6 +132,7 @@ func (q *Queries) CreateIdea(ctx context.Context, arg CreateIdeaParams) (Idea, e
 		arg.ID,
 		arg.Title,
 		arg.Summary,
+		arg.CategoryID,
 		arg.Category,
 		arg.Tags,
 		arg.Starred,
@@ -131,6 +151,47 @@ func (q *Queries) CreateIdea(ctx context.Context, arg CreateIdeaParams) (Idea, e
 		&i.Starred,
 		&i.Pinned,
 		&i.ProjectID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CategoryID,
+	)
+	return i, err
+}
+
+const createIdeaCategory = `-- name: CreateIdeaCategory :one
+INSERT INTO idea_categories (
+    id,
+    workspace_id,
+    name,
+    sort_order,
+    created_by
+) VALUES ($2, $1, $3, $4, $5)
+RETURNING id, workspace_id, name, sort_order, created_by, created_at, updated_at
+`
+
+type CreateIdeaCategoryParams struct {
+	WorkspaceID string
+	ID          string
+	Name        string
+	SortOrder   int32
+	CreatedBy   string
+}
+
+func (q *Queries) CreateIdeaCategory(ctx context.Context, arg CreateIdeaCategoryParams) (IdeaCategory, error) {
+	row := q.db.QueryRow(ctx, createIdeaCategory,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.Name,
+		arg.SortOrder,
+		arg.CreatedBy,
+	)
+	var i IdeaCategory
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Name,
+		&i.SortOrder,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -202,8 +263,26 @@ func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (P
 	return i, err
 }
 
+const deleteIdeaCategory = `-- name: DeleteIdeaCategory :execrows
+DELETE FROM idea_categories
+WHERE workspace_id = $1 AND id = $2
+`
+
+type DeleteIdeaCategoryParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+func (q *Queries) DeleteIdeaCategory(ctx context.Context, arg DeleteIdeaCategoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteIdeaCategory, arg.WorkspaceID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getIdea = `-- name: GetIdea :one
-SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at
+SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
 FROM ideas
 WHERE workspace_id = $1 AND id = $2
 `
@@ -227,6 +306,83 @@ func (q *Queries) GetIdea(ctx context.Context, arg GetIdeaParams) (Idea, error) 
 		&i.Starred,
 		&i.Pinned,
 		&i.ProjectID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CategoryID,
+	)
+	return i, err
+}
+
+const getIdeaCategory = `-- name: GetIdeaCategory :one
+SELECT
+    c.id,
+    c.workspace_id,
+    c.name,
+    c.sort_order,
+    COUNT(i.id)::bigint AS idea_count,
+    c.created_by,
+    c.created_at,
+    c.updated_at
+FROM idea_categories c
+LEFT JOIN ideas i
+    ON i.workspace_id = c.workspace_id
+   AND i.category_id = c.id
+WHERE c.workspace_id = $1 AND c.id = $2
+GROUP BY c.id
+`
+
+type GetIdeaCategoryParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+type GetIdeaCategoryRow struct {
+	ID          string
+	WorkspaceID string
+	Name        string
+	SortOrder   int32
+	IdeaCount   int64
+	CreatedBy   string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) GetIdeaCategory(ctx context.Context, arg GetIdeaCategoryParams) (GetIdeaCategoryRow, error) {
+	row := q.db.QueryRow(ctx, getIdeaCategory, arg.WorkspaceID, arg.ID)
+	var i GetIdeaCategoryRow
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Name,
+		&i.SortOrder,
+		&i.IdeaCount,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getIdeaCategoryByName = `-- name: GetIdeaCategoryByName :one
+SELECT id, workspace_id, name, sort_order, created_by, created_at, updated_at
+FROM idea_categories
+WHERE workspace_id = $1 AND LOWER(name) = LOWER($2)
+`
+
+type GetIdeaCategoryByNameParams struct {
+	WorkspaceID string
+	Lower       string
+}
+
+func (q *Queries) GetIdeaCategoryByName(ctx context.Context, arg GetIdeaCategoryByNameParams) (IdeaCategory, error) {
+	row := q.db.QueryRow(ctx, getIdeaCategoryByName, arg.WorkspaceID, arg.Lower)
+	var i IdeaCategory
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Name,
+		&i.SortOrder,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -373,7 +529,7 @@ SET
     status = 'converted',
     updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
-RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at
+RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
 `
 
 type LinkIdeaToProjectParams struct {
@@ -399,12 +555,74 @@ func (q *Queries) LinkIdeaToProject(ctx context.Context, arg LinkIdeaToProjectPa
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CategoryID,
 	)
 	return i, err
 }
 
+const listIdeaCategories = `-- name: ListIdeaCategories :many
+
+SELECT
+    c.id,
+    c.workspace_id,
+    c.name,
+    c.sort_order,
+    COUNT(i.id)::bigint AS idea_count,
+    c.created_by,
+    c.created_at,
+    c.updated_at
+FROM idea_categories c
+LEFT JOIN ideas i
+    ON i.workspace_id = c.workspace_id
+   AND i.category_id = c.id
+WHERE c.workspace_id = $1
+GROUP BY c.id
+ORDER BY c.sort_order ASC, c.created_at ASC, c.id ASC
+`
+
+type ListIdeaCategoriesRow struct {
+	ID          string
+	WorkspaceID string
+	Name        string
+	SortOrder   int32
+	IdeaCount   int64
+	CreatedBy   string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// Idea category queries (strictly scoped by workspace_id = $1).
+func (q *Queries) ListIdeaCategories(ctx context.Context, workspaceID string) ([]ListIdeaCategoriesRow, error) {
+	rows, err := q.db.Query(ctx, listIdeaCategories, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIdeaCategoriesRow
+	for rows.Next() {
+		var i ListIdeaCategoriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Name,
+			&i.SortOrder,
+			&i.IdeaCount,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listIdeas = `-- name: ListIdeas :many
-SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at
+SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
 FROM ideas
 WHERE workspace_id = $1
   AND ($2::text IS NULL OR status = $2::text)
@@ -467,6 +685,7 @@ func (q *Queries) ListIdeas(ctx context.Context, arg ListIdeasParams) ([]Idea, e
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CategoryID,
 		); err != nil {
 			return nil, err
 		}
@@ -589,7 +808,7 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]P
 }
 
 const lockIdeaForConversion = `-- name: LockIdeaForConversion :one
-SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at
+SELECT id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
 FROM ideas
 WHERE workspace_id = $1 AND id = $2
 FOR UPDATE
@@ -617,8 +836,26 @@ func (q *Queries) LockIdeaForConversion(ctx context.Context, arg LockIdeaForConv
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CategoryID,
 	)
 	return i, err
+}
+
+const syncIdeasCategoryName = `-- name: SyncIdeasCategoryName :exec
+UPDATE ideas
+SET category = $3
+WHERE workspace_id = $1 AND category_id = $2
+`
+
+type SyncIdeasCategoryNameParams struct {
+	WorkspaceID string
+	CategoryID  *string
+	Category    string
+}
+
+func (q *Queries) SyncIdeasCategoryName(ctx context.Context, arg SyncIdeasCategoryNameParams) error {
+	_, err := q.db.Exec(ctx, syncIdeasCategoryName, arg.WorkspaceID, arg.CategoryID, arg.Category)
+	return err
 }
 
 const updateIdea = `-- name: UpdateIdea :one
@@ -626,14 +863,15 @@ UPDATE ideas
 SET
     title = $3,
     summary = $4,
-    category = $5,
-    tags = $6,
-    status = $7,
-    starred = $8,
-    pinned = $9,
+    category_id = $5,
+    category = $6,
+    tags = $7,
+    status = $8,
+    starred = $9,
+    pinned = $10,
     updated_at = NOW()
 WHERE workspace_id = $1 AND id = $2
-RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at
+RETURNING id, workspace_id, title, summary, category, tags, status, starred, pinned, project_id, created_by, created_at, updated_at, category_id
 `
 
 type UpdateIdeaParams struct {
@@ -641,6 +879,7 @@ type UpdateIdeaParams struct {
 	ID          string
 	Title       string
 	Summary     string
+	CategoryID  *string
 	Category    string
 	Tags        []string
 	Status      string
@@ -654,6 +893,7 @@ func (q *Queries) UpdateIdea(ctx context.Context, arg UpdateIdeaParams) (Idea, e
 		arg.ID,
 		arg.Title,
 		arg.Summary,
+		arg.CategoryID,
 		arg.Category,
 		arg.Tags,
 		arg.Status,
@@ -672,6 +912,44 @@ func (q *Queries) UpdateIdea(ctx context.Context, arg UpdateIdeaParams) (Idea, e
 		&i.Starred,
 		&i.Pinned,
 		&i.ProjectID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CategoryID,
+	)
+	return i, err
+}
+
+const updateIdeaCategory = `-- name: UpdateIdeaCategory :one
+UPDATE idea_categories
+SET
+    name = $3,
+    sort_order = $4,
+    updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, name, sort_order, created_by, created_at, updated_at
+`
+
+type UpdateIdeaCategoryParams struct {
+	WorkspaceID string
+	ID          string
+	Name        string
+	SortOrder   int32
+}
+
+func (q *Queries) UpdateIdeaCategory(ctx context.Context, arg UpdateIdeaCategoryParams) (IdeaCategory, error) {
+	row := q.db.QueryRow(ctx, updateIdeaCategory,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.Name,
+		arg.SortOrder,
+	)
+	var i IdeaCategory
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Name,
+		&i.SortOrder,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,

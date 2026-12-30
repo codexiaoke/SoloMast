@@ -39,6 +39,9 @@ type UserID string
 // IdeaID uniquely identifies an idea in the idea pool.
 type IdeaID string
 
+// CategoryID uniquely identifies a workspace-scoped idea category.
+type CategoryID string
+
 // ProjectID uniquely identifies a managed project.
 type ProjectID string
 
@@ -92,6 +95,9 @@ func NewUser() UserID { return UserID(mustGenerate("usr")) }
 
 // NewIdea generates a new prefixed idea identifier.
 func NewIdea() IdeaID { return IdeaID(mustGenerate("idea")) }
+
+// NewCategory generates a new prefixed idea category identifier.
+func NewCategory() CategoryID { return CategoryID(mustGenerate("icat")) }
 
 // NewProject generates a new prefixed project identifier.
 func NewProject() ProjectID { return ProjectID(mustGenerate("prj")) }
@@ -160,6 +166,14 @@ func ParseIdea(raw string) (IdeaID, error) {
 		return "", err
 	}
 	return IdeaID(raw), nil
+}
+
+// ParseCategory validates that raw is a well-formed idea category TypeID.
+func ParseCategory(raw string) (CategoryID, error) {
+	if err := validate(raw, "icat"); err != nil {
+		return "", err
+	}
+	return CategoryID(raw), nil
 }
 
 // ParseProject validates that raw is a well-formed project TypeID.
@@ -291,6 +305,12 @@ func (v IdeaID) String() string { return string(v) }
 
 // IsZero reports whether the identifier is empty.
 func (v IdeaID) IsZero() bool { return v == "" }
+
+// String returns the canonical string representation.
+func (v CategoryID) String() string { return string(v) }
+
+// IsZero reports whether the identifier is empty.
+func (v CategoryID) IsZero() bool { return v == "" }
 
 // String returns the canonical string representation.
 func (v ProjectID) String() string { return string(v) }

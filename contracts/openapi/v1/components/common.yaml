@@ -13,6 +13,13 @@ parameters:
     description: Idea TypeID (idea_...)
     schema:
       type: string
+  CategoryId:
+    name: categoryId
+    in: path
+    required: true
+    description: Idea category TypeID (icat_...)
+    schema:
+      type: string
   ProjectId:
     name: projectId
     in: path

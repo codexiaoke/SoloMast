@@ -43,6 +43,10 @@ paths:
     $ref: "./paths/ideas.yaml#/ideaById"
   /api/v1/workspaces/{workspaceId}/ideas/{ideaId}/project:
     $ref: "./paths/ideas.yaml#/ideaConvertToProject"
+  /api/v1/workspaces/{workspaceId}/idea-categories:
+    $ref: "./paths/ideas.yaml#/ideaCategories"
+  /api/v1/workspaces/{workspaceId}/idea-categories/{categoryId}:
+    $ref: "./paths/ideas.yaml#/ideaCategoryById"
 
   /api/v1/workspaces/{workspaceId}/projects:
     $ref: "./paths/projects.yaml#/projects"

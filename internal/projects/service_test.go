@@ -56,6 +56,7 @@ func (f *fakeAccess) check(actorID id.UserID, workspaceID id.WorkspaceID) error 
 type memoryStore struct {
 	mu              sync.Mutex
 	ideas           map[id.IdeaID]projects.Idea
+	categories      map[id.CategoryID]projects.IdeaCategory
 	projects        map[id.ProjectID]projects.Project
 	memories        []projects.ProjectMemory
 	carryOverByIdea map[id.IdeaID][]projects.ResearchCarryOver
@@ -68,6 +69,7 @@ type memoryStore struct {
 func newMemoryStore() *memoryStore {
 	return &memoryStore{
 		ideas:           make(map[id.IdeaID]projects.Idea),
+		categories:      make(map[id.CategoryID]projects.IdeaCategory),
 		projects:        make(map[id.ProjectID]projects.Project),
 		carryOverByIdea: make(map[id.IdeaID][]projects.ResearchCarryOver),
 	}
@@ -79,6 +81,7 @@ func (m *memoryStore) InTx(_ context.Context, fn func(projects.Tx) error) error 
 
 	tx := &memoryTx{
 		ideas:           make(map[id.IdeaID]projects.Idea, len(m.ideas)),
+		categories:      make(map[id.CategoryID]projects.IdeaCategory, len(m.categories)),
 		projects:        make(map[id.ProjectID]projects.Project, len(m.projects)),
 		memories:        append([]projects.ProjectMemory(nil), m.memories...),
 		carryOverByIdea: m.carryOverByIdea,
@@ -88,12 +91,14 @@ func (m *memoryStore) InTx(_ context.Context, fn func(projects.Tx) error) error 
 		onAfterLockFn:   m.onAfterLockFn,
 	}
 	maps.Copy(tx.ideas, m.ideas)
+	maps.Copy(tx.categories, m.categories)
 	maps.Copy(tx.projects, m.projects)
 
 	if err := fn(tx); err != nil {
 		return err
 	}
 	m.ideas = tx.ideas
+	m.categories = tx.categories
 	m.projects = tx.projects
 	m.memories = tx.memories
 	m.timelines = tx.timelines
@@ -106,6 +111,7 @@ func (m *memoryStore) view(fn func(*memoryTx) error) error {
 	defer m.mu.Unlock()
 	tx := &memoryTx{
 		ideas:           m.ideas,
+		categories:      m.categories,
 		projects:        m.projects,
 		memories:        m.memories,
 		carryOverByIdea: m.carryOverByIdea,
@@ -153,6 +159,50 @@ func (m *memoryStore) ListIdeas(ctx context.Context, filter projects.ListIdeasFi
 	var total int64
 	err := m.view(func(tx *memoryTx) error { var e error; items, total, e = tx.ListIdeas(ctx, filter); return e })
 	return items, total, err
+}
+
+func (m *memoryStore) ListIdeaCategories(ctx context.Context, wsID id.WorkspaceID) ([]projects.IdeaCategory, error) {
+	var items []projects.IdeaCategory
+	err := m.view(func(tx *memoryTx) error { var e error; items, e = tx.ListIdeaCategories(ctx, wsID); return e })
+	return items, err
+}
+
+func (m *memoryStore) GetIdeaCategory(ctx context.Context, wsID id.WorkspaceID, catID id.CategoryID) (projects.IdeaCategory, error) {
+	var out projects.IdeaCategory
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.GetIdeaCategory(ctx, wsID, catID); return e })
+	return out, err
+}
+
+func (m *memoryStore) GetIdeaCategoryByName(ctx context.Context, wsID id.WorkspaceID, name string) (projects.IdeaCategory, error) {
+	var out projects.IdeaCategory
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.GetIdeaCategoryByName(ctx, wsID, name); return e })
+	return out, err
+}
+
+func (m *memoryStore) CreateIdeaCategory(ctx context.Context, cat projects.IdeaCategory) (projects.IdeaCategory, error) {
+	var out projects.IdeaCategory
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.CreateIdeaCategory(ctx, cat); return e })
+	return out, err
+}
+
+func (m *memoryStore) UpdateIdeaCategory(ctx context.Context, cat projects.IdeaCategory) (projects.IdeaCategory, error) {
+	var out projects.IdeaCategory
+	err := m.view(func(tx *memoryTx) error { var e error; out, e = tx.UpdateIdeaCategory(ctx, cat); return e })
+	return out, err
+}
+
+func (m *memoryStore) SyncIdeasCategoryName(ctx context.Context, wsID id.WorkspaceID, catID id.CategoryID, name string) error {
+	return m.view(func(tx *memoryTx) error { return tx.SyncIdeasCategoryName(ctx, wsID, catID, name) })
+}
+
+func (m *memoryStore) ClearIdeasCategory(ctx context.Context, wsID id.WorkspaceID, catID id.CategoryID) error {
+	return m.view(func(tx *memoryTx) error { return tx.ClearIdeasCategory(ctx, wsID, catID) })
+}
+
+func (m *memoryStore) DeleteIdeaCategory(ctx context.Context, wsID id.WorkspaceID, catID id.CategoryID) (int64, error) {
+	var rows int64
+	err := m.view(func(tx *memoryTx) error { var e error; rows, e = tx.DeleteIdeaCategory(ctx, wsID, catID); return e })
+	return rows, err
 }
 
 func (m *memoryStore) CreateProject(ctx context.Context, prj projects.Project) (projects.Project, error) {
@@ -208,6 +258,7 @@ func (m *memoryStore) RecordAudit(ctx context.Context, rec projects.AuditRecord)
 
 type memoryTx struct {
 	ideas           map[id.IdeaID]projects.Idea
+	categories      map[id.CategoryID]projects.IdeaCategory
 	projects        map[id.ProjectID]projects.Project
 	memories        []projects.ProjectMemory
 	carryOverByIdea map[id.IdeaID][]projects.ResearchCarryOver
@@ -276,6 +327,95 @@ func (t *memoryTx) ListIdeas(_ context.Context, filter projects.ListIdeasFilter)
 		out = append(out, idea)
 	}
 	return out, int64(len(out)), nil
+}
+
+func (t *memoryTx) ListIdeaCategories(_ context.Context, wsID id.WorkspaceID) ([]projects.IdeaCategory, error) {
+	var out []projects.IdeaCategory
+	for _, cat := range t.categories {
+		if cat.WorkspaceID != wsID {
+			continue
+		}
+		var count int64
+		for _, idea := range t.ideas {
+			if idea.WorkspaceID == wsID && idea.CategoryID == cat.ID {
+				count++
+			}
+		}
+		cat.IdeaCount = count
+		out = append(out, cat)
+	}
+	return out, nil
+}
+
+func (t *memoryTx) GetIdeaCategory(_ context.Context, wsID id.WorkspaceID, catID id.CategoryID) (projects.IdeaCategory, error) {
+	cat, ok := t.categories[catID]
+	if !ok || cat.WorkspaceID != wsID {
+		return projects.IdeaCategory{}, projects.ErrNotFound
+	}
+	return cat, nil
+}
+
+func (t *memoryTx) GetIdeaCategoryByName(_ context.Context, wsID id.WorkspaceID, name string) (projects.IdeaCategory, error) {
+	for _, cat := range t.categories {
+		if cat.WorkspaceID == wsID && strings.EqualFold(cat.Name, name) {
+			return cat, nil
+		}
+	}
+	return projects.IdeaCategory{}, projects.ErrNotFound
+}
+
+func (t *memoryTx) CreateIdeaCategory(_ context.Context, cat projects.IdeaCategory) (projects.IdeaCategory, error) {
+	for _, existing := range t.categories {
+		if existing.WorkspaceID == cat.WorkspaceID && strings.EqualFold(existing.Name, cat.Name) {
+			return projects.IdeaCategory{}, projects.ErrCategoryConflict
+		}
+	}
+	t.categories[cat.ID] = cat
+	return cat, nil
+}
+
+func (t *memoryTx) UpdateIdeaCategory(_ context.Context, cat projects.IdeaCategory) (projects.IdeaCategory, error) {
+	existing, ok := t.categories[cat.ID]
+	if !ok || existing.WorkspaceID != cat.WorkspaceID {
+		return projects.IdeaCategory{}, projects.ErrNotFound
+	}
+	for _, other := range t.categories {
+		if other.ID != cat.ID && other.WorkspaceID == cat.WorkspaceID && strings.EqualFold(other.Name, cat.Name) {
+			return projects.IdeaCategory{}, projects.ErrCategoryConflict
+		}
+	}
+	t.categories[cat.ID] = cat
+	return cat, nil
+}
+
+func (t *memoryTx) SyncIdeasCategoryName(_ context.Context, wsID id.WorkspaceID, catID id.CategoryID, name string) error {
+	for ideaID, idea := range t.ideas {
+		if idea.WorkspaceID == wsID && idea.CategoryID == catID {
+			idea.Category = name
+			t.ideas[ideaID] = idea
+		}
+	}
+	return nil
+}
+
+func (t *memoryTx) ClearIdeasCategory(_ context.Context, wsID id.WorkspaceID, catID id.CategoryID) error {
+	for ideaID, idea := range t.ideas {
+		if idea.WorkspaceID == wsID && idea.CategoryID == catID {
+			idea.CategoryID = ""
+			idea.Category = ""
+			t.ideas[ideaID] = idea
+		}
+	}
+	return nil
+}
+
+func (t *memoryTx) DeleteIdeaCategory(_ context.Context, wsID id.WorkspaceID, catID id.CategoryID) (int64, error) {
+	cat, ok := t.categories[catID]
+	if !ok || cat.WorkspaceID != wsID {
+		return 0, nil
+	}
+	delete(t.categories, catID)
+	return 1, nil
 }
 
 func (t *memoryTx) CreateProject(_ context.Context, prj projects.Project) (projects.Project, error) {

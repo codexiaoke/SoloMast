@@ -71,13 +71,21 @@ func (s *Service) CreateIdea(ctx context.Context, in CreateIdeaInput) (Idea, err
 	var created Idea
 
 	err = s.store.InTx(ctx, func(tx Tx) error {
+		resolvedCatID, resolvedCatName, catErr := resolveIdeaCategoryTx(
+			ctx, tx, in.WorkspaceID, in.ActorID, in.CategoryID, category,
+		)
+		if catErr != nil {
+			return catErr
+		}
+
 		var txErr error
 		created, txErr = tx.CreateIdea(ctx, Idea{
 			ID:          ideaID,
 			WorkspaceID: in.WorkspaceID,
 			Title:       title,
 			Summary:     summary,
-			Category:    category,
+			CategoryID:  resolvedCatID,
+			Category:    resolvedCatName,
 			Tags:        tags,
 			Status:      IdeaStatusActive,
 			Starred:     in.Starred,
@@ -188,12 +196,23 @@ func (s *Service) UpdateIdea(ctx context.Context, in UpdateIdeaInput) (Idea, err
 			}
 			next.Summary = summary
 		}
-		if in.Category != nil {
-			category := strings.TrimSpace(*in.Category)
-			if len(category) > maxCategoryLen {
-				return apperr.InvalidArgument("INVALID_IDEA_CATEGORY", "Idea category must be at most 64 characters.")
+		if in.CategoryID != nil || in.Category != nil {
+			var targetCatID id.CategoryID
+			var targetCatName string
+			if in.CategoryID != nil {
+				targetCatID = *in.CategoryID
 			}
-			next.Category = category
+			if in.Category != nil {
+				targetCatName = *in.Category
+			}
+			resolvedCatID, resolvedCatName, catErr := resolveIdeaCategoryTx(
+				ctx, tx, in.WorkspaceID, in.ActorID, targetCatID, targetCatName,
+			)
+			if catErr != nil {
+				return catErr
+			}
+			next.CategoryID = resolvedCatID
+			next.Category = resolvedCatName
 		}
 		if in.Tags != nil {
 			tags, tagErr := normalizeTags(*in.Tags)

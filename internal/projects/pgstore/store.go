@@ -68,6 +68,7 @@ func (s *txStore) CreateIdea(ctx context.Context, idea projects.Idea) (projects.
 		ID:          idea.ID.String(),
 		Title:       idea.Title,
 		Summary:     idea.Summary,
+		CategoryID:  optCategoryID(idea.CategoryID),
 		Category:    idea.Category,
 		Tags:        nonNilStrings(idea.Tags),
 		Starred:     idea.Starred,
@@ -114,6 +115,7 @@ func (s *txStore) UpdateIdea(ctx context.Context, idea projects.Idea) (projects.
 		ID:          idea.ID.String(),
 		Title:       idea.Title,
 		Summary:     idea.Summary,
+		CategoryID:  optCategoryID(idea.CategoryID),
 		Category:    idea.Category,
 		Tags:        nonNilStrings(idea.Tags),
 		Status:      string(idea.Status),
@@ -188,6 +190,141 @@ func (s *txStore) ListIdeas(ctx context.Context, filter projects.ListIdeasFilter
 		out = append(out, toIdea(row))
 	}
 	return out, total, nil
+}
+
+func (s *txStore) ListIdeaCategories(ctx context.Context, workspaceID id.WorkspaceID) ([]projects.IdeaCategory, error) {
+	rows, err := s.q.ListIdeaCategories(ctx, workspaceID.String())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]projects.IdeaCategory, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, projects.IdeaCategory{
+			ID:          id.CategoryID(row.ID),
+			WorkspaceID: id.WorkspaceID(row.WorkspaceID),
+			Name:        row.Name,
+			SortOrder:   int(row.SortOrder),
+			IdeaCount:   row.IdeaCount,
+			CreatedBy:   id.UserID(row.CreatedBy),
+			CreatedAt:   row.CreatedAt,
+			UpdatedAt:   row.UpdatedAt,
+		})
+	}
+	return out, nil
+}
+
+func (s *txStore) GetIdeaCategory(ctx context.Context, workspaceID id.WorkspaceID, categoryID id.CategoryID) (projects.IdeaCategory, error) {
+	row, err := s.q.GetIdeaCategory(ctx, dbgen.GetIdeaCategoryParams{
+		WorkspaceID: workspaceID.String(),
+		ID:          categoryID.String(),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return projects.IdeaCategory{}, projects.ErrNotFound
+		}
+		return projects.IdeaCategory{}, err
+	}
+	return projects.IdeaCategory{
+		ID:          id.CategoryID(row.ID),
+		WorkspaceID: id.WorkspaceID(row.WorkspaceID),
+		Name:        row.Name,
+		SortOrder:   int(row.SortOrder),
+		IdeaCount:   row.IdeaCount,
+		CreatedBy:   id.UserID(row.CreatedBy),
+		CreatedAt:   row.CreatedAt,
+		UpdatedAt:   row.UpdatedAt,
+	}, nil
+}
+
+func (s *txStore) GetIdeaCategoryByName(ctx context.Context, workspaceID id.WorkspaceID, name string) (projects.IdeaCategory, error) {
+	row, err := s.q.GetIdeaCategoryByName(ctx, dbgen.GetIdeaCategoryByNameParams{
+		WorkspaceID: workspaceID.String(),
+		Lower:       name,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return projects.IdeaCategory{}, projects.ErrNotFound
+		}
+		return projects.IdeaCategory{}, err
+	}
+	return toIdeaCategory(row), nil
+}
+
+func (s *txStore) CreateIdeaCategory(ctx context.Context, cat projects.IdeaCategory) (projects.IdeaCategory, error) {
+	// Use a savepoint when inside a transaction so a concurrent category name collision
+	// can recover without aborting the surrounding PostgreSQL transaction.
+	var sp pgx.Tx
+	if s.tx != nil {
+		var err error
+		sp, err = s.tx.Begin(ctx)
+		if err != nil {
+			return projects.IdeaCategory{}, fmt.Errorf("begin category insert savepoint: %w", err)
+		}
+	}
+	q := s.q
+	if sp != nil {
+		q = s.q.WithTx(sp)
+	}
+
+	row, err := q.CreateIdeaCategory(ctx, dbgen.CreateIdeaCategoryParams{
+		WorkspaceID: cat.WorkspaceID.String(),
+		ID:          cat.ID.String(),
+		Name:        cat.Name,
+		SortOrder:   int32(cat.SortOrder), //nolint:gosec // sort order is bounded to <= 10000 in service layer
+		CreatedBy:   cat.CreatedBy.String(),
+	})
+	if err != nil {
+		if sp != nil {
+			_ = sp.Rollback(ctx)
+		}
+		return projects.IdeaCategory{}, mapProjectWriteErr(err)
+	}
+	if sp != nil {
+		if err := sp.Commit(ctx); err != nil {
+			return projects.IdeaCategory{}, fmt.Errorf("commit category insert savepoint: %w", err)
+		}
+	}
+	return toIdeaCategory(row), nil
+}
+
+func (s *txStore) UpdateIdeaCategory(ctx context.Context, cat projects.IdeaCategory) (projects.IdeaCategory, error) {
+	row, err := s.q.UpdateIdeaCategory(ctx, dbgen.UpdateIdeaCategoryParams{
+		WorkspaceID: cat.WorkspaceID.String(),
+		ID:          cat.ID.String(),
+		Name:        cat.Name,
+		SortOrder:   int32(cat.SortOrder), //nolint:gosec // sort order is bounded to <= 10000 in service layer
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return projects.IdeaCategory{}, projects.ErrNotFound
+		}
+		return projects.IdeaCategory{}, mapProjectWriteErr(err)
+	}
+	return toIdeaCategory(row), nil
+}
+
+func (s *txStore) SyncIdeasCategoryName(ctx context.Context, workspaceID id.WorkspaceID, categoryID id.CategoryID, name string) error {
+	cid := categoryID.String()
+	return s.q.SyncIdeasCategoryName(ctx, dbgen.SyncIdeasCategoryNameParams{
+		WorkspaceID: workspaceID.String(),
+		CategoryID:  &cid,
+		Category:    name,
+	})
+}
+
+func (s *txStore) ClearIdeasCategory(ctx context.Context, workspaceID id.WorkspaceID, categoryID id.CategoryID) error {
+	cid := categoryID.String()
+	return s.q.ClearIdeasCategory(ctx, dbgen.ClearIdeasCategoryParams{
+		WorkspaceID: workspaceID.String(),
+		CategoryID:  &cid,
+	})
+}
+
+func (s *txStore) DeleteIdeaCategory(ctx context.Context, workspaceID id.WorkspaceID, categoryID id.CategoryID) (int64, error) {
+	return s.q.DeleteIdeaCategory(ctx, dbgen.DeleteIdeaCategoryParams{
+		WorkspaceID: workspaceID.String(),
+		ID:          categoryID.String(),
+	})
 }
 
 func (s *txStore) CreateProject(ctx context.Context, project projects.Project) (projects.Project, error) {
@@ -436,6 +573,10 @@ func toIdea(row dbgen.Idea) projects.Idea {
 	if row.ProjectID != nil {
 		prjID = id.ProjectID(*row.ProjectID)
 	}
+	var catID id.CategoryID
+	if row.CategoryID != nil {
+		catID = id.CategoryID(*row.CategoryID)
+	}
 	tags := row.Tags
 	if tags == nil {
 		tags = []string{}
@@ -445,12 +586,25 @@ func toIdea(row dbgen.Idea) projects.Idea {
 		WorkspaceID: id.WorkspaceID(row.WorkspaceID),
 		Title:       row.Title,
 		Summary:     row.Summary,
+		CategoryID:  catID,
 		Category:    row.Category,
 		Tags:        tags,
 		Status:      projects.IdeaStatus(row.Status),
 		Starred:     row.Starred,
 		Pinned:      row.Pinned,
 		ProjectID:   prjID,
+		CreatedBy:   id.UserID(row.CreatedBy),
+		CreatedAt:   row.CreatedAt,
+		UpdatedAt:   row.UpdatedAt,
+	}
+}
+
+func toIdeaCategory(row dbgen.IdeaCategory) projects.IdeaCategory {
+	return projects.IdeaCategory{
+		ID:          id.CategoryID(row.ID),
+		WorkspaceID: id.WorkspaceID(row.WorkspaceID),
+		Name:        row.Name,
+		SortOrder:   int(row.SortOrder),
 		CreatedBy:   id.UserID(row.CreatedBy),
 		CreatedAt:   row.CreatedAt,
 		UpdatedAt:   row.UpdatedAt,
@@ -493,6 +647,14 @@ func optIdeaID(v id.IdeaID) *string {
 	return &s
 }
 
+func optCategoryID(v id.CategoryID) *string {
+	if v.IsZero() {
+		return nil
+	}
+	s := v.String()
+	return &s
+}
+
 func nonNilStrings(in []string) []string {
 	if in == nil {
 		return []string{}
@@ -507,6 +669,8 @@ func mapProjectWriteErr(err error) error {
 			return projects.ErrSlugConflict
 		case "idx_projects_workspace_source_idea":
 			return projects.ErrIdeaAlreadyConverted
+		case "idx_idea_categories_workspace_name_lower":
+			return projects.ErrCategoryConflict
 		}
 	}
 	return err

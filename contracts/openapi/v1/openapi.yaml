@@ -433,6 +433,106 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/idea-categories:
+    get:
+      operationId: listIdeaCategories
+      summary: List workspace-scoped custom idea categories with usage counts
+      tags:
+        - ideas
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Workspace idea category list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdeaCategoryListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createIdeaCategory
+      summary: Create a new workspace-scoped custom idea category
+      tags:
+        - ideas
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateIdeaCategoryRequest'
+      responses:
+        '201':
+          description: Created idea category
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdeaCategory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/idea-categories/{categoryId}:
+    patch:
+      operationId: updateIdeaCategory
+      summary: Rename or reorder an existing workspace-scoped idea category
+      tags:
+        - ideas
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/CategoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateIdeaCategoryRequest'
+      responses:
+        '200':
+          description: Updated idea category
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdeaCategory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteIdeaCategory
+      summary: Delete an idea category and unlink it from existing ideas
+      tags:
+        - ideas
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/CategoryId'
+      responses:
+        '204':
+          description: Idea category deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/workspaces/{workspaceId}/projects:
     get:
       operationId: listProjects
@@ -1686,6 +1786,9 @@ components:
           type: string
         summary:
           type: string
+        categoryId:
+          type: string
+          nullable: true
         category:
           type: string
         tags:
@@ -1741,6 +1844,9 @@ components:
         summary:
           type: string
           maxLength: 10000
+        categoryId:
+          type: string
+          nullable: true
         category:
           type: string
           maxLength: 64
@@ -1772,6 +1878,9 @@ components:
         summary:
           type: string
           maxLength: 10000
+        categoryId:
+          type: string
+          nullable: true
         category:
           type: string
           maxLength: 64
@@ -1885,6 +1994,74 @@ components:
           type: boolean
         project:
           $ref: '#/components/schemas/Project'
+    IdeaCategory:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - name
+        - sortOrder
+        - ideaCount
+        - createdBy
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          example: icat_01j9abc0000000000000000000
+        workspaceId:
+          type: string
+        name:
+          type: string
+        sortOrder:
+          type: integer
+        ideaCount:
+          type: integer
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    IdeaCategoryListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IdeaCategory'
+    CreateIdeaCategoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 10000
+    UpdateIdeaCategoryRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 10000
     ProjectListResponse:
       type: object
       additionalProperties: false
@@ -3027,6 +3204,13 @@ components:
       in: path
       required: true
       description: Idea TypeID (idea_...)
+      schema:
+        type: string
+    CategoryId:
+      name: categoryId
+      in: path
+      required: true
+      description: Idea category TypeID (icat_...)
       schema:
         type: string
     ProjectId:

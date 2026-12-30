@@ -10,11 +10,15 @@ import {
   type StartResearchFormInput,
   useConvertIdeaToProject,
   useCreateIdea,
+  useCreateIdeaCategory,
+  useDeleteIdeaCategory,
+  useIdeaCategories,
   useIdeaResearchModels,
   useIdeaResearchReports,
   useIdeasList,
   useToggleIdeaStar,
   useTriggerIdeaResearch,
+  useUpdateIdeaCategory,
 } from '../../api/use-ideas';
 
 export type IdeaFilterId = 'all' | 'starred' | 'running' | 'converted' | 'active';
@@ -26,33 +30,30 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
   const showToast = useToastStore((s) => s.show);
 
   const [filter, setFilter] = useState<IdeaFilterId>('all');
+  const [categoryFilterId, setCategoryFilterId] = useState<string>('');
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string>(initialIdeaId ?? '');
   const [reportIndex, setReportIndex] = useState(0);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [researchOpen, setResearchOpen] = useState(false);
+  const [updatingCategoryId, setUpdatingCategoryId] = useState<string | null>(null);
+  const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
 
   const ideasQuery = useIdeasList(workspace.id);
+  const categoriesQuery = useIdeaCategories(workspace.id);
   const modelsQuery = useIdeaResearchModels(workspace.id);
   const createIdea = useCreateIdea(workspace.id);
+  const createCategory = useCreateIdeaCategory(workspace.id);
+  const updateCategory = useUpdateIdeaCategory(workspace.id);
+  const deleteCategory = useDeleteIdeaCategory(workspace.id);
   const toggleStar = useToggleIdeaStar(workspace.id);
   const triggerResearch = useTriggerIdeaResearch(workspace.id);
   const convertToProject = useConvertIdeaToProject(workspace.id);
 
   const allIdeas = ideasQuery.data ?? [];
-
-  const existingCategories = useMemo(() => {
-    const seen = new Set<string>();
-    const list: string[] = [];
-    for (const idea of allIdeas) {
-      const cat = idea.category.trim();
-      if (!cat || seen.has(cat.toLowerCase())) continue;
-      seen.add(cat.toLowerCase());
-      list.push(cat);
-    }
-    return list;
-  }, [allIdeas]);
+  const categories = categoriesQuery.data ?? [];
 
   const existingTags = useMemo(() => {
     const seen = new Set<string>();
@@ -75,12 +76,13 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
       if (filter === 'running' && idea.researchStatus !== 'running') return false;
       if (filter === 'converted' && idea.researchStatus !== 'converted') return false;
       if (filter === 'active' && idea.researchStatus !== 'active') return false;
+      if (categoryFilterId && idea.categoryId !== categoryFilterId) return false;
       if (!q) return true;
       return `${idea.title} ${idea.category} ${idea.tags.join(' ')} ${idea.summary}`
         .toLowerCase()
         .includes(q);
     });
-  }, [allIdeas, filter, query]);
+  }, [allIdeas, categoryFilterId, filter, query]);
 
   const selectedIdea =
     allIdeas.find((idea) => idea.id === selectedId) ?? filteredIdeas[0] ?? allIdeas[0];
@@ -102,6 +104,37 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
         showToast('已保存新想法，可按需指定模型发起后台调研');
       },
       onError: (err) => showToast(formatApiError(err, '创建想法失败')),
+    });
+  };
+
+  const handleCreateCategory = (name: string) => {
+    createCategory.mutate(name, {
+      onSuccess: (created) => showToast(`已新增分类「${created.name}」`),
+      onError: (err) => showToast(formatApiError(err, '创建分类失败')),
+    });
+  };
+
+  const handleRenameCategory = (categoryId: string, name: string) => {
+    setUpdatingCategoryId(categoryId);
+    updateCategory.mutate(
+      { categoryId, name },
+      {
+        onSuccess: (updated) => showToast(`已重命名分类为「${updated.name}」`),
+        onError: (err) => showToast(formatApiError(err, '重命名分类失败')),
+        onSettled: () => setUpdatingCategoryId(null),
+      },
+    );
+  };
+
+  const handleDeleteCategory = (categoryId: string, name: string) => {
+    setDeletingCategoryId(categoryId);
+    deleteCategory.mutate(categoryId, {
+      onSuccess: () => {
+        if (categoryFilterId === categoryId) setCategoryFilterId('');
+        showToast(`已删除分类「${name}」`);
+      },
+      onError: (err) => showToast(formatApiError(err, '删除分类失败')),
+      onSettled: () => setDeletingCategoryId(null),
     });
   };
 
@@ -166,16 +199,21 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
   return {
     allIdeas,
     filteredIdeas,
-    existingCategories,
+    categories,
     existingTags,
     loadingIdeas: ideasQuery.isLoading,
     creatingIdea: createIdea.isPending,
+    creatingCategory: createCategory.isPending,
+    updatingCategoryId,
+    deletingCategoryId,
     selectedIdea,
     reports: reportsQuery.data ?? [],
     loadingReports: reportsQuery.isLoading,
     models: modelsQuery.data ?? [],
     filter,
     setFilter,
+    categoryFilterId,
+    setCategoryFilterId,
     query,
     setQuery,
     reportIndex,
@@ -184,12 +222,17 @@ export function useIdeaPoolPage(initialIdeaId?: string) {
     setMobileDetailOpen,
     createOpen,
     setCreateOpen,
+    categoriesOpen,
+    setCategoriesOpen,
     researchOpen,
     setResearchOpen,
     startingResearch: triggerResearch.isPending,
     converting: convertToProject.isPending,
     selectIdea,
     handleCreate,
+    handleCreateCategory,
+    handleRenameCategory,
+    handleDeleteCategory,
     handleToggleStar,
     handleStartResearch,
     handleConvert,

@@ -18,6 +18,8 @@ var (
 	ErrSlugConflict = errors.New("projects: slug conflict")
 	// ErrIdeaAlreadyConverted reports a unique conflict on (workspace_id, source_idea_id).
 	ErrIdeaAlreadyConverted = errors.New("projects: idea already converted")
+	// ErrCategoryConflict reports that another category with the same name exists in the workspace.
+	ErrCategoryConflict = errors.New("projects: category name conflict")
 )
 
 // IdeaStatus tracks an idea's lifecycle state in the idea pool.
@@ -72,6 +74,7 @@ type Idea struct {
 	WorkspaceID id.WorkspaceID
 	Title       string
 	Summary     string
+	CategoryID  id.CategoryID
 	Category    string
 	Tags        []string
 	Status      IdeaStatus
@@ -81,6 +84,37 @@ type Idea struct {
 	CreatedBy   id.UserID
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+// IdeaCategory represents a workspace-scoped custom idea classification.
+type IdeaCategory struct {
+	ID          id.CategoryID
+	WorkspaceID id.WorkspaceID
+	Name        string
+	SortOrder   int
+	IdeaCount   int64
+	CreatedBy   id.UserID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// CreateIdeaCategoryInput holds parameters for creating a workspace-scoped idea category.
+type CreateIdeaCategoryInput struct {
+	ActorID     id.UserID
+	WorkspaceID id.WorkspaceID
+	Name        string
+	SortOrder   int
+	IPAddr      string
+}
+
+// UpdateIdeaCategoryInput holds partial patch fields for renaming or reordering a category.
+type UpdateIdeaCategoryInput struct {
+	ActorID     id.UserID
+	WorkspaceID id.WorkspaceID
+	CategoryID  id.CategoryID
+	Name        *string
+	SortOrder   *int
+	IPAddr      string
 }
 
 // Project represents a workspace-scoped managed project.
@@ -127,6 +161,7 @@ type CreateIdeaInput struct {
 	WorkspaceID id.WorkspaceID
 	Title       string
 	Summary     string
+	CategoryID  id.CategoryID
 	Category    string
 	Tags        []string
 	Starred     bool
@@ -141,6 +176,7 @@ type UpdateIdeaInput struct {
 	IdeaID      id.IdeaID
 	Title       *string
 	Summary     *string
+	CategoryID  *id.CategoryID
 	Category    *string
 	Tags        *[]string
 	Status      *IdeaStatus
@@ -321,6 +357,15 @@ type Tx interface {
 	UpdateIdea(ctx context.Context, idea Idea) (Idea, error)
 	LinkIdeaToProject(ctx context.Context, workspaceID id.WorkspaceID, ideaID id.IdeaID, projectID id.ProjectID) (Idea, error)
 	ListIdeas(ctx context.Context, filter ListIdeasFilter) ([]Idea, int64, error)
+
+	ListIdeaCategories(ctx context.Context, workspaceID id.WorkspaceID) ([]IdeaCategory, error)
+	GetIdeaCategory(ctx context.Context, workspaceID id.WorkspaceID, categoryID id.CategoryID) (IdeaCategory, error)
+	GetIdeaCategoryByName(ctx context.Context, workspaceID id.WorkspaceID, name string) (IdeaCategory, error)
+	CreateIdeaCategory(ctx context.Context, cat IdeaCategory) (IdeaCategory, error)
+	UpdateIdeaCategory(ctx context.Context, cat IdeaCategory) (IdeaCategory, error)
+	SyncIdeasCategoryName(ctx context.Context, workspaceID id.WorkspaceID, categoryID id.CategoryID, name string) error
+	ClearIdeasCategory(ctx context.Context, workspaceID id.WorkspaceID, categoryID id.CategoryID) error
+	DeleteIdeaCategory(ctx context.Context, workspaceID id.WorkspaceID, categoryID id.CategoryID) (int64, error)
 
 	CreateProject(ctx context.Context, project Project) (Project, error)
 	GetProject(ctx context.Context, workspaceID id.WorkspaceID, projectID id.ProjectID) (Project, error)

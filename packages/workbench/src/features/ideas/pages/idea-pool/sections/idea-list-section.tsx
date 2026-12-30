@@ -1,3 +1,5 @@
+import type { IdeaCategory } from '@solomast/api-client';
+
 import { DistributionBar } from '../../../../../shared/components/charts/progress-charts';
 import { SearchIcon, StarIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge, type SemanticTone } from '../../../../../shared/components/ui/badge';
@@ -24,11 +26,14 @@ const FILTER_ITEMS: ReadonlyArray<{ id: IdeaFilterId; label: string }> = [
 export interface IdeaListSectionProps {
   allIdeas: readonly IdeaViewItem[];
   ideas: readonly IdeaViewItem[];
+  categories: readonly IdeaCategory[];
+  categoryFilterId: string;
   loading: boolean;
   selectedId: string | undefined;
   filter: IdeaFilterId;
   query: string;
   onFilterChange: (next: IdeaFilterId) => void;
+  onCategoryFilterChange: (next: string) => void;
   onQueryChange: (next: string) => void;
   onSelect: (ideaId: string) => void;
   onToggleStar: (idea: IdeaViewItem) => void;
@@ -38,11 +43,14 @@ export interface IdeaListSectionProps {
 export function IdeaListSection({
   allIdeas,
   ideas,
+  categories,
+  categoryFilterId,
   loading,
   selectedId,
   filter,
   query,
   onFilterChange,
+  onCategoryFilterChange,
   onQueryChange,
   onSelect,
   onToggleStar,
@@ -112,6 +120,44 @@ export function IdeaListSection({
             );
           })}
         </div>
+
+        {categories.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1 border-t border-[var(--sm-hairline)] pt-2">
+            <button
+              type="button"
+              aria-pressed={categoryFilterId === ''}
+              onClick={() => onCategoryFilterChange('')}
+              className={cn(
+                'min-h-[22px] cursor-pointer rounded-[5px] px-2 text-[11px] transition-colors',
+                categoryFilterId === ''
+                  ? 'bg-[var(--sm-bg-pill)] font-medium text-[var(--sm-text)]'
+                  : 'text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]',
+              )}
+            >
+              全部分类
+            </button>
+            {categories.map((cat) => {
+              const active = categoryFilterId === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onCategoryFilterChange(active ? '' : cat.id)}
+                  className={cn(
+                    'min-h-[22px] cursor-pointer rounded-[5px] px-2 text-[11px] transition-colors',
+                    active
+                      ? 'bg-[var(--sm-bg-selected)] font-medium text-[var(--sm-text)]'
+                      : 'text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]',
+                  )}
+                >
+                  {cat.name}
+                  <span className="sm-mono ml-1 opacity-70">{cat.ideaCount}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
 
       <div className="divide-y divide-[var(--sm-hairline)]">

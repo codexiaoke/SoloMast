@@ -1,9 +1,11 @@
 import {
   type AiModel,
   type Idea,
+  type IdeaCategory,
   type IdeaResearchReport,
   listAiModels,
   listBackgroundTasks,
+  listIdeaCategories,
   listIdeaResearchReports,
   listIdeas,
   type SoloMastApiClient,
@@ -72,6 +74,18 @@ export function ideaResearchModelsQueryOptions(client: SoloMastApiClient, worksp
     queryFn: async ({ signal }) => {
       const res = await listAiModels({ client, path: { workspaceId }, signal });
       return res.items.filter((m) => m.enabled);
+    },
+  });
+}
+
+/** TanStack Query v5 options factory loading workspace-scoped persisted idea categories. */
+export function ideaCategoriesQueryOptions(client: SoloMastApiClient, workspaceId: string) {
+  return queryOptions<IdeaCategory[]>({
+    queryKey: ideasKeys.categories(workspaceId),
+    enabled: Boolean(workspaceId),
+    queryFn: async ({ signal }) => {
+      const res = await listIdeaCategories({ client, path: { workspaceId }, signal });
+      return res.items;
     },
   });
 }
