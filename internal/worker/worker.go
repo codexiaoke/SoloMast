@@ -47,6 +47,7 @@ type Runner struct {
 	notifyWorkers   *notifyWorker
 	genericWorkers  *genericTaskWorker
 	gitWorker       *gitImportWorker
+	webhookWorker   *gitWebhookWorker
 	reserveImport   func(context.Context, pgx.Tx, delivery.RepositoryImport, string) error
 }
 
@@ -80,6 +81,8 @@ func New(cfg Config) (*Runner, error) {
 
 	gitWorker := &gitImportWorker{taskWorkerBase: taskWorkerBase{logger: logger}}
 	workers := river.NewWorkers()
+	webhookWorker := &gitWebhookWorker{}
+	river.AddWorker(workers, webhookWorker)
 	river.AddWorker(workers, gitWorker)
 	river.AddWorker(workers, rWorker)
 	river.AddWorker(workers, nWorker)
@@ -107,6 +110,7 @@ func New(cfg Config) (*Runner, error) {
 		notifyWorkers:   nWorker,
 		genericWorkers:  gWorker,
 		gitWorker:       gitWorker,
+		webhookWorker:   webhookWorker,
 	}, nil
 }
 
@@ -244,4 +248,23 @@ func (r *Runner) EnqueueGitImport(ctx context.Context, job delivery.RepositoryIm
 		ResourceType: "repository_import", ResourceID: job.ID,
 		Payload: map[string]any{"importId": job.ID, "repositoryId": job.RepositoryID},
 	})
+}
+
+// BindGitWebhookHandler attaches the delivery service before the worker pool starts.
+func (r *Runner) BindGitWebhookHandler(service *delivery.WebhookService) {
+	if r.webhookWorker != nil {
+		r.webhookWorker.service = service
+	}
+}
+
+// EnqueueGitWebhookTx keeps the River job and its delivery record inseparable.
+func (r *Runner) EnqueueGitWebhookTx(ctx context.Context, tx pgx.Tx, workspace, key string) (int64, error) {
+	if r.client == nil || r.webhookWorker.service == nil {
+		return 0, errors.New("webhook worker unavailable")
+	}
+	res, err := r.client.InsertTx(ctx, tx, GitWebhookJobArgs{WorkspaceID: workspace, DeliveryID: key}, nil)
+	if err != nil {
+		return 0, fmt.Errorf("insert webhook job: %w", err)
+	}
+	return res.Job.ID, nil
 }

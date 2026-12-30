@@ -547,3 +547,137 @@ func TestForkMigrationBackfillsSameRepository(t *testing.T) {
 		t.Fatal(pulls, err)
 	}
 }
+
+func TestReleaseAndWebhookTransactions(t *testing.T) {
+	t.Parallel()
+	pool := pgdb.OpenTestPool(t)
+	ctx := t.Context()
+	ws, owner, member := id.NewWorkspace().String(), id.NewUser().String(), id.NewUser().String()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO access.workspaces (id,slug,name,kind) VALUES ($1,'events','Events','team')", ws)
+	exec("INSERT INTO access.users (id,username,password_hash,role) VALUES ($1,'owner','-','member'),($2,'member','-','member')", owner, member)
+	exec("INSERT INTO access.workspace_members (workspace_id,user_id,role) VALUES ($1,$2,'owner'),($1,$3,'member')", ws, owner, member)
+	var failAudit bool
+	unavailable := errors.New("unavailable")
+	store := pgstore.New(pool, func(_ context.Context, _ pgx.Tx, entry access.AuditEntry) error {
+		if failAudit {
+			return unavailable
+		}
+		if entry.Details["targetUrl"] != nil || entry.Details["secretId"] != nil {
+			t.Error("sensitive subscription audit")
+		}
+		return nil
+	})
+	r, err := store.Reserve(ctx, delivery.Repository{ID: id.NewRepository(), WorkspaceID: ws, OwnerID: owner, Name: "events", DefaultBranch: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Publish(ctx, r, owner); err != nil {
+		t.Fatal(err)
+	}
+	reload := func() delivery.Repository {
+		t.Helper()
+		repo, e := store.ByID(ctx, ws, r.ID)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return repo
+	}
+	r = reload()
+	grant := delivery.RepositoryGrant{ID: id.NewGitGrant(), UserID: member, Role: delivery.RoleAdmin, SourceKind: delivery.GrantDirect, ExtraActions: []delivery.RepositoryAction{}}
+	if err = store.CreateGrant(ctx, r, owner, grant); err != nil {
+		t.Fatal(err)
+	}
+	r = reload()
+	var job int64
+	var failEnqueue bool
+	hooks := pgstore.NewWebhookStore(store, func(_ context.Context, _ pgx.Tx, workspace, key string) (int64, error) {
+		if workspace != ws || !id.ValidGitWebhookDelivery(key) {
+			t.Fatal("unexpected job binding")
+		}
+		if failEnqueue {
+			return 0, unavailable
+		}
+		job++
+		return job, nil
+	})
+	hook, err := hooks.SaveWebhook(ctx, r, owner, delivery.Webhook{ID: id.NewGitWebhook(), CreatedBy: owner, Active: true, Events: []string{"push"}, TargetURL: "https://example.org/hook"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := store.SaveRelease(ctx, r, owner, delivery.Release{ID: id.NewGitRelease(), Title: "draft", Draft: true, TagName: "v1", TagOID: strings.Repeat("a", 40), CommitOID: strings.Repeat("a", 40)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.RevokeGrant(ctx, r, owner, grant.ID); err != nil {
+		t.Fatal(err)
+	}
+	denied := func(err error) {
+		t.Helper()
+		if problem, ok := apperr.As(err); !ok || problem.Kind != apperr.KindForbidden {
+			t.Fatalf("stale permission allowed: %v", err)
+		}
+	}
+	_, err = store.SaveRelease(ctx, r, member, v)
+	denied(err)
+	_, err = hooks.SaveWebhook(ctx, r, member, hook)
+	denied(err)
+	_, err = hooks.QueueWebhook(ctx, r, member, hook.ID, "")
+	denied(err)
+	r = reload()
+	failAudit = true
+	_, err = hooks.QueueWebhook(ctx, r, owner, hook.ID, "")
+	if !errors.Is(err, unavailable) {
+		t.Fatal(err)
+	}
+	failAudit = false
+	event := delivery.WebhookEvent{ID: id.NewEvent().String(), RepositoryID: r.ID, Type: "push", Action: "git.web_commit"}
+	failEnqueue = true
+	if err = hooks.Dispatch(ctx, r, event); !errors.Is(err, unavailable) {
+		t.Fatal(err)
+	}
+	if rows, e := hooks.Deliveries(ctx, r, hook.ID, 10, 0); e != nil || len(rows) != 0 {
+		t.Fatalf("orphaned deliveries: %v %v", rows, e)
+	}
+	failEnqueue = false
+	for range 2 {
+		if err = hooks.Dispatch(ctx, r, event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := hooks.Deliveries(ctx, r, hook.ID, 10, 0)
+	if err != nil || len(rows) != 1 || job != 2 {
+		t.Fatal("event deduplication", err, rows, job)
+	}
+	stale := rows[0]
+	foreign := r
+	foreign.WorkspaceID = id.NewWorkspace().String()
+	if got, e := store.Releases(ctx, foreign, delivery.ReleaseFilter{ID: v.ID, IncludeDrafts: true, Limit: 1}); e != nil || len(got) != 0 {
+		t.Fatal("foreign release returned", e)
+	}
+	if got, _, e := hooks.WebhookJob(ctx, foreign.WorkspaceID, stale.ID, stale.JobID); e != nil || got.ID != "" {
+		t.Fatal("foreign job returned", e)
+	}
+	stale.Status = "failed"
+	if err = hooks.FinishDelivery(ctx, stale); err != nil {
+		t.Fatal(err)
+	}
+	retry, err := hooks.QueueWebhook(ctx, r, owner, hook.ID, stale.ID)
+	if err != nil || retry.JobID == stale.JobID || retry.ID != stale.ID {
+		t.Fatal(retry, err)
+	}
+	if got, _, e := hooks.WebhookJob(ctx, ws, stale.ID, stale.JobID); e != nil || got.ID != "" {
+		t.Fatal("superseded job admitted", e)
+	}
+	if err = hooks.DeleteWebhook(ctx, r, owner, hook.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, e := hooks.WebhookJob(ctx, ws, retry.ID, retry.JobID); e != nil || got.ID != "" {
+		t.Fatal("deleted subscription job admitted", e)
+	}
+}

@@ -1,0 +1,527 @@
+releases:
+  get:
+    operationId: listGitReleases
+    summary: List visible releases
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/Limit"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/Offset"
+    responses:
+      "200":
+        description: List visible releases
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitReleaseList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  post:
+    operationId: createGitRelease
+    summary: Create a draft or publish a release
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/CreateGitRelease" }
+    responses:
+      "201":
+        description: Create a draft or publish a release
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitRelease" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+release:
+  get:
+    operationId: getGitRelease
+    summary: Read a release and visible attachments
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/ReleaseId"
+    responses:
+      "200":
+        description: Read a release and visible attachments
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitRelease" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  patch:
+    operationId: updateGitRelease
+    summary: Edit release notes or publish a draft
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/ReleaseId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitReleasePatch" }
+    responses:
+      "200":
+        description: Edit release notes or publish a draft
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitRelease" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  delete:
+    operationId: deleteGitRelease
+    summary: Delete a release and its attachments
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/ReleaseId"
+    responses:
+      "204":
+        description: Delete a release and its attachments
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+attachments:
+  post:
+    operationId: uploadGitAttachment
+    summary: Stream and verify a release attachment
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/ReleaseId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/Filename"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/SizeBytes"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/Sha256"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/Public"
+    requestBody:
+      required: true
+      content:
+        application/octet-stream:
+          schema: { type: string, format: binary }
+    responses:
+      "201":
+        description: Stream and verify a release attachment
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitAttachment" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+attachment:
+  get:
+    operationId: downloadGitAttachment
+    summary: Stream an attachment as a download
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/ReleaseId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/AttachmentId"
+    responses:
+      "200":
+        description: Stream an attachment as a download
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+          Content-Disposition:
+            schema: { type: string }
+          X-Content-Type-Options:
+            schema: { type: string, example: nosniff }
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  delete:
+    operationId: deleteGitAttachment
+    summary: Remove a release attachment
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/ReleaseId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/AttachmentId"
+    responses:
+      "204":
+        description: Remove a release attachment
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+publicReleases:
+  get:
+    operationId: listPublicGitReleases
+    summary: List visible releases
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/Limit"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/Offset"
+    responses:
+      "200":
+        description: List visible releases
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitReleaseList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+publicRelease:
+  get:
+    operationId: getPublicGitRelease
+    summary: Read a release and visible attachments
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/ReleaseId"
+    responses:
+      "200":
+        description: Read a release and visible attachments
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitRelease" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+publicAttachment:
+  get:
+    operationId: downloadPublicGitAttachment
+    summary: Stream an attachment as a download
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/ReleaseId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/AttachmentId"
+    responses:
+      "200":
+        description: Stream an attachment as a download
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+          Content-Disposition:
+            schema: { type: string }
+          X-Content-Type-Options:
+            schema: { type: string, example: nosniff }
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+webhooks:
+  get:
+    operationId: listGitWebhooks
+    summary: List repository subscriptions
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    responses:
+      "200":
+        description: List repository subscriptions
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitWebhookList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  post:
+    operationId: createGitWebhook
+    summary: Subscribe to repository events
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/CreateGitWebhook" }
+    responses:
+      "201":
+        description: Subscribe to repository events
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitWebhook" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+webhook:
+  patch:
+    operationId: updateGitWebhook
+    summary: Change a repository subscription
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/WebhookId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitWebhookPatch" }
+    responses:
+      "200":
+        description: Change a repository subscription
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitWebhook" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+  delete:
+    operationId: deleteGitWebhook
+    summary: Remove a subscription and delivery history
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/WebhookId"
+    responses:
+      "204":
+        description: Remove a subscription and delivery history
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+deliveries:
+  get:
+    operationId: listGitWebhookDeliveries
+    summary: List webhook deliveries
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/WebhookId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/Limit"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/Offset"
+    responses:
+      "200":
+        description: List webhook deliveries
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitWebhookDeliveryList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+retry:
+  post:
+    operationId: retryGitWebhookDelivery
+    summary: Retry with the original delivery identifier
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/WebhookId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/DeliveryId"
+    responses:
+      "202":
+        description: Retry with the original delivery identifier
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitWebhookDelivery" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+ping:
+  post:
+    operationId: pingGitWebhook
+    summary: Send a test event
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-releases-webhooks.yaml#/parameters/WebhookId"
+    responses:
+      "202":
+        description: Send a test event
+        content:
+          application/json:
+            schema: { $ref: "../components/git-releases-webhooks.yaml#/schemas/GitWebhookDelivery" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"

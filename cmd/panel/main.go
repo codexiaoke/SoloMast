@@ -62,6 +62,7 @@ func run(parent context.Context) error {
 
 	gitHost := gitlocal.New(os.Getenv("SOLOMAST_GIT_SOCKET"))
 	var gitSvc *delivery.Service
+	var gitWebhooks *delivery.WebhookService
 	var gitImports *delivery.ImportService
 	var pool *pgxpool.Pool
 	if dsn := strings.TrimSpace(os.Getenv("SOLOMAST_DATABASE_URL")); dsn != "" {
@@ -116,6 +117,10 @@ func run(parent context.Context) error {
 
 		gitStore := deliverypg.New(pool, accessStore.InsertAuditLogTx)
 		gitSvc = delivery.New(gitStore, accessSvc, gitHost)
+		gitWebhooks = delivery.NewWebhookService(gitSvc, deliverypg.NewWebhookStore(gitStore, bgWorker.EnqueueGitWebhookTx), accessSvc, func(kind string) {
+			logger.Error("Git webhook enqueue failed", "event_type", kind)
+		})
+		bgWorker.BindGitWebhookHandler(gitWebhooks)
 		systemStore := systempg.New(pool, bgWorker.EnqueueTaskJobTx)
 		systemSvc, err = system.New(
 			systemStore,
@@ -264,6 +269,7 @@ func run(parent context.Context) error {
 	handler := httpapi.NewServer(httpapi.Deps{
 		Version:           panelVersion,
 		Git:               gitSvc,
+		GitWebhooks:       gitWebhooks,
 		GitImports:        gitImports,
 		GitHost:           gitHost,
 		Logger:            logger,

@@ -219,6 +219,30 @@ paths:
     $ref: "./paths/git-forks.yaml#/preview"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/fork-sync:
     $ref: "./paths/git-forks.yaml#/sync"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases:
+    $ref: "./paths/git-releases-webhooks.yaml#/releases"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}:
+    $ref: "./paths/git-releases-webhooks.yaml#/release"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}/attachments:
+    $ref: "./paths/git-releases-webhooks.yaml#/attachments"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}/attachments/{attachmentId}:
+    $ref: "./paths/git-releases-webhooks.yaml#/attachment"
+  /api/v1/public/repositories/{workspaceId}/{name}/releases:
+    $ref: "./paths/git-releases-webhooks.yaml#/publicReleases"
+  /api/v1/public/repositories/{workspaceId}/{name}/releases/{releaseId}:
+    $ref: "./paths/git-releases-webhooks.yaml#/publicRelease"
+  /api/v1/public/repositories/{workspaceId}/{name}/releases/{releaseId}/attachments/{attachmentId}:
+    $ref: "./paths/git-releases-webhooks.yaml#/publicAttachment"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks:
+    $ref: "./paths/git-releases-webhooks.yaml#/webhooks"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}:
+    $ref: "./paths/git-releases-webhooks.yaml#/webhook"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}/deliveries:
+    $ref: "./paths/git-releases-webhooks.yaml#/deliveries"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry:
+    $ref: "./paths/git-releases-webhooks.yaml#/retry"
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}/ping:
+    $ref: "./paths/git-releases-webhooks.yaml#/ping"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests:
     $ref: "./paths/git-pulls.yaml#/pulls"
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests/{number}:

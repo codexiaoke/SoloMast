@@ -65,3 +65,27 @@ func NewPRCheck() string { return mustGenerate("pck") }
 
 // ValidPRCheck checks the identifier for a named head check.
 func ValidPRCheck(raw string) bool { return validate(raw, "pck") == nil }
+
+// NewGitRelease identifies a release snapshot.
+func NewGitRelease() string { return mustGenerate("rel") }
+
+// ValidGitRelease checks a Git release snapshot identifier.
+func ValidGitRelease(raw string) bool { return validate(raw, "rel") == nil }
+
+// NewGitAttachment identifies a release attachment.
+func NewGitAttachment() string { return mustGenerate("att") }
+
+// ValidGitAttachment checks a Git release attachment identifier.
+func ValidGitAttachment(raw string) bool { return validate(raw, "att") == nil }
+
+// NewGitWebhook identifies a webhook subscription.
+func NewGitWebhook() string { return mustGenerate("whk") }
+
+// ValidGitWebhook checks a Git webhook subscription identifier.
+func ValidGitWebhook(raw string) bool { return validate(raw, "whk") == nil }
+
+// NewGitWebhookDelivery identifies a webhook delivery across attempts.
+func NewGitWebhookDelivery() string { return mustGenerate("whd") }
+
+// ValidGitWebhookDelivery checks a Git webhook delivery identifier.
+func ValidGitWebhookDelivery(raw string) bool { return validate(raw, "whd") == nil }

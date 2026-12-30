@@ -431,3 +431,110 @@ ON CONFLICT (workspace_id, pull_request_id, head_oid, name) DO UPDATE SET
     updated_by = EXCLUDED.updated_by, updated_at = clock_timestamp()
 WHERE c.workspace_id = EXCLUDED.workspace_id AND c.repository_id = EXCLUDED.repository_id
 RETURNING *;
+
+-- name: ListReleases :many
+SELECT * FROM delivery.releases
+WHERE workspace_id = $1 AND repository_id = $2 AND (NOT draft OR sqlc.arg(include_drafts)::boolean)
+  AND (sqlc.arg(release_id)::text = '' OR id = sqlc.arg(release_id))
+ORDER BY id DESC LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
+
+-- name: ReleaseAttachments :many
+SELECT * FROM delivery.release_attachments
+WHERE workspace_id = $1 AND repository_id = $2 AND release_id = ANY(sqlc.arg(release_ids)::text[])
+  AND (is_public OR sqlc.arg(include_private)::boolean)
+ORDER BY id;
+
+-- name: ReleaseAttachment :one
+SELECT a.* FROM delivery.release_attachments a
+JOIN delivery.releases v ON v.workspace_id = a.workspace_id AND v.repository_id = a.repository_id AND v.id = a.release_id
+JOIN delivery.repositories r ON r.workspace_id = a.workspace_id AND r.id = a.repository_id
+WHERE a.workspace_id = $1 AND a.repository_id = $2 AND a.release_id = $3 AND a.id = $4
+  AND r.deleted_at IS NULL AND r.state = 'ready'
+  AND (NOT v.draft OR sqlc.arg(include_drafts)::boolean)
+  AND (sqlc.arg(include_private)::boolean OR (r.name = sqlc.arg(repo_name) AND r.visibility = 'public' AND a.is_public));
+
+-- name: InsertRelease :one
+INSERT INTO delivery.releases (id, workspace_id, repository_id, tag_name, tag_oid, commit_oid, title, body, draft, prerelease, created_by, published_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $9 THEN NULL ELSE now() END)
+RETURNING *;
+
+-- name: UpdateRelease :one
+UPDATE delivery.releases
+SET tag_name = $4, tag_oid = $5, commit_oid = $6, title = $7, body = $8, draft = $9, prerelease = $10,
+    published_at = CASE WHEN $9 THEN NULL ELSE coalesce(published_at, now()) END, updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $11
+RETURNING *;
+
+-- name: DeleteRelease :one
+DELETE FROM delivery.releases WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 RETURNING id;
+
+-- name: InsertReleaseAttachment :one
+INSERT INTO delivery.release_attachments (id, workspace_id, repository_id, release_id, filename, size_bytes, sha256, is_public, uploaded_by)
+SELECT sqlc.arg(id), r.workspace_id, r.repository_id, r.id, sqlc.arg(filename), sqlc.arg(size_bytes), sqlc.arg(sha256), sqlc.arg(is_public), sqlc.arg(uploaded_by)
+FROM delivery.releases r WHERE r.workspace_id = sqlc.arg(workspace_id) AND r.repository_id = sqlc.arg(repository_id)
+  AND r.id = sqlc.arg(release_id) AND r.updated_at = sqlc.arg(release_updated_at)
+RETURNING *;
+
+-- name: DeleteReleaseAttachment :one
+DELETE FROM delivery.release_attachments
+WHERE workspace_id = $1 AND repository_id = $2 AND release_id = $3 AND id = $4 RETURNING id;
+
+-- name: ListWebhooks :many
+SELECT * FROM delivery.webhooks WHERE workspace_id = $1 AND repository_id = $2
+  AND (sqlc.arg(hook_id)::text = '' OR id = sqlc.arg(hook_id))
+ORDER BY id DESC;
+
+-- name: InsertWebhook :one
+INSERT INTO delivery.webhooks (id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *;
+
+-- name: UpdateWebhook :one
+UPDATE delivery.webhooks SET target_url = $4, secret_id = $5, requires_secret = $6, events = $7, active = $8, updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $9 RETURNING *;
+
+-- name: DeleteWebhook :one
+DELETE FROM delivery.webhooks WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 RETURNING id;
+
+-- name: WebhookSubscribers :many
+SELECT w.id FROM delivery.webhooks w JOIN delivery.repositories r ON r.workspace_id = w.workspace_id AND r.id = w.repository_id
+WHERE w.workspace_id = $1 AND w.repository_id = $2 AND w.active AND r.deleted_at IS NULL AND r.state = 'ready'
+  AND w.events ? sqlc.arg(event_type)::text ORDER BY w.id FOR SHARE OF w;
+
+-- name: InsertWebhookDelivery :one
+INSERT INTO delivery.webhook_deliveries (id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id)
+VALUES ($1,$2,$3,$4,$5,$6,$7,'queued',0)
+ON CONFLICT (workspace_id, webhook_id, event_id) DO NOTHING RETURNING *;
+
+-- name: QueueWebhookDelivery :one
+UPDATE delivery.webhook_deliveries SET job_id = $5, status = 'queued', updated_at = now(), delivered_at = NULL
+WHERE workspace_id = $1 AND repository_id = $2 AND webhook_id = $3 AND id = $4 RETURNING *;
+
+-- name: LockWebhookDelivery :one
+SELECT * FROM delivery.webhook_deliveries
+WHERE workspace_id = $1 AND repository_id = $2 AND webhook_id = $3 AND id = $4 FOR UPDATE;
+
+-- name: ListWebhookDeliveries :many
+SELECT * FROM delivery.webhook_deliveries
+WHERE workspace_id = $1 AND repository_id = $2 AND webhook_id = $3
+ORDER BY id DESC LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
+
+-- name: WebhookJob :one
+-- Reclaim failed automatic retries before sending, so a concurrent manual retry
+-- either owns a new job ID first or observes the original attempt in progress.
+UPDATE delivery.webhook_deliveries d SET status = 'queued', updated_at = now()
+FROM delivery.webhooks w, delivery.repositories r
+WHERE d.workspace_id = $1 AND d.id = $2 AND d.job_id = $3 AND d.status <> 'succeeded'
+  AND w.workspace_id = d.workspace_id AND w.repository_id = d.repository_id AND w.id = d.webhook_id
+  AND r.workspace_id = d.workspace_id AND r.id = d.repository_id AND r.deleted_at IS NULL AND r.state = 'ready'
+RETURNING sqlc.embed(d), sqlc.embed(w);
+
+-- name: FinishWebhookAttempt :execrows
+WITH result AS (
+    UPDATE delivery.webhook_deliveries
+    SET status = $4, attempts = attempts + 1, last_status_code = $5, last_response_summary = $6,
+        last_error = $7, duration_ms = $8, updated_at = now(), delivered_at = CASE WHEN $4 = 'succeeded' THEN now() END
+    WHERE delivery.webhook_deliveries.workspace_id = $1 AND delivery.webhook_deliveries.id = $2 AND job_id = $3 AND status <> 'succeeded'
+    RETURNING *
+)
+INSERT INTO delivery.webhook_attempts (workspace_id, repository_id, delivery_id, attempt, status_code, response_summary, error_code, duration_ms)
+SELECT workspace_id, repository_id, id, attempts, last_status_code, last_response_summary, last_error, duration_ms FROM result;

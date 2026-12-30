@@ -55,6 +55,7 @@ type Push struct {
 
 // Store holds panel-side repository metadata and audited mutations.
 type Store interface {
+	ReleaseStore
 	ListForks(ctx context.Context, parent Repository, actor string, limit, offset int32) ([]Repository, error)
 	PullRequestStore
 	CollaborationStore
@@ -75,6 +76,7 @@ type Store interface {
 
 // Hosting is the restricted control channel to the independent Git process.
 type Hosting interface {
+	AttachmentHosting
 	ForkHosting
 	BrowseHosting
 	WriteHosting
@@ -92,9 +94,10 @@ type Membership interface {
 
 // Service coordinates management operations on a repository.
 type Service struct {
-	store  Store
-	access Membership
-	host   Hosting
+	store    Store
+	access   Membership
+	host     Hosting
+	webhooks *WebhookService
 }
 
 // New assembles the panel's repository service.
@@ -299,7 +302,7 @@ func (s *Service) repoAccess(ctx context.Context, a Scope, repo string, action R
 	}
 	// Preserve the archive conflict for authorized writers while still denying
 	// readers who lack the action independently of the archive state.
-	archivedWrite := r.ArchivedAt != nil && (action == ActionWrite || action == ActionPublish)
+	archivedWrite := r.ArchivedAt != nil && (action == ActionWrite || action == ActionPublish || action == ActionRelease)
 	if archivedWrite {
 		snapshot.ArchivedAt = nil
 	}

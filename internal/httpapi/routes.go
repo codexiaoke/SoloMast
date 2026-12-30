@@ -24,6 +24,7 @@ import (
 // Deps bundles explicit HTTP transport dependencies constructed in cmd/panel.
 type Deps struct {
 	Git               *delivery.Service
+	GitWebhooks       *delivery.WebhookService
 	GitImports        *delivery.ImportService
 	GitHost           *gitlocal.Client
 	Version           string
@@ -65,6 +66,12 @@ func NewServer(deps Deps) http.Handler {
 	// The generated decoder allocates the items slice before the batch limit is checked.
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.Contains(r.URL.Path, "/repositories/") && (strings.Contains(r.URL.Path, "/releases") || strings.Contains(r.URL.Path, "/webhooks")) {
+				w.Header().Set("Cache-Control", "no-store")
+				if r.Method == http.MethodPatch || r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, "/attachments") {
+					r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+				}
+			}
 			if r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/repository-imports") || strings.HasSuffix(r.URL.Path, "/repository-imports/preview")) {
 				r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
 			}
@@ -81,17 +88,18 @@ func NewServer(deps Deps) http.Handler {
 
 	// OpenAPI v1 contract-driven routes.
 	strictImpl := &apiHandler{
-		git:        deps.Git,
-		gitImports: deps.GitImports,
-		gitHost:    deps.GitHost,
-		version:    version,
-		db:         deps.DB,
-		clock:      clk,
-		access:     deps.Access,
-		agents:     deps.Agents,
-		projects:   deps.Projects,
-		system:     deps.System,
-		harness:    deps.Harness,
+		git:         deps.Git,
+		gitWebhooks: deps.GitWebhooks,
+		gitImports:  deps.GitImports,
+		gitHost:     deps.GitHost,
+		version:     version,
+		db:          deps.DB,
+		clock:       clk,
+		access:      deps.Access,
+		agents:      deps.Agents,
+		projects:    deps.Projects,
+		system:      deps.System,
+		harness:     deps.Harness,
 	}
 	strictHandler := generated.NewStrictHandlerWithOptions(
 		strictImpl,
@@ -101,6 +109,10 @@ func NewServer(deps Deps) http.Handler {
 				writeError(w, r, logger, apperr.InvalidArgument("INVALID_REQUEST", err.Error()))
 			},
 			ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+				// The client detects a short transfer via Content-Length. Appending JSON could corrupt the file.
+				if w.Header().Get("Content-Disposition") != "" && strings.Contains(r.URL.Path, "/attachments/") {
+					return
+				}
 				writeError(w, r, logger, err)
 			},
 		},

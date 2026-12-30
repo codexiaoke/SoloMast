@@ -23,10 +23,11 @@ const (
 
 // Job kind identifiers persisted in River's job table.
 const (
-	KindResearch  = "research"
-	KindNotify    = "notify"
-	KindTask      = "task"
-	KindGitImport = "git.import"
+	KindResearch   = "research"
+	KindNotify     = "notify"
+	KindTask       = "task"
+	KindGitImport  = "git.import"
+	KindGitWebhook = "git.webhook"
 )
 
 // TaskHandler executes the domain workload for a tracked background task.
@@ -231,6 +232,38 @@ func (w *gitImportWorker) Work(ctx context.Context, job *river.Job[GitImportJobA
 	}
 	if err != nil {
 		return errors.New("cannot finalize Git task")
+	}
+	return nil
+}
+
+// GitWebhookJobArgs excludes payloads, endpoints and credential references.
+type GitWebhookJobArgs struct {
+	WorkspaceID string `json:"workspaceId"`
+	DeliveryID  string `json:"deliveryId"`
+}
+
+// Kind routes webhook attempts separately from task notifications.
+func (GitWebhookJobArgs) Kind() string { return KindGitWebhook }
+
+// InsertOpts allows the initial send and at most three automatic retries.
+func (GitWebhookJobArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: QueueNotify, MaxAttempts: 4}
+}
+
+type gitWebhookWorker struct {
+	river.WorkerDefaults[GitWebhookJobArgs]
+	service *delivery.WebhookService
+}
+
+func (w *gitWebhookWorker) Work(ctx context.Context, job *river.Job[GitWebhookJobArgs]) error {
+	if _, err := id.ParseWorkspace(job.Args.WorkspaceID); err != nil || !id.ValidGitWebhookDelivery(job.Args.DeliveryID) {
+		return river.JobCancel(errors.New("invalid webhook job"))
+	}
+	if w.service == nil {
+		return errors.New("webhook service unavailable")
+	}
+	if err := w.service.ExecuteDelivery(ctx, job.Args.WorkspaceID, job.Args.DeliveryID, job.ID); err != nil {
+		return errors.New("webhook attempt unsuccessful")
 	}
 	return nil
 }

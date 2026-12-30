@@ -143,6 +143,37 @@ type DeliveryPullRevision struct {
 	CreatedAt      time.Time
 }
 
+type DeliveryRelease struct {
+	ID           string
+	WorkspaceID  string
+	RepositoryID string
+	TagName      string
+	TagOid       string
+	CommitOid    string
+	Title        string
+	Body         string
+	Draft        bool
+	Prerelease   bool
+	CreatedBy    string
+	PublishedAt  *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type DeliveryReleaseAttachment struct {
+	ID           string
+	WorkspaceID  string
+	RepositoryID string
+	ReleaseID    string
+	Filename     string
+	ContentType  string
+	SizeBytes    int64
+	Sha256       string
+	IsPublic     bool
+	UploadedBy   string
+	CreatedAt    time.Time
+}
+
 type DeliveryRepository struct {
 	ID                     string
 	WorkspaceID            string
@@ -220,4 +251,38 @@ type DeliveryRepositoryImport struct {
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
 	FinishedAt         *time.Time
+}
+
+type DeliveryWebhook struct {
+	ID             string
+	WorkspaceID    string
+	RepositoryID   string
+	TargetUrl      string
+	SecretID       *string
+	RequiresSecret bool
+	Events         []byte
+	Active         bool
+	CreatedBy      string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type DeliveryWebhookDelivery struct {
+	ID                  string
+	WorkspaceID         string
+	RepositoryID        string
+	WebhookID           string
+	EventID             string
+	EventType           string
+	Payload             []byte
+	Status              string
+	JobID               int64
+	Attempts            int32
+	LastStatusCode      int32
+	LastResponseSummary string
+	LastError           string
+	DurationMs          int32
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	DeliveredAt         *time.Time
 }

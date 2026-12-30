@@ -97,7 +97,7 @@ func isPublicOperation(operationID string) bool {
 		"GetPublicGitTree", "GetPublicGitBlob", "ListPublicGitCommits", "GetPublicGitCommit",
 		"ComparePublicGitRefs", "SearchPublicGitCode", "GetPublicGitBlame", "GetPublicGitArchive",
 		"ListPublicGitPullRequests", "GetPublicGitPullRequest", "GetPublicGitPullRequestDiff",
-		"ListPublicGitPRThreads", "ListPublicGitPRReviews":
+		"ListPublicGitPRThreads", "ListPublicGitPRReviews", "ListPublicGitReleases", "GetPublicGitRelease", "DownloadPublicGitAttachment":
 		return true
 	default:
 		return false

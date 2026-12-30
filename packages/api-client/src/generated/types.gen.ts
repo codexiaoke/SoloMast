@@ -1551,6 +1551,123 @@ export type SyncGitForkRequest = {
     expectedForkOid: string;
 };
 
+export type GitAttachment = {
+    id: string;
+    filename: string;
+    contentType: string;
+    sizeBytes: number;
+    sha256: string;
+    public: boolean;
+    createdAt: string;
+};
+
+export type GitRelease = {
+    id: string;
+    tagName: string;
+    tagOid: string;
+    commitOid: string;
+    tagState: 'matched' | 'drifted' | 'missing' | 'unknown';
+    title: string;
+    body: string;
+    draft: boolean;
+    prerelease: boolean;
+    attachments: Array<GitAttachment>;
+    publishedAt?: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type GitReleaseList = {
+    items: Array<GitRelease>;
+};
+
+export type CreateGitRelease = {
+    tagName: string;
+    /**
+     * Create a missing tag from this visible revision with write permission.
+     */
+    targetRef?: string;
+    title: string;
+    body?: string;
+    /**
+     * Defaults to true on creation. Published releases cannot become drafts.
+     */
+    draft?: boolean;
+    prerelease?: boolean;
+};
+
+export type GitReleasePatch = {
+    tagName?: string;
+    /**
+     * Create a missing tag from this visible revision with write permission.
+     */
+    targetRef?: string;
+    title?: string;
+    body?: string;
+    /**
+     * Defaults to true on creation. Published releases cannot become drafts.
+     */
+    draft?: boolean;
+    prerelease?: boolean;
+};
+
+export type GitWebhookEvent = 'push' | 'pull_request' | 'release';
+
+export type GitWebhook = {
+    id: string;
+    targetUrl: string;
+    secretId?: string;
+    requiresSecret: boolean;
+    events: Array<GitWebhookEvent>;
+    active: boolean;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type GitWebhookList = {
+    items: Array<GitWebhook>;
+};
+
+export type CreateGitWebhook = {
+    targetUrl: string;
+    /**
+     * Vault reference. An empty string explicitly disables signing.
+     */
+    secretId?: string;
+    active?: boolean;
+    events: Array<GitWebhookEvent>;
+};
+
+export type GitWebhookPatch = {
+    targetUrl?: string;
+    /**
+     * Vault reference. An empty string explicitly disables signing.
+     */
+    secretId?: string;
+    active?: boolean;
+    events?: Array<GitWebhookEvent>;
+};
+
+export type GitWebhookDelivery = {
+    id: string;
+    webhookId: string;
+    eventId: string;
+    eventType: string;
+    status: 'queued' | 'succeeded' | 'failed';
+    attempts: number;
+    lastStatusCode: number;
+    lastResponseSummary: string;
+    lastError: string;
+    durationMs: number;
+    createdAt: string;
+    updatedAt: string;
+    deliveredAt?: string;
+};
+
+export type GitWebhookDeliveryList = {
+    items: Array<GitWebhookDelivery>;
+};
+
 export type GitPullState = 'draft' | 'open' | 'closed' | 'merged';
 
 export type PublicGitPullRequest = {
@@ -1966,6 +2083,29 @@ export type PublicGitName = string;
 export type PullLimit = number;
 
 export type PullOffset = number;
+
+export type Limit2 = number;
+
+export type Offset2 = number;
+
+export type ReleaseId = string;
+
+export type Filename = string;
+
+export type SizeBytes = number;
+
+export type Sha256 = string;
+
+/**
+ * Allow anonymous downloads only while both repository and release are public.
+ */
+export type Public = boolean;
+
+export type AttachmentId = string;
+
+export type WebhookId = string;
+
+export type DeliveryId = string;
 
 export type PullState = GitPullState;
 
@@ -7976,6 +8116,934 @@ export type SyncGitForkResponses = {
 };
 
 export type SyncGitForkResponse = SyncGitForkResponses[keyof SyncGitForkResponses];
+
+export type ListGitReleasesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: {
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases';
+};
+
+export type ListGitReleasesErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitReleasesError = ListGitReleasesErrors[keyof ListGitReleasesErrors];
+
+export type ListGitReleasesResponses = {
+    /**
+     * List visible releases
+     */
+    200: GitReleaseList;
+};
+
+export type ListGitReleasesResponse = ListGitReleasesResponses[keyof ListGitReleasesResponses];
+
+export type CreateGitReleaseData = {
+    body: CreateGitRelease;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases';
+};
+
+export type CreateGitReleaseErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitReleaseError = CreateGitReleaseErrors[keyof CreateGitReleaseErrors];
+
+export type CreateGitReleaseResponses = {
+    /**
+     * Create a draft or publish a release
+     */
+    201: GitRelease;
+};
+
+export type CreateGitReleaseResponse = CreateGitReleaseResponses[keyof CreateGitReleaseResponses];
+
+export type DeleteGitReleaseData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        releaseId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}';
+};
+
+export type DeleteGitReleaseErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteGitReleaseError = DeleteGitReleaseErrors[keyof DeleteGitReleaseErrors];
+
+export type DeleteGitReleaseResponses = {
+    /**
+     * Delete a release and its attachments
+     */
+    204: void;
+};
+
+export type DeleteGitReleaseResponse = DeleteGitReleaseResponses[keyof DeleteGitReleaseResponses];
+
+export type GetGitReleaseData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        releaseId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}';
+};
+
+export type GetGitReleaseErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitReleaseError = GetGitReleaseErrors[keyof GetGitReleaseErrors];
+
+export type GetGitReleaseResponses = {
+    /**
+     * Read a release and visible attachments
+     */
+    200: GitRelease;
+};
+
+export type GetGitReleaseResponse = GetGitReleaseResponses[keyof GetGitReleaseResponses];
+
+export type UpdateGitReleaseData = {
+    body: GitReleasePatch;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        releaseId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}';
+};
+
+export type UpdateGitReleaseErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type UpdateGitReleaseError = UpdateGitReleaseErrors[keyof UpdateGitReleaseErrors];
+
+export type UpdateGitReleaseResponses = {
+    /**
+     * Edit release notes or publish a draft
+     */
+    200: GitRelease;
+};
+
+export type UpdateGitReleaseResponse = UpdateGitReleaseResponses[keyof UpdateGitReleaseResponses];
+
+export type UploadGitAttachmentData = {
+    body: Blob | File;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        releaseId: string;
+    };
+    query: {
+        filename: string;
+        sizeBytes: number;
+        sha256: string;
+        /**
+         * Allow anonymous downloads only while both repository and release are public.
+         */
+        public?: boolean;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}/attachments';
+};
+
+export type UploadGitAttachmentErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type UploadGitAttachmentError = UploadGitAttachmentErrors[keyof UploadGitAttachmentErrors];
+
+export type UploadGitAttachmentResponses = {
+    /**
+     * Stream and verify a release attachment
+     */
+    201: GitAttachment;
+};
+
+export type UploadGitAttachmentResponse = UploadGitAttachmentResponses[keyof UploadGitAttachmentResponses];
+
+export type DeleteGitAttachmentData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        releaseId: string;
+        attachmentId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}/attachments/{attachmentId}';
+};
+
+export type DeleteGitAttachmentErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteGitAttachmentError = DeleteGitAttachmentErrors[keyof DeleteGitAttachmentErrors];
+
+export type DeleteGitAttachmentResponses = {
+    /**
+     * Remove a release attachment
+     */
+    204: void;
+};
+
+export type DeleteGitAttachmentResponse = DeleteGitAttachmentResponses[keyof DeleteGitAttachmentResponses];
+
+export type DownloadGitAttachmentData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        releaseId: string;
+        attachmentId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}/attachments/{attachmentId}';
+};
+
+export type DownloadGitAttachmentErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DownloadGitAttachmentError = DownloadGitAttachmentErrors[keyof DownloadGitAttachmentErrors];
+
+export type DownloadGitAttachmentResponses = {
+    /**
+     * Stream an attachment as a download
+     */
+    200: Blob | File;
+};
+
+export type DownloadGitAttachmentResponse = DownloadGitAttachmentResponses[keyof DownloadGitAttachmentResponses];
+
+export type ListPublicGitReleasesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query?: {
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/releases';
+};
+
+export type ListPublicGitReleasesErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListPublicGitReleasesError = ListPublicGitReleasesErrors[keyof ListPublicGitReleasesErrors];
+
+export type ListPublicGitReleasesResponses = {
+    /**
+     * List visible releases
+     */
+    200: GitReleaseList;
+};
+
+export type ListPublicGitReleasesResponse = ListPublicGitReleasesResponses[keyof ListPublicGitReleasesResponses];
+
+export type GetPublicGitReleaseData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+        releaseId: string;
+    };
+    query?: never;
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/releases/{releaseId}';
+};
+
+export type GetPublicGitReleaseErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetPublicGitReleaseError = GetPublicGitReleaseErrors[keyof GetPublicGitReleaseErrors];
+
+export type GetPublicGitReleaseResponses = {
+    /**
+     * Read a release and visible attachments
+     */
+    200: GitRelease;
+};
+
+export type GetPublicGitReleaseResponse = GetPublicGitReleaseResponses[keyof GetPublicGitReleaseResponses];
+
+export type DownloadPublicGitAttachmentData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+        releaseId: string;
+        attachmentId: string;
+    };
+    query?: never;
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/releases/{releaseId}/attachments/{attachmentId}';
+};
+
+export type DownloadPublicGitAttachmentErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DownloadPublicGitAttachmentError = DownloadPublicGitAttachmentErrors[keyof DownloadPublicGitAttachmentErrors];
+
+export type DownloadPublicGitAttachmentResponses = {
+    /**
+     * Stream an attachment as a download
+     */
+    200: Blob | File;
+};
+
+export type DownloadPublicGitAttachmentResponse = DownloadPublicGitAttachmentResponses[keyof DownloadPublicGitAttachmentResponses];
+
+export type ListGitWebhooksData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks';
+};
+
+export type ListGitWebhooksErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitWebhooksError = ListGitWebhooksErrors[keyof ListGitWebhooksErrors];
+
+export type ListGitWebhooksResponses = {
+    /**
+     * List repository subscriptions
+     */
+    200: GitWebhookList;
+};
+
+export type ListGitWebhooksResponse = ListGitWebhooksResponses[keyof ListGitWebhooksResponses];
+
+export type CreateGitWebhookData = {
+    body: CreateGitWebhook;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks';
+};
+
+export type CreateGitWebhookErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreateGitWebhookError = CreateGitWebhookErrors[keyof CreateGitWebhookErrors];
+
+export type CreateGitWebhookResponses = {
+    /**
+     * Subscribe to repository events
+     */
+    201: GitWebhook;
+};
+
+export type CreateGitWebhookResponse = CreateGitWebhookResponses[keyof CreateGitWebhookResponses];
+
+export type DeleteGitWebhookData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        webhookId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}';
+};
+
+export type DeleteGitWebhookErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteGitWebhookError = DeleteGitWebhookErrors[keyof DeleteGitWebhookErrors];
+
+export type DeleteGitWebhookResponses = {
+    /**
+     * Remove a subscription and delivery history
+     */
+    204: void;
+};
+
+export type DeleteGitWebhookResponse = DeleteGitWebhookResponses[keyof DeleteGitWebhookResponses];
+
+export type UpdateGitWebhookData = {
+    body: GitWebhookPatch;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        webhookId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}';
+};
+
+export type UpdateGitWebhookErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type UpdateGitWebhookError = UpdateGitWebhookErrors[keyof UpdateGitWebhookErrors];
+
+export type UpdateGitWebhookResponses = {
+    /**
+     * Change a repository subscription
+     */
+    200: GitWebhook;
+};
+
+export type UpdateGitWebhookResponse = UpdateGitWebhookResponses[keyof UpdateGitWebhookResponses];
+
+export type ListGitWebhookDeliveriesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        webhookId: string;
+    };
+    query?: {
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}/deliveries';
+};
+
+export type ListGitWebhookDeliveriesErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ListGitWebhookDeliveriesError = ListGitWebhookDeliveriesErrors[keyof ListGitWebhookDeliveriesErrors];
+
+export type ListGitWebhookDeliveriesResponses = {
+    /**
+     * List webhook deliveries
+     */
+    200: GitWebhookDeliveryList;
+};
+
+export type ListGitWebhookDeliveriesResponse = ListGitWebhookDeliveriesResponses[keyof ListGitWebhookDeliveriesResponses];
+
+export type RetryGitWebhookDeliveryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        webhookId: string;
+        deliveryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry';
+};
+
+export type RetryGitWebhookDeliveryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type RetryGitWebhookDeliveryError = RetryGitWebhookDeliveryErrors[keyof RetryGitWebhookDeliveryErrors];
+
+export type RetryGitWebhookDeliveryResponses = {
+    /**
+     * Retry with the original delivery identifier
+     */
+    202: GitWebhookDelivery;
+};
+
+export type RetryGitWebhookDeliveryResponse = RetryGitWebhookDeliveryResponses[keyof RetryGitWebhookDeliveryResponses];
+
+export type PingGitWebhookData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+        webhookId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}/ping';
+};
+
+export type PingGitWebhookErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type PingGitWebhookError = PingGitWebhookErrors[keyof PingGitWebhookErrors];
+
+export type PingGitWebhookResponses = {
+    /**
+     * Send a test event
+     */
+    202: GitWebhookDelivery;
+};
+
+export type PingGitWebhookResponse = PingGitWebhookResponses[keyof PingGitWebhookResponses];
 
 export type ListGitPullRequestsData = {
     body?: never;

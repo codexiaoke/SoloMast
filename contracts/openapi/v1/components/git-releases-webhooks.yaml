@@ -1,0 +1,158 @@
+parameters:
+  ReleaseId:
+    name: releaseId
+    in: path
+    required: true
+    schema: { type: string }
+  AttachmentId:
+    name: attachmentId
+    in: path
+    required: true
+    schema: { type: string }
+  WebhookId:
+    name: webhookId
+    in: path
+    required: true
+    schema: { type: string }
+  DeliveryId:
+    name: deliveryId
+    in: path
+    required: true
+    schema: { type: string }
+  Filename:
+    name: filename
+    in: query
+    required: true
+    schema: &filename { type: string, minLength: 1, maxLength: 255 }
+  SizeBytes:
+    name: sizeBytes
+    in: query
+    required: true
+    schema: &size { type: integer, format: int64, minimum: 0, maximum: 268435456 }
+  Sha256:
+    name: sha256
+    in: query
+    required: true
+    schema: &digest { type: string, pattern: "^[0-9a-f]{64}$" }
+  Public:
+    name: public
+    in: query
+    description: Allow anonymous downloads only while both repository and release are public.
+    schema: { type: boolean, default: true }
+  Limit:
+    name: limit
+    in: query
+    schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 30 }
+  Offset:
+    name: offset
+    in: query
+    schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
+schemas:
+  CreateGitRelease:
+    type: object
+    required: [tagName, title]
+    properties: &releaseFields
+      tagName: &tag { type: string, minLength: 1, maxLength: 255 }
+      targetRef: { type: string, description: Create a missing tag from this visible revision with write permission. }
+      title: &title { type: string, minLength: 1, maxLength: 255 }
+      body: &notes { type: string, maxLength: 50000 }
+      draft: { type: boolean, description: Defaults to true on creation. Published releases cannot become drafts. }
+      prerelease: { type: boolean }
+  GitReleasePatch:
+    type: object
+    minProperties: 1
+    properties: *releaseFields
+  GitAttachment:
+    type: object
+    required: [id, filename, contentType, sizeBytes, sha256, public, createdAt]
+    properties:
+      id: { type: string }
+      filename: *filename
+      contentType: { type: string }
+      sizeBytes: *size
+      sha256: *digest
+      public: { type: boolean }
+      createdAt: &time { type: string, format: date-time }
+  GitRelease:
+    type: object
+    required: [id, tagName, tagOid, commitOid, tagState, title, body, draft, prerelease, attachments, createdAt, updatedAt]
+    properties:
+      id: { type: string }
+      tagName: *tag
+      tagOid: { type: string }
+      commitOid: { type: string }
+      tagState:
+        type: string
+        enum: [matched, drifted, missing, unknown]
+        x-enum-varnames: [GitTagMatched, GitTagDrifted, GitTagMissing, GitTagUnknown]
+      title: *title
+      body: *notes
+      draft: { type: boolean }
+      prerelease: { type: boolean }
+      attachments: { type: array, items: { $ref: "#/schemas/GitAttachment" } }
+      publishedAt: *time
+      createdAt: *time
+      updatedAt: *time
+  GitReleaseList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitRelease" } }
+  GitWebhookEvent:
+    type: string
+    enum: [push, pull_request, release]
+    x-enum-varnames: [GitEventPush, GitEventPullRequest, GitEventRelease]
+  CreateGitWebhook:
+    type: object
+    required: [targetUrl, events]
+    properties: &hookFields
+      targetUrl: &target { type: string, maxLength: 4096 }
+      secretId: { type: string, description: Vault reference. An empty string explicitly disables signing. }
+      active: { type: boolean }
+      events: &events { type: array, minItems: 1, maxItems: 3, uniqueItems: true, items: { $ref: "#/schemas/GitWebhookEvent" } }
+  GitWebhookPatch:
+    type: object
+    minProperties: 1
+    properties: *hookFields
+  GitWebhook:
+    type: object
+    required: [id, targetUrl, events, active, requiresSecret, createdAt, updatedAt]
+    properties:
+      id: { type: string }
+      targetUrl: *target
+      secretId: { type: string }
+      requiresSecret: { type: boolean }
+      events: *events
+      active: { type: boolean }
+      createdAt: *time
+      updatedAt: *time
+  GitWebhookList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitWebhook" } }
+  GitWebhookDelivery:
+    type: object
+    required: [id, webhookId, eventId, eventType, status, attempts, lastStatusCode, lastResponseSummary, lastError, durationMs, createdAt, updatedAt]
+    properties:
+      id: { type: string }
+      webhookId: { type: string }
+      eventId: { type: string }
+      eventType: { type: string }
+      status:
+        type: string
+        enum: [queued, succeeded, failed]
+        x-enum-varnames: [GitDeliveryQueued, GitDeliverySucceeded, GitDeliveryFailed]
+      attempts: { type: integer, format: int32 }
+      lastStatusCode: { type: integer, format: int32 }
+      lastResponseSummary: { type: string }
+      lastError: { type: string }
+      durationMs: { type: integer, format: int32 }
+      createdAt: *time
+      updatedAt: *time
+      deliveredAt: *time
+  GitWebhookDeliveryList:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/GitWebhookDelivery" } }

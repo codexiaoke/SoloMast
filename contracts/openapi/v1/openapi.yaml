@@ -3722,6 +3722,577 @@ paths:
           $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases:
+    get:
+      operationId: listGitReleases
+      summary: List visible releases
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/Limit-2'
+        - $ref: '#/components/parameters/Offset-2'
+      responses:
+        '200':
+          description: List visible releases
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitReleaseList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createGitRelease
+      summary: Create a draft or publish a release
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGitRelease'
+      responses:
+        '201':
+          description: Create a draft or publish a release
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRelease'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}:
+    get:
+      operationId: getGitRelease
+      summary: Read a release and visible attachments
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/ReleaseId'
+      responses:
+        '200':
+          description: Read a release and visible attachments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRelease'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateGitRelease
+      summary: Edit release notes or publish a draft
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/ReleaseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitReleasePatch'
+      responses:
+        '200':
+          description: Edit release notes or publish a draft
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRelease'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteGitRelease
+      summary: Delete a release and its attachments
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/ReleaseId'
+      responses:
+        '204':
+          description: Delete a release and its attachments
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}/attachments:
+    post:
+      operationId: uploadGitAttachment
+      summary: Stream and verify a release attachment
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/ReleaseId'
+        - $ref: '#/components/parameters/Filename'
+        - $ref: '#/components/parameters/SizeBytes'
+        - $ref: '#/components/parameters/Sha256'
+        - $ref: '#/components/parameters/Public'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: Stream and verify a release attachment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitAttachment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/releases/{releaseId}/attachments/{attachmentId}:
+    get:
+      operationId: downloadGitAttachment
+      summary: Stream an attachment as a download
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/ReleaseId'
+        - $ref: '#/components/parameters/AttachmentId'
+      responses:
+        '200':
+          description: Stream an attachment as a download
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+                example: nosniff
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteGitAttachment
+      summary: Remove a release attachment
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/ReleaseId'
+        - $ref: '#/components/parameters/AttachmentId'
+      responses:
+        '204':
+          description: Remove a release attachment
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/public/repositories/{workspaceId}/{name}/releases:
+    get:
+      operationId: listPublicGitReleases
+      summary: List visible releases
+      tags:
+        - git
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/PublicGitName'
+        - $ref: '#/components/parameters/Limit-2'
+        - $ref: '#/components/parameters/Offset-2'
+      responses:
+        '200':
+          description: List visible releases
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitReleaseList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/public/repositories/{workspaceId}/{name}/releases/{releaseId}:
+    get:
+      operationId: getPublicGitRelease
+      summary: Read a release and visible attachments
+      tags:
+        - git
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/PublicGitName'
+        - $ref: '#/components/parameters/ReleaseId'
+      responses:
+        '200':
+          description: Read a release and visible attachments
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRelease'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/public/repositories/{workspaceId}/{name}/releases/{releaseId}/attachments/{attachmentId}:
+    get:
+      operationId: downloadPublicGitAttachment
+      summary: Stream an attachment as a download
+      tags:
+        - git
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/PublicGitName'
+        - $ref: '#/components/parameters/ReleaseId'
+        - $ref: '#/components/parameters/AttachmentId'
+      responses:
+        '200':
+          description: Stream an attachment as a download
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+                example: nosniff
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks:
+    get:
+      operationId: listGitWebhooks
+      summary: List repository subscriptions
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      responses:
+        '200':
+          description: List repository subscriptions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitWebhookList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createGitWebhook
+      summary: Subscribe to repository events
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGitWebhook'
+      responses:
+        '201':
+          description: Subscribe to repository events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitWebhook'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}:
+    patch:
+      operationId: updateGitWebhook
+      summary: Change a repository subscription
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/WebhookId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitWebhookPatch'
+      responses:
+        '200':
+          description: Change a repository subscription
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitWebhook'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteGitWebhook
+      summary: Remove a subscription and delivery history
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/WebhookId'
+      responses:
+        '204':
+          description: Remove a subscription and delivery history
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}/deliveries:
+    get:
+      operationId: listGitWebhookDeliveries
+      summary: List webhook deliveries
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/WebhookId'
+        - $ref: '#/components/parameters/Limit-2'
+        - $ref: '#/components/parameters/Offset-2'
+      responses:
+        '200':
+          description: List webhook deliveries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitWebhookDeliveryList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry:
+    post:
+      operationId: retryGitWebhookDelivery
+      summary: Retry with the original delivery identifier
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/WebhookId'
+        - $ref: '#/components/parameters/DeliveryId'
+      responses:
+        '202':
+          description: Retry with the original delivery identifier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitWebhookDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/webhooks/{webhookId}/ping:
+    post:
+      operationId: pingGitWebhook
+      summary: Send a test event
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/WebhookId'
+      responses:
+        '202':
+          description: Send a test event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitWebhookDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/pull-requests:
     get:
       operationId: listGitPullRequests
@@ -8411,6 +8982,316 @@ components:
         expectedForkOid:
           type: string
           description: Full previewed tip or an empty string to create a missing branch.
+    GitAttachment:
+      type: object
+      required:
+        - id
+        - filename
+        - contentType
+        - sizeBytes
+        - sha256
+        - public
+        - createdAt
+      properties:
+        id:
+          type: string
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 268435456
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        public:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    GitRelease:
+      type: object
+      required:
+        - id
+        - tagName
+        - tagOid
+        - commitOid
+        - tagState
+        - title
+        - body
+        - draft
+        - prerelease
+        - attachments
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        tagName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        tagOid:
+          type: string
+        commitOid:
+          type: string
+        tagState:
+          type: string
+          enum:
+            - matched
+            - drifted
+            - missing
+            - unknown
+          x-enum-varnames:
+            - GitTagMatched
+            - GitTagDrifted
+            - GitTagMissing
+            - GitTagUnknown
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        body:
+          type: string
+          maxLength: 50000
+        draft:
+          type: boolean
+        prerelease:
+          type: boolean
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitAttachment'
+        publishedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    GitReleaseList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitRelease'
+    CreateGitRelease:
+      type: object
+      required:
+        - tagName
+        - title
+      properties:
+        tagName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        targetRef:
+          type: string
+          description: Create a missing tag from this visible revision with write permission.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        body:
+          type: string
+          maxLength: 50000
+        draft:
+          type: boolean
+          description: Defaults to true on creation. Published releases cannot become drafts.
+        prerelease:
+          type: boolean
+    GitReleasePatch:
+      type: object
+      minProperties: 1
+      properties:
+        tagName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        targetRef:
+          type: string
+          description: Create a missing tag from this visible revision with write permission.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        body:
+          type: string
+          maxLength: 50000
+        draft:
+          type: boolean
+          description: Defaults to true on creation. Published releases cannot become drafts.
+        prerelease:
+          type: boolean
+    GitWebhookEvent:
+      type: string
+      enum:
+        - push
+        - pull_request
+        - release
+      x-enum-varnames:
+        - GitEventPush
+        - GitEventPullRequest
+        - GitEventRelease
+    GitWebhook:
+      type: object
+      required:
+        - id
+        - targetUrl
+        - events
+        - active
+        - requiresSecret
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        targetUrl:
+          type: string
+          maxLength: 4096
+        secretId:
+          type: string
+        requiresSecret:
+          type: boolean
+        events:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/GitWebhookEvent'
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    GitWebhookList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitWebhook'
+    CreateGitWebhook:
+      type: object
+      required:
+        - targetUrl
+        - events
+      properties:
+        targetUrl:
+          type: string
+          maxLength: 4096
+        secretId:
+          type: string
+          description: Vault reference. An empty string explicitly disables signing.
+        active:
+          type: boolean
+        events:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/GitWebhookEvent'
+    GitWebhookPatch:
+      type: object
+      minProperties: 1
+      properties:
+        targetUrl:
+          type: string
+          maxLength: 4096
+        secretId:
+          type: string
+          description: Vault reference. An empty string explicitly disables signing.
+        active:
+          type: boolean
+        events:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/GitWebhookEvent'
+    GitWebhookDelivery:
+      type: object
+      required:
+        - id
+        - webhookId
+        - eventId
+        - eventType
+        - status
+        - attempts
+        - lastStatusCode
+        - lastResponseSummary
+        - lastError
+        - durationMs
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        webhookId:
+          type: string
+        eventId:
+          type: string
+        eventType:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - succeeded
+            - failed
+          x-enum-varnames:
+            - GitDeliveryQueued
+            - GitDeliverySucceeded
+            - GitDeliveryFailed
+        attempts:
+          type: integer
+          format: int32
+        lastStatusCode:
+          type: integer
+          format: int32
+        lastResponseSummary:
+          type: string
+        lastError:
+          type: string
+        durationMs:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deliveredAt:
+          type: string
+          format: date-time
+    GitWebhookDeliveryList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitWebhookDelivery'
     GitPullState:
       type: string
       enum:
@@ -9436,6 +10317,79 @@ components:
         minimum: 0
         maximum: 1000000
         default: 0
+    Limit-2:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 30
+    Offset-2:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 1000000
+        default: 0
+    ReleaseId:
+      name: releaseId
+      in: path
+      required: true
+      schema:
+        type: string
+    Filename:
+      name: filename
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    SizeBytes:
+      name: sizeBytes
+      in: query
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+        maximum: 268435456
+    Sha256:
+      name: sha256
+      in: query
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9a-f]{64}$
+    Public:
+      name: public
+      in: query
+      description: Allow anonymous downloads only while both repository and release are public.
+      schema:
+        type: boolean
+        default: true
+    AttachmentId:
+      name: attachmentId
+      in: path
+      required: true
+      schema:
+        type: string
+    WebhookId:
+      name: webhookId
+      in: path
+      required: true
+      schema:
+        type: string
+    DeliveryId:
+      name: deliveryId
+      in: path
+      required: true
+      schema:
+        type: string
     PullState:
       name: state
       in: query

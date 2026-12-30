@@ -1,6 +1,6 @@
 # SoloMast Git 后端开发与运行
 
-本工作区提供独立托管进程、私有收发、仓库生命周期管理、Fork、同仓与跨仓 PR 评审合并和一次性迁入。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
+本工作区提供独立托管进程、私有收发、仓库生命周期管理、Fork、同仓与跨仓 PR 评审合并、一次性迁入、版本发布和仓库 Webhook。商店通过已安装的固定 systemd 用户单元控制进程，面板经本机 Unix 套接字创建仓库、读取引用和统计、切换默认分支。只重启面板不会终止托管进程。无需 Gitea 或 Docker。
 
 仓库所有者与获授权的空间成员可使用限定到仓库的访问令牌或 SSH 密钥。短操作同步完成，建仓先登记再由托管服务创建裸仓库，失败重试沿用原编号。第三方仓库迁入由面板通过独立的 River 队列执行。公开仅开放匿名读取，通过 Git 客户端推送仍需本仓库的有效写凭证。
 
@@ -13,7 +13,7 @@ SOLOMAST_TEST_DATABASE_URL='postgres://solomast:solomast@127.0.0.1:5440/solomast
   go test -race -count=1 -v ./internal/httpapi -run '^TestGit'
 ```
 
-测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。集成测试构建并运行真实的 `solomast git serve` 子进程，用系统 Git 验证克隆、推送和合并历史，再核对代码浏览、公开撤回和两种源码包的解压内容。`TestGitCollaboration` 使用三个会话验证授权、保护、网页编辑和挑选提交，并分别在推送上传中及登记推送意图后撤权。`TestGitPullRequests` 和 `TestGitPullLifecycle` 验证多成员评审、分支变化、三种合并、撤销和公开访问撤回。`TestGitCrossWorkspaceFork`、`TestGitCrossRepoRebaseAndAuthorizedCleanup` 和 `TestGitPrivateForkRevocation` 验证跨空间贡献、匿名差异和讨论、上游同步、私有来源撤权和旧凭证失效。停服测试向托管进程发送信号，不依赖本机运行 systemd。使用 `go test -short` 或未配置测试库地址时，跳过依赖数据库的集成测试。
+测试创建并清理独立数据库、临时仓库、SSH 主机密钥和测试 TLS 证书。管理操作从面板 HTTP 路由进入。集成测试构建并运行真实的 `solomast git serve` 子进程，用系统 Git 验证克隆、推送和合并历史，再核对代码浏览、公开撤回和两种源码包的解压内容。`TestGitCollaboration` 使用三个会话验证授权、保护、网页编辑和挑选提交，并分别在推送上传中及登记推送意图后撤权。`TestGitPullRequests` 和 `TestGitPullLifecycle` 验证多成员评审、分支变化、三种合并、撤销和公开访问撤回。`TestGitCrossWorkspaceFork`、`TestGitCrossRepoRebaseAndAuthorizedCleanup` 和 `TestGitPrivateForkRevocation` 验证跨空间贡献、匿名差异和讨论、上游同步、私有来源撤权和旧凭证失效。`TestGitReleasesAndWebhooks` 连接本地 HTTPS 接收端和真实 River 队列，验证附件可见性、标签偏差、验签、重试和删密钥后的拒发。停服测试向托管进程发送信号，不依赖本机运行 systemd。使用 `go test -short` 或未配置测试库地址时，跳过依赖数据库的集成测试。
 
 ## 2. 运行托管进程
 
@@ -213,7 +213,26 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 `TestGitImports` 以构建覆盖文件只向测试用的 `solomast git serve` 注入回环许可和测试 CA。它通过真实 HTTPS 源站、Unix 套接字、独立测试数据库和 River 验证迁入，还会模拟改名后的审计写入失败。生产构建没有用于指定测试 CA 的配置开关。
 
-## 7. 本阶段的边界
+## 7. 版本发布和附件
+
+升级到迁移 `000107` 后一起升级面板和托管进程。面板账户需要读写 `delivery.releases`、`delivery.release_attachments`、`delivery.webhooks`、`delivery.webhook_deliveries` 和 `delivery.webhook_attempts`。托管进程沿用第 2 节授权，无需访问密钥库或上述五张表。详见[发布与订阅契约](../contracts/openapi/v1/paths/git-releases-webhooks.yaml)。
+
+- `POST R/releases` 提交 `{"tagName":"v1.0","targetRef":"main","title":"首版","body":"发布说明","prerelease":false}`，默认创建草稿。需要仓库的 `release` 权限。标签存在时使用实际标签，缺少标签时可用 `targetRef` 指定可见的分支或提交，由具备 `write` 权限的调用者创建轻量标签。创建标签是独立的 Git 写入，删除版本会保留标签。
+- 使用 `PATCH R/releases/{releaseId}` 编辑。创建时传 `draft: false` 或把草稿改为 `draft: false` 即正式发布。发布时重新固定标签对象 `tagOid` 和实际提交 `commitOid`，之后可以改说明，不能改目标或退回草稿。用 `DELETE R/releases/{releaseId}` 同时删除版本和附件。
+- `GET B/releases` 和 `GET B/releases/{releaseId}` 返回当前标签状态。相符为 `matched`，对象变化为 `drifted`，已删为 `missing`，无法取得实时引用为 `unknown`。标签变化不改写快照和下载内容。列表按编号倒序，默认 `limit=30&offset=0`，每页最多 100 条。
+- 上传使用 `POST R/releases/{releaseId}/attachments?filename=demo.zip&sizeBytes=字节数&sha256=小写十六进制摘要&public=true`，请求体直接发送 `application/octet-stream` 二进制数据。单件上限 256 MiB，文件名在版本内唯一。托管进程以私有权限写入临时文件，校验后原子移动到 `attachments/<repoId>/<attachmentId>`。上传期间版本发生变化会返回 409，重新检查版本后再传。
+- `GET B/releases/{releaseId}/attachments/{attachmentId}` 强制按二进制附件下载，禁用缓存和类型嗅探。使用 `DELETE R/releases/{releaseId}/attachments/{attachmentId}` 删除单个附件。面板经本机 `/v1/repos/{workspace}/{repo}/attachments/{attachmentId}` 流式传输，上传和删除时托管进程复核操作者。删除先撤销元数据再清理文件，清理失败时磁盘可能保留无法下载的文件。
+- 草稿只对有发布权限的成员可见。附件参数 `public` 默认开启，需要内部保留的文件应明确传 `public=false`。只有仓库公开、版本已发布且附件允许公开时才能匿名下载。公开前须检查已发布说明和所有公开附件。撤回仓库公开或软删除后，匿名入口返回 404，已有副本无法收回。
+
+## 8. 仓库 Webhook
+
+仓库管理员使用 `GET/POST R/webhooks` 列表和创建订阅，使用 `PATCH/DELETE R/webhooks/{webhookId}` 修改或删除。创建示例为 `{"targetUrl":"https://hooks.example.org/git","events":["push","pull_request","release"],"secretId":"sec_…","active":true}`。只接受 HTTPS 地址，不可携带用户名和密码。生产投递逐次执行出站地址检查，固定已校验的目标 IP 并禁止跟随重定向。
+
+- `push` 来自面板的网页提交、挑选提交、分支和标签创建或删除、PR 合并。`pull_request` 包括创建、关闭、重开和合并。`release` 只在正式发布时产生。原生 SSH、HTTPS 推送的回执不触发本批面板事件。业务写入成功后另开短事务创建投递并入队，按空间、订阅和事件编号去重。入队失败会记录脱敏错误，不撤销已完成的业务操作。
+- 目标收到 JSON 和 `X-SoloMast-Event`、`X-SoloMast-Delivery`。使用密钥时，`X-SoloMast-Signature-256` 为 `sha256=` 加原始请求体的 HMAC-SHA256 小写十六进制值。接收端应先按原始字节验签，再按投递编号去重。密钥只通过密钥库的 `secretId` 绑定，发送前按订阅创建者权限临时解密。删除密钥后仍要求签名，后续投递记为 `SECRET_NOT_FOUND` 并拒绝发送。更新时省略 `secretId` 保持原配置，明确传空字符串会关闭签名。
+- `POST R/webhooks/{webhookId}/ping` 发送测试事件。`GET R/webhooks/{webhookId}/deliveries` 分页查看每个投递的尝试次数、最近状态码、脱敏摘要、错误码和耗时。数据库另存各次结果。River 的 `notify` 队列只携带空间和投递编号，首次发送后最多自动重试三次。`POST R/webhooks/{webhookId}/deliveries/{deliveryId}/retry` 沿用原编号和正文，已在排队或发送的任务不会重复入队。停用订阅会阻止后续外发，删除订阅同时删除投递历史。
+
+## 9. 本阶段的边界
 
 - 同仓写入互斥，客户端可新建分支和标签、正常推送及删除非默认分支。禁止非快进、改写或删除已有标签和直接删除默认分支。单次更新最多 1024 个引用，推送包上限 1 GiB。管理接口读取的引用清单上限 4 MiB。
 - 收发使用原生 `upload-pack` 和 `receive-pack`。托管进程在接收前和实际提交前复核授权。客户端推送的写入意图与最终回执分开保存。如果 Git 已更新但审计落库中断，下一次写入前按真实引用补记，不能确定时阻止后续写入。禁止直接在服务器目录运行写操作。

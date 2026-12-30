@@ -280,7 +280,11 @@ func (s *Service) CreatePullRequest(ctx context.Context, a Scope, repo string, i
 	if err != nil {
 		return PullRequest{}, err
 	}
-	return s.store.CreatePullRequest(ctx, r, p)
+	saved, err := s.store.CreatePullRequest(ctx, r, p)
+	if err == nil {
+		s.pullEvent(ctx, r, saved, "opened")
+	}
+	return saved, err
 }
 
 func (s *Service) pulls(ctx context.Context, r Repository, filter PullFilter) ([]PullRequest, error) {
@@ -391,8 +395,17 @@ func (s *Service) UpdatePullRequest(ctx context.Context, a Scope, repo string, n
 			return PullRequest{}, changedPull()
 		}
 	}
+	previous := p.State
 	p.State = next
-	return s.store.UpdatePullRequest(ctx, r, a.User.String(), p, false, patch.ReviewerIDs != nil)
+	saved, err := s.store.UpdatePullRequest(ctx, r, a.User.String(), p, false, patch.ReviewerIDs != nil)
+	if err == nil && next != previous {
+		action := next
+		if previous == "closed" {
+			action = "reopened"
+		}
+		s.pullEvent(ctx, r, saved, action)
+	}
+	return saved, err
 }
 
 func (s *Service) refresh(ctx context.Context, r Repository, actor string, p PullRequest) (PullRequest, error) {
@@ -790,7 +803,11 @@ func (s *Service) reconcilePRMerge(ctx context.Context, r Repository, p PullRequ
 		// Git hashes the tree, all parents, identities and full message. Matching the
 		// pre-publish candidate also recovers the original rebase mapping.
 		if c != nil && tip == c.ResultOID && c.BaseOID == v.BaseOID && c.HeadOID == v.HeadOID && c.Strategy == p.MergeStrategy && c.TargetBranch == p.TargetBranch {
-			return s.store.FinishPRMerge(ctx, r, p, p.MergeActorID, p.MergeOperationID, c)
+			saved, err := s.store.FinishPRMerge(ctx, r, p, p.MergeActorID, p.MergeOperationID, c)
+			if err == nil {
+				s.pullEvent(ctx, r, saved, "merged")
+			}
+			return saved, err
 		}
 	}
 	return PullRequest{}, apperr.Conflict("MERGE_RECONCILIATION_REQUIRED", "The target does not match the recorded merge. Verify the operation before retrying.")
@@ -869,6 +886,7 @@ func (s *Service) MergePullRequest(ctx context.Context, a Scope, repo string, nu
 	if err != nil {
 		return out, pendingReceipt(err)
 	}
+	s.pullEvent(ctx, r, out.PullRequest, "merged")
 	if in.DeleteSourceBranch {
 		// Cleanup needs a fresh write grant, deletion policy and a separate expected-tip check.
 		if p.crossRepo(r) {

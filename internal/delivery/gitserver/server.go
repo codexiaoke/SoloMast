@@ -280,6 +280,7 @@ func (s *Server) ControlHandler() http.Handler {
 	s.RegisterBrowseControl(mux)
 	s.RegisterImportControl(mux)
 	s.RegisterWriteControl(mux)
+	s.RegisterAttachmentControl(mux)
 	s.RegisterForkControl(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		controlError(w, http.StatusNotFound, "NOT_FOUND", "Unknown control operation.")
