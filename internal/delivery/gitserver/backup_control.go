@@ -341,7 +341,7 @@ func (s *Server) useBackup(ctx context.Context, r delivery.Repository, op, actor
 		return nil, invalid
 	}
 	preview.BackupID = key
-	token, metadata, items, err := s.previewState(ctx, r, actor, key, plan.ManifestDigest)
+	token, metadata, items, err := s.previewState(ctx, r, actor, preview, plan.ManifestDigest)
 	if err != nil {
 		return nil, err
 	}
@@ -387,7 +387,7 @@ func (s *Server) useBackup(ctx context.Context, r delivery.Repository, op, actor
 		if e = s.checkOverwriteAccess(ctx, current, actor); e != nil {
 			return e
 		}
-		latest, _, _, e := s.previewState(ctx, current, actor, key, plan.ManifestDigest)
+		latest, _, _, e := s.previewState(ctx, current, actor, preview, plan.ManifestDigest)
 		if e != nil {
 			return e
 		}
@@ -432,7 +432,10 @@ func (s *Server) checkOverwriteAccess(ctx context.Context, r delivery.Repository
 	return s.checkAdmin(ctx, r, actor)
 }
 
-func (s *Server) previewState(ctx context.Context, r delivery.Repository, actor, key, digest string) (string, json.RawMessage, []delivery.AttachmentExportItem, error) {
+func (s *Server) previewState(ctx context.Context, r delivery.Repository, actor string, preview delivery.RestorePreview, digest string) (string, json.RawMessage, []delivery.AttachmentExportItem, error) {
+	if !preview.Overwrite {
+		return "", nil, nil, nil
+	}
 	refs, err := s.disk.Refs(ctx, r)
 	if err != nil {
 		return "", nil, nil, err
@@ -445,7 +448,9 @@ func (s *Server) previewState(ctx context.Context, r delivery.Repository, actor,
 	if err != nil {
 		return "", nil, nil, err
 	}
-	raw, err := json.Marshal([]any{actor, r.WorkspaceID, r.ID, key, digest, r.DefaultBranch, refs, snapshot.Attachments, r.PolicyVersion})
+	raw, err := json.Marshal([]any{actor, r.WorkspaceID, r.ID, r.Name, r.Visibility, preview.BackupID, digest, r.DefaultBranch,
+		preview.Overwrite, preview.TargetRepositoryID, preview.AddedRefs, preview.UpdatedRefs, preview.RemovedRefs,
+		preview.ObjectFormatMismatch, refs, snapshot.Attachments, r.PolicyVersion})
 	if err != nil {
 		return "", nil, nil, err
 	}

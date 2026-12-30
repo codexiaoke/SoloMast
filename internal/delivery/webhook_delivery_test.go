@@ -98,7 +98,7 @@ func TestWebhookTLSDelivery(t *testing.T) {
 		Policy:    OutboundPolicy{AllowLoopbackForTest: true, TestCAFile: ca}}
 	out, err := d.Deliver(t.Context(), r)
 	if err != nil || !out.Success || out.StatusCode != 202 || !out.Truncated || out.Duration <= 0 ||
-		out.ResponseSummary != strings.Repeat("x", 4096) || lookups.Load() != 1 {
+		out.ResponseSummary != "[TRUNCATED]" || lookups.Load() != 1 {
 		t.Fatalf("delivery %+v: %v", out, err)
 	}
 	r.Policy.TestCAFile = ""
@@ -192,7 +192,9 @@ func TestWebhookRejectionSummaries(t *testing.T) {
 		{"invalid opaque+key", "[REDACTED]"},
 		{"invalid opaque%2Bkey", "[REDACTED]"},
 		{"invalid /opaque-path", "[REDACTED]"},
-		{payload, "[REDACTED]"},
+		{payload, "[TRUNCATED]"},
+		{strings.Repeat("x", webhookResponseLimit-4) + "shared-key", "[TRUNCATED]"},
+		{strings.Repeat("x", webhookResponseLimit), strings.Repeat("x", webhookResponseLimit)},
 	} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusServiceUnavailable)

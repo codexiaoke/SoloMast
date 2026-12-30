@@ -108,7 +108,8 @@ AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND 
 RETURNING *;
 
 -- name: DisableWebhooks :exec
-UPDATE delivery.webhooks SET active = false, config_version = config_version + 1, updated_at = clock_timestamp()
+UPDATE delivery.webhooks SET active = false, config_version = config_version + 1, updated_at = clock_timestamp(),
+    effective_at = CASE WHEN active THEN clock_timestamp() ELSE effective_at END
 WHERE workspace_id = $1 AND repository_id = $2;
 
 -- name: DisablePushMirrors :exec
@@ -368,6 +369,9 @@ WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4
 -- A delayed writer must still own the original reservation before moving the ref.
 UPDATE delivery.pull_requests AS p SET merge_candidate = $5
 WHERE p.workspace_id = $1 AND p.repository_id = $2 AND p.id = $3 AND merge_operation_id = $4
+  AND p.source_workspace_id = sqlc.arg(source_workspace_id) AND p.source_repository_id = sqlc.arg(source_repository_id)
+  AND (p.source_repository_id = p.repository_id OR (p.author_id = sqlc.arg(author_id)
+       AND (NOT sqlc.arg(public_target)::boolean OR p.confirm_public_contribution)))
   AND merge_candidate IS NULL AND merge_actor_id = $6 AND merge_strategy = $7
   AND head_oid = $8 AND base_oid = $9 AND target_branch = $10 AND source_branch = $11
   AND EXISTS (SELECT 1 FROM delivery.repositories r WHERE r.workspace_id = $1 AND r.id = $2
@@ -506,12 +510,13 @@ SELECT * FROM delivery.webhooks WHERE workspace_id = $1 AND repository_id = $2
 ORDER BY id DESC;
 
 -- name: InsertWebhook :one
-INSERT INTO delivery.webhooks (id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *;
+INSERT INTO delivery.webhooks (id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, effective_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp()) RETURNING *;
 
 -- name: UpdateWebhook :one
 UPDATE delivery.webhooks SET target_url = $4, secret_id = $5, requires_secret = $6, events = $7, active = $8,
-    config_version = config_version + CASE WHEN target_url <> $4 OR events <> $7 THEN 1 ELSE 0 END, updated_at = clock_timestamp()
+    effective_at = CASE WHEN target_url <> $4 OR events <> $7 OR active <> $8 THEN clock_timestamp() ELSE effective_at END,
+    config_version = config_version + CASE WHEN target_url <> $4 OR events <> $7 OR active <> $8 THEN 1 ELSE 0 END, updated_at = clock_timestamp()
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $9 RETURNING *;
 
 -- name: DeleteWebhook :one
@@ -520,7 +525,7 @@ DELETE FROM delivery.webhooks WHERE workspace_id = $1 AND repository_id = $2 AND
 -- name: WebhookSubscribers :many
 SELECT w.id, w.config_version FROM delivery.webhooks w JOIN delivery.repositories r ON r.workspace_id = w.workspace_id AND r.id = w.repository_id
 WHERE w.workspace_id = $1 AND w.repository_id = $2 AND w.active AND r.deleted_at IS NULL AND r.state = 'ready'
-  AND w.updated_at <= sqlc.arg(event_at)::timestamptz AND w.events ? sqlc.arg(event_type)::text ORDER BY w.id FOR SHARE OF w;
+  AND w.effective_at <= sqlc.arg(event_at)::timestamptz AND w.events ? sqlc.arg(event_type)::text ORDER BY w.id FOR SHARE OF w;
 
 -- name: InsertWebhookDelivery :one
 INSERT INTO delivery.webhook_deliveries (id, workspace_id, repository_id, webhook_id, event_id, event_type, payload, status, job_id, webhook_config_version)
@@ -549,6 +554,14 @@ WHERE d.workspace_id = $1 AND d.id = $2 AND d.job_id = $3 AND d.status <> 'succe
   AND w.workspace_id = d.workspace_id AND w.repository_id = d.repository_id AND w.id = d.webhook_id
   AND r.workspace_id = d.workspace_id AND r.id = d.repository_id AND r.deleted_at IS NULL AND r.state = 'ready'
 RETURNING sqlc.embed(d), sqlc.embed(w);
+
+-- name: VerifyWebhookAdmission :one
+SELECT w.secret_id, w.requires_secret FROM delivery.webhook_deliveries d
+JOIN delivery.webhooks w ON w.workspace_id = d.workspace_id AND w.repository_id = d.repository_id AND w.id = d.webhook_id
+JOIN delivery.repositories r ON r.workspace_id = d.workspace_id AND r.id = d.repository_id
+WHERE d.workspace_id = $1 AND d.repository_id = $2 AND d.id = $3 AND d.job_id = $4 AND d.status = 'queued'
+  AND w.active AND w.config_version = d.webhook_config_version AND w.config_version = $5
+  AND w.created_by = $6 AND w.target_url = $7 AND r.deleted_at IS NULL AND r.state = 'ready';
 
 -- name: FinishWebhookAttempt :execrows
 WITH result AS (
@@ -594,6 +607,9 @@ RETURNING *;
 DELETE FROM delivery.repository_mirrors
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $4 AND active_operation_id = '';
 
+-- name: LockMirrorReport :one
+SELECT * FROM delivery.repository_mirrors WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 FOR UPDATE;
+
 -- name: QueueMirror :one
 UPDATE delivery.repository_mirrors
 SET active_operation_id = $4, operation_actor = $5, approved_force_refs = '{}', approved_force_actions = $6, status = 'queued',
@@ -611,9 +627,9 @@ WHERE workspace_id = $1 AND id = $2 AND enabled AND
 RETURNING *;
 
 -- name: PendingMirrorTimer :one
-SELECT EXISTS (SELECT 1 FROM delivery.repository_mirrors
-    WHERE workspace_id = $1 AND id = $2 AND scheduled_operation_id = $3
-    AND enabled AND status = 'idle' AND next_sync_at IS NOT NULL);
+SELECT next_sync_at FROM delivery.repository_mirrors
+WHERE workspace_id = $1 AND id = $2 AND scheduled_operation_id = $3
+    AND enabled AND status = 'idle' AND next_sync_at IS NOT NULL;
 
 -- name: ActiveMirror :one
 SELECT * FROM delivery.repository_mirrors
@@ -650,6 +666,21 @@ ORDER BY created_at DESC, id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(pag
 -- name: GetBackup :one
 SELECT * FROM delivery.repository_backups
 WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND expired_at IS NULL;
+
+-- name: LockRestoreSource :one
+SELECT id FROM delivery.repository_backups
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND status = 'ready' AND expired_at IS NULL FOR UPDATE;
+
+-- name: GetRestoreSource :one
+-- A legacy retention sweep may already have expired a still-pinned source.
+SELECT b.* FROM delivery.repository_backups b
+WHERE b.workspace_id = $1 AND b.repository_id = $2 AND b.id = $3
+  AND (b.expired_at IS NULL OR EXISTS (
+    SELECT 1 FROM delivery.repository_backups p JOIN delivery.repositories r
+      ON r.workspace_id = p.workspace_id AND r.id = p.repository_id AND r.restore_operation_id = p.operation_id
+    WHERE p.workspace_id = $1 AND p.repository_id = $2 AND p.restore_source_id = b.id
+      AND p.operation_id = $4 AND p.trigger_kind = 'pre_restore' AND p.status = 'running'
+  ));
 
 -- name: FinishBackup :one
 UPDATE delivery.repository_backups
@@ -691,6 +722,9 @@ WHERE old.workspace_id = $1 AND old.repository_id = $2 AND old.id IN (
     WHERE b.workspace_id = $1 AND b.repository_id = $2 AND b.trigger_kind = 'scheduled'
       AND b.status = 'ready' AND b.expired_at IS NULL
     ORDER BY b.created_at DESC, b.id DESC OFFSET sqlc.arg(retain_count)::int
+) AND NOT EXISTS (
+    SELECT 1 FROM delivery.repository_backups p WHERE p.workspace_id = $1 AND p.repository_id = $2
+      AND p.trigger_kind = 'pre_restore' AND p.status = 'running' AND p.restore_source_id = old.id
 );
 
 -- name: BackupTargetTaken :one
@@ -731,11 +765,12 @@ INSERT INTO delivery.webhook_outbox (id, workspace_id, repository_id, event_id, 
 VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (workspace_id, repository_id, event_id) DO NOTHING;
 
+-- name: WebhookWorkspacePage :many
+SELECT id FROM access.workspaces WHERE id > sqlc.arg(after_id)::text ORDER BY id LIMIT 100;
+
 -- name: PendingWebhookOutbox :many
--- Only the panel sweep discovers pending keys across workspaces. Dispatch stays tenant-scoped.
-SELECT o.workspace_id, o.id FROM delivery.webhook_outbox o
-JOIN delivery.repositories r ON r.workspace_id = o.workspace_id AND r.id = o.repository_id
-WHERE o.dispatched_at IS NULL ORDER BY o.created_at, o.id LIMIT 100;
+SELECT id FROM delivery.webhook_outbox
+WHERE workspace_id = $1 AND dispatched_at IS NULL ORDER BY created_at, id LIMIT 100;
 
 -- name: ClaimWebhookOutbox :one
 UPDATE delivery.webhook_outbox SET dispatched_at = clock_timestamp()

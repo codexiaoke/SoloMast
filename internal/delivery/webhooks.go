@@ -59,6 +59,7 @@ type WebhookStore interface {
 	QueueWebhook(context.Context, Repository, string, string, string) (WebhookDelivery, error)
 	Deliveries(context.Context, Repository, string, int32, int32) ([]WebhookDelivery, error)
 	WebhookJob(context.Context, string, string, int64) (WebhookDelivery, Webhook, error)
+	VerifyWebhookAdmission(context.Context, WebhookDelivery, Webhook) error
 	FinishDelivery(context.Context, WebhookDelivery) error
 }
 
@@ -269,8 +270,19 @@ func (h *WebhookService) attempt(ctx context.Context, v WebhookDelivery, w Webho
 		}
 		req.Secret = value
 	}
-	result, err := (WebhookDeliverer{}).Deliver(ctx, req)
+	deliverer := WebhookDeliverer{admit: func(ctx context.Context) error {
+		return h.store.VerifyWebhookAdmission(ctx, v, w)
+	}}
+	result, err := deliverer.Deliver(ctx, req)
 	if err != nil {
+		if app, ok := apperr.As(err); ok {
+			if app.Kind == apperr.KindForbidden || app.Kind == apperr.KindNotFound {
+				return result, "WEBHOOK_ACTOR_REVOKED", false
+			}
+			if app.Code == "WEBHOOK_CONFIG_CHANGED" {
+				return result, "WEBHOOK_CONFIG_CHANGED", false
+			}
+		}
 		return result, "DELIVERY_FAILED", true
 	}
 	if !result.Success {

@@ -35,6 +35,10 @@ schemas:
   GitMirrorSync:
     type: object
     properties:
+      approvedReportDigest:
+        type: string
+        pattern: "^[a-f0-9]{64}$"
+        description: Required for nonempty approvedForceRefs. Copy reportDigest from the reviewed lastResult.
       approvedForceRefs:
         type: object
         description: Map blocked refs to reviewed target object IDs. Approval binds the recorded action and both object IDs for one operation.
@@ -56,10 +60,11 @@ schemas:
       approvedForce: { type: boolean }
   GitMirrorResult:
     type: object
-    required: [applied, blocked, newBaseline, partial, missingLfs]
+    required: [applied, blocked, newBaseline, partial, missingLfs, reportDigest]
     properties:
       applied: &refs { type: array, items: { $ref: "#/schemas/GitMirrorRef" } }
       blocked: *refs
+      reportDigest: { type: string, pattern: "^[a-f0-9]{64}$", description: SHA-256 of the reviewed blocked ref actions and both object IDs. }
       newBaseline: &baseline { type: object, additionalProperties: { type: string } }
       partial: { type: boolean }
       missingLfs: &missing { type: array, items: { $ref: "./git-imports.yaml#/schemas/GitMissingLfs" } }

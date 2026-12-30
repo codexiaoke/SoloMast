@@ -30,7 +30,8 @@ GRANT SELECT ON access.git_principals, delivery.repositories,
 GRANT SELECT (workspace_id, repository_id, operation_id, status, verification)
     ON delivery.repository_imports TO solomast_git;
 GRANT SELECT (workspace_id, repository_id, id, merge_operation_id, merge_actor_id, merge_strategy,
-    head_oid, base_oid, target_branch, source_branch, merge_candidate) ON delivery.pull_requests TO solomast_git;
+    head_oid, base_oid, target_branch, source_branch, merge_candidate, source_workspace_id,
+    source_repository_id, author_id, confirm_public_contribution) ON delivery.pull_requests TO solomast_git;
 GRANT UPDATE (merge_candidate) ON delivery.pull_requests TO solomast_git;
 GRANT EXECUTE ON FUNCTION delivery.can_read_repository(TEXT, TEXT, TEXT) TO solomast_git;
 GRANT UPDATE (default_branch, updated_at) ON delivery.repositories TO solomast_git;
@@ -39,11 +40,13 @@ GRANT SELECT (workspace_id, repository_id, event_id) ON delivery.webhook_outbox 
 GRANT UPDATE (applied, finished_at) ON delivery.git_pushes TO solomast_git;
 ```
 
+升级到 `000112` 后，面板账户需能读取 `access.workspaces.id` 并读写 `delivery.webhooks.effective_at`。该迁移按原更新时间回填订阅生效时间，并将历史非空响应摘要统一脱敏。回退只恢复表结构和索引，无法还原已清理的摘要。托管账户无需读取订阅。
+
 面板账户需要读写 `delivery.webhook_outbox`、`delivery.repositories.restore_operation_id` 和 `delivery.repository_backups.restore_source_id`。托管账户只向发件箱插入事件，并读取去重键，不读取事件正文或管理队列。回退 `000111` 前先暂停所有写入，确认发件箱已派发完毕且无待核实的恢复，否则降级会删除未派发记录和恢复占用信息。
 
 以上授权已包含凭证的 `user_id` 和推送的 `actor_id`。托管进程通过 `access.git_principals` 复核凭证所属账户及其空间成员身份，无需直接读取用户表。补记推送回执时沿用推送登记的操作者。
 
-升级前暂停队列并执行迁移至 `000111`，补齐上述列权限。仓库、保护规则和镜像已有整表读取授权，无需为新列增加写权限。升级前的投递未绑定配置版本，升级后不能重发，需重新触发事件。已有双向配置会停用推送方向，私有上游副本的推送镜像也会停用。升级前已删除的仓库会停用订阅和推送镜像。回滚表结构不会重新启用这些外发配置。旧的强制覆盖批准失效，需重新核对。面板和托管进程须同时升级。迁移按仓库和指纹保留最新有效 SSH 登记，其余重复记录标记为已撤销。同一仓库的 SSH 指纹只能有一条未撤销登记，重复登记返回 409 `SSH_KEY_ALREADY_REGISTERED`。过期后仍须先撤销才能重新登记。不同仓库可以使用同一把公钥。
+升级前暂停队列并执行迁移至 `000112`，补齐上述列权限。仓库、保护规则和镜像已有整表读取授权，无需为新列增加写权限。升级前的投递未绑定配置版本，升级后不能重发，需重新触发事件。已有双向配置会停用推送方向，私有上游副本的推送镜像也会停用。升级前已删除的仓库会停用订阅和推送镜像。回滚表结构不会重新启用这些外发配置。旧的强制覆盖批准失效，需重新核对。面板和托管进程须同时升级。迁移按仓库和指纹保留最新有效 SSH 登记，其余重复记录标记为已撤销。同一仓库的 SSH 指纹只能有一条未撤销登记，重复登记返回 409 `SSH_KEY_ALREADY_REGISTERED`。过期后仍须先撤销才能重新登记。不同仓库可以使用同一把公钥。
 
 首次设置时选择一个尚不存在的新目录。面板和托管进程当前在同一普通系统账户下分进程运行，本机通道同时校验私有目录和对端 UID。Git 数据和 SSH 主机私钥放在持久存储，控制套接字的父目录权限用 `0700`。以下仅为本地示例，先通过进程管理器或安全的环境文件提供数据库连接。
 
@@ -167,7 +170,7 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 来源须为目标的直接 Fork。同空间可省略 `sourceWorkspaceId`。省略两个来源编号沿用同仓流程。向公开上游发起跨仓 PR 前，调用方应提示所选分支贡献、后续刷新版本及讨论会公开，未确认返回 400 `CONFIRM_PUBLIC_CONTRIBUTION`。上游后来改为公开时，未经确认的旧跨仓 PR 不进入匿名列表和详情。私有来源向公开上游提交和刷新时，作者须持有来源仓的 `publish` 权限，向私有上游贡献须持有来源仓的 `write` 权限。公开来源沿用读取检查。没有目标仓成员读权的外部作者不能指定或查看评审人，可用 `GET D/threads` 取得自己 PR 的讨论编号并回复。提交 PR 不会获得上游推送权。
 
-每条跨仓 PR 在 `reviews/<targetRepoId>/<pullRequestId>.git` 独立保存评审历史，目录不提供 SSH 或 HTTPS 克隆。只取目标和贡献分支两个提交可达的对象。匿名差异只读已发布的版本。源端推送后，可调用 `POST D/refresh`，面板读取最新差异、评审和合并时也会核对两端。贡献者丧失所需来源权限或源分支被删除后，保留历史并标记 `sourceMissing`，不再读取新内容。
+评审时将关联的 LFS 实体独立保存在 `reviews/<targetRepoId>/lfs/`，不通过普通下载入口公开。每条跨仓 PR 在 `reviews/<targetRepoId>/<pullRequestId>.git` 独立保存评审历史，目录不提供 SSH 或 HTTPS 克隆。只取目标和贡献分支两个提交可达的对象。匿名差异只读已发布的版本。源端推送后，可调用 `POST D/refresh`，面板读取最新差异、评审和合并时也会核对两端。贡献者丧失所需来源权限后，保留历史并标记 `sourceMissing`，拒绝合并。仅源分支被删除时，若目标未移动且作者仍获授权，可按已固定的最后一对提交继续评审和合并。
 
 跨仓合并沿用同仓审批、检查、讨论和保护规则。托管进程按仓库编号升序同时占用两端，复核源和目标提交，仅从隔离快照导入已确认的源提交可达对象，以原目标提交为条件更新目标分支。默认保留源分支。显式指定 `deleteSourceBranch` 时，按源空间、源仓库重新核权并检查分支保护和版本。
 
@@ -233,14 +236,14 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 仓库管理员使用 `GET/POST R/webhooks` 列表和创建订阅，使用 `PATCH/DELETE R/webhooks/{webhookId}` 修改或删除。创建示例为 `{"targetUrl":"https://hooks.example.org/git","events":["push","pull_request","release"],"secretId":"sec_…","active":true}`。只接受 HTTPS 地址，不可携带用户名、密码和片段。管理接口省略查询串，投递摘要不会回显目标路径和查询凭据。签名密钥须为 `generic` 类型。生产投递逐次执行出站地址检查，固定已校验的目标 IP 并禁止跟随重定向。
 
-- 改变地址或事件会更新配置版本。历史投递不能发往新配置，手动重试返回 409 `WEBHOOK_CONFIG_CHANGED`。发送前会复核创建者管理权限，失权记为 `WEBHOOK_ACTOR_REVOKED` 并停止自动重试。仓库转私有或删除时自动停用所有订阅和推送镜像，恢复仓库不会重新启用。
-- `push` 来自面板的网页提交、挑选提交、分支和标签创建或删除、PR 合并。`pull_request` 包括创建、关闭、重开和合并。`release` 只在正式发布时产生。原生 SSH 和 HTTPS 推送回执仅在引用实际改变时生成 `push`，以推送操作编号去重，记录协议和各引用变更前后的对象编号。业务记录、审计和事件在同一事务写入发件箱。面板同时安排派发任务，周期扫描补发原生推送和遗漏的任务，每 3 秒扫描最多 100 条待派发记录。派发时只匹配事件发生前已生效且仍启用的订阅，按空间、订阅和事件编号去重。派发标记、各订阅的投递记录和投递任务一并提交。
+- 改变地址、事件或启用状态会更新配置版本和生效时间。单独轮换签名密钥不会改变订阅生效时间。解密和地址校验完成后、发送前再次核对任务、配置、仓库状态和创建者权限。超过 4096 字节的响应仅记录 `[TRUNCATED]`。历史投递不能发往新配置，手动重试返回 409 `WEBHOOK_CONFIG_CHANGED`。发送前会复核创建者管理权限，失权记为 `WEBHOOK_ACTOR_REVOKED` 并停止自动重试。仓库转私有或删除时自动停用所有订阅和推送镜像，恢复仓库不会重新启用。
+- `push` 来自面板的网页提交、挑选提交、分支和标签创建或删除、PR 合并。`pull_request` 包括创建、关闭、重开和合并。`release` 只在正式发布时产生。原生 SSH 和 HTTPS 推送回执仅在引用实际改变时生成 `push`，以推送操作编号去重，记录协议和各引用变更前后的对象编号。业务记录、审计和事件在同一事务写入发件箱。面板同时安排派发任务，周期扫描补发原生推送和遗漏的任务，每 3 秒按空间扫描，每个空间最多取 100 条待派发记录。派发时只匹配事件发生前已生效且仍启用的订阅，按空间、订阅和事件编号去重。派发标记、各订阅的投递记录和投递任务一并提交。
 - 目标收到 JSON 和 `X-SoloMast-Event`、`X-SoloMast-Delivery`。使用密钥时，`X-SoloMast-Signature-256` 为 `sha256=` 加原始请求体的 HMAC-SHA256 小写十六进制值。接收端应先按原始字节验签，再按投递编号去重。密钥只通过密钥库的 `secretId` 绑定，发送前按订阅创建者权限临时解密。删除密钥后仍要求签名，后续投递记为 `SECRET_NOT_FOUND` 并拒绝发送。更新时省略 `secretId` 保持原配置，明确传空字符串会关闭签名。
 - `POST R/webhooks/{webhookId}/ping` 发送测试事件。`GET R/webhooks/{webhookId}/deliveries` 分页查看每个投递的尝试次数、最近状态码、脱敏摘要、错误码和耗时。数据库另存各次结果。River 的 `notify` 队列用空间和发件箱编号触发单条派发，周期扫描无需参数。实际投递任务只携带空间和投递编号，首次发送后最多自动重试三次。`POST R/webhooks/{webhookId}/deliveries/{deliveryId}/retry` 沿用原编号和正文，已在排队或发送的任务不会重复入队。停用订阅会阻止后续外发，删除订阅同时删除投递历史。
 
 ## 9. 本阶段的边界
 
-- 仓库和公开仓库接口请求体上限为 2 MiB，发布与订阅写入为 1 MiB，备份、备份策略和诊断为 4096 字节，迁入为 8 MiB。二进制附件上传单独限制为 256 MiB。
+- 管理接口请求体默认上限为 2 MiB，含仓库、公开仓库和迁入。发布与订阅写入为 1 MiB，备份、备份策略和诊断为 4096 字节。二进制附件上传单独限制为 256 MiB。
 - 同仓写入互斥，客户端可新建分支和标签、正常推送及删除非默认分支。禁止非快进、改写或删除已有标签和直接删除默认分支。单次更新最多 1024 个引用，推送包上限 1 GiB。管理接口读取的引用清单上限 4 MiB。
 - 收发使用原生 `upload-pack` 和 `receive-pack`。托管进程在接收前和实际提交前复核授权。客户端推送的写入意图与最终回执分开保存。如果 Git 已更新但审计落库中断，下一次写入前按真实引用补记，不能确定时阻止后续写入。禁止直接在服务器目录运行写操作。
 - 暂未接入工作台 UI、自动安装配置和完整停服影响预演。生产使用前需要按实际主机验证服务单元、运行权限、TLS、存储和独立备份。
@@ -251,8 +254,8 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 - `direction=pull` 会将整个仓库锁为只读副本，即使只同步某个分支、同步暂停或失败也继续限制写入。普通客户端仍可克隆和拉取。管理员用 `POST /mirrors/{mirrorId}/detach` 转为自主托管，默认停用并保留最后基准，传 `deleteMirror: true` 可移除关系。删除关系不删除任一端的代码。同一仓库只能启用一个拉取镜像，同一仓库不能同时启用两个方向，即使远端地址不同。启用中的拉取镜像不能直接停用或删除，需调用 `detach`。拉取还需写权限，受保护分支的直接写入、强推或删除被拦截时，结果为 `protection_rule` 并暂停，强制覆盖审批不能绕过保护。
 - `direction=push` 可能将代码发送到公开仓库。推送还需 `publish` 权限，私有上游的副本禁止推送镜像。创建及变更同步范围时须明确传 `confirmExternalPublish: true`。用 `allowedBranches` 和 `allowedTags` 选择引用，两个列表都为空表示全部分支和标签。支持短名、完整引用名、通配符及以斜杠结尾的子树。
-- `syncIntervalMinutes` 为 0 时只手动同步，5 到 10080 表示定时间隔。调用 `POST /mirrors/{mirrorId}/sync` 后轮询列表中的状态和 `lastResult`。队列只携带空间、镜像和操作编号。定时任务以镜像创建者的身份执行，手动任务使用触发人的身份。正常完成后按间隔安排下一次，暂停或失败需人工检查。对已阻断的引用，用 `approvedForceRefs` 将完整引用名映射到已复核的目标旧 OID，仅本次操作生效。审批绑定引用、操作类型、来源和目标的对象编号，任一改变时重新暂停。定时任务提前唤醒会延后重试。镜像只同步 Git 引用与历史，不在两个服务器间复制 LFS 实体。
-- 为托管进程配置 `SOLOMAST_GIT_LFS_BASE_URL=https://git.example.com`，指向客户端可用的 Git HTTPS 入口，同时启用 HTTP 监听。SSH 客户端通过 `git-lfs-authenticate` 获取五分钟有效的授权，实际传输走 HTTPS。可用正整数 `SOLOMAST_GIT_LFS_MAX_OBJECT_BYTES` 调整默认 2 GiB 单对象上限。未配置地址时普通 Git 仍可用，LFS 接口返回 503。下载仅允许分支和标签历史引用的对象。原生推送在接收前检查新增历史中的指针，缺件时先上传提示的对象再重推。拉取镜像缺件时暂停同步，保留原有引用。在 `lastResult.missingLfs` 核对缺件，补齐后再同步。
+- `syncIntervalMinutes` 为 0 时只手动同步，5 到 10080 表示定时间隔。调用 `POST /mirrors/{mirrorId}/sync` 后轮询列表中的状态和 `lastResult`。队列只携带空间、镜像和操作编号。定时任务以镜像创建者的身份执行，手动任务使用触发人的身份。正常完成后按间隔安排下一次，暂停或失败需人工检查。对已阻断的引用，用 `approvedForceRefs` 将完整引用名映射到已复核的目标旧 OID，并同时提交所审阅的 `lastResult.reportDigest` 作为 `approvedReportDigest`，仅本次操作生效。报告变化返回 409 `MIRROR_APPROVAL_CHANGED`，需重新审阅。审批绑定引用、操作类型、来源和目标的对象编号，任一改变时重新暂停。定时任务提前唤醒会延后重试。镜像只同步 Git 引用与历史，不在两个服务器间复制 LFS 实体。
+- 为托管进程配置 `SOLOMAST_GIT_LFS_BASE_URL=https://git.example.com`，指向客户端可用的 Git HTTPS 入口，同时启用 HTTP 监听。SSH 客户端通过 `git-lfs-authenticate` 获取五分钟有效的授权，实际传输走 HTTPS。可用正整数 `SOLOMAST_GIT_LFS_MAX_OBJECT_BYTES` 调整默认 2 GiB 单对象上限。未配置地址时普通 Git 仍可用，LFS 接口返回 503。下载仅允许分支和标签历史引用的对象。原生推送、网页提交和拉取镜像在更新引用前检查新增历史中的指针及实体大小和 SHA-256，缺件时先上传提示的对象再重推。拉取镜像缺件时暂停同步，保留原有引用。在 `lastResult.missingLfs` 核对缺件。只读期间无法上传，先暂停其他写入并备份，调用 `POST R/mirrors/{mirrorId}/detach` 保留镜像配置并解除只读，再用有写权限的凭证通过 LFS 上传补齐缺件，核对大小和 SHA-256 后按需用 `PATCH R/mirrors/{mirrorId}` 提交 `{"enabled":true}` 并重新同步。解除期间其他写入可能导致分歧，尚未被引用的对象也可能被回收。重新同步前核对两端引用，切勿直接批准覆盖。
 - LFS 上传完成大小及 SHA-256 校验后、文件改名前，托管端再次检查可写状态和凭证。凭证撤销、过期或切到只读时丢弃临时文件。PR 合并也在算出候选提交后、更新引用前，复核权限、保护策略、仓库版本、拉取镜像及恢复占用，再锁定仓库行登记候选。
 - 有读取权限的成员可以通过仓库下的 `GET /lfs/status` 查看启用状态、已存对象统计和缺失清单。管理员通过 `POST /lfs/gc` 清理孤儿，默认保留 24 小时，`graceHours` 取 1 到 8760，独立评审仓引用的对象一并保留。回收时与推送、上传及镜像同步互斥。
 
@@ -262,7 +265,7 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 - `POST R/backups` 同步创建手动备份，成功返回 201。用 `GET R/backups?limit=30&offset=0` 从新到旧查询，用 `GET R/backups/{backupId}` 查询单条记录、清单和最近的校验报告。列表每页最多 100 条。`sizeBytes` 统计 Git 包、LFS 和附件的有效载荷。
 - 面板用一条查询取得保护规则、开放和历史 PR、评审状态、讨论数量、发布与附件摘要。托管端排除并发写入，核实待定推送并复核协作摘要。期间若摘要已变，重新请求。备份和迁出均不打包凭证、密钥库引用、外发配置、PR 评论正文或发布正文。仓库历史和附件本身可能含敏感内容，下载后仍需妥善保管。
-- `POST R/backups/{backupId}/verify` 核对登记的清单、文件校验和、引用和对象，在临时目录恢复，执行 `git fsck --full --strict` 并抽查历史文件。请检查响应里的 `valid`、`fsckPassed` 和 `checksumMatches`。损坏时记录为 `corrupted`，修复文件并重新通过校验后才能恢复。归档仓库仍可备份、验证和迁出。拉取镜像支持手动和定时备份。已受理的备份按空间、仓库、备份和操作编号补记终态，仓库说明变更或发起人随后失权不影响记账。
+- `POST R/backups/{backupId}/verify` 核对登记的清单、文件校验和、引用和对象，在临时目录恢复，执行 `git fsck --full --strict` 并抽查历史文件。请检查响应里的 `valid`、`fsckPassed` 和 `checksumMatches`。损坏时记录为 `corrupted`，修复文件并重新通过校验后才能恢复。归档仓库仍可备份、验证和迁出。拉取镜像支持手动和定时备份。手动备份回执落库后会再次检查管理员权限，失权返回 403，其他管理员仍可查询。已受理的备份按空间、仓库、备份和操作编号补记终态，仓库说明变更或发起人随后失权不影响记账。
 - 创建和校验都从冻结的 Git 包恢复历史，独立扫描可达的 LFS 指针，按路径、大小和 SHA-256 核实对象。同时按协作摘要中全部有效附件的编号、大小和 SHA-256 查验文件。缺件或内容不符时不能作为可用恢复点。
 - `GET R/backup-schedule` 返回当前策略，初始关闭。用 `PUT R/backup-schedule` 提交 `{"enabled":true,"intervalHours":24,"retainCount":7}`。间隔为 1 到 720 小时，保留数为 1 到 100。任务在 River 的 `git` 队列运行，只传空间、仓库和操作编号。每次重设都会替换定时操作编号。删除仓库或任务执行时发现策略负责人已失权，会停用对应定时器。
 - 新定时备份校验成功后，超过保留数的旧定时恢复点会标记过期并从 API 隐藏。手动备份和覆盖前快照单独保留。标记过期不会释放磁盘空间。请按实际容量管理独立介质和过期目录，勿在任务运行时移动文件。
@@ -271,12 +274,12 @@ Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)�
 
 1. 先向 `POST R/backups/{backupId}/restore-preview` 提交 `{"targetName":"shop-drill"}`，查看引用清单。再向同一备份的 `POST /restore` 提交相同参数。预演不占用名称，执行时在本空间分配新的私有仓库编号和路径，重名将返回 409。成功后用返回的 `clonePath` 克隆，需为新仓另发凭证。
 2. 私有上游的副本恢复到新仓后仍继承原父仓和读取限制，禁止转公开。新仓恢复分支、标签、默认分支、Git 历史和 LFS。附件只留在备份中。协作摘要留作核对，不自动写回 PR、保护规则、发布或附件登记，也不会带回旧授权、令牌、SSH 公钥、镜像、定时策略或 Webhook。覆盖原仓时保留当前协作配置，原仓的授权和外发策略仍然生效。
-3. 如需回退原仓，先以 `{"overwrite":true}` 预演，逐项检查 `addedRefs`、`updatedRefs`、`removedRefs` 和 `objectFormatMismatch`。确认后执行 `{"overwrite":true,"confirmOverwrite":true,"confirmName":"shop","previewToken":"<本次预演返回的摘要>"}`，将 `shop` 改为当前仓名。公开仓还需 `publish` 权限。预演摘要绑定操作者、空间、仓库、备份编号、清单摘要、默认分支、现有引用、活跃附件和策略版本。执行时独占仓库后重新计算，缺少令牌返回 400，摘要变化返回 409 `RESTORE_PREVIEW_STALE`，需重新预演。拒绝覆盖归档仓、已删除仓、启用拉取镜像的仓库和对象格式不同的仓库。并发传输未结束时请稍后重试。
+3. 如需回退原仓，先以 `{"overwrite":true}` 预演，逐项检查 `addedRefs`、`updatedRefs`、`removedRefs` 和 `objectFormatMismatch`。确认后执行 `{"overwrite":true,"confirmOverwrite":true,"confirmName":"shop","previewToken":"<本次预演返回的摘要>"}`，将 `shop` 改为当前仓名。公开仓还需 `publish` 权限。新仓预演返回空令牌。覆盖预演摘要绑定恢复模式、目标编号和名称、可见性、引用差异、对象格式是否一致、操作者、空间、仓库、备份编号、清单摘要、默认分支、现有引用、活跃附件和策略版本。执行时独占仓库后重新计算，缺少令牌返回 400，摘要变化返回 409 `RESTORE_PREVIEW_STALE`，需重新预演。拒绝覆盖归档仓、已删除仓、启用拉取镜像的仓库和对象格式不同的仓库。并发传输未结束时请稍后重试。
 4. 当前登记的附件在备份中缺失或大小、摘要不同会返回 409 `RESTORE_ATTACHMENT_CONFLICT`。覆盖前自动备份并校验当前 Git、LFS 和附件。先交换 LFS 目录，最后交换裸仓。当前附件目录保持原样，避免恢复已删附件。列表中 `triggerKind=pre_restore` 的快照支持再次预演和还原。手动与定时备份存于 `backups/<backupId>`，自动快照存于 `backups/pre-restore-<operationId>`。API 和离线校验统一使用 `bkp_` 编号。
 
 ### 覆盖中断与对账
 
-- 面板在同一短事务登记覆盖前快照、原备份编号和 `delivery.repositories.restore_operation_id`。该字段非空时禁止普通写入和另一次恢复，返回 409 `REPOSITORY_RESTORING`。托管端在 `.restore-journal/<operationId>.json` 依次记录 `staged`、`swapping`、`swapped`、`verified`。只有确认未生效的拒绝才直接解除占用。
+- 面板在同一短事务核实来源备份仍可用并登记覆盖前快照、原备份编号和 `delivery.repositories.restore_operation_id`。该字段非空时禁止普通写入和另一次恢复，返回 409 `REPOSITORY_RESTORING`。托管端在 `.restore-journal/<operationId>.json` 依次记录 `staged`、`swapping`、`swapped`、`verified`。覆盖前快照运行期间，来源备份不参与过期清理。交换前同步暂存内容、操作标记和安全备份，交换后同步双方父目录再推进日志。只有托管端明确返回已知的交换前拒绝码才直接解除占用。未知、截断或丢失的回执必须按原编号对账。
 - 收到 `RESTORE_RECONCILIATION_REQUIRED` 时从 `details.operationId` 或仍为 `running` 的覆盖前快照取得操作编号。向原备份的 `POST R/backups/{backupId}/restore` 重发相同的覆盖确认和预演令牌，补传 `operationId`。该请求只核对操作日志、已发布仓库标记、默认分支、引用、LFS 和覆盖前快照，不重复交换。核实后按原操作编号更新默认分支、登记快照并解除占用。重复对账不会重复写审计。
 - 如果没有日志、交换中断、回滚失败或核验不一致，保留占用并停写排查。备份现场后，核对日志中的操作、仓库和清单摘要、`staging/<operationId>`、`staging/<assetStage>`、当前裸仓的 `solomast-restore`、实际 HEAD 和 LFS、覆盖前快照及数据库记录。未核实前禁止清理暂存、手工清空占用或重新覆盖。
 

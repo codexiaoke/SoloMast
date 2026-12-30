@@ -274,7 +274,12 @@ func TestLFSPublicDownload(t *testing.T) {
 	f := newLFSFixture(t)
 	const body = "public"
 	spec, orphan := lfsSpec(body), lfsSpec("orphan")
+	f.send(t, "PUT", f.base+spec.OID, f.basic, body, 200)
 	f.commitPointer(t, spec)
+	// Simulate loss after a valid commit, since web edits now reject missing objects.
+	if err := os.Remove(filepath.Join(f.root, "lfs", f.store.repo.ID, spec.OID[:2], spec.OID[2:4], spec.OID)); err != nil {
+		t.Fatal(err)
+	}
 	f.store.public.Store(true)
 	if got := f.batch(t, "download", "", 200, spec)[0]; got.Error == nil || got.Error.Code != 404 {
 		t.Fatal("offered missing object")
@@ -435,7 +440,7 @@ func TestLFSUploadRechecksBeforePublish(t *testing.T) {
 			req.Body = io.NopCloser(changeDuringRead{req.Body, func() { tc.change(f.store) }})
 			rec := httptest.NewRecorder()
 			f.s.ServeLFSHTTP(rec, req, f.base)
-			found, _, err := f.s.disk.HasLFSObject(f.store.repo, spec.OID)
+			found, _, err := f.s.disk.HasLFSObject(t.Context(), f.store.repo, spec.OID)
 			if rec.Code != tc.status || err != nil || found {
 				t.Fatalf("status=%d published=%t err=%v", rec.Code, found, err)
 			}

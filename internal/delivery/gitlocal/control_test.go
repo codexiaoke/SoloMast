@@ -39,6 +39,9 @@ func TestControlErrors(t *testing.T) {
 		{409, "REPOSITORY_NOT_READY", "Pending.", `{"code":"REPOSITORY_NOT_READY","message":"Pending."}`},
 		{503, "UNAVAILABLE", "Draining.", `{"code":"UNAVAILABLE","message":"Draining."}`},
 		{503, "GIT_CONTROL_ERROR", "Service Unavailable", "invalid JSON"},
+		{409, "GIT_CONTROL_ERROR", "Conflict", `{"code":"FORBIDDEN","message":`},
+		{409, "GIT_CONTROL_ERROR", "Conflict", `{"code":"FORBIDDEN"}garbage`},
+		{409, "GIT_CONTROL_ERROR", "Conflict", `{"code":"FORBIDDEN"}` + strings.Repeat(" ", 64<<10)},
 	} {
 		t.Run(tc.message, func(t *testing.T) {
 			c := New("test")

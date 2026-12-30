@@ -548,7 +548,7 @@ printf '%s' "$HOME"
 		{f.locator, delivery.RemoteAuth{Username: "reader", Token: "secret-token"}},
 		{sshLoc, delivery.RemoteAuth{SSHPrivateKey: []byte("secret-key"), KnownHostLine: "127.0.0.1 " + string(ssh.MarshalAuthorizedKey(host.PublicKey()))}},
 	} {
-		dir, err := f.remoteGit(t.Context(), tc.l, tc.auth, f.policy, "ls-remote", "--symref", "--", tc.l.RedactedURL())
+		dir, err := f.remoteGit(t.Context(), tc.l, tc.auth, f.policy, nil, "ls-remote", "--symref", "--", tc.l.RedactedURL())
 		if err != nil || len(dir) == 0 {
 			t.Fatalf("child isolation: %v", err)
 		}

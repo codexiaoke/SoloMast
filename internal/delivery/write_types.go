@@ -121,17 +121,20 @@ type MergeCheckResult struct {
 
 // MergeRequest binds approval to specific source and target versions.
 type MergeRequest struct {
-	PullRequestID   string         `json:"pullRequestId"`
-	OperationID     string         `json:"operationId"`
-	PolicyVersion   int64          `json:"policyVersion"`
-	Strategy        MergeStrategy  `json:"strategy"`
-	SourceBranch    string         `json:"sourceBranch"`
-	ExpectedHeadOID string         `json:"expectedHeadOid"`
-	TargetBranch    string         `json:"targetBranch"`
-	ExpectedBaseOID string         `json:"expectedBaseOid"`
-	Message         string         `json:"message"`
-	Author          CommitIdentity `json:"author"`
-	Committer       CommitIdentity `json:"committer"`
+	// The host captures this version under both leases, never from caller-supplied JSON.
+	SourceSnapshot       *Repository    `json:"-"`
+	ContributionAuthorID string         `json:"-"`
+	PullRequestID        string         `json:"pullRequestId"`
+	OperationID          string         `json:"operationId"`
+	PolicyVersion        int64          `json:"policyVersion"`
+	Strategy             MergeStrategy  `json:"strategy"`
+	SourceBranch         string         `json:"sourceBranch"`
+	ExpectedHeadOID      string         `json:"expectedHeadOid"`
+	TargetBranch         string         `json:"targetBranch"`
+	ExpectedBaseOID      string         `json:"expectedBaseOid"`
+	Message              string         `json:"message"`
+	Author               CommitIdentity `json:"author"`
+	Committer            CommitIdentity `json:"committer"`
 }
 
 // MergeResult retains the reviewed tips after the target has moved.

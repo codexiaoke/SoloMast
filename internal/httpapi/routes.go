@@ -17,6 +17,7 @@ import (
 	"solomast/internal/mcp"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
+	"solomast/internal/platform/id"
 	"solomast/internal/projects"
 	"solomast/internal/system"
 )
@@ -177,27 +178,24 @@ func limitGitRequests(next http.Handler) http.Handler {
 
 func gitRequestLimit(w http.ResponseWriter, r *http.Request) int64 {
 	const defaultLimit = 2 << 20
-	path := r.URL.Path
+	path := r.URL.EscapedPath()
+	if !strings.HasPrefix(path, "/api/v1/") {
+		return 0
+	}
 	if path == "/api/v1/apps/solomast-git/diagnostics" {
 		w.Header().Set("Cache-Control", "no-store")
 		return 4096
 	}
-	if path == strings.TrimSuffix(publicGitPrefix, "/") || strings.HasPrefix(path, publicGitPrefix) {
-		return defaultLimit
-	}
 	ws, ok := strings.CutPrefix(path, "/api/v1/workspaces/")
 	if !ok {
-		return 0
+		return defaultLimit
 	}
-	_, rest, _ := strings.Cut(ws, "/")
+	workspace, rest, _ := strings.Cut(ws, "/")
 	collection, tail, _ := strings.Cut(rest, "/")
-	if collection == "repository-imports" {
-		return 8 << 20
-	}
 	if collection != "repositories" {
-		return 0
+		return defaultLimit
 	}
-	_, tail, _ = strings.Cut(tail, "/")
+	repo, tail, _ := strings.Cut(tail, "/")
 	resource, rest, _ := strings.Cut(tail, "/")
 	switch resource {
 	case "backups", "backup-schedule":
@@ -205,9 +203,13 @@ func gitRequestLimit(w http.ResponseWriter, r *http.Request) int64 {
 		return 4096
 	case "releases", "webhooks":
 		w.Header().Set("Cache-Control", "no-store")
-		_, suffix, _ := strings.Cut(rest, "/")
-		if resource == "releases" && r.Method == http.MethodPost && suffix == "attachments" {
-			return 0
+		release, suffix, _ := strings.Cut(rest, "/")
+		// Only canonical single-segment IDs can enter the separately bounded binary stream.
+		if resource == "releases" && r.Method == http.MethodPost && suffix == "attachments" &&
+			id.ValidRepository(repo) && id.ValidGitRelease(release) {
+			if _, err := id.ParseWorkspace(workspace); err == nil {
+				return 0
+			}
 		}
 		if r.Method == http.MethodPatch || r.Method == http.MethodPost {
 			return 1 << 20

@@ -1644,6 +1644,10 @@ export type GitMirrorRef = {
 export type GitMirrorResult = {
     applied: Array<GitMirrorRef>;
     blocked: Array<GitMirrorRef>;
+    /**
+     * SHA-256 of the reviewed blocked ref actions and both object IDs.
+     */
+    reportDigest: string;
     newBaseline: {
         [key: string]: string;
     };
@@ -1733,6 +1737,10 @@ export type GitMirrorPatch = {
 };
 
 export type GitMirrorSync = {
+    /**
+     * Required for nonempty approvedForceRefs. Copy reportDigest from the reviewed lastResult.
+     */
+    approvedReportDigest?: string;
     /**
      * Map blocked refs to reviewed target object IDs. Approval binds the recorded action and both object IDs for one operation.
      */
@@ -1849,6 +1857,9 @@ export type GitBackupRestorePreview = {
      */
     targetRepositoryId: string;
     overwrite: boolean;
+    /**
+     * Empty for a new repository. Only overwrite previews issue a token.
+     */
     previewToken: string;
     addedRefs: Array<GitRef>;
     updatedRefs: Array<GitBackupRefDiff>;

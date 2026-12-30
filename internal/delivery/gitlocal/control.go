@@ -92,7 +92,9 @@ func (c *Client) openLimited(ctx context.Context, method, path string, body io.R
 	}
 	defer func() { _ = res.Body.Close() }()
 	rejected := &Error{StatusCode: res.StatusCode}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(rejected); err != nil {
+	// A partial or oversized rejection must never authorize release of a restore fence.
+	data, err := io.ReadAll(http.MaxBytesReader(nil, res.Body, 64<<10))
+	if err != nil || json.Unmarshal(data, rejected) != nil || rejected.Code == "" {
 		rejected.Code, rejected.Message = "GIT_CONTROL_ERROR", http.StatusText(res.StatusCode)
 	}
 	return nil, nil, rejected

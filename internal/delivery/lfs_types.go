@@ -125,7 +125,7 @@ type LFSGCResult struct {
 type LFSStorage interface {
 	PutLFSObject(ctx context.Context, repo Repository, oid string, expectedSize int64, body io.Reader, maxObjectSize int64, beforePublish func(context.Context) error) error
 	OpenLFSObject(ctx context.Context, repo Repository, oid string) (*os.File, int64, error)
-	HasLFSObject(repo Repository, oid string) (bool, int64, error)
+	HasLFSObject(ctx context.Context, repo Repository, oid string) (bool, int64, error)
 	ReferencedLFSOIDs(ctx context.Context, repo Repository) (map[string]bool, error)
 	MissingLFSObjects(ctx context.Context, repo Repository, extraOIDs ...string) ([]LFSPointerRef, error)
 	GCLFSObjects(ctx context.Context, repo Repository, gracePeriod time.Duration, keepOIDs map[string]bool) (LFSGCResult, error)

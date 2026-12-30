@@ -335,6 +335,7 @@ type DeliveryWebhook struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	ConfigVersion  int64
+	EffectiveAt    time.Time
 }
 
 type DeliveryWebhookDelivery struct {

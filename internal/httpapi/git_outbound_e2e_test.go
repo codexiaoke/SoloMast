@@ -27,6 +27,19 @@ import (
 	"solomast/internal/platform/crypto"
 )
 
+type webhookAdmissionStore struct {
+	*deliverypg.WebhookStore
+	beforeAdmission func()
+}
+
+func (s *webhookAdmissionStore) VerifyWebhookAdmission(ctx context.Context, v delivery.WebhookDelivery, w delivery.Webhook) error {
+	if s.beforeAdmission != nil {
+		s.beforeAdmission()
+		s.beforeAdmission = nil
+	}
+	return s.WebhookStore.VerifyWebhookAdmission(ctx, v, w)
+}
+
 func TestGitOutboundRevocation(t *testing.T) {
 	f := startPullFixture(t)
 	defer f.stop()
@@ -51,7 +64,8 @@ func TestGitOutboundRevocation(t *testing.T) {
 	// Hold each committed job until the intervening policy change has completed.
 	var job int64
 	hooks := deliverypg.NewWebhookStore(store, func(context.Context, pgx.Tx, string, string) (int64, error) { job++; return job, nil })
-	service := delivery.NewWebhookService(git, hooks, auth)
+	admissions := &webhookAdmissionStore{WebhookStore: hooks}
+	service := delivery.NewWebhookService(git, admissions, auth)
 	ca := filepath.Join(f.dir, "receiver.pem")
 	importFile(t, ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: receiver.Certificate().Raw}))
 	service.Policy = delivery.OutboundPolicy{AllowLoopbackForTest: true, TestCAFile: ca}
@@ -91,12 +105,22 @@ func TestGitOutboundRevocation(t *testing.T) {
 		send("WEBHOOK_CONFIG_CHANGED")
 		pullConflict(t, f.owner, endpoint+"/deliveries/"+ping.Id+"/retry", nil, "WEBHOOK_CONFIG_CHANGED")
 	}
+	f.owner.call(t, "PATCH", f.path, map[string]any{"visibility": "public", "confirmPublicHistory": true}, 200, nil)
+	f.owner.call(t, "POST", endpoint+"/ping", nil, 202, &ping)
+	admissions.beforeAdmission = func() { f.owner.call(t, "PATCH", f.path, map[string]string{"visibility": "private"}, 200, nil) }
+	send("WEBHOOK_CONFIG_CHANGED")
+	f.owner.call(t, "PATCH", endpoint, map[string]bool{"active": true}, 200, nil)
 	mirrorPath := f.path + "/mirrors"
 	var push generated.GitMirror
 	f.dev.call(t, "POST", mirrorPath, map[string]any{"direction": "push", "remoteUrl": receiver.URL + "/git", "confirmExternalPublish": true, "syncIntervalMinutes": 5}, 201, &push)
 	f.dev.call(t, "POST", mirrorPath+"/"+push.Id+"/sync", nil, 202, nil)
 	f.owner.call(t, "POST", endpoint+"/ping", nil, 202, &ping)
-	f.owner.call(t, "DELETE", f.path+"/grants/"+grant.Id, nil, 204, nil)
+	admissions.beforeAdmission = func() { f.owner.call(t, "DELETE", f.path+"/grants/"+grant.Id, nil, 204, nil) }
+	send("WEBHOOK_ACTOR_REVOKED")
+	if admissions.beforeAdmission != nil {
+		t.Fatal("send skipped final admission")
+	}
+	f.owner.call(t, "POST", endpoint+"/ping", nil, 202, &ping)
 	send("WEBHOOK_ACTOR_REVOKED")
 	if err = mirrors.ExecuteMirrorSync(ctx, task); err != nil {
 		t.Fatal(err)

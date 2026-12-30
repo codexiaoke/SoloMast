@@ -35,7 +35,7 @@ func mirrorDTO(m delivery.RepositoryMirror) generated.GitMirror {
 		out.SecretId = &m.Remote.SecretID
 	}
 	if v := m.LastResult; v != nil {
-		out.LastResult = &generated.GitMirrorResult{NewBaseline: v.NewBaseline, Partial: v.Partial, Applied: pullItems(v.Applied, mirrorRefDTO),
+		out.LastResult = &generated.GitMirrorResult{ReportDigest: v.ReportDigest(), NewBaseline: v.NewBaseline, Partial: v.Partial, Applied: pullItems(v.Applied, mirrorRefDTO),
 			Blocked: pullItems(v.Blocked, mirrorRefDTO), MissingLfs: pullItems(v.MissingLFS, missingObjectDTO)}
 	}
 	return out
@@ -111,10 +111,12 @@ func (h *apiHandler) TriggerGitMirrorSync(ctx context.Context, req generated.Tri
 		return nil, err
 	}
 	var approvals map[string]string
+	var digest string
 	if req.Body != nil && req.Body.ApprovedForceRefs != nil {
 		approvals = *req.Body.ApprovedForceRefs
+		digest = derefString(req.Body.ApprovedReportDigest)
 	}
-	m, err := h.gitMirrors.TriggerMirrorSync(ctx, a, req.RepositoryId, req.MirrorId, approvals)
+	m, err := h.gitMirrors.TriggerMirrorSync(ctx, a, req.RepositoryId, req.MirrorId, approvals, digest)
 	if err != nil {
 		return nil, err
 	}

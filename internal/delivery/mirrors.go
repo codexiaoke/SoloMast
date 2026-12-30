@@ -10,6 +10,12 @@ import (
 	"solomast/internal/platform/id"
 )
 
+// RetryAfterError keeps a live timer scheduled without consuming a failed attempt.
+type RetryAfterError struct{ Delay time.Duration }
+
+// Error identifies a deferred job independently of the queue implementation.
+func (*RetryAfterError) Error() string { return "Git operation deferred" }
+
 // MirrorTask identifies a single scheduled or explicitly requested operation.
 type MirrorTask struct {
 	WorkspaceID string `json:"workspaceId"`
@@ -46,7 +52,7 @@ type MirrorPatch struct {
 type MirrorStore interface {
 	Mirrors(context.Context, Repository, string) ([]RepositoryMirror, error)
 	SaveMirror(context.Context, Repository, string, RepositoryMirror, string, bool) (RepositoryMirror, error)
-	QueueMirror(context.Context, Repository, RepositoryMirror) (RepositoryMirror, error)
+	QueueMirror(context.Context, Repository, RepositoryMirror, string) (RepositoryMirror, error)
 	ClaimMirror(context.Context, MirrorTask) (RepositoryMirror, bool, error)
 	FinishMirror(context.Context, RepositoryMirror) error
 }
@@ -296,8 +302,13 @@ func (s *MirrorService) DetachPullMirror(ctx context.Context, a Scope, repo, key
 	return err
 }
 
+// MirrorApprovalChanged requires a new review of the entire blocked report.
+func MirrorApprovalChanged() error {
+	return apperr.Conflict("MIRROR_APPROVAL_CHANGED", "Review the current blocked references before approving an overwrite.")
+}
+
 // TriggerMirrorSync binds approvals to the exact blocked targets the administrator reviewed.
-func (s *MirrorService) TriggerMirrorSync(ctx context.Context, a Scope, repo, key string, approved map[string]string) (RepositoryMirror, error) {
+func (s *MirrorService) TriggerMirrorSync(ctx context.Context, a Scope, repo, key string, approved map[string]string, digest string) (RepositoryMirror, error) {
 	r, m, err := s.load(ctx, a, repo, key)
 	if err != nil {
 		return RepositoryMirror{}, err
@@ -313,9 +324,11 @@ func (s *MirrorService) TriggerMirrorSync(ctx context.Context, a Scope, repo, ke
 	}
 	m.ApprovedForceActions = make([]MirrorForceAction, 0, len(approved))
 	if len(approved) > 0 {
-		stale := apperr.Conflict("MIRROR_APPROVAL_CHANGED", "Review the blocked target before approving an overwrite.")
-		if m.Status != "paused" || m.LastResult == nil || len(approved) > len(m.LastResult.Blocked) {
-			return RepositoryMirror{}, stale
+		if digest == "" {
+			return RepositoryMirror{}, apperr.InvalidArgument("MIRROR_REPORT_DIGEST_REQUIRED", "Supply the reviewed report digest.")
+		}
+		if m.Status != "paused" || m.LastResult == nil || digest != m.LastResult.ReportDigest() || len(approved) > len(m.LastResult.Blocked) {
+			return RepositoryMirror{}, MirrorApprovalChanged()
 		}
 		for _, ref := range m.LastResult.Blocked {
 			if oid := approved[ref.Name]; oid != "" && oid == ref.TargetOID && m.Matches(ref.Name) && ref.BlockedReason != "protection_rule" {
@@ -323,11 +336,11 @@ func (s *MirrorService) TriggerMirrorSync(ctx context.Context, a Scope, repo, ke
 			}
 		}
 		if len(m.ApprovedForceActions) != len(approved) {
-			return RepositoryMirror{}, stale
+			return RepositoryMirror{}, MirrorApprovalChanged()
 		}
 	}
 	m.ActiveOperationID, m.OperationActor = id.NewOperation().String(), a.User.String()
-	return s.store.QueueMirror(ctx, r, m)
+	return s.store.QueueMirror(ctx, r, m, digest)
 }
 
 func (s *MirrorService) sync(ctx context.Context, m RepositoryMirror, t MirrorTask) (MirrorSyncResult, error) {

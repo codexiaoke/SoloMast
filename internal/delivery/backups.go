@@ -119,6 +119,7 @@ type BackupStore interface {
 	FinishBackup(context.Context, Repository, RepositoryBackup) (RepositoryBackup, error)
 	RecordVerification(context.Context, Repository, string, BackupVerification) error
 	GetBackup(context.Context, Repository, string) (RepositoryBackup, error)
+	GetRestoreSource(context.Context, Repository, string, string) (RepositoryBackup, error)
 	ListBackups(context.Context, Repository, int32, int32) ([]RepositoryBackup, error)
 	DisableBackupTimer(context.Context, BackupTask) error
 	GetBackupSchedule(context.Context, Repository) (BackupSchedule, error)
@@ -201,7 +202,18 @@ func (s *Service) CreateBackup(ctx context.Context, a Scope, repo string) (Repos
 	if err != nil {
 		return RepositoryBackup{}, err
 	}
-	return s.capture(ctx, r, point(r, a.User.String(), "manual", id.NewOperation().String()))
+	saved, err := s.capture(ctx, r, point(r, a.User.String(), "manual", id.NewOperation().String()))
+	if err != nil {
+		return RepositoryBackup{}, err
+	}
+	// Recording a system receipt does not authorize disclosing its inventory to the original caller.
+	if _, err = s.backupAdmin(ctx, a, repo); err != nil {
+		if app, ok := apperr.As(err); ok && (app.Kind == apperr.KindForbidden || app.Kind == apperr.KindNotFound) {
+			return RepositoryBackup{}, apperr.Forbidden("FORBIDDEN", "Repository administration required.")
+		}
+		return RepositoryBackup{}, err
+	}
+	return saved, nil
 }
 
 func (s *Service) capture(ctx context.Context, r Repository, b RepositoryBackup) (RepositoryBackup, error) {
@@ -256,9 +268,16 @@ func (s *Service) VerifyBackup(ctx context.Context, a Scope, repo, key string) (
 }
 
 func (s *Service) planRestore(ctx context.Context, a Scope, repo, key string, opts RestoreOptions, execute bool) (Repository, Repository, RestorePlan, error) {
-	r, b, err := s.backup(ctx, a, repo, key)
+	r, err := s.backupAdmin(ctx, a, repo)
 	plan := RestorePlan{Overwrite: opts.Overwrite, ConfirmOverwrite: opts.ConfirmOverwrite, PreviewToken: opts.PreviewToken, OperationID: opts.OperationID, Reconcile: opts.OperationID != ""}
 	target := r
+	if err != nil {
+		return r, target, plan, err
+	}
+	if !id.ValidGitBackup(key) {
+		return r, target, plan, BackupMissing()
+	}
+	b, err := s.store.GetRestoreSource(ctx, r, key, plan.OperationID)
 	if err != nil {
 		return r, target, plan, err
 	}
@@ -290,7 +309,7 @@ func (s *Service) planRestore(ctx context.Context, a Scope, repo, key string, op
 			return r, target, plan, invalid
 		}
 	} else {
-		if !ValidName(opts.TargetName) || opts.ConfirmOverwrite || opts.ConfirmName != "" {
+		if !ValidName(opts.TargetName) || opts.ConfirmOverwrite || opts.ConfirmName != "" || opts.PreviewToken != "" {
 			return r, target, plan, invalid
 		}
 		// The target is always in the same workspace. Source grants cannot substitute for membership.
@@ -400,7 +419,21 @@ func rejectedRestore(err error) bool {
 		return false
 	}
 	status, code := failure.ControlStatus()
-	return status >= 400 && status < 500 && code != "RESTORE_RECONCILIATION_REQUIRED" || code == "RESTORE_BUSY"
+	// The private host emits RESTORE_BUSY only before admitting an overwrite.
+	if code == "RESTORE_BUSY" {
+		return status == 503
+	}
+	if status < 400 || status >= 500 {
+		return false
+	}
+	switch code {
+	case "REPOSITORY_NOT_FOUND", "REPOSITORY_NOT_READY", "REPOSITORY_CHANGED", "REPOSITORY_ARCHIVED",
+		"POLICY_CHANGED", "GIT_BACKUP_NOT_FOUND", "GIT_BACKUP_NOT_READY", "GIT_OBJECT_FORMAT_MISMATCH",
+		"RESTORE_PREVIEW_STALE", "RESTORE_ATTACHMENT_CONFLICT", "PULL_MIRROR_READ_ONLY",
+		"REPOSITORY_PULL_MIRROR_READONLY", "FORBIDDEN", "INVALID_GIT_REQUEST":
+		return true
+	}
+	return false
 }
 
 func restorePending(op string) error {
@@ -461,6 +494,9 @@ func (s *Service) ExecuteBackup(ctx context.Context, t BackupTask) error {
 	if err != nil || !schedule.Enabled || schedule.ScheduledOperationID != t.OperationID {
 		return err
 	}
+	if r.RestoreOperationID != "" {
+		return &RetryAfterError{Delay: 30 * time.Second}
+	}
 	a := Scope{Workspace: id.WorkspaceID(t.WorkspaceID), User: id.UserID(schedule.UpdatedBy)}
 	r, err = s.backupAdmin(ctx, a, r.ID)
 	if app, ok := apperr.As(err); ok && (app.Kind == apperr.KindForbidden || app.Kind == apperr.KindNotFound) {
@@ -470,6 +506,9 @@ func (s *Service) ExecuteBackup(ctx context.Context, t BackupTask) error {
 		return err
 	}
 	saved, err := s.capture(ctx, r, point(r, schedule.UpdatedBy, "scheduled", t.OperationID))
+	if app, ok := apperr.As(err); ok && app.Code == "REPOSITORY_RESTORING" {
+		return &RetryAfterError{Delay: 30 * time.Second}
+	}
 	if saved.Status == "failed" {
 		return nil
 	}

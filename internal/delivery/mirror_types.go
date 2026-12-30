@@ -1,6 +1,9 @@
 package delivery
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"maps"
 	"slices"
@@ -73,6 +76,18 @@ type MirrorSyncResult struct {
 	NewBaseline      map[string]string
 	Partial          bool
 	MissingLFS       []LFSPointerRef
+}
+
+// ReportDigest identifies all reviewed actions, independent of the persisted JSON key order.
+func (r MirrorSyncResult) ReportDigest() string {
+	actions := make([]MirrorForceAction, len(r.Blocked))
+	for i, ref := range r.Blocked {
+		actions[i] = ref.ForceAction()
+	}
+	slices.SortFunc(actions, func(a, b MirrorForceAction) int { return strings.Compare(a.Ref, b.Ref) })
+	data, _ := json.Marshal(actions)
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 // MirrorScope selects all branches and tags when both lists are empty.

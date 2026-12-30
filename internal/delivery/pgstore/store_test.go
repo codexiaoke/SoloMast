@@ -695,6 +695,19 @@ func TestReleaseAndWebhookTransactions(t *testing.T) {
 	if err = store.AuditWrite(ctx, r, owner, op, "git.web_commit", "success", nil); err != nil || outboxID == "" {
 		t.Fatal("missing outbox wake-up", err)
 	}
+	// Rotation after the event must keep the original subscription eligible. A new one must not inherit it.
+	secret := id.NewSecret().String()
+	exec(`INSERT INTO access.secrets (workspace_id,id,scope,name,kind,ciphertext,created_by)
+		VALUES ($1,$2,'workspace','signing','generic','unused',$3)`, ws, secret, owner)
+	hook.SecretID, hook.RequiresSecret = &secret, true
+	hook, err = hooks.SaveWebhook(ctx, r, owner, hook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	late, err := hooks.SaveWebhook(ctx, r, owner, delivery.Webhook{ID: id.NewGitWebhook(), Active: true, Events: []string{"push"}, TargetURL: "https://example.org/late"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	failEnqueue = true
 	if err = hooks.DispatchOutbox(ctx, ws, outboxID); !errors.Is(err, unavailable) {
 		t.Fatal(err)
@@ -712,7 +725,13 @@ func TestReleaseAndWebhookTransactions(t *testing.T) {
 	if err != nil || len(rows) != 1 || job != 2 {
 		t.Fatal("event deduplication", err, rows, job)
 	}
+	if items, e := hooks.Deliveries(ctx, r, late.ID, 10, 0); e != nil || len(items) != 0 {
+		t.Fatal("new subscription received historical event", items, e)
+	}
 	stale := rows[0]
+	if err = hooks.VerifyWebhookAdmission(ctx, stale, hook); err != nil {
+		t.Fatal(err)
+	}
 	foreign := r
 	foreign.WorkspaceID = id.NewWorkspace().String()
 	if got, e := store.Releases(ctx, foreign, delivery.ReleaseFilter{ID: v.ID, IncludeDrafts: true, Limit: 1}); e != nil || len(got) != 0 {
@@ -731,6 +750,9 @@ func TestReleaseAndWebhookTransactions(t *testing.T) {
 	}
 	if got, _, e := hooks.WebhookJob(ctx, ws, stale.ID, stale.JobID); e != nil || got.ID != "" {
 		t.Fatal("superseded job admitted", e)
+	}
+	if err = hooks.VerifyWebhookAdmission(ctx, stale, hook); err == nil {
+		t.Fatal("superseded job passed final admission")
 	}
 	// A concurrent upload and a later removal must each invalidate an older draft read.
 	stalePublish := func(draft delivery.Release) {
@@ -838,7 +860,7 @@ func TestMirrorTransactions(t *testing.T) {
 	require(err, "MIRROR_PULL_EXISTS")
 	queued := m
 	queued.OperationActor, queued.ActiveOperationID = owner, id.NewOperation().String()
-	_, err = records.QueueMirror(ctx, r, queued)
+	_, err = records.QueueMirror(ctx, r, queued, "")
 	if !errors.Is(err, unavailable) {
 		t.Fatal(err)
 	}
@@ -853,6 +875,8 @@ func TestMirrorTransactions(t *testing.T) {
 	}
 	if got, claimed, e := records.ClaimMirror(ctx, timer); e == nil || claimed || got.ID != "" {
 		t.Fatalf("early timer was consumed: %v %v %v", got, claimed, e)
+	} else if retry, ok := errors.AsType[*delivery.RetryAfterError](e); !ok || retry.Delay <= 9*time.Minute || retry.Delay > 10*time.Minute {
+		t.Fatalf("wrong timer delay: %v", e)
 	}
 	// Advance the persisted deadline so the test can exercise the same claim as a due River job.
 	exec("UPDATE delivery.repository_mirrors SET next_sync_at=now() WHERE workspace_id=$1 AND repository_id=$2 AND id=$3", ws, r.ID, m.ID)
@@ -869,6 +893,7 @@ func TestMirrorTransactions(t *testing.T) {
 	_, err = records.SaveMirror(ctx, r, owner, m, "git.mirror.delete", true)
 	require(err, "MIRROR_CHANGED")
 	job.Status = "paused"
+	job.LastResult = &delivery.MirrorSyncResult{Blocked: []delivery.MirrorRefPlan{{Name: "refs/heads/main", Action: delivery.MirrorDiverged, TargetOID: strings.Repeat("a", 40), SourceOID: strings.Repeat("b", 40)}}}
 	job.LastBaseline = map[string]string{"refs/heads/main": strings.Repeat("a", 40)}
 	if err = records.FinishMirror(ctx, job); err != nil {
 		t.Fatal(err)
@@ -877,6 +902,14 @@ func TestMirrorTransactions(t *testing.T) {
 	if err != nil || len(current) != 1 || current[0].NextSyncAt != nil {
 		t.Fatal("paused job retained timer", err)
 	}
+	approved := current[0]
+	approved.OperationActor, approved.ActiveOperationID = owner, id.NewOperation().String()
+	approved.ApprovedForceActions = []delivery.MirrorForceAction{approved.LastResult.Blocked[0].ForceAction()}
+	// Keep the timestamp and target unchanged so only the locked report comparison can catch the race.
+	exec(`UPDATE delivery.repository_mirrors SET last_result=jsonb_set(last_result,'{Blocked,0,SourceOID}','""')
+		WHERE workspace_id=$1 AND repository_id=$2 AND id=$3`, ws, r.ID, m.ID)
+	_, err = records.QueueMirror(ctx, r, approved, approved.LastResult.ReportDigest())
+	require(err, "MIRROR_APPROVAL_CHANGED")
 	if _, err = records.SaveMirror(ctx, r, owner, current[0], "git.mirror.detach", true); err != nil {
 		t.Fatal(err)
 	}
@@ -913,6 +946,9 @@ func TestAccessHardeningUpgrade(t *testing.T) {
 		VALUES ($1,$2,$3,$4,'https://example.org/a'),($1,$2,$5,$6,'https://example.org/b')`, ws, owner, hook, repo, oldHook, deleted)
 	exec(`INSERT INTO delivery.webhook_deliveries (workspace_id,repository_id,webhook_id,id,event_id,event_type,payload,status,job_id)
 		VALUES ($1,$2,$3,$4,$5,'ping','{}','queued',1)`, ws, repo, hook, job, id.NewEvent().String())
+	exec(`UPDATE delivery.webhook_deliveries SET last_response_summary='unsafe fragment' WHERE workspace_id=$1 AND id=$2`, ws, job)
+	exec(`INSERT INTO delivery.webhook_attempts (workspace_id,repository_id,delivery_id,attempt,status_code,response_summary,error_code,duration_ms)
+		VALUES ($1,$2,$3,1,503,'unsafe fragment','HTTP_ERROR',1)`, ws, repo, job)
 	exec(`INSERT INTO delivery.repository_mirrors (workspace_id,repository_id,created_by,id,direction,remote_url,canonical_key,confirm_external_publish)
 		VALUES ($1,$2,$3,$4,'pull','https://example.org/a','a',false),($1,$2,$3,$5,'push','https://example.org/b','b',true)`, ws, repo, owner, id.NewGitMirror(), id.NewGitMirror())
 	if err = migrations.Up(ctx, db); err != nil {
@@ -925,6 +961,13 @@ func TestAccessHardeningUpgrade(t *testing.T) {
 	}
 	hooks := pgstore.NewWebhookStore(store, nil)
 	v, w, err := hooks.WebhookJob(ctx, ws, job, 1)
+	var summary string
+	var backfilled bool
+	if e := pool.QueryRow(ctx, `SELECT a.response_summary,w.effective_at=w.updated_at FROM delivery.webhook_attempts a
+		JOIN delivery.webhooks w ON w.workspace_id=a.workspace_id AND w.repository_id=a.repository_id
+		WHERE a.workspace_id=$1 AND a.delivery_id=$2 AND w.id=$3`, ws, job, hook).Scan(&summary, &backfilled); e != nil || !backfilled || summary != "[REDACTED]" || v.LastResponseSummary != "[REDACTED]" {
+		t.Fatal("unsafe upgrade", summary, backfilled, v.LastResponseSummary, e)
+	}
 	if err != nil || !w.Active || v.WebhookConfigVersion == w.ConfigVersion {
 		t.Fatal("legacy payload inherited the current destination", err)
 	}
@@ -946,5 +989,98 @@ func TestAccessHardeningUpgrade(t *testing.T) {
 	}
 	if err = migrations.Up(ctx, db); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestWebhookSweepIsolatesFailedWorkspace(t *testing.T) {
+	t.Parallel()
+	ctx, pool := t.Context(), pgdb.OpenTestPool(t)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	owner := id.NewUser().String()
+	exec("INSERT INTO access.users (id,username,password_hash,role) VALUES ($1,'owner','-','member')", owner)
+	bad, good := id.NewWorkspace().String(), id.NewWorkspace().String()
+	for _, ws := range []string{bad, good} {
+		repo := id.NewRepository()
+		exec("INSERT INTO access.workspaces (id,slug,name,kind) VALUES ($1,$1,'Events','team')", ws)
+		exec(`INSERT INTO delivery.repositories(workspace_id,id,owner_id,name,state,default_branch) VALUES ($1,$2,$3,'project','ready','main')`, ws, repo, owner)
+		if ws == bad {
+			exec(`INSERT INTO delivery.webhook_outbox(workspace_id,repository_id,id,event_id,event_type,payload)
+				SELECT $1,$2,'broken-'||n,'broken-'||n,'push','{}' FROM generate_series(1,100) n`, ws, repo)
+			continue
+		}
+		exec(`INSERT INTO delivery.webhook_outbox(workspace_id,repository_id,id,event_id,event_type,payload)
+			VALUES ($1,$2,'valid','event','push',jsonb_build_object('eventId','event','eventType','push','repositoryId',$2::text))`, ws, repo)
+	}
+	hooks := pgstore.NewWebhookStore(pgstore.New(pool, nil), nil)
+	if err := hooks.DispatchOutbox(ctx, "", ""); err == nil {
+		t.Fatal("broken events were not reported")
+	}
+	for ws, want := range map[string]int{bad: 100, good: 0} {
+		var count int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM delivery.webhook_outbox WHERE workspace_id=$1 AND dispatched_at IS NULL", ws).Scan(&count); err != nil || count != want {
+			t.Fatal(ws, count, err)
+		}
+	}
+}
+
+func TestRestoreSourceRetention(t *testing.T) {
+	t.Parallel()
+	ctx, pool := t.Context(), pgdb.OpenTestPool(t)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ws, repo, owner := id.NewWorkspace().String(), id.NewRepository(), id.NewUser().String()
+	exec("INSERT INTO access.users (id,username,password_hash,role) VALUES ($1,'owner','-','member')", owner)
+	exec("INSERT INTO access.workspaces (id,slug,name,kind) VALUES ($1,'backup','Backup','team')", ws)
+	exec("INSERT INTO access.workspace_members(workspace_id,user_id,role) VALUES ($1,$2,'owner')", ws, owner)
+	exec(`INSERT INTO delivery.repositories(workspace_id,id,owner_id,name,state,default_branch) VALUES ($1,$2,$3,'project','ready','main')`, ws, repo, owner)
+	exec(`INSERT INTO delivery.repository_backup_schedules(workspace_id,repository_id,updated_by,retain_count) VALUES ($1,$2,$3,1)`, ws, repo, owner)
+	store := pgstore.New(pool, func(context.Context, pgx.Tx, access.AuditEntry) error { return nil })
+	r, err := store.ByID(ctx, ws, repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, expired, newest := id.NewGitBackup(), id.NewGitBackup(), id.NewGitBackup()
+	op, last := id.NewOperation().String(), id.NewOperation().String()
+	exec(`INSERT INTO delivery.repository_backups(workspace_id,repository_id,created_by,id,trigger_kind,status,operation_id,expired_at)
+		VALUES ($1,$2,$3,$4,'scheduled','ready',$5,NULL),($1,$2,$3,$6,'scheduled','ready',$7,now()),($1,$2,$3,$8,'scheduled','running',$9,NULL)`,
+		ws, repo, owner, source, id.NewOperation().String(), expired, id.NewOperation().String(), newest, last)
+	before := delivery.RepositoryBackup{ID: delivery.PreRestoreID(op), TriggerKind: "pre_restore", CreatedBy: owner, OperationID: op, RestoreSourceID: expired}
+	if _, err = store.StartBackup(ctx, r, before); err == nil {
+		t.Fatal("expired recovery point accepted")
+	}
+	before.RestoreSourceID = newest
+	if _, err = store.StartBackup(ctx, r, before); err == nil {
+		t.Fatal("running recovery point accepted")
+	}
+	before.RestoreSourceID = source
+	if _, err = store.StartBackup(ctx, r, before); err != nil {
+		t.Fatal(err)
+	}
+	// An earlier scheduled capture may finish after the overwrite has taken its fence.
+	exec("UPDATE delivery.repository_backups SET created_at=clock_timestamp() WHERE workspace_id=$1 AND repository_id=$2 AND id=$3", ws, repo, newest)
+	if _, err = store.FinishBackup(ctx, r, delivery.RepositoryBackup{ID: newest, CreatedBy: owner, OperationID: last, Status: "ready", TriggerKind: "scheduled"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.GetBackup(ctx, r, source); err != nil {
+		t.Fatal("retention expired the pinned source", err)
+	}
+	exec("UPDATE delivery.repository_backups SET expired_at=now() WHERE workspace_id=$1 AND repository_id=$2 AND id=$3", ws, repo, source)
+	if _, err = store.GetBackup(ctx, r, source); err == nil {
+		t.Fatal("expired backup visible")
+	}
+	if _, err = store.GetRestoreSource(ctx, r, source, id.NewOperation().String()); err == nil {
+		t.Fatal("another operation read expired source")
+	}
+	if _, err = store.GetRestoreSource(ctx, r, source, op); err != nil {
+		t.Fatal("legacy expiration broke reconciliation", err)
 	}
 }

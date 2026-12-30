@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -208,7 +209,7 @@ func (s *MirrorStore) SaveMirror(ctx context.Context, r delivery.Repository, act
 }
 
 // QueueMirror supersedes any old timer and atomically records single-use approvals.
-func (s *MirrorStore) QueueMirror(ctx context.Context, r delivery.Repository, m delivery.RepositoryMirror) (delivery.RepositoryMirror, error) {
+func (s *MirrorStore) QueueMirror(ctx context.Context, r delivery.Repository, m delivery.RepositoryMirror, digest string) (delivery.RepositoryMirror, error) {
 	if m.ApprovedForceActions == nil {
 		m.ApprovedForceActions = []delivery.MirrorForceAction{}
 	}
@@ -220,6 +221,24 @@ func (s *MirrorStore) QueueMirror(ctx context.Context, r delivery.Repository, m 
 		q := s.q.WithTx(tx)
 		if err := lockMirror(ctx, q, r, m.OperationActor, m.Direction); err != nil {
 			return err
+		}
+		if len(m.ApprovedForceActions) > 0 {
+			// A completed sync can replace the report while the caller waits for the repository lock.
+			locked, e := q.LockMirrorReport(ctx, dbgen.LockMirrorReportParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: m.ID})
+			if errors.Is(e, pgx.ErrNoRows) {
+				return delivery.MirrorApprovalChanged()
+			}
+			if e != nil {
+				return e
+			}
+			current, e := mirror(locked)
+			if e != nil {
+				return e
+			}
+			if current.Status != "paused" || current.LastResult == nil || m.LastResult == nil ||
+				current.LastResult.ReportDigest() != digest || !slices.Equal(current.LastResult.Blocked, m.LastResult.Blocked) {
+				return delivery.MirrorApprovalChanged()
+			}
 		}
 		row, err := q.QueueMirror(ctx, dbgen.QueueMirrorParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: m.ID, ActiveOperationID: m.ActiveOperationID, OperationActor: &m.OperationActor, ApprovedForceActions: approved, UpdatedAt: m.UpdatedAt})
 		if err != nil {
@@ -256,11 +275,11 @@ func (s *MirrorStore) ClaimMirror(ctx context.Context, t delivery.MirrorTask) (d
 		// A valid timer can become due between UPDATE and this check. Keep it retryable
 		// until claimed or superseded, even across the deadline boundary.
 		pending, e := s.q.PendingMirrorTimer(ctx, dbgen.PendingMirrorTimerParams{WorkspaceID: t.WorkspaceID, ID: t.MirrorID, ScheduledOperationID: t.OperationID})
-		if e != nil {
+		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 			return delivery.RepositoryMirror{}, false, e
 		}
-		if pending {
-			return delivery.RepositoryMirror{}, false, errors.New("mirror timer not due")
+		if pending != nil {
+			return delivery.RepositoryMirror{}, false, &delivery.RetryAfterError{Delay: max(time.Second, time.Until(*pending))}
 		}
 		m, err := s.ActiveMirror(ctx, t)
 		return m, false, err

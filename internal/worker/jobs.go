@@ -301,6 +301,9 @@ func (w *gitMirrorWorker) Work(ctx context.Context, job *river.Job[GitMirrorJobA
 		return errors.New("mirror service unavailable")
 	}
 	if err := w.service.ExecuteMirrorSync(ctx, t); err != nil {
+		if retry, ok := errors.AsType[*delivery.RetryAfterError](err); ok {
+			return river.JobSnooze(retry.Delay)
+		}
 		return errors.New("mirror receipt pending")
 	}
 	return nil
@@ -337,6 +340,9 @@ func (w *gitBackupWorker) Work(ctx context.Context, job *river.Job[GitBackupJobA
 		return errors.New("repository backup service unavailable")
 	}
 	if err := w.service.ExecuteBackup(ctx, t); err != nil {
+		if retry, ok := errors.AsType[*delivery.RetryAfterError](err); ok {
+			return river.JobSnooze(retry.Delay)
+		}
 		return errors.New("repository backup receipt pending")
 	}
 	return nil

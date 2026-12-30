@@ -225,7 +225,7 @@ func sshAuth(ctx context.Context, cmd *exec.Cmd, dir string, l delivery.RemoteLo
 	return nil
 }
 
-func (s *Storage) remoteGit(ctx context.Context, l delivery.RemoteLocator, auth delivery.RemoteAuth, policy delivery.OutboundPolicy, args ...string) ([]byte, error) {
+func (s *Storage) remoteGit(ctx context.Context, l delivery.RemoteLocator, auth delivery.RemoteAuth, policy delivery.OutboundPolicy, beforeStart func(context.Context) error, args ...string) ([]byte, error) {
 	// Public struct fields may have been reconstructed from persisted preview data.
 	if parsed, err := delivery.ParseRemoteLocator(l.RedactedURL()); err != nil || parsed != l {
 		return nil, errors.New("invalid Git remote")
@@ -268,6 +268,12 @@ func (s *Storage) remoteGit(ctx context.Context, l delivery.RemoteLocator, auth 
 	if err != nil {
 		return nil, err
 	}
+	// DNS pinning and credential preparation may outlive permission to publish.
+	if beforeStart != nil {
+		if err = beforeStart(ctx); err != nil {
+			return nil, err
+		}
+	}
 	return remoteOutput(ctx, cmd, probeLimit)
 }
 
@@ -275,7 +281,7 @@ func (s *Storage) remoteGit(ctx context.Context, l delivery.RemoteLocator, auth 
 func (s *Storage) ProbeRemote(ctx context.Context, l delivery.RemoteLocator, auth delivery.RemoteAuth, policy delivery.OutboundPolicy) (delivery.RemoteProbeResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
-	out, err := s.remoteGit(ctx, l, auth, policy, "ls-remote", "--symref", "--", l.RedactedURL())
+	out, err := s.remoteGit(ctx, l, auth, policy, nil, "ls-remote", "--symref", "--", l.RedactedURL())
 	if err != nil {
 		return delivery.RemoteProbeResult{}, fmt.Errorf("probe Git remote: %w", err)
 	}
@@ -489,7 +495,7 @@ func (s *Storage) StageImport(ctx context.Context, opID string, target delivery.
 		for _, r := range refs {
 			args = append(args, r.OID+":"+r.Name)
 		}
-		if _, err = s.remoteGit(ctx, l, auth, policy, args...); err != nil {
+		if _, err = s.remoteGit(ctx, l, auth, policy, nil, args...); err != nil {
 			return v, fmt.Errorf("fetch import: %w", err)
 		}
 	}

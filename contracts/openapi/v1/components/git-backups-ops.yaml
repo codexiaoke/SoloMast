@@ -107,7 +107,7 @@ schemas:
       backupId: { type: string }
       targetRepositoryId: { type: string, description: A provisional identifier for a new repository. }
       overwrite: { type: boolean }
-      previewToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+      previewToken: { type: string, pattern: "^([a-f0-9]{64})?$", description: Empty for a new repository. Only overwrite previews issue a token. }
       addedRefs: *refs
       updatedRefs: { type: array, items: { $ref: "#/schemas/GitBackupRefDiff" } }
       removedRefs: *refs

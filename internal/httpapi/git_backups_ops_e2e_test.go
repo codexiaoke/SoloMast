@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -29,6 +30,7 @@ import (
 	"solomast/internal/access"
 	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/delivery"
+	"solomast/internal/delivery/gitlocal"
 	deliverypg "solomast/internal/delivery/pgstore"
 	"solomast/internal/httpapi"
 	"solomast/internal/httpapi/generated"
@@ -197,7 +199,7 @@ func TestGitBackupsAndOperations(t *testing.T) {
 	isolated := map[string]any{"targetName": "isolated", "overwrite": false}
 	var preview generated.GitBackupRestorePreview
 	p.call(t, "POST", item+"/restore-preview", isolated, 200, &preview)
-	if preview.Overwrite || len(preview.AddedRefs) != 3 || len(preview.UpdatedRefs)+len(preview.RemovedRefs) != 0 {
+	if preview.PreviewToken != "" || preview.Overwrite || len(preview.AddedRefs) != 3 || len(preview.UpdatedRefs)+len(preview.RemovedRefs) != 0 {
 		t.Fatal(preview)
 	}
 	var recovered generated.GitRepository
@@ -384,6 +386,9 @@ func checkBackupSchedule(t *testing.T, f pullFixture, service *delivery.Service)
 		return task
 	}
 	stale := timer()
+	if retry, ok := errors.AsType[*delivery.RetryAfterError](service.ExecuteBackup(ctx, stale)); !ok || retry.Delay < 59*time.Minute || retry.Delay > time.Hour {
+		t.Fatal("backup timer was not snoozed", retry)
+	}
 	f.owner.call(t, "PUT", path, input, 200, nil)
 	if err := service.ExecuteBackup(ctx, stale); err != nil {
 		t.Fatal(err)
@@ -506,6 +511,21 @@ func checkBackupInterruption(t *testing.T, f pullFixture) {
 	}
 }
 
+func gitTestControl(t *testing.T, f pullFixture, handler http.Handler) *gitlocal.Client {
+	t.Helper()
+	socket := filepath.Join(f.dir, "test.sock")
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := httptest.NewUnstartedServer(handler)
+	_ = host.Listener.Close()
+	host.Listener = listener
+	host.Start()
+	t.Cleanup(host.Close)
+	return gitlocal.New(socket)
+}
+
 // lostRestoreReceipt cuts the response after the real host has verified the exchange.
 type lostRestoreReceipt struct{ delivery.Hosting }
 
@@ -529,6 +549,9 @@ func TestGitRestoreFencingAndReconciliation(t *testing.T) {
 	preview := func() {
 		var v generated.GitBackupRestorePreview
 		p.call(t, "POST", item+"/restore-preview", map[string]bool{"overwrite": true}, 200, &v)
+		if !delivery.ValidLFSOID(v.PreviewToken) {
+			t.Fatal("invalid overwrite token")
+		}
 		opts["previewToken"] = v.PreviewToken
 	}
 	reject := func(path, code string, body any) {
@@ -537,6 +560,15 @@ func TestGitRestoreFencingAndReconciliation(t *testing.T) {
 			t.Fatalf("expected %s, got %s", code, got)
 		}
 	}
+	var drill generated.GitBackupRestorePreview
+	p.call(t, "POST", item+"/restore-preview", map[string]string{"targetName": "drill"}, 200, &drill)
+	if drill.PreviewToken != "" {
+		t.Fatal("new repository issued an overwrite token")
+	}
+	opts["previewToken"] = drill.PreviewToken
+	p.call(t, "POST", item+"/restore", opts, 400, nil)
+	preview()
+	p.call(t, "POST", item+"/restore", map[string]any{"targetName": "drill", "previewToken": opts["previewToken"]}, 400, nil)
 	var token generated.IssuedGitCredential
 	p.call(t, "POST", f.path+"/credentials", map[string]any{"kind": "token", "writable": true, "expiresInHours": 1}, 201, &token)
 	url := "https://" + f.webAddr + "/" + f.ws + "/code.git"
@@ -602,6 +634,20 @@ func TestGitRestoreFencingAndReconciliation(t *testing.T) {
 	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM access.audit_logs WHERE workspace_id=$1 AND operation_id=$2 AND action='git.backup.restore_overwrite'`, f.ws, op).Scan(&count); err != nil || count != 1 {
 		t.Fatal("duplicate receipt", count, err)
 	}
+	delete(opts, "operationId")
+	preview()
+	broken := gitTestControl(t, f, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = io.WriteString(w, `{"code":"RESTORE_PREVIEW_STALE","message":`)
+	}))
+	p.handler = f.panelWithHost(broken)
+	reject(item+"/restore", "RESTORE_RECONCILIATION_REQUIRED", opts)
+	p.handler = original
+	var retained string
+	if err := f.pool.QueryRow(t.Context(), `SELECT restore_operation_id FROM delivery.repositories WHERE workspace_id=$1 AND id=$2`, f.ws, f.repo).Scan(&retained); err != nil || retained == "" || retained == op {
+		t.Fatal("invalid JSON released restore fence", retained, err)
+	}
+	reject(f.path+"/branches", "REPOSITORY_RESTORING", map[string]string{"name": "still-blocked", "startRef": "main"})
 }
 
 func TestGitRestrictedExportAndPublicRestore(t *testing.T) {
@@ -686,9 +732,17 @@ func TestGitPullMirrorBackupReceipts(t *testing.T) {
 		f.owner.call(t, "PATCH", f.path, map[string]string{"description": "changed after capture"}, 200, nil)
 		f.owner.call(t, "DELETE", f.path+"/grants/"+grant.Id, nil, 204, nil)
 	}})
-	var b generated.GitBackup
-	f.dev.call(t, "POST", f.path+"/backups", nil, 201, &b)
-	if b.Status != "ready" || b.FinishedAt == nil || b.CreatedBy != f.devID {
+	rec := f.dev.call(t, "POST", f.path+"/backups", nil, 403, nil)
+	if !strings.Contains(rec.Body.String(), "FORBIDDEN") || strings.Contains(rec.Body.String(), "manifest") {
+		t.Fatal(rec.Body.String())
+	}
+	var saved generated.GitBackupList
+	f.owner.call(t, "GET", f.path+"/backups", nil, 200, &saved)
+	if len(saved.Items) != 1 {
+		t.Fatal(saved)
+	}
+	b := saved.Items[0]
+	if b.Status != "ready" || b.Manifest == nil || b.FinishedAt == nil || b.CreatedBy != f.devID {
 		t.Fatal("lost backup receipt", b)
 	}
 	f.dev.call(t, "POST", f.path+"/backups", nil, 403, nil)

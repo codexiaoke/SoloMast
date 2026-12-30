@@ -67,7 +67,7 @@ func TestLFSAtomicStreaming(t *testing.T) {
 			return 0, io.EOF
 		}
 		if sent == total/2 {
-			if found, _, err := f.HasLFSObject(r, oid); err != nil || found {
+			if found, _, err := f.HasLFSObject(t.Context(), r, oid); err != nil || found {
 				t.Fatalf("partial upload visible: %v %v", found, err)
 			}
 			items, err := os.ReadDir(filepath.Join(lfsBase(f), ".tmp"))
@@ -84,7 +84,7 @@ func TestLFSAtomicStreaming(t *testing.T) {
 	})
 	expectError(t, f.PutLFSObject(ctx, r, oid, total, body, total, nil), nil)
 	assertNoTemp(t, f)
-	if found, size, err := f.HasLFSObject(r, oid); err != nil || !found || size != total {
+	if found, size, err := f.HasLFSObject(t.Context(), r, oid); err != nil || !found || size != total {
 		t.Fatalf("stored object: %v %d %v", found, size, err)
 	}
 	path := lfsPath(f, oid)
@@ -109,7 +109,7 @@ func TestLFSAtomicStreaming(t *testing.T) {
 	putLFS(t, f, "duplicate")
 	putLFS(t, f, "duplicate")
 	empty := putLFS(t, f, "")
-	if found, size, err := f.HasLFSObject(r, empty); err != nil || !found || size != 0 {
+	if found, size, err := f.HasLFSObject(t.Context(), r, empty); err != nil || !found || size != 0 {
 		t.Fatalf("zero length object: %v %d %v", found, size, err)
 	}
 	assertNoTemp(t, f)
@@ -141,7 +141,7 @@ func TestLFSRejectedUploads(t *testing.T) {
 	} {
 		expectError(t, f.PutLFSObject(ctx, r, tc.oid, tc.size, tc.body, tc.max, nil), tc.want)
 		assertNoTemp(t, f)
-		if found, _, err := f.HasLFSObject(r, oid); err != nil || found {
+		if found, _, err := f.HasLFSObject(t.Context(), r, oid); err != nil || found {
 			t.Fatalf("rejected upload visible: %v %v", found, err)
 		}
 	}
@@ -165,7 +165,7 @@ func TestLFSIsolation(t *testing.T) {
 	ctx, r := t.Context(), f.repo
 	oid := putLFS(t, f, "abc")
 	for _, other := range []delivery.Repository{{ID: "../" + r.ID}, {ID: r.ID, WorkspaceID: id.NewWorkspace().String()}} {
-		if _, _, err := f.HasLFSObject(other, oid); err == nil {
+		if _, _, err := f.HasLFSObject(t.Context(), other, oid); err == nil {
 			t.Fatal("accepted mismatched repository")
 		}
 		if _, err := f.GCLFSObjects(ctx, other, 0, nil); err == nil {
@@ -199,7 +199,9 @@ func TestLFSHistoryAndGC(t *testing.T) {
 	pointer := func(oid string) string {
 		return "version https://git-lfs.github.com/spec/v1\noid sha256:" + oid + "\nsize 7\n"
 	}
+	putLFS(t, f, "visible")
 	first := f.edit(t, "main", "", createFile("file.bin", pointer(visible)))
+	expectError(t, os.Remove(lfsPath(f, visible)), nil)
 	tip := f.edit(t, "main", first, updateFile("file.bin", "no pointer at tip"))
 	missing, err := f.MissingLFSObjects(ctx, r, visible, extra, extra)
 	expectError(t, err, nil)
@@ -214,6 +216,7 @@ func TestLFSHistoryAndGC(t *testing.T) {
 		t.Fatalf("history still incomplete: %v %v", missing, err)
 	}
 	f.branch(t, "private", tip)
+	putLFS(t, f, "private")
 	review := f.edit(t, "private", tip, createFile("review.bin", pointer(hidden)))
 	f.git(t, "update-ref", "refs/reviews/private", review)
 	f.git(t, "update-ref", "-d", "refs/heads/private")
@@ -222,7 +225,6 @@ func TestLFSHistoryAndGC(t *testing.T) {
 	if diff := cmp.Diff(map[string]bool{visible: true}, refs); diff != "" {
 		t.Fatal(diff)
 	}
-	putLFS(t, f, "private")
 	pinned := putLFS(t, f, "backup")
 	orphan := putLFS(t, f, "orphan")
 	fresh := putLFS(t, f, "fresh")
@@ -237,7 +239,7 @@ func TestLFSHistoryAndGC(t *testing.T) {
 		t.Fatal(diff)
 	}
 	for _, oid := range []string{visible, hidden, pinned, orphan, fresh} {
-		if found, _, err := f.HasLFSObject(r, oid); err != nil || found != (oid != orphan) {
+		if found, _, err := f.HasLFSObject(t.Context(), r, oid); err != nil || found != (oid != orphan) {
 			t.Fatalf("unexpected GC state for %s: %v %v", oid, found, err)
 		}
 	}
@@ -264,8 +266,31 @@ func TestLFSGCScanFailure(t *testing.T) {
 		if err == nil || result.DeletedObjects != 0 {
 			t.Fatalf("GC succeeded without a valid retention set: %+v %v", result, err)
 		}
-		if found, _, err := f.HasLFSObject(f.repo, oid); err != nil || !found {
+		if found, _, err := f.HasLFSObject(t.Context(), f.repo, oid); err != nil || !found {
 			t.Fatalf("GC lost object: %v %v", found, err)
 		}
 	}
+}
+
+func TestWebCommitAndPushVerifyLFSContent(t *testing.T) {
+	t.Parallel()
+	ctx, f := t.Context(), newWriteFixture(t)
+	base := f.edit(t, "main", "", createFile("root", "first"))
+	oid := lfsDigest("abc")
+	op := createFile("asset", "version https://git-lfs.github.com/spec/v1\noid sha256:"+oid+"\nsize 3\n")
+	for _, damage := range []bool{false, true} {
+		if damage {
+			putLFS(t, f, "abc")
+			expectError(t, os.WriteFile(lfsPath(f, oid), []byte("xyz"), 0600), nil)
+		}
+		_, err := f.ApplyWebCommit(ctx, f.repo, webRequest("main", base, op))
+		expectError(t, err, delivery.ErrLFSObjectNotFound)
+		f.expectTip(t, "main", base)
+	}
+	putLFS(t, f, "abc")
+	head := f.edit(t, "main", base, op)
+	f.git(t, "update-ref", "refs/heads/main", base, head)
+	expectError(t, os.WriteFile(lfsPath(f, oid), []byte("xyz"), 0600), nil)
+	err := f.CheckPushLFS(ctx, f.repo, []delivery.Change{{Ref: "refs/heads/main", Old: base, New: head}}, "")
+	expectError(t, err, delivery.ErrLFSObjectNotFound)
 }

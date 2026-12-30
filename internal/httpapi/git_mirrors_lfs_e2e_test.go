@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -137,7 +138,16 @@ func (f mirrorFixture) sync(t *testing.T, path, key, status string, approved map
 	t.Helper()
 	var body any
 	if approved != nil {
-		body = map[string]any{"approvedForceRefs": approved}
+		var reports generated.GitMirrorList
+		f.panel.call(t, "GET", path, nil, 200, &reports)
+		for _, report := range reports.Items {
+			if report.Id == key && report.LastResult != nil {
+				body = map[string]any{"approvedForceRefs": approved, "approvedReportDigest": report.LastResult.ReportDigest}
+			}
+		}
+		if body == nil {
+			t.Fatal("missing approval report")
+		}
 	}
 	var queued generated.GitMirror
 	f.panel.call(t, "POST", path+"/"+key+"/sync", body, 202, &queued)
@@ -246,7 +256,8 @@ func TestGitMirrors(t *testing.T) {
 	if m.NextSyncAt != nil || m.LastResult == nil || !m.LastResult.Partial || len(m.LastResult.Blocked) != 1 || m.LastResult.Blocked[0].Action != "delete" || m.LastResult.Blocked[0].TargetOid != tip {
 		t.Fatalf("deletion not blocked: %+v", m.LastResult)
 	}
-	p.call(t, "POST", mirrors+"/"+pull.Id+"/sync", map[string]any{"approvedForceRefs": map[string]string{"refs/heads/retiring": strings.Repeat("0", 40)}}, 409, nil)
+	p.call(t, "POST", mirrors+"/"+pull.Id+"/sync", map[string]any{"approvedForceRefs": map[string]string{"refs/heads/retiring": tip}}, 400, nil)
+	p.call(t, "POST", mirrors+"/"+pull.Id+"/sync", map[string]any{"approvedReportDigest": m.LastResult.ReportDigest, "approvedForceRefs": map[string]string{"refs/heads/retiring": strings.Repeat("0", 40)}}, 409, nil)
 	m = f.sync(t, mirrors, pull.Id, "idle", map[string]string{"refs/heads/retiring": tip})
 	if len(m.LastResult.Applied) != 1 || !m.LastResult.Applied[0].ApprovedForce || strings.Contains(git("ls-remote", local), "retiring") {
 		t.Fatal("explicit deletion approval not honored")
@@ -278,6 +289,7 @@ func TestGitMirrors(t *testing.T) {
 	if m.LastBaseline["refs/heads/main"] != tip || len(m.LastResult.Blocked) != 1 || m.LastResult.Blocked[0].Action != "diverged" || m.LastResult.Blocked[0].TargetOid != independent || !strings.Contains(git("ls-remote", target), independent) {
 		t.Fatal("remote history overwritten")
 	}
+	reviewed := m.LastResult.ReportDigest
 	// The reviewed target stays fixed while the local source advances. The old approval cannot authorize the new tip.
 	git("reset", "--hard", tip)
 	git("commit", "--allow-empty", "-m", "new unreviewed source")
@@ -286,6 +298,11 @@ func TestGitMirrors(t *testing.T) {
 	if len(m.LastResult.Blocked) != 1 || m.LastResult.Blocked[0].BlockedReason != "approval_changed" || !strings.Contains(git("ls-remote", target), independent) {
 		t.Fatal("stale approval published a different source")
 	}
+	if reviewed == m.LastResult.ReportDigest || m.LastResult.Blocked[0].TargetOid != independent {
+		t.Fatal("source change did not replace the report")
+	}
+	stale := map[string]any{"approvedForceRefs": map[string]string{"refs/heads/main": independent}, "approvedReportDigest": reviewed}
+	pullConflict(t, p, pushPath+"/sync", stale, "MIRROR_APPROVAL_CHANGED")
 	verifyMirrorLFS(t, f, repo, local)
 	m = f.sync(t, mirrors, push.Id, "paused", nil)
 	if m.LastResult == nil || len(m.LastResult.MissingLfs) != 1 || len(m.LastResult.Applied) != 0 || m.LastBaseline["refs/heads/main"] != tip {
@@ -474,8 +491,48 @@ func verifyMirrorLFS(t *testing.T, f mirrorFixture, repo, remote string) {
 	if status.ObjectCount != 1 || status.TotalBytes != a.Size || string(request(*items[0].Actions.Download, "GET", nil, 200)) != live {
 		t.Fatal("GC removed historical content")
 	}
+	verifyPullMirrorRepair(t, f, remote, live, a, request)
 	// Simulate storage loss after the receiving hook has accepted a complete history.
 	if err := os.Remove(path(a.OID)); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func verifyPullMirrorRepair(t *testing.T, f mirrorFixture, origin, content string, obj delivery.LFSObjectSpec, request func(delivery.LFSAction, string, []byte, int) []byte) {
+	t.Helper()
+	repo, remote := f.repo(t, "repair")
+	var token generated.IssuedGitCredential
+	f.panel.call(t, "POST", repo+"/credentials", map[string]any{"kind": "token", "writable": true, "expiresInHours": 1}, 201, &token)
+	var mirror generated.GitMirror
+	config := map[string]any{"direction": "pull", "remoteUrl": origin, "secretId": f.secret.String(), "sshKnownHost": strings.TrimSpace(f.read(filepath.Join(f.dir, "known_hosts")))}
+	f.panel.call(t, "POST", repo+"/mirrors", config, 201, &mirror)
+	m := f.sync(t, repo+"/mirrors", mirror.Id, "paused", nil)
+	tip := f.git(nil, true, "ls-remote", remote, "refs/heads/main")
+	if m.LastResult == nil || len(m.LastResult.MissingLfs) != 1 || m.LastResult.MissingLfs[0].Oid != obj.OID || strings.Contains(tip, "refs/heads/main") {
+		t.Fatalf("missing LFS content did not stop pull publication: %+v, tip %q", m.LastResult, tip)
+	}
+
+	// Even the owner must explicitly detach before uploading a missing object.
+	action := delivery.LFSAction{Href: "https://" + f.webAddr + "/" + f.ws + "/repair.git/info/lfs/objects/batch",
+		Header: map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("git:"+*token.Token))}}
+	body := []byte(importJSON(t, delivery.LFSBatchRequest{Operation: "upload", Objects: []delivery.LFSObjectSpec{obj}, Transfers: []string{"basic"}}))
+	request(action, "POST", body, 409)
+	path := repo + "/mirrors/" + mirror.Id
+	f.panel.call(t, "POST", path+"/detach", nil, 204, nil)
+	var reply delivery.LFSBatchResponse
+	if err := json.Unmarshal(request(action, "POST", body, 200), &reply); err != nil || len(reply.Objects) != 1 || reply.Objects[0].Actions == nil {
+		t.Fatalf("no LFS repair actions: %v", err)
+	}
+	actions := reply.Objects[0].Actions
+	if actions.Upload == nil || actions.Verify == nil {
+		t.Fatal("missing LFS repair endpoints")
+	}
+	request(*actions.Upload, "PUT", []byte(content), 200)
+	request(*actions.Verify, "POST", []byte(importJSON(t, obj)), 200)
+	f.panel.call(t, "PATCH", path, map[string]bool{"enabled": true}, 200, nil)
+	m = f.sync(t, repo+"/mirrors", mirror.Id, "idle", nil)
+	if len(m.LastResult.MissingLfs) != 0 || f.git(nil, true, "ls-remote", remote, "refs/heads/main") != f.git(nil, true, "ls-remote", origin, "refs/heads/main") {
+		t.Fatal("repaired mirror did not publish the source tip")
+	}
+	request(action, "POST", body, 409)
 }

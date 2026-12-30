@@ -32,6 +32,25 @@ type restoreJournal struct {
 	Phase          string `json:"phase"`
 }
 
+// Sync children before their directory entries, including empty directories.
+func syncTree(ctx context.Context, dir string) error {
+	return walkTree(ctx, dir, 1<<20, func(rel string) error {
+		f, err := openRegular(filepath.Join(dir, rel))
+		if err != nil {
+			return err
+		}
+		return errors.Join(f.Sync(), f.Close())
+	}, (*os.File).Sync)
+}
+
+func syncDir(dir string) error {
+	f, err := openBackupDir(dir)
+	if err != nil {
+		return err
+	}
+	return errors.Join(f.Sync(), f.Close())
+}
+
 func (j restoreJournal) save(root, phase string) error {
 	dir := filepath.Join(root, ".restore-journal")
 	if err := ensureDir(dir); err != nil {
@@ -56,11 +75,14 @@ func (j restoreJournal) save(root, phase string) error {
 	if err = os.Rename(tmp.Name(), file); err != nil {
 		return err
 	}
-	parent, err := openBackupDir(dir)
-	if err != nil {
+	if err = syncDir(dir); err != nil {
 		return err
 	}
-	return errors.Join(parent.Sync(), parent.Close())
+	if phase == "staged" {
+		// The journal, backup and LFS roots may all have been created during this operation.
+		return syncDir(root)
+	}
+	return nil
 }
 
 // ReconcileRestore verifies the existing publication without performing another directory exchange.
@@ -101,6 +123,15 @@ func (s *Storage) verifyPublication(ctx context.Context, r delivery.Repository, 
 	files, err := assets(ctx, filepath.Join(s.root, "lfs", r.ID), "", true)
 	if err != nil || !slices.Equal(files, m.LFSObjects) {
 		return ErrRestoreUncertain
+	}
+	// A previous attempt may have crashed after exchange but before syncing the live parents.
+	if j.Phase == "swapping" {
+		if err = syncDir(filepath.Dir(dir)); err != nil {
+			return err
+		}
+		if err = syncDir(filepath.Join(s.root, "lfs")); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return j.save(s.root, "verified")
 }

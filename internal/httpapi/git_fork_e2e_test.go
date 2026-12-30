@@ -5,11 +5,16 @@ package httpapi_test
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"solomast/internal/delivery"
+	"solomast/internal/delivery/gitexec"
 	"solomast/internal/delivery/gitlocal"
+	"solomast/internal/delivery/gitserver"
+	deliverypg "solomast/internal/delivery/pgstore"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/platform/id"
 )
@@ -352,5 +357,72 @@ func TestGitCrossRepoRebaseAndAuthorizedCleanup(t *testing.T) {
 	f.owner.call(t, "GET", f.url(p)+"/diff?path=README.md", nil, 200, &history)
 	if history.HeadOid != head || !strings.Contains(history.Patch, "rebased contribution") {
 		t.Fatal(history)
+	}
+}
+
+type revokeAtCandidate struct {
+	*deliverypg.Store
+	revoke func(context.Context) error
+	called atomic.Bool
+}
+
+func (s *revokeAtCandidate) RecordPRMergeCandidate(ctx context.Context, target delivery.Repository, actor string, req delivery.MergeRequest, result delivery.MergeResult) error {
+	s.called.Store(true)
+	if err := s.revoke(ctx); err != nil {
+		return err
+	}
+	return s.Store.RecordPRMergeCandidate(ctx, target, actor, req, result)
+}
+
+func TestGitCrossMergeRevokedAtCandidate(t *testing.T) {
+	f := startPullFixture(t)
+	f.owner.call(t, "PATCH", f.path, map[string]bool{"allowPrivateFork": true}, 200, nil)
+	var fork generated.GitRepository
+	f.owner.call(t, "POST", f.path+"/forks", map[string]string{"name": "race"}, 201, &fork)
+	source := f
+	source.path = "/api/v1/workspaces/" + f.ws + "/repositories/" + fork.Id
+	var grant generated.GitGrant
+	f.owner.call(t, "POST", source.path+"/grants", map[string]string{"userId": f.devID, "role": "developer"}, 201, &grant)
+	base := source.readme(t).CommitOid
+	f.dev.call(t, "POST", source.path+"/branches", map[string]string{"name": "topic", "startRef": "main"}, 204, nil)
+	source.edit(t, "topic", base, "contribution")
+	var p generated.GitPullRequest
+	f.dev.call(t, "POST", f.pulls, map[string]string{"sourceRepositoryId": fork.Id, "sourceBranch": "topic", "targetBranch": "main", "title": "Contribution"}, 201, &p)
+	f.stop()
+	disk, err := gitexec.Open(t.Context(), filepath.Join(f.dir, "root"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &revokeAtCandidate{Store: deliverypg.New(f.pool, nil), revoke: func(ctx context.Context) error {
+		// Change only the grant to prove the final check does not rely solely on policy_version.
+		_, e := f.pool.Exec(ctx, `UPDATE delivery.repository_grants SET revoked_at=clock_timestamp() WHERE workspace_id=$1 AND repository_id=$2 AND id=$3`, f.ws, fork.Id, grant.Id)
+		return e
+	}}
+	client := gitTestControl(t, f, gitserver.New(store, disk).ControlHandler())
+	f.owner.handler = f.panelWithHost(client)
+	f.dev.handler = f.owner.handler
+	f.owner.call(t, "POST", f.url(p)+"/merge", mergeBody(p, "merge"), 403, nil)
+	if !store.called.Load() || f.readme(t).CommitOid != base {
+		t.Fatal("candidate was not stopped before ref publication")
+	}
+}
+
+func TestGitCrossMergePinnedAfterBranchDeletion(t *testing.T) {
+	f := startPullFixture(t)
+	defer f.stop()
+	f.owner.call(t, "PATCH", f.path, map[string]bool{"allowPrivateFork": true}, 200, nil)
+	var fork generated.GitRepository
+	f.dev.call(t, "POST", f.path+"/forks", map[string]string{"name": "retained"}, 201, &fork)
+	source := f
+	source.path = "/api/v1/workspaces/" + f.ws + "/repositories/" + fork.Id
+	base := source.readme(t).CommitOid
+	f.dev.call(t, "POST", source.path+"/branches", map[string]string{"name": "topic", "startRef": "main"}, 204, nil)
+	head := source.edit(t, "topic", base, "retained")
+	var p generated.GitPullRequest
+	f.dev.call(t, "POST", f.pulls, map[string]string{"sourceRepositoryId": fork.Id, "sourceBranch": "topic", "targetBranch": "main", "title": "Retained"}, 201, &p)
+	f.dev.call(t, "DELETE", source.path+"/branches", map[string]string{"name": "topic", "expectedOid": head}, 204, nil)
+	f.owner.call(t, "POST", f.url(p)+"/merge", mergeBody(p, "merge"), 200, nil)
+	if f.readme(t).CommitOid == base {
+		t.Fatal("pinned contribution not merged")
 	}
 }

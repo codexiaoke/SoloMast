@@ -702,6 +702,12 @@ func TestBackupPreservesFailedRollback(t *testing.T) {
 		if j.Phase != "staged" {
 			t.Fatal(j)
 		}
+		if got := backupFileText(t, filepath.Join(f.root, "staging", op, "solomast-restore")); got != op {
+			t.Fatal("missing operation marker", got)
+		}
+		if _, e := os.Stat(filepath.Join(f.root, "backups", "pre-restore-"+op, manifestFile)); e != nil {
+			t.Fatal("safety point not published before swap", e)
+		}
 		stage = filepath.Join(f.root, "staging", j.AssetStage, "lfs")
 		// A failed final move followed by an invalid reverse exchange must preserve the old tree.
 		if err := os.RemoveAll(stage); err != nil {
@@ -713,5 +719,21 @@ func TestBackupPreservesFailedRollback(t *testing.T) {
 	err := f.RestoreBackup(t.Context(), m.BackupID, op, f.repo, true, guard)
 	if !errors.Is(err, ErrRestoreUncertain) || backupFileText(t, filepath.Join(stage, "objects", "ab", "blob")) != "large\x00object" {
 		t.Fatal("lost rollback evidence", err)
+	}
+}
+
+func TestRestoreParentSyncFailureIsUncertain(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	stage, link, live := filepath.Join(root, "staging"), filepath.Join(root, "alias"), filepath.Join(root, "live")
+	putBackupFile(t, filepath.Join(stage, "repo", "HEAD"), "new")
+	putBackupFile(t, filepath.Join(live, "HEAD"), "old")
+	// The exchange resolves the intermediate alias, but a no-follow parent sync must reject it.
+	if err := os.Symlink(stage, link); err != nil {
+		t.Fatal(err)
+	}
+	err := publishRestore([]restoreMove{{filepath.Join(link, "repo"), live, true}})
+	if !errors.Is(err, ErrRestoreUncertain) || backupFileText(t, filepath.Join(live, "HEAD")) != "new" || backupFileText(t, filepath.Join(stage, "repo", "HEAD")) != "old" {
+		t.Fatal("post-exchange sync failure treated as a pre-swap rejection", err)
 	}
 }

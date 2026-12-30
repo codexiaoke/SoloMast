@@ -107,6 +107,7 @@ type WebhookDeliveryOutcome struct {
 // Its zero value uses the system resolver and trust store.
 type WebhookDeliverer struct {
 	lookup func(context.Context, string) ([]netip.Addr, error)
+	admit  func(context.Context) error
 }
 
 func (d WebhookDeliverer) transport(ctx context.Context, u *url.URL, policy OutboundPolicy, timeout time.Duration) (*http.Transport, error) {
@@ -189,6 +190,12 @@ func (d WebhookDeliverer) Deliver(ctx context.Context, r WebhookDeliveryRequest)
 	client := &http.Client{Transport: tr, Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
+	// Resolve and pin before reauthorization. The short admission transaction ends before any HTTP I/O.
+	if d.admit != nil {
+		if err = d.admit(ctx); err != nil {
+			return out, err
+		}
+	}
 	res, err := client.Do(req)
 	if err != nil {
 		// url.Error can include credentials embedded in the destination path or query.
@@ -213,11 +220,14 @@ func (d WebhookDeliverer) Deliver(ctx context.Context, r WebhookDeliveryRequest)
 }
 
 func webhookSummary(body []byte, u *url.URL, r WebhookDeliveryRequest) string {
-	summary := string(body[:min(len(body), webhookResponseLimit)])
-	// Discard credential-bearing diagnostics wholesale, including malformed or truncated JSON.
+	// A credential can straddle the read boundary and evade whole-value redaction.
+	if len(body) > webhookResponseLimit {
+		return "[TRUNCATED]"
+	}
+	summary := string(body)
 	if redact.IsSensitiveKey(strings.ReplaceAll(summary, "-", "_")) || strings.Contains(summary, "sha256=") ||
 		strings.Contains(strings.ToLower(summary), "bearer ") || r.Secret != "" && strings.Contains(summary, r.Secret) ||
-		len(r.Payload) > 0 && (bytes.Contains(body, r.Payload) || len(body) > webhookResponseLimit && bytes.HasPrefix(r.Payload, body)) {
+		len(r.Payload) > 0 && bytes.Contains(body, r.Payload) {
 		return "[REDACTED]"
 	}
 	// Receivers may echo a single raw or decoded credential from the request URI.

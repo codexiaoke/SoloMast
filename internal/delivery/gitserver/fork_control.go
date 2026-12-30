@@ -205,10 +205,35 @@ func (s *Server) forkOperation(ctx context.Context, op string, r, peer delivery.
 	if !decision.Allowed {
 		return nil, gitexec.ErrRefChanged
 	}
-	return s.disk.SyncForkBranch(ctx, upstream, fork, in.Branch, in.ExpectedForkOID)
+	return s.disk.SyncForkBranch(ctx, upstream, fork, in.Branch, in.ExpectedForkOID, func(ctx context.Context) error {
+		// Transfers can outlive upstream visibility, fork write grants and protection rules.
+		parent, err := s.store.ByID(ctx, upstream.WorkspaceID, upstream.ID)
+		if err != nil {
+			return err
+		}
+		if parent.RestoreOperationID != "" {
+			return delivery.RepositoryRestoring()
+		}
+		current, err := s.currentWriter(ctx, fork)
+		if err != nil {
+			return err
+		}
+		if parent.State != "ready" || parent.DeletedAt != nil || !current.ForkOf(parent) ||
+			parent.Visibility != upstream.Visibility || current.Visibility != fork.Visibility ||
+			!current.ForkPrivateUpstream && parent.Visibility != "public" {
+			return delivery.Missing()
+		}
+		if err = s.requireRead(ctx, parent, in.ActorID); err != nil {
+			return err
+		}
+		return s.authorizeWrite(ctx, current, in.ActorID, "branches/create", delivery.BranchMutation{Name: in.Branch})
+	})
 }
 
 func (s *Server) crossWrite(ctx context.Context, op, pr string, target, source delivery.Repository, in gitlocal.CrossPRRequest) (any, error) {
+	if source.RestoreOperationID != "" || target.RestoreOperationID != "" {
+		return nil, delivery.RepositoryRestoring()
+	}
 	if !source.ForkOf(target) || target.Visibility == "public" && !in.ConfirmPublicContribution {
 		return nil, gitexec.ErrInvalidQuery
 	}
@@ -231,6 +256,10 @@ func (s *Server) crossWrite(ctx context.Context, op, pr string, target, source d
 	}
 	if op == "snapshot" {
 		check, err := s.disk.SyncCrossRepoPRSnapshot(ctx, target, source, pr, in.TargetBranch, in.SourceBranch)
+		// Only a deleted branch can fall back to the exact recorded pair, after both read checks.
+		if errors.Is(err, gitexec.ErrRefNotFound) && in.ReviewedBase != "" && in.ReviewedHead != "" {
+			check, err = s.disk.CheckCrossRepoMerge(ctx, target, pr, in.ReviewedBase, in.ReviewedHead)
+		}
 		return gitlocal.MergeCheckResponse{MergeCheckResult: check, RawConflictFiles: rawConflictFiles(check.ConflictFiles)}, err
 	}
 	if in.Merge == nil || in.Merge.SourceBranch != in.SourceBranch || in.Merge.TargetBranch != in.TargetBranch {
@@ -242,5 +271,6 @@ func (s *Server) crossWrite(ctx context.Context, op, pr string, target, source d
 	if err := s.authorizeWrite(ctx, target, in.ActorID, "merge", *in.Merge); err != nil {
 		return nil, err
 	}
+	in.Merge.SourceSnapshot, in.Merge.ContributionAuthorID = &source, in.AuthorID
 	return s.disk.MergeCrossRepoPR(ctx, target, source, pr, *in.Merge, s.recordCandidate(target, in.ActorID, *in.Merge))
 }

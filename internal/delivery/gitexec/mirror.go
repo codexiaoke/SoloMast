@@ -141,7 +141,7 @@ func (s *Storage) syncMirror(ctx context.Context, repo delivery.Repository, opID
 		if !slices.Equal(source, current) {
 			return result, ErrRefChanged
 		}
-		err = local.pushMirrorRefs(ctx, remote, updates, &result)
+		err = local.pushMirrorRefs(ctx, remote, updates, &result, guard)
 		return result, err
 	}
 	var tips []string
@@ -158,17 +158,7 @@ func (s *Storage) syncMirror(ctx context.Context, repo delivery.Repository, opID
 		result.Partial = true
 		return result, nil
 	}
-	// Repeat the guard after the history walk so a late policy change cannot authorize the original plan.
-	if guard.Recheck != nil {
-		current, e := guard.Recheck(ctx)
-		if e != nil {
-			return result, e
-		}
-		if !reflect.DeepEqual(rules, current) {
-			return result, delivery.MirrorChanged()
-		}
-	}
-	if err = local.publishMirrorRefs(ctx, repo, history.dir, updates); err != nil {
+	if err = local.publishMirrorRefs(ctx, repo, history.dir, updates, guard, rules); err != nil {
 		return result, err
 	}
 	for _, ref := range updates {
@@ -289,7 +279,7 @@ func (b browseRepo) fetchMirrorRefs(ctx context.Context, remote *mirrorRemote, l
 	}
 	var err error
 	if remote != nil {
-		_, err = b.storage.remoteGit(ctx, remote.locator, remote.auth, remote.policy, append([]string{"--git-dir=" + b.dir}, args...)...)
+		_, err = b.storage.remoteGit(ctx, remote.locator, remote.auth, remote.policy, nil, append([]string{"--git-dir=" + b.dir}, args...)...)
 	} else {
 		_, err = b.write(ctx, nil, []string{"GIT_ALLOW_PROTOCOL=file", "GIT_NO_REPLACE_OBJECTS=1"}, args...)
 	}
@@ -347,7 +337,7 @@ func (b browseRepo) mirrorLFS(ctx context.Context, repo delivery.Repository, dir
 	}
 	missing = nil
 	for _, p := range selected {
-		found, size, err := b.storage.HasLFSObject(repo, p.OID)
+		found, size, err := b.storage.HasLFSObject(ctx, repo, p.OID)
 		if err != nil {
 			return nil, err
 		}
@@ -390,7 +380,7 @@ func (b browseRepo) preserveMirrorTargets(ctx context.Context, repoID, dir, form
 	return os.Rename(recovery.dir, dst)
 }
 
-func (b browseRepo) publishMirrorRefs(ctx context.Context, repo delivery.Repository, stage string, updates []delivery.MirrorRefPlan) error {
+func (b browseRepo) publishMirrorRefs(ctx context.Context, repo delivery.Repository, stage string, updates []delivery.MirrorRefPlan, guard MirrorGuard, rules []delivery.ProtectionRule) error {
 	var objects []delivery.Ref
 	deletesBranch := false
 	for _, ref := range updates {
@@ -434,13 +424,23 @@ func (b browseRepo) publishMirrorRefs(ctx context.Context, repo delivery.Reposit
 		}
 	}
 	tx.WriteString("prepare\ncommit\n")
+	// Fetch imports objects only. The final policy check must follow that potentially long copy.
+	if guard.Recheck != nil {
+		current, err := guard.Recheck(ctx)
+		if err != nil {
+			return err
+		}
+		if !reflect.DeepEqual(rules, current) {
+			return delivery.MirrorChanged()
+		}
+	}
 	if _, err := b.write(ctx, strings.NewReader(tx.String()), nil, "update-ref", "--stdin", "--no-deref"); err != nil {
 		return fmt.Errorf("publish mirror transaction: %w", err)
 	}
 	return nil
 }
 
-func (b browseRepo) pushMirrorRefs(ctx context.Context, remote mirrorRemote, updates []delivery.MirrorRefPlan, result *delivery.MirrorSyncResult) error {
+func (b browseRepo) pushMirrorRefs(ctx context.Context, remote mirrorRemote, updates []delivery.MirrorRefPlan, result *delivery.MirrorSyncResult, guard MirrorGuard) error {
 	args := []string{"--git-dir=" + b.dir, "--no-replace-objects", "push", "--no-recurse-submodules", "--no-follow-tags"}
 	for _, ref := range updates {
 		// The empty expectation on creates is intentional: even a new name can race.
@@ -456,7 +456,20 @@ func (b browseRepo) pushMirrorRefs(ctx context.Context, remote mirrorRemote, upd
 		}
 		args = append(args, source+":"+ref.Name)
 	}
-	_, pushErr := b.storage.remoteGit(ctx, remote.locator, remote.auth, remote.policy, args...)
+	admitted := false
+	beforeStart := func(ctx context.Context) error {
+		if guard.Recheck != nil {
+			if _, err := guard.Recheck(ctx); err != nil {
+				return err
+			}
+		}
+		admitted = true
+		return nil
+	}
+	_, pushErr := b.storage.remoteGit(ctx, remote.locator, remote.auth, remote.policy, beforeStart, args...)
+	if !admitted {
+		return pushErr
+	}
 	// A server can accept some refs before rejecting another or losing its reply.
 	// Reconcile even a failed push without automatically retrying any ref.
 	current, err := b.storage.ProbeRemote(ctx, remote.locator, remote.auth, remote.policy)

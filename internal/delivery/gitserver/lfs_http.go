@@ -254,7 +254,7 @@ func (h LFSHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}
 	case "verify":
-		found, size, err := s.disk.HasLFSObject(ss.repo, req.spec.OID)
+		found, size, err := s.disk.HasLFSObject(ctx, ss.repo, req.spec.OID)
 		switch {
 		case err != nil:
 			lfsError(w, http.StatusServiceUnavailable)
@@ -363,7 +363,7 @@ func (h LFSHandler) batch(ctx context.Context, w http.ResponseWriter, ss session
 			obj.Error = &delivery.LFSError{Code: 404, Message: "Object not found."}
 			continue
 		}
-		found, size, err := disk.HasLFSObject(ss.repo, spec.OID)
+		found, size, err := disk.HasLFSObject(ctx, ss.repo, spec.OID)
 		switch {
 		case err != nil:
 			lfsError(w, http.StatusServiceUnavailable)

@@ -26,6 +26,8 @@ type CrossPRRequest struct {
 	SourceRepositoryID        string                 `json:"sourceRepositoryId"`
 	AuthorID                  string                 `json:"authorId"`
 	ConfirmPublicContribution bool                   `json:"confirmPublicContribution"`
+	ReviewedHead              string                 `json:"reviewedHead,omitempty"`
+	ReviewedBase              string                 `json:"reviewedBase,omitempty"`
 	SourceBranch              string                 `json:"sourceBranch"`
 	TargetBranch              string                 `json:"targetBranch"`
 	ActorID                   string                 `json:"actorId,omitempty"`
@@ -34,7 +36,7 @@ type CrossPRRequest struct {
 
 func crossPR(p delivery.PullRequest) CrossPRRequest {
 	return CrossPRRequest{SourceWorkspaceID: p.SourceWorkspaceID, SourceRepositoryID: p.SourceRepositoryID,
-		AuthorID: p.AuthorID, ConfirmPublicContribution: p.ConfirmPublicContribution, SourceBranch: p.SourceBranch, TargetBranch: p.TargetBranch}
+		ReviewedHead: p.CurrentRevision.HeadOID, ReviewedBase: p.CurrentRevision.BaseOID, AuthorID: p.AuthorID, ConfirmPublicContribution: p.ConfirmPublicContribution, SourceBranch: p.SourceBranch, TargetBranch: p.TargetBranch}
 }
 
 // ForkRepository sends identities only. Storage paths never cross the socket.

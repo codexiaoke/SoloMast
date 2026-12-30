@@ -1,6 +1,7 @@
 package gitexec
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/cgi"
@@ -459,5 +460,67 @@ func TestPullMirrorMissingLFS(t *testing.T) {
 	result, _ := mirrorSync(t, f, delivery.MirrorPull, delivery.MirrorScope{}, initial.NewBaseline, nil)
 	if !result.Partial || len(result.MissingLFS) != 1 || result.MissingLFS[0].OID != oid || len(result.Applied) != 0 || local.git(t, "", "rev-parse", heads+"main") != first {
 		t.Fatalf("incomplete mirror: %+v", result)
+	}
+	path := filepath.Join(f.root, "lfs", f.repo.ID, oid[:2], oid[2:4], oid)
+	putBackupFile(t, path, "xyz")
+	result, _ = mirrorSync(t, f, delivery.MirrorPull, delivery.MirrorScope{}, initial.NewBaseline, nil)
+	if !result.Partial || len(result.MissingLFS) != 1 || local.git(t, "", "rev-parse", heads+"main") != first {
+		t.Fatal("same-size corruption passed mirror admission", result)
+	}
+}
+
+func TestMirrorRechecksImmediatelyBeforePublication(t *testing.T) {
+	for _, direction := range []delivery.MirrorDirection{delivery.MirrorPull, delivery.MirrorPush} {
+		t.Run(string(direction), func(t *testing.T) {
+			t.Parallel()
+			f, local := newMirrorFixture(t)
+			source, target, sync := f, local, f.SyncPullMirror
+			if direction == delivery.MirrorPush {
+				source, target, sync = local, f, f.SyncPushMirror
+			}
+			tip := source.commit(t, "", map[string]string{"a": "a"})
+			source.git(t, "", "update-ref", heads+"main", tip)
+			denied := delivery.RepositoryRestoring()
+			checks := 0
+			guard := MirrorGuard{Recheck: func(context.Context) ([]delivery.ProtectionRule, error) {
+				checks++
+				if checks == 1 {
+					return nil, nil
+				}
+				if direction == delivery.MirrorPull && target.git(t, "", "cat-file", "-t", tip) != "commit" {
+					t.Fatal("object import did not precede final check")
+				}
+				return nil, denied
+			}}
+			_, err := sync(t.Context(), f.repo, id.NewOperation().String(), f.locator, delivery.MirrorScope{}, nil, f.auth, f.policy, guard)
+			if !errors.Is(err, denied) || checks != 2 || target.git(t, "", "for-each-ref", "--format=%(refname)") != "" {
+				t.Fatal(checks, err)
+			}
+		})
+	}
+}
+
+func TestMirrorApprovalDigest(t *testing.T) {
+	t.Parallel()
+	a := delivery.MirrorRefPlan{Name: heads + "a", Action: delivery.MirrorDiverged, SourceOID: "a", TargetOID: "b"}
+	b := delivery.MirrorRefPlan{Name: heads + "b", Action: delivery.MirrorDelete, TargetOID: "c"}
+	digest := func(blocked ...delivery.MirrorRefPlan) string {
+		return delivery.MirrorSyncResult{Blocked: blocked}.ReportDigest()
+	}
+	reviewed := digest(a, b)
+	if len(reviewed) != 64 || digest(b, a) != reviewed || digest(a) == reviewed {
+		t.Fatal("digest must cover the entire report independently of order")
+	}
+	for _, change := range []func(*delivery.MirrorRefPlan){
+		func(p *delivery.MirrorRefPlan) { p.Name = heads + "other" },
+		func(p *delivery.MirrorRefPlan) { p.Action = delivery.MirrorNonFastForward },
+		func(p *delivery.MirrorRefPlan) { p.SourceOID = "new-source" },
+		func(p *delivery.MirrorRefPlan) { p.TargetOID = "new-target" },
+	} {
+		modified := a
+		change(&modified)
+		if digest(modified, b) == reviewed {
+			t.Fatalf("change did not invalidate approval: %+v", modified)
+		}
 	}
 }

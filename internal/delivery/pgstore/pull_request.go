@@ -282,11 +282,46 @@ func (s *Store) RecordPRMergeCandidate(ctx context.Context, r delivery.Repositor
 	}
 	return pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		// Take the policy writer's lock first. A separate statement then observes any newly enabled mirror.
-		if err := lockAuthorized(ctx, q, r, actor, false, delivery.ActionMerge); err != nil {
+		source := r
+		if req.SourceSnapshot != nil {
+			source = *req.SourceSnapshot
+			if source.ID == r.ID || req.ContributionAuthorID == "" {
+				return pullChanged()
+			}
+			// Lock in repository ID order before reading grants. Neither side may change during admission.
+			current, target, err := lockRepositoryPair(ctx, q, source, r)
+			if err != nil {
+				return err
+			}
+			if !current.ForkOf(target) || current.Visibility != source.Visibility || target.Visibility != r.Visibility {
+				return pullChanged()
+			}
+			if err = authorizeLocked(ctx, q, target, r, actor, false, delivery.ActionMerge); err != nil {
+				return err
+			}
+			// A public fork permits external authors with anonymous read access.
+			action := delivery.ContributionAction(current, target)
+			if action == delivery.ActionRead {
+				if err = authorizeLocked(ctx, q, current, source, req.ContributionAuthorID, false); err != nil {
+					return err
+				}
+			} else if err = authorizeLocked(ctx, q, current, source, req.ContributionAuthorID, false, action); err != nil {
+				return err
+			}
+			for _, repo := range []delivery.Repository{current, target} {
+				allowed, err := q.CanReadRepository(ctx, dbgen.CanReadRepositoryParams{WorkspaceID: repo.WorkspaceID, RepositoryID: repo.ID, ActorID: req.ContributionAuthorID})
+				if err != nil {
+					return err
+				}
+				if !allowed {
+					return apperr.Forbidden("FORBIDDEN", "Contribution access revoked.")
+				}
+			}
+		} else if err := lockAuthorized(ctx, q, r, actor, false, delivery.ActionMerge); err != nil {
 			return err
 		}
 		n, err := q.RecordPRMergeCandidate(ctx, dbgen.RecordPRMergeCandidateParams{
+			SourceWorkspaceID: source.WorkspaceID, SourceRepositoryID: source.ID, AuthorID: req.ContributionAuthorID, PublicTarget: r.Visibility == "public",
 			PolicyVersion: r.PolicyVersion, RepositoryUpdatedAt: r.UpdatedAt,
 			WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: req.PullRequestID, MergeOperationID: req.OperationID,
 			MergeCandidate: raw, MergeActorID: actor, MergeStrategy: string(result.Strategy), HeadOid: result.HeadOID,

@@ -11,6 +11,7 @@ import (
 
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitexec"
+	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/id"
 )
 
@@ -31,6 +32,8 @@ func assertAbsentObject(t *testing.T, dir, oid string) {
 		t.Fatalf("expected absent object %s in %s, got %v", oid, dir, err)
 	}
 }
+
+func allowForkUpdate(context.Context) error { return nil }
 
 func TestForkIndependentObjects(t *testing.T) {
 	t.Parallel()
@@ -78,7 +81,7 @@ func TestForkIndependentObjects(t *testing.T) {
 		return err
 	})
 	expectError(t, err, nil)
-	if ok, _, err := fork.HasLFSObject(fork.repo, other); ok || err != nil {
+	if ok, _, err := fork.HasLFSObject(t.Context(), fork.repo, other); ok || err != nil {
 		t.Fatalf("unreferenced LFS: %v %v", ok, err)
 	}
 	expectError(t, os.RemoveAll(f.dir), nil)
@@ -98,22 +101,22 @@ func TestForkSyncGuards(t *testing.T) {
 		t.Fatalf("%+v %v", preview, err)
 	}
 	assertAbsentObject(t, fork.dir, tip)
-	_, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", tip)
+	_, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", tip, allowForkUpdate)
 	expectError(t, err, gitexec.ErrRefChanged)
-	_, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", root)
+	_, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", root, allowForkUpdate)
 	expectError(t, err, nil)
 	f.branch(t, "upstream", "main")
-	out, err := f.SyncForkBranch(ctx, f.repo, fork.repo, "upstream", "")
+	out, err := f.SyncForkBranch(ctx, f.repo, fork.repo, "upstream", "", allowForkUpdate)
 	if err != nil || out.Status != "branch_missing" || out.ResultOID != tip {
 		t.Fatalf("%+v %v", out, err)
 	}
 	local := fork.edit(t, "main", tip, createFile("c", "c"))
-	out, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", local)
+	out, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", local, allowForkUpdate)
 	if err != nil || out.Status != "up_to_date" || out.ResultOID != local {
 		t.Fatalf("%+v %v", out, err)
 	}
 	f.edit(t, "main", tip, createFile("d", "d"))
-	_, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", local)
+	_, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", local, allowForkUpdate)
 	expectError(t, err, gitexec.ErrForkDiverged)
 	fork.expectTip(t, "main", local)
 }
@@ -185,7 +188,7 @@ func TestForkSHA256AndUnbornHEAD(t *testing.T) {
 		t.Fatal("fork did not inherit the unborn HEAD and object format")
 	}
 	tip := f.edit(t, "main", "", createFile("file", "base"))
-	out, err := f.SyncForkBranch(ctx, f.repo, fork.repo, "main", "")
+	out, err := f.SyncForkBranch(ctx, f.repo, fork.repo, "main", "", allowForkUpdate)
 	if err != nil || len(out.ResultOID) != 64 || out.ResultOID != tip {
 		t.Fatal(out, err)
 	}
@@ -210,30 +213,41 @@ func TestForkAndReviewLFSPublication(t *testing.T) {
 	pointer := func(oid string) string {
 		return "version https://git-lfs.github.com/spec/v1\noid sha256:" + oid + "\nsize 3\n"
 	}
-	up := lfsDigest("abc")
+	up := putLFS(t, f, "abc")
 	tip := f.edit(t, "main", root, createFile("video", pointer(up)))
+	expectError(t, os.Remove(lfsPath(f, up)), nil)
 	other := delivery.Repository{ID: id.NewRepository(), WorkspaceID: f.repo.WorkspaceID, DefaultBranch: "main", State: "provisioning"}
 	expectError(t, f.ForkRepository(ctx, id.NewOperation().String(), f.repo, other), delivery.ErrLFSObjectNotFound)
-	_, err := f.SyncForkBranch(ctx, f.repo, fork.repo, "main", root)
+	_, err := f.SyncForkBranch(ctx, f.repo, fork.repo, "main", root, allowForkUpdate)
 	expectError(t, err, delivery.ErrLFSObjectNotFound)
 	fork.expectTip(t, "main", root)
 	putLFS(t, f, "abc")
-	_, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", root)
+	_, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", root, func(context.Context) error {
+		if data, e := os.ReadFile(lfsPath(fork, up)); e != nil || string(data) != "abc" {
+			t.Fatal("guard ran before LFS copy", e)
+		}
+		return delivery.RepositoryRestoring()
+	})
+	if app, ok := apperr.As(err); !ok || app.Code != "REPOSITORY_RESTORING" {
+		t.Fatal(err)
+	}
+	fork.expectTip(t, "main", root)
+	_, err = f.SyncForkBranch(ctx, f.repo, fork.repo, "main", root, allowForkUpdate)
 	expectError(t, err, nil)
 	if data, e := os.ReadFile(lfsPath(fork, up)); e != nil || string(data) != "abc" {
 		t.Fatal("missing fork sync payload", e)
 	}
-	down := lfsDigest("xyz")
+	down := putLFS(t, fork, "xyz")
 	head := fork.edit(t, "main", tip, createFile("audio", pointer(down)))
 	pr := id.NewPullRequest()
+	expectError(t, os.Remove(lfsPath(fork, down)), nil)
+	_, err = f.SyncCrossRepoPRSnapshot(ctx, f.repo, fork.repo, pr, "main", "main")
+	expectError(t, err, delivery.ErrLFSObjectNotFound)
+	putLFS(t, fork, "xyz")
 	_, err = f.SyncCrossRepoPRSnapshot(ctx, f.repo, fork.repo, pr, "main", "main")
 	expectError(t, err, nil)
 	req := mergeRequest(delivery.MergeCommit, tip, head)
 	req.SourceBranch = "main"
-	_, err = f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req, acceptCandidate)
-	expectError(t, err, delivery.ErrLFSObjectNotFound)
-	f.expectTip(t, "main", tip)
-	putLFS(t, fork, "xyz")
 	// The rejected candidate has already copied the payload, but only the isolated review references it.
 	_, err = f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req, func(context.Context, delivery.MergeResult) error { return gitexec.ErrRefChanged })
 	expectError(t, err, gitexec.ErrRefChanged)
@@ -252,5 +266,49 @@ func TestForkAndReviewLFSPublication(t *testing.T) {
 	expectError(t, err, nil)
 	if data, e := os.ReadFile(lfsPath(f, down)); e != nil || string(data) != "xyz" {
 		t.Fatal("missing cross-repository payload", e)
+	}
+}
+
+func TestCrossRepoReviewSurvivesSourceGC(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	f := newWriteFixture(t)
+	root := f.edit(t, "main", "", createFile("root", "a"))
+	fork := independentFork(t, f)
+	pointer := func(oid string) string {
+		return "version https://git-lfs.github.com/spec/v1\noid sha256:" + oid + "\nsize 3\n"
+	}
+	a, b := putLFS(t, f, "aaa"), putLFS(t, fork, "bbb")
+	base := f.edit(t, "main", root, createFile("only-target", pointer(a)))
+	fork.branch(t, "topic", "main")
+	head := fork.edit(t, "topic", root, createFile("only-source", pointer(b)))
+	pr := id.NewPullRequest()
+	_, err := f.SyncCrossRepoPRSnapshot(ctx, f.repo, fork.repo, pr, "main", "topic")
+	expectError(t, err, nil)
+	if _, err = os.Stat(lfsPath(f, b)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("review escaped isolation", err)
+	}
+	fork.git(t, "update-ref", "-d", "refs/heads/topic")
+	old := time.Now().Add(-2 * time.Hour)
+	expectError(t, os.Chtimes(lfsPath(fork, b), old, old), nil)
+	gc, err := fork.GCLFSObjects(ctx, fork.repo, time.Hour, nil)
+	if err != nil || gc.DeletedObjects != 1 {
+		t.Fatal(gc, err)
+	}
+	fork.git(t, "reflog", "expire", "--expire=now", "--all")
+	fork.git(t, "gc", "--prune=now")
+	assertAbsentObject(t, fork.dir, head)
+	req := mergeRequest(delivery.MergeCommit, base, head)
+	req.SourceBranch = "topic"
+	result, err := f.MergeCrossRepoPR(ctx, f.repo, fork.repo, pr, req, acceptCandidate)
+	expectError(t, err, nil)
+	if parents := f.git(t, "show", "-s", "--format=%P", result.ResultOID); parents != base+" "+head {
+		t.Fatal(parents)
+	}
+	for oid, want := range map[string]string{a: "aaa", b: "bbb"} {
+		data, e := os.ReadFile(lfsPath(f, oid))
+		if e != nil || string(data) != want {
+			t.Fatal(oid, e)
+		}
 	}
 }

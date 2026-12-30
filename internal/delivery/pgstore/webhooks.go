@@ -149,12 +149,32 @@ func (s *WebhookStore) DispatchOutbox(ctx context.Context, ws, key string) error
 	if key != "" {
 		return s.dispatchOne(ctx, ws, key)
 	}
-	pending, err := s.q.PendingWebhookOutbox(ctx)
+	if ws != "" {
+		return s.dispatchWorkspace(ctx, ws)
+	}
+	var failures error
+	// Independent limits keep an entire page of failing events from starving another tenant.
+	for after := ""; ; {
+		workspaces, err := s.q.WebhookWorkspacePage(ctx, after)
+		if err != nil || len(workspaces) == 0 {
+			return errors.Join(failures, err)
+		}
+		for _, workspace := range workspaces {
+			if err = s.dispatchWorkspace(ctx, workspace); err != nil {
+				failures = errors.Join(failures, err)
+			}
+			after = workspace
+		}
+	}
+}
+
+func (s *WebhookStore) dispatchWorkspace(ctx context.Context, ws string) error {
+	pending, err := s.q.PendingWebhookOutbox(ctx, ws)
 	if err != nil {
 		return err
 	}
-	for _, v := range pending {
-		if e := s.dispatchOne(ctx, v.WorkspaceID, v.ID); e != nil {
+	for _, key := range pending {
+		if e := s.dispatchOne(ctx, ws, key); e != nil {
 			err = errors.Join(err, e)
 		}
 	}
@@ -277,6 +297,36 @@ func (s *WebhookStore) WebhookJob(ctx context.Context, ws, key string, job int64
 	}
 	w, err := webhook(row.DeliveryWebhook)
 	return deliveryRecord(row.DeliveryWebhookDelivery), w, err
+}
+
+// VerifyWebhookAdmission serializes the last permission check with revocations and lifecycle changes.
+func (s *WebhookStore) VerifyWebhookAdmission(ctx context.Context, v delivery.WebhookDelivery, w delivery.Webhook) error {
+	return pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		r, err := repository(q.LockRepository(ctx, dbgen.LockRepositoryParams{WorkspaceID: v.WorkspaceID, ID: v.RepositoryID}))
+		if err != nil {
+			return err
+		}
+		if err = authorizeLocked(ctx, q, r, r, w.CreatedBy, false, delivery.ActionAdmin); err != nil {
+			return err
+		}
+		signing, err := q.VerifyWebhookAdmission(ctx, dbgen.VerifyWebhookAdmissionParams{
+			WorkspaceID: v.WorkspaceID, RepositoryID: v.RepositoryID, ID: v.ID, JobID: v.JobID,
+			ConfigVersion: w.ConfigVersion, CreatedBy: w.CreatedBy, TargetUrl: w.TargetURL,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.Conflict("WEBHOOK_CONFIG_CHANGED", "Webhook delivery is no longer current.")
+		}
+		if err != nil {
+			return err
+		}
+		// A signing-key rotation keeps the event valid, but requires a new attempt with fresh credentials.
+		if signing.RequiresSecret != w.RequiresSecret || (signing.SecretID == nil) != (w.SecretID == nil) ||
+			signing.SecretID != nil && *signing.SecretID != *w.SecretID {
+			return errors.New("webhook signing configuration changed")
+		}
+		return nil
+	})
 }
 
 // FinishDelivery appends one result and updates the delivery summary atomically.

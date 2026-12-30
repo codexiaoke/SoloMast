@@ -62,6 +62,18 @@ func (s *Store) GetBackup(ctx context.Context, r delivery.Repository, key string
 	return backupRow(row)
 }
 
+// GetRestoreSource admits an expired point only for its outstanding restore operation.
+func (s *Store) GetRestoreSource(ctx context.Context, r delivery.Repository, key, operation string) (delivery.RepositoryBackup, error) {
+	row, err := s.q.GetRestoreSource(ctx, dbgen.GetRestoreSourceParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: key, OperationID: operation})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return delivery.RepositoryBackup{}, delivery.BackupMissing()
+	}
+	if err != nil {
+		return delivery.RepositoryBackup{}, err
+	}
+	return backupRow(row)
+}
+
 // ListBackups returns the retained inventory in stable creation order.
 func (s *Store) ListBackups(ctx context.Context, r delivery.Repository, limit, offset int32) ([]delivery.RepositoryBackup, error) {
 	rows, err := s.q.ListBackups(ctx, dbgen.ListBackupsParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, PageLimit: limit, PageOffset: offset})
@@ -153,6 +165,14 @@ func (s *Store) StartBackup(ctx context.Context, r delivery.Repository, b delive
 			if !id.ValidGitBackup(b.RestoreSourceID) || b.ID != delivery.PreRestoreID(b.OperationID) {
 				return delivery.BackupMissing()
 			}
+			// Retention also locks the repository first. No sweep can pass between validation and pinning.
+			_, err := q.LockRestoreSource(ctx, dbgen.LockRestoreSourceParams{WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ID: b.RestoreSourceID})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return delivery.BackupMissing()
+			}
+			if err != nil {
+				return err
+			}
 			n, err := q.FenceRestore(ctx, dbgen.FenceRestoreParams{WorkspaceID: r.WorkspaceID, ID: r.ID, RestoreOperationID: b.OperationID})
 			if err != nil {
 				return err
@@ -175,7 +195,10 @@ func (s *Store) StartBackup(ctx context.Context, r delivery.Repository, b delive
 			if n == 0 {
 				if schedule.Enabled && schedule.ScheduledOperationID == b.OperationID {
 					// River can promote a timer slightly before the server clock reaches its deadline.
-					return errors.New("backup timer not due")
+					if schedule.NextBackupAt == nil {
+						return errors.New("missing backup schedule deadline")
+					}
+					return &delivery.RetryAfterError{Delay: max(time.Second, time.Until(*schedule.NextBackupAt))}
 				}
 				return nil
 			}

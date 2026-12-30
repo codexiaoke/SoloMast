@@ -1264,7 +1264,8 @@ func (q *Queries) DisablePushMirrors(ctx context.Context, arg DisablePushMirrors
 }
 
 const disableWebhooks = `-- name: DisableWebhooks :exec
-UPDATE delivery.webhooks SET active = false, config_version = config_version + 1, updated_at = clock_timestamp()
+UPDATE delivery.webhooks SET active = false, config_version = config_version + 1, updated_at = clock_timestamp(),
+    effective_at = CASE WHEN active THEN clock_timestamp() ELSE effective_at END
 WHERE workspace_id = $1 AND repository_id = $2
 `
 
@@ -1375,6 +1376,9 @@ WHERE old.workspace_id = $1 AND old.repository_id = $2 AND old.id IN (
     WHERE b.workspace_id = $1 AND b.repository_id = $2 AND b.trigger_kind = 'scheduled'
       AND b.status = 'ready' AND b.expired_at IS NULL
     ORDER BY b.created_at DESC, b.id DESC OFFSET $3::int
+) AND NOT EXISTS (
+    SELECT 1 FROM delivery.repository_backups p WHERE p.workspace_id = $1 AND p.repository_id = $2
+      AND p.trigger_kind = 'pre_restore' AND p.status = 'running' AND p.restore_source_id = old.id
 )
 `
 
@@ -1780,6 +1784,55 @@ func (q *Queries) GetImport(ctx context.Context, arg GetImportParams) (DeliveryR
 	return i, err
 }
 
+const getRestoreSource = `-- name: GetRestoreSource :one
+SELECT b.id, b.workspace_id, b.repository_id, b.trigger_kind, b.status, b.operation_id, b.manifest, b.verification, b.size_bytes, b.error_code, b.error_message, b.created_by, b.verified_at, b.created_at, b.finished_at, b.expired_at, b.restore_source_id FROM delivery.repository_backups b
+WHERE b.workspace_id = $1 AND b.repository_id = $2 AND b.id = $3
+  AND (b.expired_at IS NULL OR EXISTS (
+    SELECT 1 FROM delivery.repository_backups p JOIN delivery.repositories r
+      ON r.workspace_id = p.workspace_id AND r.id = p.repository_id AND r.restore_operation_id = p.operation_id
+    WHERE p.workspace_id = $1 AND p.repository_id = $2 AND p.restore_source_id = b.id
+      AND p.operation_id = $4 AND p.trigger_kind = 'pre_restore' AND p.status = 'running'
+  ))
+`
+
+type GetRestoreSourceParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ID           string
+	OperationID  string
+}
+
+// A legacy retention sweep may already have expired a still-pinned source.
+func (q *Queries) GetRestoreSource(ctx context.Context, arg GetRestoreSourceParams) (DeliveryRepositoryBackup, error) {
+	row := q.db.QueryRow(ctx, getRestoreSource,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.OperationID,
+	)
+	var i DeliveryRepositoryBackup
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.TriggerKind,
+		&i.Status,
+		&i.OperationID,
+		&i.Manifest,
+		&i.Verification,
+		&i.SizeBytes,
+		&i.ErrorCode,
+		&i.ErrorMessage,
+		&i.CreatedBy,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.ExpiredAt,
+		&i.RestoreSourceID,
+	)
+	return i, err
+}
+
 const hasPullMirror = `-- name: HasPullMirror :one
 SELECT EXISTS (SELECT 1 FROM delivery.repository_mirrors
     WHERE workspace_id = $1 AND repository_id = $2 AND direction = 'pull' AND enabled)
@@ -2176,8 +2229,8 @@ func (q *Queries) InsertReleaseAttachment(ctx context.Context, arg InsertRelease
 }
 
 const insertWebhook = `-- name: InsertWebhook :one
-INSERT INTO delivery.webhooks (id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at, config_version
+INSERT INTO delivery.webhooks (id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, effective_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp()) RETURNING id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at, config_version, effective_at
 `
 
 type InsertWebhookParams struct {
@@ -2218,6 +2271,7 @@ func (q *Queries) InsertWebhook(ctx context.Context, arg InsertWebhookParams) (D
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ConfigVersion,
+		&i.EffectiveAt,
 	)
 	return i, err
 }
@@ -2940,7 +2994,7 @@ func (q *Queries) ListWebhookDeliveries(ctx context.Context, arg ListWebhookDeli
 }
 
 const listWebhooks = `-- name: ListWebhooks :many
-SELECT id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at, config_version FROM delivery.webhooks WHERE workspace_id = $1 AND repository_id = $2
+SELECT id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at, config_version, effective_at FROM delivery.webhooks WHERE workspace_id = $1 AND repository_id = $2
   AND ($3::text = '' OR id = $3)
 ORDER BY id DESC
 `
@@ -2973,6 +3027,7 @@ func (q *Queries) ListWebhooks(ctx context.Context, arg ListWebhooksParams) ([]D
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ConfigVersion,
+			&i.EffectiveAt,
 		); err != nil {
 			return nil, err
 		}
@@ -2982,6 +3037,55 @@ func (q *Queries) ListWebhooks(ctx context.Context, arg ListWebhooksParams) ([]D
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockMirrorReport = `-- name: LockMirrorReport :one
+SELECT id, workspace_id, repository_id, direction, remote_url, canonical_key, secret_id, requires_secret, auth_username, ssh_known_host, ssh_host_fingerprint, allowed_branches, allowed_tags, enabled, sync_interval_minutes, confirm_external_publish, status, active_operation_id, scheduled_operation_id, operation_actor, approved_force_refs, last_baseline, last_result, last_error_code, last_error_message, last_synced_at, next_sync_at, created_by, created_at, updated_at, approved_force_actions FROM delivery.repository_mirrors WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 FOR UPDATE
+`
+
+type LockMirrorReportParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ID           string
+}
+
+func (q *Queries) LockMirrorReport(ctx context.Context, arg LockMirrorReportParams) (DeliveryRepositoryMirror, error) {
+	row := q.db.QueryRow(ctx, lockMirrorReport, arg.WorkspaceID, arg.RepositoryID, arg.ID)
+	var i DeliveryRepositoryMirror
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RepositoryID,
+		&i.Direction,
+		&i.RemoteUrl,
+		&i.CanonicalKey,
+		&i.SecretID,
+		&i.RequiresSecret,
+		&i.AuthUsername,
+		&i.SshKnownHost,
+		&i.SshHostFingerprint,
+		&i.AllowedBranches,
+		&i.AllowedTags,
+		&i.Enabled,
+		&i.SyncIntervalMinutes,
+		&i.ConfirmExternalPublish,
+		&i.Status,
+		&i.ActiveOperationID,
+		&i.ScheduledOperationID,
+		&i.OperationActor,
+		&i.ApprovedForceRefs,
+		&i.LastBaseline,
+		&i.LastResult,
+		&i.LastErrorCode,
+		&i.LastErrorMessage,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ApprovedForceActions,
+	)
+	return i, err
 }
 
 const lockRepository = `-- name: LockRepository :one
@@ -3020,6 +3124,24 @@ func (q *Queries) LockRepository(ctx context.Context, arg LockRepositoryParams) 
 		&i.RestoreOperationID,
 	)
 	return i, err
+}
+
+const lockRestoreSource = `-- name: LockRestoreSource :one
+SELECT id FROM delivery.repository_backups
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND status = 'ready' AND expired_at IS NULL FOR UPDATE
+`
+
+type LockRestoreSourceParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	ID           string
+}
+
+func (q *Queries) LockRestoreSource(ctx context.Context, arg LockRestoreSourceParams) (string, error) {
+	row := q.db.QueryRow(ctx, lockRestoreSource, arg.WorkspaceID, arg.RepositoryID, arg.ID)
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }
 
 const lockWebhookDelivery = `-- name: LockWebhookDelivery :one
@@ -3103,9 +3225,9 @@ func (q *Queries) NextPRNumber(ctx context.Context, arg NextPRNumberParams) (int
 }
 
 const pendingMirrorTimer = `-- name: PendingMirrorTimer :one
-SELECT EXISTS (SELECT 1 FROM delivery.repository_mirrors
-    WHERE workspace_id = $1 AND id = $2 AND scheduled_operation_id = $3
-    AND enabled AND status = 'idle' AND next_sync_at IS NOT NULL)
+SELECT next_sync_at FROM delivery.repository_mirrors
+WHERE workspace_id = $1 AND id = $2 AND scheduled_operation_id = $3
+    AND enabled AND status = 'idle' AND next_sync_at IS NOT NULL
 `
 
 type PendingMirrorTimerParams struct {
@@ -3114,11 +3236,11 @@ type PendingMirrorTimerParams struct {
 	ScheduledOperationID string
 }
 
-func (q *Queries) PendingMirrorTimer(ctx context.Context, arg PendingMirrorTimerParams) (bool, error) {
+func (q *Queries) PendingMirrorTimer(ctx context.Context, arg PendingMirrorTimerParams) (*time.Time, error) {
 	row := q.db.QueryRow(ctx, pendingMirrorTimer, arg.WorkspaceID, arg.ID, arg.ScheduledOperationID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+	var next_sync_at *time.Time
+	err := row.Scan(&next_sync_at)
+	return next_sync_at, err
 }
 
 const pendingPush = `-- name: PendingPush :one
@@ -3149,30 +3271,23 @@ func (q *Queries) PendingPush(ctx context.Context, arg PendingPushParams) (Deliv
 }
 
 const pendingWebhookOutbox = `-- name: PendingWebhookOutbox :many
-SELECT o.workspace_id, o.id FROM delivery.webhook_outbox o
-JOIN delivery.repositories r ON r.workspace_id = o.workspace_id AND r.id = o.repository_id
-WHERE o.dispatched_at IS NULL ORDER BY o.created_at, o.id LIMIT 100
+SELECT id FROM delivery.webhook_outbox
+WHERE workspace_id = $1 AND dispatched_at IS NULL ORDER BY created_at, id LIMIT 100
 `
 
-type PendingWebhookOutboxRow struct {
-	WorkspaceID string
-	ID          string
-}
-
-// Only the panel sweep discovers pending keys across workspaces. Dispatch stays tenant-scoped.
-func (q *Queries) PendingWebhookOutbox(ctx context.Context) ([]PendingWebhookOutboxRow, error) {
-	rows, err := q.db.Query(ctx, pendingWebhookOutbox)
+func (q *Queries) PendingWebhookOutbox(ctx context.Context, workspaceID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, pendingWebhookOutbox, workspaceID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []PendingWebhookOutboxRow
+	var items []string
 	for rows.Next() {
-		var i PendingWebhookOutboxRow
-		if err := rows.Scan(&i.WorkspaceID, &i.ID); err != nil {
+		var id string
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -3540,11 +3655,14 @@ func (q *Queries) QueueWebhookDelivery(ctx context.Context, arg QueueWebhookDeli
 const recordPRMergeCandidate = `-- name: RecordPRMergeCandidate :execrows
 UPDATE delivery.pull_requests AS p SET merge_candidate = $5
 WHERE p.workspace_id = $1 AND p.repository_id = $2 AND p.id = $3 AND merge_operation_id = $4
+  AND p.source_workspace_id = $12 AND p.source_repository_id = $13
+  AND (p.source_repository_id = p.repository_id OR (p.author_id = $14
+       AND (NOT $15::boolean OR p.confirm_public_contribution)))
   AND merge_candidate IS NULL AND merge_actor_id = $6 AND merge_strategy = $7
   AND head_oid = $8 AND base_oid = $9 AND target_branch = $10 AND source_branch = $11
   AND EXISTS (SELECT 1 FROM delivery.repositories r WHERE r.workspace_id = $1 AND r.id = $2
       AND r.state = 'ready' AND r.archived_at IS NULL AND r.deleted_at IS NULL AND r.restore_operation_id = ''
-      AND r.policy_version = $12 AND r.updated_at = $13)
+      AND r.policy_version = $16 AND r.updated_at = $17)
   AND NOT EXISTS (SELECT 1 FROM delivery.repository_mirrors m WHERE m.workspace_id = $1 AND m.repository_id = $2 AND m.direction = 'pull' AND m.enabled)
 `
 
@@ -3560,6 +3678,10 @@ type RecordPRMergeCandidateParams struct {
 	BaseOid             string
 	TargetBranch        string
 	SourceBranch        string
+	SourceWorkspaceID   string
+	SourceRepositoryID  string
+	AuthorID            string
+	PublicTarget        bool
 	PolicyVersion       int64
 	RepositoryUpdatedAt time.Time
 }
@@ -3578,6 +3700,10 @@ func (q *Queries) RecordPRMergeCandidate(ctx context.Context, arg RecordPRMergeC
 		arg.BaseOid,
 		arg.TargetBranch,
 		arg.SourceBranch,
+		arg.SourceWorkspaceID,
+		arg.SourceRepositoryID,
+		arg.AuthorID,
+		arg.PublicTarget,
 		arg.PolicyVersion,
 		arg.RepositoryUpdatedAt,
 	)
@@ -4559,8 +4685,9 @@ func (q *Queries) UpdateRelease(ctx context.Context, arg UpdateReleaseParams) (D
 
 const updateWebhook = `-- name: UpdateWebhook :one
 UPDATE delivery.webhooks SET target_url = $4, secret_id = $5, requires_secret = $6, events = $7, active = $8,
-    config_version = config_version + CASE WHEN target_url <> $4 OR events <> $7 THEN 1 ELSE 0 END, updated_at = clock_timestamp()
-WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $9 RETURNING id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at, config_version
+    effective_at = CASE WHEN target_url <> $4 OR events <> $7 OR active <> $8 THEN clock_timestamp() ELSE effective_at END,
+    config_version = config_version + CASE WHEN target_url <> $4 OR events <> $7 OR active <> $8 THEN 1 ELSE 0 END, updated_at = clock_timestamp()
+WHERE workspace_id = $1 AND repository_id = $2 AND id = $3 AND updated_at = $9 RETURNING id, workspace_id, repository_id, target_url, secret_id, requires_secret, events, active, created_by, created_at, updated_at, config_version, effective_at
 `
 
 type UpdateWebhookParams struct {
@@ -4601,6 +4728,7 @@ func (q *Queries) UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) (D
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ConfigVersion,
+		&i.EffectiveAt,
 	)
 	return i, err
 }
@@ -4690,6 +4818,45 @@ func (q *Queries) VerifyBackup(ctx context.Context, arg VerifyBackupParams) (int
 	return result.RowsAffected(), nil
 }
 
+const verifyWebhookAdmission = `-- name: VerifyWebhookAdmission :one
+SELECT w.secret_id, w.requires_secret FROM delivery.webhook_deliveries d
+JOIN delivery.webhooks w ON w.workspace_id = d.workspace_id AND w.repository_id = d.repository_id AND w.id = d.webhook_id
+JOIN delivery.repositories r ON r.workspace_id = d.workspace_id AND r.id = d.repository_id
+WHERE d.workspace_id = $1 AND d.repository_id = $2 AND d.id = $3 AND d.job_id = $4 AND d.status = 'queued'
+  AND w.active AND w.config_version = d.webhook_config_version AND w.config_version = $5
+  AND w.created_by = $6 AND w.target_url = $7 AND r.deleted_at IS NULL AND r.state = 'ready'
+`
+
+type VerifyWebhookAdmissionParams struct {
+	WorkspaceID   string
+	RepositoryID  string
+	ID            string
+	JobID         int64
+	ConfigVersion int64
+	CreatedBy     string
+	TargetUrl     string
+}
+
+type VerifyWebhookAdmissionRow struct {
+	SecretID       *string
+	RequiresSecret bool
+}
+
+func (q *Queries) VerifyWebhookAdmission(ctx context.Context, arg VerifyWebhookAdmissionParams) (VerifyWebhookAdmissionRow, error) {
+	row := q.db.QueryRow(ctx, verifyWebhookAdmission,
+		arg.WorkspaceID,
+		arg.RepositoryID,
+		arg.ID,
+		arg.JobID,
+		arg.ConfigVersion,
+		arg.CreatedBy,
+		arg.TargetUrl,
+	)
+	var i VerifyWebhookAdmissionRow
+	err := row.Scan(&i.SecretID, &i.RequiresSecret)
+	return i, err
+}
+
 const visibleRepositories = `-- name: VisibleRepositories :many
 SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version, r.allow_private_fork, r.restore_operation_id FROM delivery.repositories r WHERE r.workspace_id = $1
 AND (NOT r.fork_private_upstream OR delivery.can_read_repository(r.fork_parent_workspace_id, r.fork_parent_repository_id, $2::text))
@@ -4771,7 +4938,7 @@ FROM delivery.webhooks w, delivery.repositories r
 WHERE d.workspace_id = $1 AND d.id = $2 AND d.job_id = $3 AND d.status <> 'succeeded'
   AND w.workspace_id = d.workspace_id AND w.repository_id = d.repository_id AND w.id = d.webhook_id
   AND r.workspace_id = d.workspace_id AND r.id = d.repository_id AND r.deleted_at IS NULL AND r.state = 'ready'
-RETURNING d.id, d.workspace_id, d.repository_id, d.webhook_id, d.event_id, d.event_type, d.payload, d.status, d.job_id, d.attempts, d.last_status_code, d.last_response_summary, d.last_error, d.duration_ms, d.created_at, d.updated_at, d.delivered_at, d.webhook_config_version, w.id, w.workspace_id, w.repository_id, w.target_url, w.secret_id, w.requires_secret, w.events, w.active, w.created_by, w.created_at, w.updated_at, w.config_version
+RETURNING d.id, d.workspace_id, d.repository_id, d.webhook_id, d.event_id, d.event_type, d.payload, d.status, d.job_id, d.attempts, d.last_status_code, d.last_response_summary, d.last_error, d.duration_ms, d.created_at, d.updated_at, d.delivered_at, d.webhook_config_version, w.id, w.workspace_id, w.repository_id, w.target_url, w.secret_id, w.requires_secret, w.events, w.active, w.created_by, w.created_at, w.updated_at, w.config_version, w.effective_at
 `
 
 type WebhookJobParams struct {
@@ -4821,6 +4988,7 @@ func (q *Queries) WebhookJob(ctx context.Context, arg WebhookJobParams) (Webhook
 		&i.DeliveryWebhook.CreatedAt,
 		&i.DeliveryWebhook.UpdatedAt,
 		&i.DeliveryWebhook.ConfigVersion,
+		&i.DeliveryWebhook.EffectiveAt,
 	)
 	return i, err
 }
@@ -4828,7 +4996,7 @@ func (q *Queries) WebhookJob(ctx context.Context, arg WebhookJobParams) (Webhook
 const webhookSubscribers = `-- name: WebhookSubscribers :many
 SELECT w.id, w.config_version FROM delivery.webhooks w JOIN delivery.repositories r ON r.workspace_id = w.workspace_id AND r.id = w.repository_id
 WHERE w.workspace_id = $1 AND w.repository_id = $2 AND w.active AND r.deleted_at IS NULL AND r.state = 'ready'
-  AND w.updated_at <= $3::timestamptz AND w.events ? $4::text ORDER BY w.id FOR SHARE OF w
+  AND w.effective_at <= $3::timestamptz AND w.events ? $4::text ORDER BY w.id FOR SHARE OF w
 `
 
 type WebhookSubscribersParams struct {
@@ -4861,6 +5029,30 @@ func (q *Queries) WebhookSubscribers(ctx context.Context, arg WebhookSubscribers
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const webhookWorkspacePage = `-- name: WebhookWorkspacePage :many
+SELECT id FROM access.workspaces WHERE id > $1::text ORDER BY id LIMIT 100
+`
+
+func (q *Queries) WebhookWorkspacePage(ctx context.Context, afterID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, webhookWorkspacePage, afterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

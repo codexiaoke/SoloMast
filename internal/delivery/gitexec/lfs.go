@@ -157,6 +157,10 @@ func (s *Storage) lfsObject(r delivery.Repository, oid string) (string, os.FileI
 	if err != nil {
 		return "", nil, err
 	}
+	return lfsObjectAt(root, oid)
+}
+
+func lfsObjectAt(root, oid string) (string, os.FileInfo, error) {
 	dir, err := lfsDir(root, false, oid[:2], oid[2:4])
 	if err != nil {
 		return "", nil, err
@@ -166,16 +170,20 @@ func (s *Storage) lfsObject(r delivery.Repository, oid string) (string, os.FileI
 	return path, info, err
 }
 
-// HasLFSObject reports presence and stored size without reading object data.
-func (s *Storage) HasLFSObject(r delivery.Repository, oid string) (bool, int64, error) {
-	_, info, err := s.lfsObject(r, oid)
+// HasLFSObject treats corruption as a missing upload so the client can repair it.
+func (s *Storage) HasLFSObject(ctx context.Context, r delivery.Repository, oid string) (bool, int64, error) {
+	path, _, err := s.lfsObject(r, oid)
 	if errors.Is(err, delivery.ErrLFSObjectNotFound) {
 		return false, 0, nil
 	}
 	if err != nil {
 		return false, 0, err
 	}
-	return true, info.Size(), nil
+	sum, err := checksumFile(ctx, path, "")
+	if err != nil {
+		return false, 0, err
+	}
+	return sum.SHA256 == oid, sum.Size, nil
 }
 
 // OpenLFSObject returns a read-only handle owned by the caller.
@@ -295,7 +303,7 @@ func (s *Storage) MissingLFSObjects(ctx context.Context, r delivery.Repository, 
 			continue
 		}
 		seen[p.OID] = true
-		found, size, err := s.HasLFSObject(r, p.OID)
+		found, size, err := s.HasLFSObject(ctx, r, p.OID)
 		if err != nil {
 			return nil, err
 		}
@@ -386,7 +394,7 @@ func (s *Storage) missingRevisionLFS(ctx context.Context, r delivery.Repository,
 	}
 	var missing []delivery.LFSPointerRef
 	for _, p := range pointers {
-		found, size, err := s.HasLFSObject(r, p.OID)
+		found, size, err := s.HasLFSObject(ctx, r, p.OID)
 		if err != nil {
 			return nil, err
 		}

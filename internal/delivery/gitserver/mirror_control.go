@@ -218,7 +218,9 @@ func (s *Server) syncMirror(ctx context.Context, r delivery.Repository, in gitlo
 		if e != nil {
 			return nil, e
 		}
-		if current.ID != m.ID || current.OperationActor != m.OperationActor {
+		if current.ID != m.ID || current.OperationActor != m.OperationActor || current.RepositoryID != r.ID ||
+			current.Direction != m.Direction || current.ActiveOperationID != task.OperationID || !current.Enabled ||
+			current.Status != "syncing" || !current.UpdatedAt.Equal(m.UpdatedAt) {
 			return nil, delivery.MirrorChanged()
 		}
 		repo, e := s.store.ByID(ctx, r.WorkspaceID, r.ID)
@@ -228,7 +230,14 @@ func (s *Server) syncMirror(ctx context.Context, r delivery.Repository, in gitlo
 		if repo.RestoreOperationID != "" {
 			return nil, delivery.RepositoryRestoring()
 		}
-		if e = s.checkAdmin(ctx, repo, m.OperationActor, action); e != nil {
+		if repo.DeletedAt != nil || repo.ArchivedAt != nil || repo.State != "ready" || repo.DefaultBranch != r.DefaultBranch {
+			return nil, delivery.MirrorChanged()
+		}
+		currentAction, e := repo.MirrorAction(current.Direction)
+		if e != nil {
+			return nil, e
+		}
+		if e = s.checkAdmin(ctx, repo, m.OperationActor, currentAction); e != nil {
 			return nil, e
 		}
 		if m.Direction == delivery.MirrorPull {

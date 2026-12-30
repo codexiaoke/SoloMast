@@ -97,14 +97,60 @@ func (s *Storage) ForkRepository(ctx context.Context, opID string, upstream, for
 }
 
 func (s *Storage) copyForkLFS(ctx context.Context, upstream, fork delivery.Repository, stage browseRepo, revs ...string) error {
+	return s.copyRevisionLFS(ctx, stage, revs, []string{"lfs", fork.ID}, []string{"lfs", upstream.ID})
+}
+
+func (s *Storage) copyRevisionLFS(ctx context.Context, stage browseRepo, revs, dst []string, sources ...[]string) error {
 	pointers, err := revisionLFS(ctx, stage, revs...)
+	if err != nil || len(pointers) == 0 {
+		return err
+	}
+	root, err := lfsDir(s.root, true, dst...)
 	if err != nil {
 		return err
 	}
 	for _, p := range pointers {
-		src, info, err := s.lfsObject(upstream, p.OID)
+		dir, err := lfsDir(root, true, p.OID[:2], p.OID[2:4])
+		if err != nil {
+			return err
+		}
+		// A merge can mention assets unique to either parent. Never demand a second copy of a valid local object.
+		path := filepath.Join(dir, p.OID)
+		if _, err = lfsStat(path); err == nil {
+			sum, e := checksumFile(ctx, path, "")
+			if e != nil {
+				return e
+			}
+			if sum.Size != p.Size {
+				return delivery.ErrLFSSizeMismatch
+			}
+			if sum.SHA256 != p.OID {
+				return delivery.ErrLFSDigestMismatch
+			}
+			continue
+		}
+		if !errors.Is(err, delivery.ErrLFSObjectNotFound) {
+			return err
+		}
+		if err = s.copyMissingLFS(ctx, p, dir, sources); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Storage) copyMissingLFS(ctx context.Context, p delivery.LFSPointerRef, dir string, sources [][]string) error {
+	for _, parts := range sources {
+		root, err := lfsDir(s.root, false, parts...)
 		if errors.Is(err, delivery.ErrLFSObjectNotFound) {
-			return &missingLFSError{p.OID}
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		src, info, err := lfsObjectAt(root, p.OID)
+		if errors.Is(err, delivery.ErrLFSObjectNotFound) {
+			continue
 		}
 		if err != nil {
 			return err
@@ -112,15 +158,9 @@ func (s *Storage) copyForkLFS(ctx context.Context, upstream, fork delivery.Repos
 		if info.Size() != p.Size {
 			return delivery.ErrLFSSizeMismatch
 		}
-		dir, err := lfsDir(s.root, true, "lfs", fork.ID, p.OID[:2], p.OID[2:4])
-		if err != nil {
-			return err
-		}
-		if err = copyLFS(ctx, src, dir, p.OID); err != nil {
-			return err
-		}
+		return copyLFS(ctx, src, dir, p.OID)
 	}
-	return nil
+	return &missingLFSError{p.OID}
 }
 
 func copyLFS(ctx context.Context, src, dir, oid string) error {
@@ -237,7 +277,7 @@ func (s *Storage) forkMergeBase(ctx context.Context, src, dst browseRepo, format
 }
 
 // SyncForkBranch permits creation and fast-forwards only, guarded by the caller's original tip.
-func (s *Storage) SyncForkBranch(ctx context.Context, upstream, fork delivery.Repository, branch, expectedForkOID string) (delivery.ForkSyncResult, error) {
+func (s *Storage) SyncForkBranch(ctx context.Context, upstream, fork delivery.Repository, branch, expectedForkOID string, beforeUpdate func(context.Context) error) (delivery.ForkSyncResult, error) {
 	out, err := s.PreviewSyncFork(ctx, upstream, fork, branch)
 	if err != nil {
 		return out, err
@@ -267,6 +307,12 @@ func (s *Storage) SyncForkBranch(ctx context.Context, upstream, fork delivery.Re
 		return out, err
 	}
 	if err = s.copyForkLFS(ctx, upstream, fork, dst, out.UpstreamOID, "--not", "--branches", "--tags"); err != nil {
+		return out, err
+	}
+	if beforeUpdate == nil {
+		return out, ErrInvalidQuery
+	}
+	if err = beforeUpdate(ctx); err != nil {
 		return out, err
 	}
 	if err = dst.changeRef(ctx, delivery.Change{Ref: heads + branch, Old: out.ForkOID, New: out.UpstreamOID}, refGuard{}); err != nil {
@@ -377,18 +423,25 @@ func (s *Storage) SyncCrossRepoPRSnapshot(ctx context.Context, target, source de
 	if err != nil {
 		return out, err
 	}
-	if current {
-		return review.checkReview(ctx, base, head)
-	}
-	if err = review.fetchLocal(ctx, dst, base); err != nil {
-		return out, err
-	}
-	if err = review.fetchLocal(ctx, src, head); err != nil {
-		return out, err
+	if !current {
+		if err = review.fetchLocal(ctx, dst, base); err != nil {
+			return out, err
+		}
+		if err = review.fetchLocal(ctx, src, head); err != nil {
+			return out, err
+		}
 	}
 	out, err = review.checkReview(ctx, base, head)
 	if err != nil {
 		return out, err
+	}
+	// Review assets must survive source GC without entering the target's ordinary download namespace.
+	if err = s.copyRevisionLFS(ctx, review, []string{base, head}, []string{"reviews", target.ID, "lfs"},
+		[]string{"lfs", target.ID}, []string{"lfs", source.ID}); err != nil {
+		return out, err
+	}
+	if current {
+		return out, nil
 	}
 	// Both live pins and their historical pair must advance together.
 	var tx strings.Builder
@@ -466,8 +519,25 @@ func (s *Storage) MergeCrossRepoPR(ctx context.Context, target, source delivery.
 	if err != nil {
 		return result, err
 	}
-	head, err := src.branchTip(ctx, req.SourceBranch, req.ExpectedHeadOID)
-	if err != nil {
+	head := req.ExpectedHeadOID
+	if !delivery.ValidBranch(req.SourceBranch) || !fullOID(head) {
+		return result, ErrInvalidQuery
+	}
+	// A deleted contribution remains pinned, but a moved branch invalidates the review.
+	checkHead := func() error {
+		live, e := src.resolve(ctx, heads+req.SourceBranch)
+		if errors.Is(e, ErrRefNotFound) {
+			return nil
+		}
+		if e != nil {
+			return e
+		}
+		if live != head {
+			return ErrRefChanged
+		}
+		return nil
+	}
+	if err = checkHead(); err != nil {
 		return result, err
 	}
 	if base == head {
@@ -484,10 +554,11 @@ func (s *Storage) MergeCrossRepoPR(ctx context.Context, target, source delivery.
 	if err != nil {
 		return delivery.MergeResult{}, err
 	}
-	if err = s.copyForkLFS(ctx, source, target, dst, result.ResultOID, "--not", "--branches", "--tags"); err != nil {
+	if err = s.copyRevisionLFS(ctx, dst, []string{result.ResultOID, "--not", "--branches", "--tags"},
+		[]string{"lfs", target.ID}, []string{"reviews", target.ID, "lfs"}, []string{"lfs", source.ID}); err != nil {
 		return delivery.MergeResult{}, err
 	}
-	if _, err = src.branchTip(ctx, req.SourceBranch, head); err != nil {
+	if err = checkHead(); err != nil {
 		return delivery.MergeResult{}, err
 	}
 	return dst.publishMerge(ctx, result, refGuard{}, beforeUpdate)

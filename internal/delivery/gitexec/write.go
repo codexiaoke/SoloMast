@@ -411,6 +411,9 @@ func (s *Storage) ApplyWebCommit(ctx context.Context, r delivery.Repository, req
 	if !req.CreateBranch {
 		change.Old = base
 	}
+	if err = s.CheckPushLFS(ctx, r, []delivery.Change{change}, ""); err != nil {
+		return result, err
+	}
 	if err = b.changeRef(ctx, change, refGuard{}); err != nil {
 		return result, err
 	}

@@ -136,6 +136,10 @@ func openBackupDir(path string) (*os.File, error) {
 // Read in batches so a single oversized directory cannot exhaust memory before
 // the entry limit takes effect. Only actual directory entries supply file paths.
 func walkFiles(ctx context.Context, root string, limit int, visit func(string) error) error {
+	return walkTree(ctx, root, limit, visit, nil)
+}
+
+func walkTree(ctx context.Context, root string, limit int, visit func(string) error, finishDir func(*os.File) error) error {
 	var walk func(string, int) error
 	walk = func(rel string, depth int) error {
 		if depth > 64 {
@@ -152,6 +156,9 @@ func walkFiles(ctx context.Context, root string, limit int, visit func(string) e
 			}
 			entries, err := dir.ReadDir(128)
 			if errors.Is(err, io.EOF) {
+				if finishDir != nil {
+					return finishDir(dir)
+				}
 				return nil
 			}
 			if err != nil {
@@ -431,12 +438,15 @@ func (s *Storage) CreateBackup(ctx context.Context, repo delivery.Repository, ba
 	if err = ctx.Err(); err != nil {
 		return m, v, err
 	}
+	if err = syncTree(ctx, tmp); err != nil {
+		return m, v, err
+	}
 	if err = os.Rename(tmp, dst); err != nil {
 		return m, v, err
 	}
 	// A retry can take ownership of the temporary name immediately after publication.
 	tmp = ""
-	return m, v, nil
+	return m, v, syncDir(filepath.Dir(dst))
 }
 
 func readBackupFile(path string, limit int64) ([]byte, error) {
@@ -792,16 +802,25 @@ type restoreMove struct {
 }
 
 func (m restoreMove) apply(reverse bool) error {
+	var err error
 	if m.replace {
-		if err := checkDir(m.live, false); err != nil {
+		if err = checkDir(m.live, false); err != nil {
 			return err
 		}
-		return exchangeDirectories(m.staged, m.live)
+		err = exchangeDirectories(m.staged, m.live)
+	} else if reverse {
+		err = os.Rename(m.live, m.staged)
+	} else {
+		err = os.Rename(m.staged, m.live)
 	}
-	if reverse {
-		return os.Rename(m.live, m.staged)
+	if err != nil {
+		return err
 	}
-	return os.Rename(m.staged, m.live)
+	// A successful rename followed by a failed sync is not a failed rename.
+	if err = errors.Join(syncDir(filepath.Dir(m.live)), syncDir(filepath.Dir(m.staged))); err != nil {
+		return errors.Join(ErrRestoreUncertain, err)
+	}
+	return nil
 }
 
 func publishRestore(moves []restoreMove) error {
@@ -809,6 +828,9 @@ func publishRestore(moves []restoreMove) error {
 	// reverse order even if the caller cancels during the switch.
 	for i, move := range moves {
 		if err := move.apply(false); err != nil {
+			if errors.Is(err, ErrRestoreUncertain) {
+				return err
+			}
 			for _, prev := range slices.Backward(moves[:i]) {
 				if undo := prev.apply(true); undo != nil {
 					err = errors.Join(ErrRestoreUncertain, err, fmt.Errorf("roll back restored assets: %w", undo))
@@ -930,6 +952,18 @@ func (s *Storage) RestoreBackup(ctx context.Context, backupID, opID string, targ
 	}
 	if overwrite {
 		if err = os.WriteFile(filepath.Join(dir, "solomast-restore"), []byte(opID), 0600); err != nil {
+			return err
+		}
+		// Flush the operation marker and all Git objects before making the directory exchangeable.
+		if err = syncTree(ctx, dir); err != nil {
+			return err
+		}
+		for _, move := range moves {
+			if err = syncTree(ctx, move.staged); err != nil {
+				return err
+			}
+		}
+		if err = errors.Join(syncDir(tmp), syncDir(filepath.Dir(dir))); err != nil {
 			return err
 		}
 		if _, _, err := s.CreateBackup(ctx, target, "pre-restore-"+opID, guard.Metadata); err != nil {
