@@ -2,6 +2,12 @@
 set -euo pipefail
 [[ $EUID == 0 && -f /etc/solomast/installed ]] || { echo "Run as root on the installed host."; exit 1; }
 cd /opt/solomast
+if [[ $(cat /etc/solomast/mode) == both ]]; then
+  # The panel can be healthy while systemd keeps restarting the device before pairing.
+  curl --unix-socket /run/solomast-device/device.sock --noproxy '*' -fsS --max-time 3 \
+    http://localhost/v1/status > /dev/null
+  echo "PASS local device control socket"
+fi
 db=smoke_$(openssl rand -hex 10)
 runuser -u postgres -- /usr/lib/postgresql/17/bin/createdb -h /var/run/postgresql -p 55432 -O solomast "$db"
 # No administrator, test credential or project from this check belongs in the real database.

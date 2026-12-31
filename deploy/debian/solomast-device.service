@@ -8,6 +8,10 @@ User=solomast-device
 Group=solomast-device
 StateDirectory=solomast-device
 StateDirectoryMode=0700
+# The service account has no writable home for the default control socket.
+RuntimeDirectory=solomast-device
+RuntimeDirectoryMode=0700
+Environment=SOLOMAST_DEVICE_SOCKET=%t/solomast-device/device.sock
 LoadCredential=pair:/etc/solomast-device/pair
 Environment=SOLOMAST_DEVICE_PAIR=%d/pair
 EnvironmentFile=/etc/solomast-device/config

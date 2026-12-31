@@ -271,7 +271,7 @@ install_host() {
   replace_binary device
   replace_binary helper
   install -m 0644 solomast-device.service solomast-{terminal,root-terminal}{.socket,@.service} solomast-helper.socket /etc/systemd/system/
-  local executor=helper console=terminal
+  local executor=helper console=terminal i
   if [[ $allow_root == 1 ]]; then
     executor=admin
     console=root-terminal
@@ -288,5 +288,13 @@ install_host() {
   if [[ $allow_root == 1 || -s $device_config/services ]]; then systemctl enable --now solomast-helper.socket;fi
   systemctl enable solomast-device.service
   systemctl restart solomast-device.service
-  install -m 0600 SHA256SUMS "$device_config/installed"
+  # Local pairing needs an administrator first, but the control socket must already be live.
+  for i in {1..10}; do
+    if [[ -S /run/solomast-device/device.sock ]] && systemctl is-active --quiet solomast-device.service; then
+      install -m 0600 SHA256SUMS "$device_config/installed"
+      return 0
+    fi
+    sleep 1
+  done
+  fail '设备服务未就绪，请查看 journalctl -u solomast-device。'
 }
