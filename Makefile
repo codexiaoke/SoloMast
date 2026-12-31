@@ -63,9 +63,12 @@ build-web:
 
 build: build-go build-web
 
-.PHONY: package-linux package-linux-client
+.PHONY: package-linux package-linux-client package-desktop
 package-linux:
 	bash deploy/debian/package.sh
 
 package-linux-client:
 	bash deploy/linux-client/build.sh
+
+package-desktop:
+	pnpm --filter @solomast/desktop dist
