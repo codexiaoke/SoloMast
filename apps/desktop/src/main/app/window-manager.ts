@@ -51,6 +51,16 @@ export class WindowManager {
       show: false,
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1117' : '#f7f8fa',
       title: 'SoloMast',
+      titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
+      ...(process.platform === 'darwin'
+        ? { trafficLightPosition: { x: 14, y: 11 } }
+        : {
+            titleBarOverlay: {
+              color: '#00000000',
+              symbolColor: '#8b93a7',
+              height: 36,
+            },
+          }),
       webPreferences: {
         preload: join(__dirname, '../preload/index.cjs'),
         contextIsolation: true,

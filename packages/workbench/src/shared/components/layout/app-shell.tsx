@@ -101,7 +101,7 @@ export function AppShell({
   return (
     <div
       className={cn(
-        'grid h-dvh w-full grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-[var(--sm-bg-shell)] md:grid-cols-[52px_minmax(0,1fr)]',
+        'grid h-full w-full grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-[var(--sm-bg-shell)] md:grid-cols-[52px_minmax(0,1fr)]',
         sidebarCollapsed
           ? 'lg:grid-cols-[52px_minmax(0,1fr)]'
           : 'lg:grid-cols-[52px_216px_minmax(0,1fr)]',
