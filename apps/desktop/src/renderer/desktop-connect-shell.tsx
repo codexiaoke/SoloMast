@@ -114,7 +114,23 @@ export function DesktopConnectShell({ bridge }: Props) {
     <div className="relative flex h-dvh items-center justify-center bg-[var(--sm-bg-shell)] p-6 text-[var(--sm-text)]">
       <div aria-hidden="true" className="sm-desktop-drag fixed inset-x-0 top-0 h-10" />
       <div className="sm-desktop-no-drag w-full max-w-md space-y-5 rounded-xl border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-stage)] p-6 shadow-lg">
-        <div className="space-y-1">
+        <div className="flex flex-col items-center space-y-2 text-center">
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-[12px] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-pill)] text-[var(--sm-text)]">
+            <svg width="23" height="23" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M16.8 4.2C10.8 9.2 7.5 16.5 7.2 23.6H16.8V4.2Z" fill="currentColor" />
+              <path
+                d="M19.4 9.8C22.8 13.6 24.8 18.4 25.1 23.6H19.4V9.8Z"
+                fill="currentColor"
+                fillOpacity="0.52"
+              />
+              <path
+                d="M6.2 26.2C11.5 27.6 20.5 27.6 25.8 26.2"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
           <h1 className="text-lg font-semibold tracking-tight text-[var(--sm-text)]">
             连接到 SoloMast 主面板
           </h1>
