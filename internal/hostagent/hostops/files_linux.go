@@ -19,7 +19,7 @@ const readFlags = unix.O_NOFOLLOW | unix.O_NONBLOCK
 var protectedPaths = []string{
 	"/proc", "/sys", "/dev", "/run",
 	"/etc/solomast", "/etc/solomast-device", "/opt/solomast", "/var/lib/solomast-device",
-	"/var/lib/solomast", "/var/lib/postgresql",
+	"/var/lib/solomast", "/var/lib/postgresql", "/var/lib/solomast-postgres",
 }
 var privatePaths = []string{
 	"/boot", "/root", "/home", "/tmp", "/var/tmp", "/etc/ssh", "/etc/shadow", "/etc/gshadow", "/etc/ssl/private",

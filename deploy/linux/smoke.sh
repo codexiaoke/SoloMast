@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $EUID == 0 && -f /etc/solomast/installed ]] || { echo "Run as root on the installed host."; exit 1; }
+source "$(dirname "$0")/database.sh"
+config=/etc/solomast
+database_defaults
 cd /opt/solomast
 pid=$(systemctl show solomast-panel.service --property=MainPID --value)
 for kind in artifacts backups; do
@@ -18,10 +21,10 @@ if [[ $(cat /etc/solomast/mode) == both ]]; then
   echo "PASS local device control socket"
 fi
 db=smoke_$(openssl rand -hex 10)
-runuser -u postgres -- /usr/lib/postgresql/17/bin/createdb -h /var/run/postgresql -p 55432 -O solomast "$db"
+runuser -u "$pg_user" -- "$pgbin/createdb" -h "$pg_socket" -p 55432 -O solomast "$db"
 # No administrator, test credential or project from this check belongs in the real database.
-trap 'runuser -u postgres -- /usr/lib/postgresql/17/bin/dropdb -h /var/run/postgresql -p 55432 "$db"' EXIT
-runuser -u solomast -- env "SOLOMAST_DATABASE_URL=host=/var/run/postgresql port=55432 user=solomast dbname=$db sslmode=disable" python3 - <<'PY'
+trap 'runuser -u "$pg_user" -- "$pgbin/dropdb" -h "$pg_socket" -p 55432 "$db"' EXIT
+runuser -u solomast -- env "SOLOMAST_DATABASE_URL=host=$pg_socket port=55432 user=solomast dbname=$db sslmode=disable" python3 - <<'PY'
 import contextlib, http.cookiejar, json, os, re, secrets, socket, ssl, subprocess, tempfile, time
 from pathlib import Path
 from urllib import error, request

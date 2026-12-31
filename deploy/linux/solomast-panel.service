@@ -1,7 +1,7 @@
 [Unit]
 Description=SoloMast panel
-Wants=postgresql@17-solomast.service
-After=postgresql@17-solomast.service
+Wants=solomast-postgres.service
+After=solomast-postgres.service
 StartLimitIntervalSec=120
 StartLimitBurst=5
 
@@ -10,10 +10,10 @@ Type=simple
 User=solomast
 Group=solomast
 WorkingDirectory=/opt/solomast
-Environment="SOLOMAST_DATABASE_URL=host=/var/run/postgresql port=55432 user=solomast dbname=solomast sslmode=disable"
+Environment="SOLOMAST_DATABASE_URL=host=/run/solomast-postgres port=55432 user=solomast dbname=solomast sslmode=disable"
 Environment=SOLOMAST_LISTEN_ADDR=127.0.0.1:18080
 LoadCredential=master.key:/etc/solomast/master.key
-Environment=SOLOMAST_MASTER_KEY_FILE=%d/master.key
+Environment=SOLOMAST_MASTER_KEY_FILE=%t/credentials/%n/master.key
 ExecStartPre=/opt/solomast/solomast migrate up
 ExecStart=/opt/solomast/panel
 Restart=on-failure

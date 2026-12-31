@@ -78,6 +78,13 @@ func run(parent context.Context) error {
 		case "version", "--version", "-v":
 			fmt.Printf("solomast-device %s\n", deviceVersion)
 			return nil
+		case "check-invitation":
+			gateway, err := hostagent.InstallerGateway(os.Stdin)
+			if err != nil {
+				return err
+			}
+			fmt.Println(gateway)
+			return nil
 		case "check-identity":
 			summary, err := hostagent.IdentitySummary(os.Stdin)
 			if err != nil {

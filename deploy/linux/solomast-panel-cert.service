@@ -1,7 +1,7 @@
 [Unit]
 Description=SoloMast panel certificate refresh
 Wants=network-online.target
-After=network-online.target postgresql@17-solomast.service
+After=network-online.target solomast-postgres.service
 
 [Service]
 Type=oneshot

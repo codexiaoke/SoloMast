@@ -6,12 +6,15 @@ if [[ -e /etc/solomast-device || -e /srv/solomast ]]; then
   echo 'Run these tests on a development host without an installed device.'
   exit 1
 fi
+device_program=$(mktemp)
+trap 'rm -f "$device_program"' EXIT
+go build -o "$device_program" ../../cmd/device
 device_config=/etc/solomast-device
 panel_program=public_for_test
 public_for_test() { [[ $1 == check-certificate-host && $2 == panel.example.org ]]; }
 parse_mode() (
   set --
-  # macOS does not provide the Debian user database lookup command.
+  # macOS does not provide the Linux user database lookup command.
   if ! command -v getent >/dev/null; then
     getent() { return 2; }
   fi
@@ -22,7 +25,7 @@ parse_mode() (
   echo "$mode|$address|$panel_host|$panel_port|$panel_bind|$hosting|$terminal"
 )
 test_code() {
-  python3 -c 'import json,base64; print(base64.urlsafe_b64encode(json.dumps({"address":"panel.example.com:18443","workspace":"sample","token":"test"*8}).encode()).rstrip(b"=").decode())'
+  python3 -c 'import json,base64; print(base64.urlsafe_b64encode(json.dumps({"address":"panel.example.com:18443","workspace":"wks_00000000000000000000000001","token":"test"*8}).encode()).rstrip(b"=").decode())'
 }
 expect_mode() {
   local output
@@ -46,24 +49,21 @@ reject_input $'3\n1\nn\n'"$pair"$'\nn'
 reject_input $'3\n1\nn\ninvalid\ny'
 reject_input $'3\n1\nn\n'"$pair"$'!\ny'
 reject_input $'3\n1\nn\n'"$(printf '%04100d' 1)"$'\ny'
-# Ubuntu may install a remote device but must never enter the panel installer.
-(
-  device_only=1
-  set -- --mode device --hosting full --allow-root --terminal
+# Every distribution exposes all three roles, including the non-interactive path.
+for role in panel both device; do
+ (
   config=/nonexistent-solomast-test
   bin=/nonexistent-solomast-test
   fail() { exit 1; }
   if ! command -v getent >/dev/null; then getent() { return 2; }; fi
+  set -- --mode "$role"
+  if [[ $role != panel ]]; then set -- "$@" --hosting full --allow-root --terminal; fi
   source ./host.sh <<< "$pair"$'\ny'
-  [[ $mode == device && $allow_root == 1 && $terminal == 1 ]]
-)
-for invalid in panel both; do
-  if (device_only=1; set -- --mode "$invalid" --panel-host panel.example.org; config=/nonexistent-solomast-test; fail() { exit 1; }; source ./host.sh) >/dev/null 2>&1; then
-    echo 'Ubuntu accepted a panel installation.' >&2
-    exit 1
-  fi
+  [[ $mode == "$role" ]]
+  [[ $role == panel || $allow_root == 1 && $terminal == 1 ]]
+ )
 done
-echo 'PASS Ubuntu device-only installation'
+echo 'PASS all three installation modes'
 source ./web.sh
 for invalid in 0.0.0.0 127.0.0.999 'example.com/path' -x 'ok,,bad' 'a..b' 'x:443';do
   if valid_web_host "$invalid";then exit 1;fi
@@ -75,7 +75,7 @@ echo "PASS interactive modes, HTTPS host and port validation, pairing consent an
 
 # Exercise upgrades without editing the machine's systemd units or credentials.
 config=$(mktemp -d)
-trap 'rm -rf -- "$config"' EXIT
+trap 'rm -rf -- "$config"; rm -f "$device_program"' EXIT
 unit=$config/solomast-panel.service
 fail() { exit 1; }
 touch "$config/installed"

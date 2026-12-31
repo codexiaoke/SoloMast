@@ -11,7 +11,7 @@
 [![Go](https://img.shields.io/badge/Go-1.26.3-00ADD8?logo=go&logoColor=white)](go.mod)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](compose.dev.yaml)
 [![Agent MCP](https://img.shields.io/badge/Agent-MCP-24292F)](#试一次项目交接)
-[![Debian 13](https://img.shields.io/badge/Debian-13-A81D33?logo=debian&logoColor=white)](#部署到服务器)
+[![Linux](https://img.shields.io/badge/Linux-systemd-245B80?logo=linux&logoColor=white)](#部署到服务器)
 
 [English](README.md) · **简体中文**
 
@@ -103,10 +103,10 @@ pnpm dev:web
 在装好上述依赖的开发机上，从仓库根目录构建含 Web 工作台的安装包。
 
 ```bash
-bash deploy/debian/package.sh
+bash deploy/linux/package.sh
 ```
 
-将同一次构建生成的 `dist/quick_start.sh` 和 `dist/solomast-linux-amd64.tar.gz` 放到一台干净的 **Debian 13 x86_64** 服务器上。两个文件要在同一目录。进入该目录，以 root 身份启动安装程序。
+构建机使用 Docker Buildx 编译 PostgreSQL 17，目标机无需 Docker。将同一次构建的 `dist/quick_start.sh` 和对应架构的 `dist/solomast-linux-amd64.tar.gz` 或 `dist/solomast-linux-arm64.tar.gz` 放到 Linux 服务器上。需要 systemd 249 或更高版本，面板还需要 glibc 2.31 或更高版本。两个文件要在同一目录。进入该目录，以 root 身份启动安装程序。
 
 ```bash
 bash quick_start.sh

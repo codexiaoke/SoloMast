@@ -1,0 +1,27 @@
+[Unit]
+Description=SoloMast private PostgreSQL 17
+Before=solomast-panel.service
+
+[Service]
+Type=exec
+User=solomast-pg
+Group=solomast
+RuntimeDirectory=solomast-postgres
+RuntimeDirectoryMode=0750
+StateDirectory=solomast-postgres
+StateDirectoryMode=0700
+# Track the foreground server directly. The panel must wait until peer authentication works.
+ExecStart=/opt/solomast/pgsql/bin/postgres -D /var/lib/solomast-postgres
+ExecStartPost=/bin/sh -ec 'until /opt/solomast/pgsql/bin/psql -X -h /run/solomast-postgres -p 55432 -d postgres -Atqc "SELECT 1" >/dev/null 2>&1; do sleep 1; done'
+KillSignal=SIGINT
+TimeoutSec=120
+Restart=on-failure
+KillMode=mixed
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

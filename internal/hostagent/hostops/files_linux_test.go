@@ -10,6 +10,9 @@ import (
 )
 
 func TestHostingScope(t *testing.T) {
+	if fullPathAllowed("/var/lib/solomast-postgres/pg_hba.conf", true) {
+		t.Fatal("database files must be protected in administrator mode")
+	}
 	for _, target := range []string{"", "relative", "/../srv", "//etc", "/srv//file", "/srv/./file", "/srv/../etc", "/sys", "/proc/self/environ", "/dev/null", "/run/credentials", "/home/user", "/root", "/etc/solomast/master.key", "/etc/solomast-device/pair", "/var/lib/solomast-device/identity.json", "/var/lib/postgresql"} {
 		if fullPathAllowed(target, false) {
 			t.Fatalf("unexpected grant for %q", target)

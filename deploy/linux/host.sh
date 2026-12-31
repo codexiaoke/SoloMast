@@ -1,4 +1,5 @@
-# Sourced after manifest verification by the Debian installer.
+# Sourced after manifest verification by the Linux installer.
+source ./database.sh
 source ./web.sh
 hosting=
 allow_root=0
@@ -45,10 +46,6 @@ while (( $# )); do
 done
 if [[ -z $mode && -e $config/mode ]]; then mode=$(cat "$config/mode"); fi
 if [[ -z $mode && -e $device_config/standalone ]]; then mode=device; fi
-if [[ ${device_only:-0} == 1 ]]; then
-  mode=${mode:-device}
-  [[ $mode == device ]] || fail 'Ubuntu 22.04 仅支持受管设备模式。'
-fi
 if [[ $adopt_identity == 1 ]]; then
   [[ $mode == device && $rebind == 0 && $upgrade == 0 && ! -e $device_config && ! -e $bin && ! -L $bin && ! -e $config ]] ||
     fail '仅在首次安装受管设备时可迁移原身份。'
@@ -95,6 +92,7 @@ fi
 if [[ $allow_root == 1 && $hosting != full ]]; then fail '--allow-root 必须与 --hosting full 一起使用。'; fi
 if [[ $mode == panel && -n $hosting$terminal$allow_apps ]]; then fail '仅主面板不提供本机托管和终端。'; fi
 if [[ $mode != device ]];then
+  database_defaults
   panel_defaults
   if [[ $edit_web == 1 ]];then web_prompts;fi
   choose_panel_certificate
@@ -186,19 +184,11 @@ if [[ $adopt_identity == 1 ]]; then
   [[ $confirm == y || $confirm == Y ]] || fail 'Cancelled.'
 elif [[ $mode == device && ( ! -e $device_config/standalone || $rebind == 1 ) ]]; then
   [[ $rebind == 1 || ! -e $bin && ! -e $config && ! -e $device_config ]] || fail "Existing installation found."
-  command -v python3 >/dev/null || fail 'Please install python3 to verify the destination.'
   read -rsp '请粘贴十分钟内有效的设备接入码 ' pair
   echo
   [[ ${#pair} -ge 80 && ${#pair} -le 4096 && $pair =~ ^[A-Za-z0-9_-]+$ ]] || fail "接入码格式不正确。"
-  echo "$pair" | python3 -c '
-import base64, json, re, sys
-try:
-    address = json.loads(base64.urlsafe_b64decode(sys.stdin.read().strip() + "==="))["address"]
-    if not re.fullmatch("[a-zA-Z0-9.-]+:18443", address):
-        raise ValueError
-except (KeyError, ValueError, TypeError):
-    sys.exit("接入码无效，请重新复制完整的接入码。")
-print("目标面板", address)'
+  destination=$(printf '%s' "$pair" | "$device_program" check-invitation) || fail '接入码无效，请重新复制完整的接入码。'
+  echo "目标面板  $destination"
   echo "授权范围  $hosting_label"
   read -rp '允许该面板读取主机指标并按上述范围管理本机？[y/N] ' confirm
   [[ $confirm == y || $confirm == Y ]] || fail 'Cancelled.'
@@ -227,8 +217,8 @@ configure_gateway() {
     echo '[Service]'
     echo "LoadCredential=issuer.key:$config/issuer.key"
     echo "LoadCredential=issuer.crt:$config/issuer.crt"
-    echo 'Environment=SOLOMAST_DEVICE_CERT=%d/issuer.crt'
-    echo 'Environment=SOLOMAST_DEVICE_KEY=%d/issuer.key'
+    echo 'Environment=SOLOMAST_DEVICE_CERT=%t/credentials/%n/issuer.crt'
+    echo 'Environment=SOLOMAST_DEVICE_KEY=%t/credentials/%n/issuer.key'
     if [[ -n $address ]]; then
       echo 'Environment=SOLOMAST_DEVICE_LISTEN=0.0.0.0:18443'
       echo "Environment=SOLOMAST_DEVICE_ADDRESS=$address"
@@ -238,7 +228,7 @@ configure_gateway() {
     if [[ $mode == both ]]; then
       [[ -s $config/pair && $rebind == 0 ]] || (umask 077; openssl rand -hex 32 > "$config/pair")
       echo "LoadCredential=pair:$config/pair"
-      echo 'Environment=SOLOMAST_LOCAL_BIND=%d/pair'
+      echo 'Environment=SOLOMAST_LOCAL_BIND=%t/credentials/%n/pair'
     fi
   } > "$unit.d/devices.conf"
   echo "$mode" > "$config/mode"
@@ -269,8 +259,8 @@ install_host() {
     fi
   fi
   if [[ ! -f $device_config/config ]]; then
-    useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin solomast-device
-    useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin solomast-console
+    useradd --system --user-group --no-create-home --home-dir /nonexistent --shell "$nologin" solomast-device
+    useradd --system --user-group --no-create-home --home-dir /nonexistent --shell "$nologin" solomast-console
     install -d -o solomast-device -g solomast-console -m 2750 /srv/solomast
     install -d -m 0755 "$device_config"
     touch "$device_config/services"

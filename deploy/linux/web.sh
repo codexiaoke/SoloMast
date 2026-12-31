@@ -63,7 +63,6 @@ web_prompts() {
     *) fail '请选择 1 或 2。' ;;
   esac
 }
-panel_database='host=/var/run/postgresql port=55432 user=solomast dbname=solomast sslmode=disable'
 panel_binding='^wks_[0-9a-hjkmnp-tv-z]{26}/web_[0-9a-hjkmnp-tv-z]{26}$'
 choose_panel_certificate() {
   local input default=1 binding=""
@@ -126,7 +125,10 @@ choose_panel_certificate() {
 configure_panel_certificate() {
   unit_dir=$(dirname "$unit")
   if [[ $panel_cert != self ]];then
-    install -m 0644 solomast-panel-cert.{service,timer} "$unit_dir/"
+    panel_unit solomast-panel-cert.service > "$unit_dir/solomast-panel-cert.service.next"
+    chmod 0644 "$unit_dir/solomast-panel-cert.service.next"
+    mv "$unit_dir/solomast-panel-cert.service.next" "$unit_dir/solomast-panel-cert.service"
+    install -m 0644 solomast-panel-cert.timer "$unit_dir/"
     install -d -m 0755 "$unit_dir/solomast-panel-cert.service.d"
     {
       echo '[Service]'
@@ -138,7 +140,7 @@ configure_panel_certificate() {
       else
         printf 'Environment="SOLOMAST_DATABASE_URL=%s"\n' "$panel_database"
         echo "LoadCredential=master.key:$config/master.key"
-        echo 'Environment=SOLOMAST_MASTER_KEY_FILE=%d/master.key'
+        echo 'Environment=SOLOMAST_MASTER_KEY_FILE=%t/credentials/%n/master.key'
       fi
     } > "$unit_dir/solomast-panel-cert.service.d/source.conf"
   else
@@ -197,9 +199,9 @@ configure_web() {
     echo "LoadCredential=web.crt:$config/web.crt"
     echo "LoadCredential=web.key:$config/web.key"
     echo "LoadCredential=setup.entry:$config/setup.entry"
-    echo 'Environment=SOLOMAST_TLS_CERT_FILE=%d/web.crt'
-    echo 'Environment=SOLOMAST_TLS_KEY_FILE=%d/web.key'
-    echo 'Environment=SOLOMAST_SETUP_ENTRY_FILE=%d/setup.entry'
+    echo 'Environment=SOLOMAST_TLS_CERT_FILE=%t/credentials/%n/web.crt'
+    echo 'Environment=SOLOMAST_TLS_KEY_FILE=%t/credentials/%n/web.key'
+    echo 'Environment=SOLOMAST_SETUP_ENTRY_FILE=%t/credentials/%n/setup.entry'
     echo 'Environment=SOLOMAST_COOKIE_SECURE=1'
     if [[ $panel_cert != self ]];then echo "Environment=SOLOMAST_PANEL_TLS_HOST=$panel_host";fi
     if [[ $panel_cert == auto && $mode == both ]];then

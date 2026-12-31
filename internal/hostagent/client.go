@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -51,6 +52,22 @@ type identity struct {
 	Root        []byte
 	Key         ed25519.PrivateKey
 	Certificate []byte
+}
+
+// InstallerGateway validates the pairing destination before local consent without printing credentials.
+func InstallerGateway(source io.Reader) (string, error) {
+	raw, err := io.ReadAll(io.LimitReader(source, 4097))
+	if err != nil || len(raw) > 4096 {
+		return "", errors.New("invalid invitation size")
+	}
+	inv, err := decodeInvitation(string(raw))
+	if err != nil || len(inv.Token) < 32 || !regexp.MustCompile(`^[a-zA-Z0-9.-]+:18443$`).MatchString(inv.Address) {
+		return "", errors.New("invalid device invitation")
+	}
+	if _, err := id.ParseWorkspace(inv.Workspace); err != nil {
+		return "", errors.New("invalid invitation workspace")
+	}
+	return inv.Address, nil
 }
 
 // IdentitySummary verifies a staged identity before the installer asks for local consent.

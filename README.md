@@ -11,7 +11,7 @@
 [![Go](https://img.shields.io/badge/Go-1.26.3-00ADD8?logo=go&logoColor=white)](go.mod)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](compose.dev.yaml)
 [![Agent MCP](https://img.shields.io/badge/Agent-MCP-24292F)](#try-a-project-handoff)
-[![Debian 13](https://img.shields.io/badge/Debian-13-A81D33?logo=debian&logoColor=white)](#deploy-to-a-server)
+[![Linux](https://img.shields.io/badge/Linux-systemd-245B80?logo=linux&logoColor=white)](#deploy-to-a-server)
 
 **English** · [简体中文](README.zh-CN.md)
 
@@ -100,13 +100,13 @@ The development database, `solomast_dev`, listens on port `5439` and persists in
 
 ## Deploy to a server
 
-On your development machine, install the dependencies above and build the package from the repository root. It includes the web workbench.
+On your development machine, install the dependencies above and build the package from the repository root. Docker Buildx compiles PostgreSQL 17 for the release. The target server does not need Docker.
 
 ```bash
-bash deploy/debian/package.sh
+bash deploy/linux/package.sh
 ```
 
-Copy `dist/quick_start.sh` and `dist/solomast-linux-amd64.tar.gz` from the same build to one directory on a clean **Debian 13 x86_64** server. Run the installer as root in that directory.
+Copy `dist/quick_start.sh` and the matching archive (`dist/solomast-linux-amd64.tar.gz` or `dist/solomast-linux-arm64.tar.gz`) from the same build to a Linux server with systemd 249 or newer. Panel installations require glibc 2.31 or newer. Run the installer as root in that directory.
 
 ```bash
 bash quick_start.sh

@@ -13,7 +13,7 @@ RuntimeDirectory=solomast-device
 RuntimeDirectoryMode=0700
 Environment=SOLOMAST_DEVICE_SOCKET=%t/solomast-device/device.sock
 LoadCredential=pair:/etc/solomast-device/pair
-Environment=SOLOMAST_DEVICE_PAIR=%d/pair
+Environment=SOLOMAST_DEVICE_PAIR=%t/credentials/%n/pair
 EnvironmentFile=/etc/solomast-device/config
 ExecStart=/opt/solomast/device
 Restart=on-failure

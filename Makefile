@@ -63,9 +63,13 @@ build-web:
 
 build: build-go build-web
 
-.PHONY: package-linux package-linux-client package-desktop
+.PHONY: package-linux package-linux-client package-desktop test-installer
+test-installer:
+	bash deploy/linux/test/platform.sh
+	bash deploy/linux/test/installer.sh
+
 package-linux:
-	bash deploy/debian/package.sh
+	bash deploy/linux/package.sh
 
 package-linux-client:
 	bash deploy/linux-client/build.sh

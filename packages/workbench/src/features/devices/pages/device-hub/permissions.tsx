@@ -41,7 +41,7 @@ export function AddDevice({
           已安装 Linux 无界面客户端的边缘节点，运行 <code>solomast device pair</code>
           ，粘贴接入码并核对设备网关。
         </p>
-        <p>使用 Debian 13 安装脚本时，选择「仅受管设备」，按提示输入接入码。</p>
+        <p>使用 Linux 安装脚本时，选择「仅受管设备」，按提示输入接入码。</p>
         {!enabled ? (
           <p>
             尚未启用远端接入。在面板服务器执行安装脚本，附加 --address
