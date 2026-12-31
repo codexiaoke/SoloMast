@@ -213,11 +213,11 @@ describe('TeamManagementPage', () => {
 
     await waitForText(container, 'Alice Dev');
     expect(container.textContent).toContain('核心研发团队');
-    expect(container.textContent).toContain('生成一次性邀请链接');
+    expect(container.textContent).toContain('添加或邀请成员');
 
     // Switch to Groups tab
     const buttons = Array.from(container.querySelectorAll('button'));
-    const groupsBtn = buttons.find((b) => b.textContent?.trim() === '成员组');
+    const groupsBtn = buttons.find((b) => b.textContent?.includes('成员组'));
     expect(groupsBtn).toBeTruthy();
     await act(async () => {
       groupsBtn?.click();
@@ -225,8 +225,8 @@ describe('TeamManagementPage', () => {
     await waitForText(container, '前端组');
 
     // Switch to Project RBAC tab
-    const rbacBtn = Array.from(container.querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === '项目权限与预览',
+    const rbacBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('项目权限'),
     );
     await act(async () => {
       rbacBtn?.click();
@@ -234,12 +234,12 @@ describe('TeamManagementPage', () => {
     await waitForText(container, '保存前权限预览');
 
     // Switch to Super-Admin Accounts tab
-    const accountsBtn = Array.from(container.querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === '面板账户（超管）',
+    const accountsBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('面板账户'),
     );
     await act(async () => {
       accountsBtn?.click();
     });
-    await waitForText(container, '面板全部本地账户');
+    await waitForText(container, '2FA 已开启');
   });
 });

@@ -1,124 +1,175 @@
-import { useState } from 'react';
-
-import { useWorkspace } from '../../../../core/workspace-context';
-import { cn } from '../../../../shared/lib/cn';
-import {
-  useAdminUsersQuery,
-  useMemberGroupsQuery,
-  useWorkspaceInvitationsQuery,
-  useWorkspaceMembersQuery,
-  useWorkspaceProjectsForRbac,
-} from './api/use-team';
-import { AdminUsersPanel } from './sections/admin-users-panel';
-import { GroupsPanel } from './sections/groups-panel';
-import { MembersPanel } from './sections/members-panel';
+import { PlusIcon } from '../../../../shared/components/icons/glyphs';
+import { PageShell } from '../../../../shared/components/layout/page-shell';
+import { Button } from '../../../../shared/components/ui/button';
+import { SegmentedControl } from '../../../../shared/components/ui/surface-card';
+import { CreateAdminUserModal, ResetPasswordModal } from './dialogs/admin-user-dialogs';
+import { GroupEditorDrawer } from './dialogs/group-editor-drawer';
+import { MemberInviteDrawer } from './dialogs/member-invite-drawer';
+import { WorkspaceDialogs } from './dialogs/workspace-dialogs';
+import { AdminUsersList } from './sections/admin-users-list';
+import { GroupsList } from './sections/groups-list';
+import { InvitationsList } from './sections/invitations-list';
+import { MembersList } from './sections/members-list';
 import { ProjectRbacPanel } from './sections/project-rbac-panel';
-import { WorkspaceHeaderCard } from './sections/workspace-header-card';
+import { WorkspaceStatusStrip } from './sections/workspace-status-strip';
+import { type TeamView, useTeamPage } from './use-team-page';
 
-type TeamSubTab = 'members' | 'groups' | 'rbac' | 'accounts';
-
-/** Team workspaces, collaborator management, member groups, project RBAC, and local accounts (PRD §8.3). */
+/** Team workspaces, collaborator directory, member groups, project RBAC, and local accounts. */
 export function TeamManagementPage() {
-  const { workspace, workspaces, user } = useWorkspace();
+  const s = useTeamPage();
 
-  const activeWs = workspaces.find((w) => w.id === workspace.id);
-  const isTeam = activeWs?.kind === 'team';
-  const isOwner = activeWs?.role === 'owner';
-  const canManage = activeWs?.role === 'owner' || activeWs?.role === 'admin';
-  const isSuperAdmin = user?.role === 'super_admin';
-
-  const [tab, setTab] = useState<TeamSubTab>('members');
-
-  const membersQ = useWorkspaceMembersQuery(workspace.id);
-  const invitationsQ = useWorkspaceInvitationsQuery(workspace.id, Boolean(isTeam && canManage));
-  const groupsQ = useMemberGroupsQuery(workspace.id);
-  const projectsQ = useWorkspaceProjectsForRbac(workspace.id);
-  const adminUsersQ = useAdminUsersQuery(workspace.id, Boolean(isSuperAdmin));
-
-  const tabs: { id: TeamSubTab; label: string }[] = [
-    { id: 'members', label: '成员与邀请' },
-    { id: 'groups', label: '成员组' },
-    { id: 'rbac', label: '项目权限与预览' },
-    ...(isSuperAdmin ? [{ id: 'accounts' as const, label: '面板账户（超管）' }] : []),
-  ];
+  const primaryAction = () => {
+    if (s.view === 'groups' && s.canManage) {
+      return (
+        <Button onClick={() => s.setGroupDrawer({ open: true, group: null })}>
+          <PlusIcon size={14} />
+          新建成员组
+        </Button>
+      );
+    }
+    if (s.view === 'accounts' && s.isSuperAdmin) {
+      return (
+        <Button onClick={() => s.setCreateUserOpen(true)}>
+          <PlusIcon size={14} />
+          创建本地账户
+        </Button>
+      );
+    }
+    if ((s.view === 'members' || s.view === 'invitations') && s.isTeam && s.canManage) {
+      return (
+        <Button onClick={() => s.setInviteDrawerOpen(true)}>
+          <PlusIcon size={14} />
+          添加或邀请成员
+        </Button>
+      );
+    }
+    if (!s.isTeam && s.isOwner) {
+      return <Button onClick={() => s.setWsModal('convert')}>升级为团队空间</Button>;
+    }
+    return null;
+  };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
-      <div>
-        <h1 className="text-[18px] font-semibold tracking-tight text-[var(--sm-text)]">
-          团队空间与多用户管理
-        </h1>
-        <p className="mt-0.5 text-[12.5px] text-[var(--sm-text-muted)]">
-          管理个人与团队工作空间、邀请协作者、维护成员组并配置项目级细粒度权限与预览。
-        </p>
+    <PageShell
+      title="团队与成员"
+      actions={
+        <>
+          <Button variant="secondary" onClick={() => s.setWsModal('create')}>
+            <PlusIcon size={14} />
+            新建团队
+          </Button>
+          {primaryAction()}
+        </>
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegmentedControl<TeamView>
+          ariaLabel="团队管理视图"
+          value={s.view}
+          options={s.viewOptions}
+          onChange={s.setView}
+        />
+        <Button size="sm" variant="ghost" onClick={s.refetchAll}>
+          刷新
+        </Button>
       </div>
 
-      <WorkspaceHeaderCard
-        workspaceId={workspace.id}
-        workspaceName={workspace.name}
-        activeWs={activeWs}
-        isTeam={isTeam}
-        isOwner={isOwner}
-        canManage={canManage}
+      <WorkspaceStatusStrip
+        workspaceId={s.workspace.id}
+        workspaceName={s.workspace.name}
+        activeWs={s.activeWs}
+        isTeam={s.isTeam}
+        isOwner={s.isOwner}
+        canManage={s.canManage}
+        onRename={() => s.setWsModal('rename')}
+        onConvert={() => s.setWsModal('convert')}
       />
 
-      <div className="flex flex-wrap gap-1 border-b border-[var(--sm-hairline)] pb-2">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={cn(
-              'cursor-pointer rounded-[var(--sm-radius-md)] px-3 py-1.5 text-[12.5px] font-medium transition-colors',
-              tab === item.id
-                ? 'bg-[var(--sm-bg-selected)] text-[var(--sm-text)] shadow-[var(--sm-rim-top)]'
-                : 'text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]',
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'members' ? (
-        <MembersPanel
-          workspaceId={workspace.id}
-          isTeamWorkspace={isTeam}
-          canManage={canManage}
-          isOwner={isOwner}
-          currentUserId={user?.id ?? ''}
-          members={membersQ.data ?? []}
-          invitations={invitationsQ.data ?? []}
+      {s.view === 'members' ? (
+        <MembersList
+          workspaceId={s.workspace.id}
+          isTeamWorkspace={s.isTeam}
+          canManage={s.canManage}
+          isOwner={s.isOwner}
+          currentUserId={s.user?.id ?? ''}
+          members={s.members}
+          groups={s.groups}
+          onInvite={() => s.setInviteDrawerOpen(true)}
+          onUpgradeToTeam={() => s.setWsModal('convert')}
         />
       ) : null}
 
-      {tab === 'groups' ? (
-        <GroupsPanel
-          workspaceId={workspace.id}
-          canManage={canManage}
-          groups={groupsQ.data ?? []}
-          members={membersQ.data ?? []}
+      {s.view === 'invitations' && s.canManage ? (
+        <InvitationsList
+          workspaceId={s.workspace.id}
+          isTeamWorkspace={s.isTeam}
+          canManage={s.canManage}
+          invitations={s.invitations}
+          onCreateInvite={() => s.setInviteDrawerOpen(true)}
+          onUpgradeToTeam={() => s.setWsModal('convert')}
         />
       ) : null}
 
-      {tab === 'rbac' ? (
+      {s.view === 'groups' ? (
+        <GroupsList
+          workspaceId={s.workspace.id}
+          canManage={s.canManage}
+          groups={s.groups}
+          members={s.members}
+          onCreateGroup={() => s.setGroupDrawer({ open: true, group: null })}
+          onEditGroup={(grp) => s.setGroupDrawer({ open: true, group: grp })}
+        />
+      ) : null}
+
+      {s.view === 'rbac' ? (
         <ProjectRbacPanel
-          workspaceId={workspace.id}
-          canManage={canManage}
-          projects={projectsQ.data ?? []}
-          members={membersQ.data ?? []}
-          groups={groupsQ.data ?? []}
+          workspaceId={s.workspace.id}
+          canManage={s.canManage}
+          projects={s.projects}
+          members={s.members}
+          groups={s.groups}
         />
       ) : null}
 
-      {tab === 'accounts' && isSuperAdmin ? (
-        <AdminUsersPanel
-          workspaceId={workspace.id}
-          currentUserId={user?.id ?? ''}
-          users={adminUsersQ.data ?? []}
-          workspaces={workspaces}
+      {s.view === 'accounts' && s.isSuperAdmin ? (
+        <AdminUsersList
+          workspaceId={s.workspace.id}
+          currentUserId={s.user?.id ?? ''}
+          users={s.adminUsers}
+          onCreateUser={() => s.setCreateUserOpen(true)}
+          onResetPassword={s.setResetTarget}
         />
       ) : null}
-    </div>
+
+      <WorkspaceDialogs
+        mode={s.wsModal}
+        workspaceId={s.workspace.id}
+        currentName={s.activeWs?.name ?? s.workspace.name}
+        onClose={() => s.setWsModal(null)}
+      />
+      <MemberInviteDrawer
+        open={s.inviteDrawerOpen}
+        workspaceId={s.workspace.id}
+        onClose={() => s.setInviteDrawerOpen(false)}
+      />
+      <GroupEditorDrawer
+        open={s.groupDrawer.open}
+        workspaceId={s.workspace.id}
+        group={s.groupDrawer.group}
+        members={s.members}
+        onClose={() => s.setGroupDrawer({ open: false, group: null })}
+      />
+      <CreateAdminUserModal
+        open={s.createUserOpen}
+        workspaceId={s.workspace.id}
+        workspaces={s.workspaces}
+        onClose={() => s.setCreateUserOpen(false)}
+      />
+      <ResetPasswordModal
+        user={s.resetTarget}
+        workspaceId={s.workspace.id}
+        onClose={() => s.setResetTarget(null)}
+      />
+    </PageShell>
   );
 }

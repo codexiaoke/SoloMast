@@ -1,20 +1,15 @@
-import type {
-  MemberGroupItem,
-  Project,
-  ProjectRole,
-  ProjectSubjectType,
-  WorkspaceMemberItem,
-} from '@solomast/api-client';
+import type { MemberGroupItem, Project, WorkspaceMemberItem } from '@solomast/api-client';
 import { useState } from 'react';
 
+import { PlusIcon, ShieldIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
-import { SurfaceCard } from '../../../../../shared/components/ui/surface-card';
+import { EmptyState } from '../../../../../shared/components/ui/surface-card';
 import { useToastStore } from '../../../../../shared/hooks/use-toast';
 import { useProjectAccessQuery, useTeamMutations } from '../api/use-team';
-import { OverridesCard } from './overrides-card';
-import { PermissionPreviewCard } from './permission-preview-card';
+import { AddOverrideModal, AddRoleAssignmentModal } from '../dialogs/rbac-dialogs';
+import { PermissionPreviewDrawer } from './permission-preview-drawer';
 
 interface ProjectRbacPanelProps {
   workspaceId: string;
@@ -25,17 +20,12 @@ interface ProjectRbacPanelProps {
 }
 
 const VISIBILITY_OPTIONS: { id: 'private' | 'team' | 'members'; label: string }[] = [
-  { id: 'private', label: '私有项目（仅创建者与直接授权成员，不继承成员组）' },
-  { id: 'members', label: '指定成员可见（支持成员与成员组授权）' },
-  { id: 'team', label: '团队可见（空间成员可看概况，详细操作另授）' },
+  { id: 'private', label: '私有项目（不继承成员组）' },
+  { id: 'members', label: '指定成员可见（支持成员组）' },
+  { id: 'team', label: '团队可见（空间成员看概况）' },
 ];
 
-const SUBJECT_TYPE_OPTIONS: { id: ProjectSubjectType; label: string }[] = [
-  { id: 'user', label: '个人成员' },
-  { id: 'group', label: '成员组' },
-];
-
-/** Configures per-project visibility, role templates, overrides, and live permission preview. */
+/** Clean tabular project RBAC panel with modal editors and slide-over permission preview drawer. */
 export function ProjectRbacPanel({
   workspaceId,
   canManage,
@@ -47,136 +37,116 @@ export function ProjectRbacPanel({
   const mut = useTeamMutations(workspaceId);
 
   const [selectedProjectId, setSelectedProjectId] = useState(projects[0]?.id ?? '');
+  const [roleModalOpen, setRoleModalOpen] = useState(false);
+  const [overrideModalOpen, setOverrideModalOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
   const activeProjectId = selectedProjectId || projects[0]?.id || '';
   const activeProject = projects.find((p) => p.id === activeProjectId);
   const accessQ = useProjectAccessQuery(workspaceId, activeProjectId, canManage);
 
-  const [subjectType, setSubjectType] = useState<ProjectSubjectType>('user');
-  const [subjectId, setSubjectId] = useState('');
-  const [role, setRole] = useState<ProjectRole>('developer');
-
   if (!canManage) {
     return (
-      <SurfaceCard className="p-6 text-center text-[12.5px] text-[var(--sm-text-muted)]">
-        仅空间所有者与管理员可管理项目角色授权与权限预览。
-      </SurfaceCard>
+      <EmptyState
+        title="需要空间管理权限"
+        description="仅空间所有者与管理员可管理项目可见范围、角色授权与保存前权限预览。"
+      />
     );
   }
 
   if (projects.length === 0) {
     return (
-      <SurfaceCard className="p-6 text-center text-[12.5px] text-[var(--sm-text-muted)]">
-        当前工作空间暂无项目，请先在「项目列表」创建项目后再配置项目级权限。
-      </SurfaceCard>
+      <EmptyState
+        title="当前工作空间暂无项目"
+        description="请先在左侧「项目列表」创建一个项目，再回到此处配置项目角色与细粒度权限。"
+      />
     );
   }
 
-  const projectOptions = projects.map((p) => ({ id: p.id, label: p.name }));
-  const subjectOptions =
-    subjectType === 'user'
-      ? members.map((m) => ({ id: m.userId, label: m.displayName || m.username }))
-      : groups.map((g) => ({ id: g.id, label: g.name }));
-  const effectiveSubjectId =
-    subjectOptions.find((o) => o.id === subjectId)?.id ?? subjectOptions[0]?.id ?? '';
-  const roleOptions = (accessQ.data?.roles ?? []).map((r) => ({ id: r.role, label: r.label }));
+  const assignments = accessQ.data?.assignments ?? [];
+  const overrides = accessQ.data?.overrides ?? [];
+  const roleLabelMap = new Map((accessQ.data?.roles ?? []).map((r) => [r.role, r.label]));
 
   return (
-    <div className="space-y-4">
-      <SurfaceCard className="grid gap-3 p-4 md:grid-cols-2">
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">选择目标项目</span>
-          <PopoverSelect
-            ariaLabel="选择目标项目"
-            fullWidth
-            value={activeProjectId}
-            options={projectOptions}
-            onChange={setSelectedProjectId}
-          />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--sm-hairline)] pb-3">
+        <PopoverSelect
+          ariaLabel="选择目标项目"
+          prefixLabel="项目"
+          value={activeProjectId}
+          options={projects.map((p) => ({ id: p.id, label: p.name }))}
+          onChange={setSelectedProjectId}
+        />
+        <PopoverSelect
+          ariaLabel="项目可见范围"
+          prefixLabel="可见范围"
+          value={activeProject?.visibility ?? 'private'}
+          options={VISIBILITY_OPTIONS}
+          onChange={(nextVis) =>
+            mut.updateProjectVisibilityMut.mutate(
+              { projectId: activeProjectId, visibility: nextVis },
+              {
+                onSuccess: () => showToast('项目可见范围已更新'),
+                onError: (err) => showToast(err.message),
+              },
+            )
+          }
+        />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setPreviewOpen(true)}>
+            <ShieldIcon size={13} />
+            保存前权限预览
+          </Button>
+          <Button size="sm" onClick={() => setRoleModalOpen(true)}>
+            <PlusIcon size={13} />
+            分配项目角色
+          </Button>
         </div>
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">项目可见范围</span>
-          <PopoverSelect
-            ariaLabel="项目可见范围"
-            fullWidth
-            value={activeProject?.visibility ?? 'private'}
-            options={VISIBILITY_OPTIONS}
-            onChange={(nextVis) =>
-              mut.updateProjectVisibilityMut.mutate(
-                { projectId: activeProjectId, visibility: nextVis },
-                {
-                  onSuccess: () => showToast('项目可见范围已更新'),
-                  onError: (err) => showToast(err.message),
-                },
-              )
+      </div>
+
+      <section className="space-y-2">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-[13.5px] font-semibold text-[var(--sm-text)]">
+              项目角色分配（{assignments.length}）
+            </h3>
+            <p className="text-[12px] text-[var(--sm-text-muted)]">
+              按角色模板授予常规协作权限；若项目设为「私有」，成员组授权将自动忽略。
+            </p>
+          </div>
+          <Button size="sm" variant="ghost" onClick={() => setRoleModalOpen(true)}>
+            + 添加角色
+          </Button>
+        </div>
+
+        {assignments.length === 0 ? (
+          <EmptyState
+            title="尚未分配项目角色"
+            description="项目创建者与空间管理员默认拥有常规管理权限；可在此为成员或成员组分配角色。"
+            action={
+              <Button variant="secondary" onClick={() => setRoleModalOpen(true)}>
+                分配项目角色
+              </Button>
             }
           />
-        </div>
-      </SurfaceCard>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SurfaceCard className="space-y-3 p-4">
-          <h3 className="text-[13.5px] font-semibold text-[var(--sm-text)]">
-            项目角色分配（{accessQ.data?.assignments.length ?? 0}）
-          </h3>
-          <div className="grid gap-2 sm:grid-cols-3">
-            <PopoverSelect
-              ariaLabel="授权对象类型"
-              fullWidth
-              value={subjectType}
-              options={SUBJECT_TYPE_OPTIONS}
-              onChange={(v) => {
-                setSubjectType(v);
-                setSubjectId('');
-              }}
-            />
-            <PopoverSelect
-              ariaLabel="选择授权对象"
-              fullWidth
-              value={effectiveSubjectId}
-              options={
-                subjectOptions.length > 0 ? subjectOptions : [{ id: '', label: '暂无可选项' }]
-              }
-              onChange={setSubjectId}
-            />
-            <PopoverSelect
-              ariaLabel="项目角色模板"
-              fullWidth
-              value={role}
-              options={
-                roleOptions.length > 0 ? roleOptions : [{ id: 'developer', label: '开发者' }]
-              }
-              onChange={setRole}
-            />
-          </div>
-          <div className="flex justify-end">
-            <Button
-              size="sm"
-              disabled={!effectiveSubjectId || mut.createAssignmentMut.isPending}
-              onClick={() =>
-                mut.createAssignmentMut.mutate(
-                  {
-                    projectId: activeProjectId,
-                    body: { subjectType, subjectId: effectiveSubjectId, role },
-                  },
-                  {
-                    onSuccess: () => showToast('已添加项目角色授权'),
-                    onError: (err) => showToast(err.message),
-                  },
-                )
-              }
-            >
-              添加角色授权
-            </Button>
-          </div>
-          <div className="divide-y divide-[var(--sm-hairline)] text-[12px]">
-            {(accessQ.data?.assignments ?? []).map((a) => (
-              <div key={a.id} className="flex items-center justify-between gap-2 py-2">
+        ) : (
+          <div className="divide-y divide-[var(--sm-hairline)] border-y border-[var(--sm-hairline)]">
+            {assignments.map((a) => (
+              <div
+                key={a.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-[13px]"
+              >
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={a.subjectType === 'group' ? 'accent' : 'neutral'}>
                     {a.subjectType === 'group' ? '成员组' : '成员'}
                   </Badge>
-                  <span className="font-medium text-[var(--sm-text)]">{a.subjectLabel}</span>
-                  <Badge tone="ok">{a.role}</Badge>
+                  <span className="font-semibold text-[var(--sm-text)]">{a.subjectLabel}</span>
+                  <Badge tone="ok">{roleLabelMap.get(a.role) ?? a.role}</Badge>
+                  {a.expiresAt ? (
+                    <span className="text-[11.5px] text-[var(--sm-text-muted)]">
+                      有效期至 {new Date(a.expiresAt).toLocaleDateString()}
+                    </span>
+                  ) : null}
                 </div>
                 <Button
                   size="sm"
@@ -197,22 +167,99 @@ export function ProjectRbacPanel({
               </div>
             ))}
           </div>
-        </SurfaceCard>
+        )}
+      </section>
 
-        <OverridesCard
-          workspaceId={workspaceId}
-          projectId={activeProjectId}
-          members={members}
-          permissions={accessQ.data?.permissions ?? []}
-          overrides={accessQ.data?.overrides ?? []}
-        />
-      </div>
+      <section className="space-y-2">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-[13.5px] font-semibold text-[var(--sm-text)]">
+              个人权限加减与敏感授权（{overrides.length}）
+            </h3>
+            <p className="text-[12px] text-[var(--sm-text-muted)]">
+              生产发布、密钥明文须在此单独显式授予；显式限制规则优先于所有角色和成员组。
+            </p>
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => setOverrideModalOpen(true)}>
+            <PlusIcon size={13} />
+            添加个人规则
+          </Button>
+        </div>
 
-      <PermissionPreviewCard
+        {overrides.length === 0 ? (
+          <div className="border-y border-[var(--sm-hairline)] py-6 text-center text-[12.5px] text-[var(--sm-text-muted)]">
+            暂无个人权限加减或敏感操作特例规则。
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--sm-hairline)] border-y border-[var(--sm-hairline)]">
+            {overrides.map((o) => (
+              <div
+                key={o.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-[13px]"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-[var(--sm-text)]">
+                      {o.displayName || o.username}
+                    </span>
+                    <Badge tone={o.effect === 'deny' ? 'error' : 'ok'}>
+                      {o.effect === 'deny' ? '显式限制' : '显式允许'}
+                    </Badge>
+                    <span className="sm-mono text-[12px] text-[var(--sm-text-muted)]">
+                      {o.permission}
+                    </span>
+                  </div>
+                  {o.reason ? (
+                    <div className="text-[12px] text-[var(--sm-text-muted)]">{o.reason}</div>
+                  ) : null}
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-[var(--sm-danger)]"
+                  onClick={() =>
+                    mut.deleteOverrideMut.mutate(
+                      { projectId: activeProjectId, overrideId: o.id },
+                      {
+                        onSuccess: () => showToast('已删除个人权限规则'),
+                        onError: (err) => showToast(err.message),
+                      },
+                    )
+                  }
+                >
+                  删除
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <AddRoleAssignmentModal
+        open={roleModalOpen}
         workspaceId={workspaceId}
         projectId={activeProjectId}
         members={members}
         groups={groups}
+        roles={accessQ.data?.roles ?? []}
+        onClose={() => setRoleModalOpen(false)}
+      />
+      <AddOverrideModal
+        open={overrideModalOpen}
+        workspaceId={workspaceId}
+        projectId={activeProjectId}
+        members={members}
+        permissions={accessQ.data?.permissions ?? []}
+        onClose={() => setOverrideModalOpen(false)}
+      />
+      <PermissionPreviewDrawer
+        open={previewOpen}
+        workspaceId={workspaceId}
+        projectId={activeProjectId}
+        projectName={activeProject?.name ?? ''}
+        members={members}
+        groups={groups}
+        onClose={() => setPreviewOpen(false)}
       />
     </div>
   );
