@@ -35,30 +35,31 @@ type Sample struct {
 
 // Snapshot excludes device identity, which always comes from the authenticated connection.
 type Snapshot struct {
-	Host        string      `json:"host"`
-	System      string      `json:"system"`
-	Arch        string      `json:"arch"`
-	Cores       int         `json:"cores"`
-	Uptime      int         `json:"uptime"`
-	CPU         float64     `json:"cpu"`
-	Memory      int64       `json:"memory"`
-	Available   int64       `json:"available"`
-	Swap        int64       `json:"swap,omitempty"`
-	SwapFree    int64       `json:"swapFree,omitempty"`
-	Load        *[3]float64 `json:"load,omitempty"`
-	IO          *[2]int64   `json:"io,omitempty"`
-	Disk        int64       `json:"disk"`
-	Free        int64       `json:"free"`
-	Rx          int64       `json:"rx"`
-	Tx          int64       `json:"tx"`
-	Addresses   []string    `json:"addresses"`
-	Paused      bool        `json:"paused"`
-	Apps        bool        `json:"apps,omitempty"`
-	Docker      bool        `json:"docker,omitempty"`
-	RootAccess  bool        `json:"rootAccess,omitempty"`
-	HostingMode string      `json:"hostingMode,omitempty"`
-	Terminal    bool        `json:"terminal"`
-	Samples     []Sample    `json:"samples"`
+	Host           string      `json:"host"`
+	System         string      `json:"system"`
+	Arch           string      `json:"arch"`
+	Cores          int         `json:"cores"`
+	Uptime         int         `json:"uptime"`
+	CPU            float64     `json:"cpu"`
+	Memory         int64       `json:"memory"`
+	Available      int64       `json:"available"`
+	Swap           int64       `json:"swap,omitempty"`
+	SwapFree       int64       `json:"swapFree,omitempty"`
+	Load           *[3]float64 `json:"load,omitempty"`
+	IO             *[2]int64   `json:"io,omitempty"`
+	Disk           int64       `json:"disk"`
+	Free           int64       `json:"free"`
+	Rx             int64       `json:"rx"`
+	Tx             int64       `json:"tx"`
+	Addresses      []string    `json:"addresses"`
+	Paused         bool        `json:"paused"`
+	Apps           bool        `json:"apps,omitempty"`
+	Docker         bool        `json:"docker,omitempty"`
+	RootAccess     bool        `json:"rootAccess,omitempty"`
+	HostingMode    string      `json:"hostingMode,omitempty"`
+	RestrictedRoot string      `json:"restrictedRoot,omitempty"`
+	Terminal       bool        `json:"terminal"`
+	Samples        []Sample    `json:"samples"`
 }
 
 // Row carries one tabular item and its device-side action capability.

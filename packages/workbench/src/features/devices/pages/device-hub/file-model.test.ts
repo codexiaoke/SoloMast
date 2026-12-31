@@ -39,6 +39,16 @@ describe('device file manager', () => {
     expect(parent('/abc')).toBe('/');
     expect(parent('abc')).toBe('');
   });
+  it('displays the headless root while sending only relative paths to the device', () => {
+    const root = '/home/test/.config/solomast/device-files';
+    expect(absolute('', root)).toBe(root);
+    expect(absolute('资料/demo.txt', root)).toBe(`${root}/资料/demo.txt`);
+    expect(parseLocation(`${root}/资料`, false, root)).toBe('资料');
+    expect(parseLocation(root, false, root)).toBe('');
+    for (const path of [`${root}2/data`, `${root}/../device-state`, '/srv/solomast']) {
+      expect(parseLocation(path, false, root)).toBeNull();
+    }
+  });
   it('retains dotfile names and file extensions on duplicate', () => {
     expect(copyName('x.txt', new Set(['x 副本.txt']))).toBe('x 副本 2.txt');
     expect(copyName('.env', new Set())).toBe('.env 副本');

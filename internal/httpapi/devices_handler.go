@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 
@@ -79,6 +80,10 @@ func (h *apiHandler) ListDevices(ctx context.Context, in generated.ListDevicesRe
 			mode = generated.Full
 		}
 		row := generated.DeviceHost{HostingMode: mode, RootAccess: mode == generated.Full && s.RootAccess, Id: host.ID, Local: host.Local, Online: host.Online, Host: s.Host, System: s.System, Arch: s.Arch, Cores: s.Cores, Uptime: s.Uptime, Cpu: s.CPU, Memory: s.Memory, Available: s.Available, Disk: s.Disk, Free: s.Free, Rx: s.Rx, Tx: s.Tx, Addresses: append([]string{}, s.Addresses...), Paused: s.Paused, Terminal: s.Terminal, Samples: []generated.DeviceSample{}}
+		// This is a display path only. Restricted operations must stay relative.
+		if root := s.RestrictedRoot; mode == generated.Restricted && len(root) <= 1024 && path.IsAbs(root) && root != "/" && path.Clean(root) == root && !strings.ContainsAny(root, "\\\x00\r\n") {
+			row.RestrictedRoot = &root
+		}
 		if host.Seen != nil {
 			row.LastSeen = host.Seen.UTC().Format(time.RFC3339)
 		}

@@ -82,7 +82,10 @@ export function DeviceHubPage({ host, tab }: { host?: string; tab: Tab }) {
       ) : !d ? (
         <p>此设备未绑定到当前空间。</p>
       ) : (
-        <RootAccess key={workspace.id + d.id + d.hostingMode + d.rootAccess} value={!!d.rootAccess}>
+        <RootAccess
+          key={workspace.id + d.id + d.hostingMode + d.rootAccess + (d.restrictedRoot ?? '')}
+          value={!!d.rootAccess}
+        >
           <div className="space-y-4 text-[13px]">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <State device={d} />
@@ -148,7 +151,11 @@ function DeviceTools({ device, tab }: { device: DeviceHost; tab: 'files' | 'term
     <>
       {seen === 'both' || tab === 'files' ? (
         <div hidden={tab !== 'files'}>
-          <Files id={device.id} base={device.hostingMode === 'full' ? '/' : ''} />
+          <Files
+            id={device.id}
+            root={device.restrictedRoot}
+            base={device.hostingMode === 'full' ? '/' : ''}
+          />
         </div>
       ) : null}
       {seen === 'both' || tab === 'terminal' ? (

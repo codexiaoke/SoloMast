@@ -23,7 +23,6 @@ export function AddDevice({
       open
       onClose={close}
       title="添加 Linux 设备"
-      subtitle="Debian 13 · x86_64"
       footer={
         <>
           <Button variant="ghost" onClick={close}>
@@ -38,7 +37,11 @@ export function AddDevice({
       }
     >
       <div className="space-y-3 text-[13px]">
-        <p>在目标服务器运行 SoloMast 安装脚本，选择「仅受管设备」，粘贴接入码并核对面板地址。</p>
+        <p>
+          已安装 Linux 无界面客户端的边缘节点，运行 <code>solomast device pair</code>
+          ，粘贴接入码并核对设备网关。
+        </p>
+        <p>使用 Debian 13 安装脚本时，选择「仅受管设备」，按提示输入接入码。</p>
         {!enabled ? (
           <p>
             尚未启用远端接入。在面板服务器执行安装脚本，附加 --address
@@ -101,7 +104,7 @@ export function Permissions({
               ? 'root · 从 / 开始，可读写系统配置和用户目录'
               : d.hostingMode === 'full'
                 ? '从 / 开始，按 solomast-device 账户权限读写，排除受保护目录'
-                : `仅限 ${restrictedRoot} 及其子目录`,
+                : `仅限 ${d.restrictedRoot ?? restrictedRoot} 及其子目录`,
           ],
           ['文件限制', '单文件传输 ≤ 1 MiB · 文本编辑 ≤ 256 KiB'],
           [

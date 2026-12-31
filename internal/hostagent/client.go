@@ -235,6 +235,8 @@ func (d *Daemon) connect(ctx context.Context, i identity) error {
 			snap.HostingMode = string(HostingModeRestricted)
 			if policy.HostingMode == HostingModeFull {
 				snap.HostingMode = string(HostingModeFull)
+			} else {
+				snap.RestrictedRoot = policy.restrictedRoot
 			}
 			snap.RootAccess = policy.administrative()
 			snap.Paused = snap.Paused || paused() || policy.RemotePaused

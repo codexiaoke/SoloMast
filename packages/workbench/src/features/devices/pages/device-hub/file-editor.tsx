@@ -21,11 +21,13 @@ function preview(file: Draft) {
 }
 export function FileEditor({
   id,
+  root,
   dir,
   file,
   close,
 }: {
   id: string;
+  root: string;
   dir: string;
   file: Draft;
   close: () => void;
@@ -104,7 +106,7 @@ export function FileEditor({
       open
       onClose={dismiss}
       title={file.name || '新建文件'}
-      subtitle={absolute(dir)}
+      subtitle={absolute(dir, root)}
       className="[--sm-modal-width:940px] [&_h2]:break-all"
       footer={
         confirm ? (

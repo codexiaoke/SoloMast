@@ -4,8 +4,8 @@ export const join = (dir: string, name: string) =>
   dir === '/' ? `/${name}` : dir ? `${dir}/${name}` : name;
 export const parent = (dir: string) =>
   dir.split('/').slice(0, -1).join('/') || (dir.startsWith('/') ? '/' : '');
-export const absolute = (dir: string) =>
-  dir.startsWith('/') ? dir : dir ? join(restrictedRoot, dir) : restrictedRoot;
+export const absolute = (dir: string, root = restrictedRoot) =>
+  dir.startsWith('/') ? dir : dir ? join(root, dir) : root;
 export const sizeLimit = 1024 * 1024;
 export type Sort = 'name' | 'detail' | 'extra';
 export function validName(name: string) {
@@ -18,14 +18,13 @@ export function validName(name: string) {
     new TextEncoder().encode(name).length <= 255
   );
 }
-export function parseLocation(value: string, full: boolean) {
+export function parseLocation(value: string, full: boolean, root = restrictedRoot) {
   const path = value.replace(/\/+$/, '');
   if (full) {
     if (value === '/') return '/';
     const rel = path.replace(/^\//, '');
     return rel.split('/').every(validName) ? join('/', rel) : null;
   }
-  const root = restrictedRoot;
   if (path === root) return '';
   const rel = path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path;
   return rel.split('/').every(validName) ? rel : null;

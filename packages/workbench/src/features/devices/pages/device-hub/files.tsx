@@ -10,8 +10,16 @@ import { absolute, restrictedRoot } from './file-model';
 import { FolderTree, LocationBar } from './file-navigation';
 import { Glyph, Tool } from './tools';
 import { useFiles } from './use-files';
-export function Files({ id, base }: { id: string; base: string }) {
-  const m = useFiles(id, base);
+export function Files({
+  id,
+  base,
+  root = restrictedRoot,
+}: {
+  id: string;
+  base: string;
+  root?: string | undefined;
+}) {
+  const m = useFiles(id, base, root);
   const { dir, listing, rows, selected, run, history, go, clipboard } = m;
   const file = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
@@ -49,6 +57,7 @@ export function Files({ id, base }: { id: string; base: string }) {
           />
           <div className="min-w-0 basis-full sm:flex-1">
             <LocationBar
+              root={root}
               dir={dir}
               go={go}
               back={travel(history.index - 1)}
@@ -75,7 +84,7 @@ export function Files({ id, base }: { id: string; base: string }) {
           {tree ? (
             <aside className="hidden max-h-[62dvh] w-[19%] min-w-40 shrink-0 overflow-auto border-r border-[var(--sm-hairline)] p-2 lg:block">
               <h3 className={`${muted} px-2 py-2.5`}>目录</h3>
-              <FolderTree id={id} dir={dir} go={go} />
+              <FolderTree root={root} id={id} dir={dir} go={go} />
             </aside>
           ) : null}
           <fieldset
@@ -246,12 +255,12 @@ export function Files({ id, base }: { id: string; base: string }) {
       </fieldset>
       {drag ? (
         <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-lg border-2 border-dashed border-[var(--sm-accent-solid)] bg-[var(--sm-bg-elevated)] opacity-95">
-          松开以上传至 {absolute(dir)}
+          松开以上传至 {absolute(dir, root)}
         </div>
       ) : null}
       {m.task ? <ConfirmFile model={m} /> : null}
       {m.draft ? (
-        <FileEditor id={id} file={m.draft} dir={dir} close={() => m.edit(undefined)} />
+        <FileEditor root={root} id={id} file={m.draft} dir={dir} close={() => m.edit(undefined)} />
       ) : null}
     </SurfaceCard>
   );

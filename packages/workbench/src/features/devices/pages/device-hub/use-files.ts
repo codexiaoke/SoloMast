@@ -19,7 +19,7 @@ import {
   validName,
 } from './file-model';
 
-export function useFiles(id: string, base: string) {
+export function useFiles(id: string, base: string, root: string) {
   const [history, navigate] = useState({ paths: [base], index: 0 });
   const dir = history.paths[history.index] ?? base;
   const [search, filter] = useState('');
@@ -84,7 +84,7 @@ export function useFiles(id: string, base: string) {
       return;
     }
     if (cmd === 'path') {
-      void navigator.clipboard.writeText(absolute(join(dir, first.name))).then(
+      void navigator.clipboard.writeText(absolute(join(dir, first.name), root)).then(
         () => toast('路径已复制'),
         () => fail('请允许浏览器写入剪贴板。'),
       );
@@ -201,6 +201,7 @@ export function useFiles(id: string, base: string) {
     );
   }
   return {
+    root,
     dir,
     history,
     go,

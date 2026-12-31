@@ -164,6 +164,10 @@ export type DeviceHost = {
     terminal: boolean;
     hostingMode: 'restricted' | 'full';
     /**
+     * Display path for restricted files. Operations still use relative paths.
+     */
+    restrictedRoot?: string;
+    /**
      * Administrator access explicitly granted on this host.
      */
     rootAccess: boolean;

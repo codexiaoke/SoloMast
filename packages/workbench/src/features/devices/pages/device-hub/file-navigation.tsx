@@ -3,11 +3,12 @@ import { ArrowLeftIcon, ChevronIcon, FolderIcon } from '../../../../shared/compo
 import { IconButton } from '../../../../shared/components/ui/button';
 import { useInspect } from '../../api/registry';
 import { field, muted } from './display';
-import { absolute, join, parent, parseLocation, restrictedRoot } from './file-model';
+import { absolute, join, parent, parseLocation } from './file-model';
 import { Tool } from './tools';
 
-type Location = { dir: string; go: (path: string) => void };
+type Location = { root: string; dir: string; go: (path: string) => void };
 export function LocationBar({
+  root: grantedRoot,
   dir,
   go,
   back,
@@ -23,7 +24,7 @@ export function LocationBar({
   const [input, edit] = useState<string>();
   const [invalid, error] = useState(false);
   const full = dir.startsWith('/');
-  const root = full ? '/' : restrictedRoot;
+  const root = full ? '/' : grantedRoot;
   const atRoot = !dir || dir === '/';
   const parts = dir.split('/').filter(Boolean);
   return (
@@ -63,13 +64,13 @@ export function LocationBar({
             type="button"
             className="min-w-4 flex-1 self-stretch cursor-text"
             aria-label="输入目录路径"
-            onClick={() => edit(absolute(dir))}
+            onClick={() => edit(absolute(dir, root))}
           />
           <Tool
             label="编辑路径"
             icon="rename"
             className="shrink-0"
-            onClick={() => edit(absolute(dir))}
+            onClick={() => edit(absolute(dir, root))}
           />
         </div>
       ) : (
@@ -95,7 +96,7 @@ export function LocationBar({
               error(false);
             }
             if (e.key === 'Enter') {
-              const path = parseLocation(input, full);
+              const path = parseLocation(input, full, root);
               if (path === null) {
                 error(true);
                 return;
@@ -115,6 +116,7 @@ export function LocationBar({
   );
 }
 export function FolderTree({
+  root,
   id,
   dir,
   go,
@@ -141,7 +143,7 @@ export function FolderTree({
         <button
           type="button"
           className="grid h-8 w-5 shrink-0 cursor-pointer place-items-center"
-          aria-label={(open ? '折叠 ' : '展开 ') + absolute(path)}
+          aria-label={(open ? '折叠 ' : '展开 ') + absolute(path, root)}
           aria-expanded={open}
           onClick={() => setExpanded(!open)}
         >
@@ -153,12 +155,12 @@ export function FolderTree({
             go(path);
             setExpanded(true);
           }}
-          title={absolute(path)}
+          title={absolute(path, root)}
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-1.5 text-left text-[12.5px]"
         >
           <FolderIcon className="shrink-0 text-[var(--sm-tint-indigo-fg)]" />
           <span className="truncate">
-            {path === '/' ? '根目录 /' : path.split('/').pop() || 'solomast'}
+            {path === '/' ? '根目录 /' : (path || root).split('/').pop()}
           </span>
         </button>
       </div>
@@ -170,6 +172,7 @@ export function FolderTree({
       {open
         ? folders?.map((r) => (
             <FolderTree
+              root={root}
               id={id}
               key={r.name}
               dir={dir}

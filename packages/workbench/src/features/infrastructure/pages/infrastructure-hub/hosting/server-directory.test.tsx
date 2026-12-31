@@ -27,11 +27,11 @@ const picker = () => document.querySelector<HTMLDialogElement>('dialog[aria-labe
 async function withEditor(
   kind: 'site' | 'runtime',
   run: (calls: unknown[]) => Promise<void>,
-  mode: 'full' | 'restricted' | 'offline' | 'insecure' = 'full',
+  mode: 'full' | 'restricted' | 'offline' | 'insecure' | 'headless' = 'full',
 ) {
   const client = createApiClient('https://panel.example');
   const calls: unknown[] = [];
-  const full = mode !== 'restricted';
+  const full = mode !== 'restricted' && mode !== 'headless';
   const apps: AppStoreIndex = {
     sources: [],
     instances: [],
@@ -59,6 +59,8 @@ async function withEditor(
             host: d.name,
             hostingMode: full ? 'full' : 'restricted',
             rootAccess: full,
+            restrictedRoot:
+              mode === 'headless' ? '/home/test/.config/solomast/device-files' : undefined,
           })),
         });
       const body = await req.json();
@@ -202,5 +204,17 @@ it('allows manual paths offline and never lists files over an insecure connectio
       expect(calls).toEqual([]);
     },
     'insecure',
+  );
+});
+
+it('does not present the headless file grant as a deployment directory', async () => {
+  await withEditor(
+    'site',
+    async (calls) => {
+      button('选择目录').click();
+      await vi.waitFor(() => expect(picker()?.textContent).toContain('未授权部署目录'));
+      expect(calls).toEqual([]);
+    },
+    'headless',
   );
 });

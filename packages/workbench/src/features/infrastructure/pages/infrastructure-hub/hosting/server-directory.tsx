@@ -70,7 +70,11 @@ function DirectoryDialog({ title, hostId, ...props }: DirectorySelection & { hos
           ? '服务器已离线，请恢复连接后重试。'
           : device.paused
             ? '服务器已暂停远程操作，请先恢复授权。'
-            : '';
+            : device.hostingMode === 'restricted' &&
+                device.restrictedRoot &&
+                device.restrictedRoot !== '/srv/solomast'
+              ? '该设备未授权部署目录。请选择可访问 /srv/solomast 或 /var/www 的服务器。'
+              : '';
   if (!device || issue)
     return (
       <Modal

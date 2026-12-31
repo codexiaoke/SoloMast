@@ -9981,6 +9981,10 @@ components:
           enum:
             - restricted
             - full
+        restrictedRoot:
+          type: string
+          maxLength: 1024
+          description: Display path for restricted files. Operations still use relative paths.
         rootAccess:
           type: boolean
           description: Administrator access explicitly granted on this host.

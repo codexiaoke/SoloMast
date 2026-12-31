@@ -373,6 +373,14 @@ func TestHeadlessEdgePairing(t *testing.T) {
 		return ""
 	}
 	device := wait(true, true)
+	var list generated.DeviceInventory
+	cookies := []*http.Cookie{findCookie(boot.Result().Cookies(), httpapi.SessionCookieName)}
+	res := doJSON(t, srv, "GET", "/api/v1/workspaces/"+ws+"/devices", nil, cookies)
+	decodeJSON(t, res.Body.Bytes(), &list)
+	root := filepath.Join(filepath.Dir(state), "device-files")
+	if len(list.Items) != 1 || list.Items[0].RestrictedRoot == nil || *list.Items[0].RestrictedRoot != root {
+		t.Fatal("inventory did not report the headless file grant")
+	}
 	send("mode", map[string]string{"role": "dev_channel"}, 200)
 	wait(false, true)
 	send("mode", map[string]string{"role": "edge_node"}, 200)

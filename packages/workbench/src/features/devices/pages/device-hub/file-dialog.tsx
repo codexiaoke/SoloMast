@@ -22,7 +22,7 @@ export function ConfirmFile({ model: m }: { model: ReturnType<typeof useFiles> }
     <Modal
       open
       title={title}
-      subtitle={absolute(m.dir)}
+      subtitle={absolute(m.dir, m.root)}
       onClose={close}
       footer={
         <>
