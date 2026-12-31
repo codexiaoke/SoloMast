@@ -14,20 +14,30 @@ type HTTPProof struct {
 
 var proofPart = regexp.MustCompile(`^[A-Za-z0-9_-]{16,200}$`)
 
+// CheckHTTPProofs confines gateway probes and rendered locations to the same challenge paths.
+func (p Plan) CheckHTTPProofs() error {
+	if p.Gateway.Port != 80 || p.Gateway.Engine != "nginx" && p.Gateway.Engine != "openresty" || p.Spec.TLS != "acme" || len(p.Proofs) == 0 || len(p.Proofs) > 48 {
+		return errInvalid
+	}
+	for _, proof := range p.Proofs {
+		token, digest, ok := strings.Cut(proof.Value, ".")
+		if !ok || token != proof.Token || !proofPart.MatchString(token) || !proofPart.MatchString(digest) || !Hostname(proof.Host) || !slices.Contains(p.Spec.Hosts, proof.Host) {
+			return errInvalid
+		}
+	}
+	return nil
+}
+
 // WithHTTPProofs overlays exact verification paths on the current HTTP vhost.
 // Existing routes and TLS listeners keep serving while the order is pending.
 func (p Plan) WithHTTPProofs(old string) (string, error) {
-	if p.Gateway.Port != 80 || p.Gateway.Engine != "nginx" && p.Gateway.Engine != "openresty" || p.Spec.TLS != "acme" || len(p.Proofs) == 0 || len(p.Proofs) > 48 {
-		return "", errInvalid
+	if err := p.CheckHTTPProofs(); err != nil {
+		return "", err
 	}
 	var locations strings.Builder
 	names := []string{}
 	for _, proof := range p.Proofs {
-		token, digest, ok := strings.Cut(proof.Value, ".")
-		if !ok || token != proof.Token || !proofPart.MatchString(token) || !proofPart.MatchString(digest) || !Hostname(proof.Host) || !slices.Contains(p.Spec.Hosts, proof.Host) {
-			return "", errInvalid
-		}
-		fmt.Fprintf(&locations, "  location = /.well-known/acme-challenge/%s { default_type text/plain; return 200 %s; }\n", token, proof.Value)
+		fmt.Fprintf(&locations, "  location = /.well-known/acme-challenge/%s { default_type text/plain; return 200 %s; }\n", proof.Token, proof.Value)
 		if !slices.Contains(names, proof.Host) {
 			names = append(names, proof.Host)
 		}

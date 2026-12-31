@@ -69,6 +69,9 @@ func (f *webFleet) Operate(_ context.Context, device devices.Key, frame proto.Fr
 	}
 	switch frame.Destination {
 	case "proof", "clearProof", "renew":
+		if frame.Destination == "clearProof" && plan.CheckHTTPProofs() != nil {
+			return proto.Frame{}, errors.New("missing challenge for cleanup verification")
+		}
 		f.tlsActions = append(f.tlsActions, frame.Destination)
 		if frame.Destination == "renew" {
 			f.renewals = append(f.renewals, plan.Spec.DeviceID)

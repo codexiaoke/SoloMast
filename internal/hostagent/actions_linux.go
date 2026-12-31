@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"regexp"
@@ -50,7 +51,14 @@ func perform(ctx context.Context, in proto.Frame, out *proto.Frame, policy Polic
 		if !in.RootAccess || !policy.administrative() || !policy.AllowApps {
 			return errDenied
 		}
-		return callHelper(ctx, in, out)
+		if err := callHelper(ctx, in, out); err != nil {
+			return err
+		}
+		if in.Action == "hosting" && out.Content == "ready" && (in.Destination == "proof" || in.Destination == "clearProof") {
+			// The helper is restricted to Unix sockets. Check the new workers from the unprivileged device.
+			return waitForHTTPProofs(ctx, in.Data, in.Destination == "proof", &http.Transport{DisableKeepAlives: true, DisableCompression: true})
+		}
+		return nil
 	case "services":
 		data, err := output(ctx, "/usr/bin/systemctl", "list-units", "--type=service", "--all", "--no-pager", "--output=json")
 		if err != nil {

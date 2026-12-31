@@ -69,7 +69,6 @@ func (s *Service) obtain(ctx context.Context, a appstore.Actor, p *webspec.Plan,
 	if len(proof.Proofs) != 0 {
 		cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), 25*time.Second)
 		defer stop()
-		proof.Proofs = nil
 		reply, e := s.sendPlan(cleanup, a, proof, "clearProof")
 		if e != nil || reply.Content != "ready" {
 			err = errIssue

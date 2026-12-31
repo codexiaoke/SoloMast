@@ -202,7 +202,6 @@ func (s *Service) presentHTTP(ctx context.Context, a appstore.Actor, r Record, a
 		defer cancel()
 		var err error
 		for _, p := range staged {
-			p.Proofs = nil
 			if out, e := s.sendPlan(op, a, p, "clearProof"); e != nil || out.Content != "ready" {
 				err = errIssue
 			}
