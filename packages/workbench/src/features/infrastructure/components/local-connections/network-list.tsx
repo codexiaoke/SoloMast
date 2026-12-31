@@ -23,9 +23,10 @@ export function NetworkList({
   profiles?: LocalNetwork[];
   failed: boolean;
   busy: boolean;
-  connect: (id: string, observe: boolean, tun: boolean) => void;
+  connect: (id: string, observe: boolean, tun: boolean, p2p: boolean) => void;
   stop: (id: string) => void;
 }) {
+  const [p2p, setP2P] = useState('');
   const [tun, setTun] = useState('');
   const [observe, setObserve] = useState('');
   return (
@@ -85,6 +86,22 @@ export function NetworkList({
                     使用虚拟网卡，允许同网设备访问本机开放的服务
                   </label>
                 )}
+                {!active && n.state !== 'expired' && n.stun && (
+                  <label className="flex items-start gap-1.5 pt-1">
+                    <input
+                      type="checkbox"
+                      checked={p2p === n.id}
+                      disabled={busy}
+                      aria-label={`为 ${n.label} 启用 UDP 打洞`}
+                      onChange={(e) => setP2P(e.target.checked ? n.id : '')}
+                    />
+                    <span className="break-all">
+                      本次尝试 UDP 直连。以下 STUN 服务会看到本机出口地址和端口
+                      <br />
+                      {n.stun}
+                    </span>
+                  </label>
+                )}
                 {!active && !useTun && n.state !== 'expired' && (
                   <label className="flex items-center gap-1.5 pt-1 text-[var(--sm-text-muted)]">
                     <input
@@ -112,7 +129,8 @@ export function NetworkList({
                 onClick={() => {
                   if (active) stop(n.id);
                   else {
-                    connect(n.id, observe === n.id, useTun);
+                    connect(n.id, observe === n.id, useTun, !!n.stun && p2p === n.id);
+                    setP2P('');
                     setTun('');
                     if (observe === n.id) setObserve('');
                   }

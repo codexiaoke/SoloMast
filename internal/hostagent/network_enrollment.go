@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"solomast/internal/platform/meshspec"
 
 	"solomast/internal/platform/crypto"
 	"solomast/internal/platform/id"
@@ -39,6 +40,7 @@ type NetworkRequestCode struct {
 
 // NetworkOffer is the non-secret confirmation displayed before a local installation.
 type NetworkOffer struct {
+	STUN           string    `json:"stun,omitempty"`
 	AllowTun       bool      `json:"allowTun,omitempty"`
 	Label          string    `json:"label"`
 	InstanceID     string    `json:"instanceId"`
@@ -52,6 +54,7 @@ type NetworkOffer struct {
 }
 
 type enrollmentReply struct {
+	STUNServers                                                               []string
 	AllowTun                                                                  bool
 	Relays                                                                    []struct{ ID, Peer string }
 	Label, InstanceID, Address, Destination, Peer, Network, Credential, State string
@@ -197,12 +200,12 @@ func (s *LocalControlServer) acceptNetwork(ctx context.Context, p *networkReques
 	if err != nil || key == uuid.Nil || key.String() != d.InstanceID || !d.ValidUntil.After(time.Now()) {
 		return empty, invalid
 	}
-	if len(d.Relays) > 15 {
+	if len(d.Relays) > 15 || !meshspec.ValidSTUN(d.STUNServers) {
 		return empty, invalid
 	}
 	// Refuse to install an endpoint set that changed since the user reviewed this offer.
 	candidates, _ := json.Marshal(d.Relays)
-	offer := NetworkOffer{AllowTun: d.AllowTun, RelayCount: len(d.Relays), candidates: crypto.HashToken(d.Network + "\x00" + d.Peer + "\x00" + string(candidates)), Label: d.Label, InstanceID: d.InstanceID, VirtualAddress: d.Address, Destination: d.Destination, LocalTarget: addr, ExpiresAt: d.ValidUntil.UTC()}
+	offer := NetworkOffer{STUN: strings.Join(d.STUNServers, ", "), AllowTun: d.AllowTun, RelayCount: len(d.Relays), candidates: crypto.HashToken(d.Network + "\x00" + d.Peer + "\x00" + string(candidates)), Label: d.Label, InstanceID: d.InstanceID, VirtualAddress: d.Address, Destination: d.Destination, LocalTarget: addr, ExpiresAt: d.ValidUntil.UTC()}
 	s.mu.Lock()
 	if s.pendingMesh != p || ctx.Err() != nil {
 		s.mu.Unlock()
@@ -213,7 +216,7 @@ func (s *LocalControlServer) acceptNetwork(ctx context.Context, p *networkReques
 		s.mu.Unlock()
 		return offer, nil
 	}
-	g := meshGrant{AllowTun: d.AllowTun, PanelURL: p.panel, InstanceID: d.InstanceID, Network: d.Network, Label: d.Label, Address: d.Address, Credential: d.Credential, Peers: []string{d.Peer}, LocalPort: port, Destination: d.Destination, ValidUntil: d.ValidUntil}
+	g := meshGrant{STUNServers: d.STUNServers, AllowTun: d.AllowTun, PanelURL: p.panel, InstanceID: d.InstanceID, Network: d.Network, Label: d.Label, Address: d.Address, Credential: d.Credential, Peers: []string{d.Peer}, LocalPort: port, Destination: d.Destination, ValidUntil: d.ValidUntil}
 	for _, r := range d.Relays {
 		g.Peers = append(g.Peers, r.Peer)
 		g.RelayIDs = append(g.RelayIDs, r.ID)

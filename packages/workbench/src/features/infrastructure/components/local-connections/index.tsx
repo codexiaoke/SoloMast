@@ -9,7 +9,7 @@ import { PreviewPanel } from './preview-panel';
 
 type Action =
   | { kind: 'preview'; port: number; publish: boolean; ttlMinutes: number }
-  | { kind: 'connect'; id: string; observe: boolean; tun: boolean }
+  | { kind: 'connect'; id: string; observe: boolean; tun: boolean; p2p: boolean }
   | { kind: 'stop'; id: string };
 
 const failure = {
@@ -47,6 +47,7 @@ export function LocalConnections({
       if (input.kind === 'connect') {
         const connection = await desktop.daemon.connectNetwork({
           instanceId: input.id,
+          ...(input.p2p && { p2p: true }),
           ...(input.tun && { tun: true }),
           ...(input.observe && { observe: true }),
         });
@@ -97,7 +98,9 @@ export function LocalConnections({
           busy={blocked}
           profiles={networks.data}
           failed={networks.isError}
-          connect={(id, observe, tun) => action.mutate({ kind: 'connect', id, observe, tun })}
+          connect={(id, observe, tun, p2p) =>
+            action.mutate({ kind: 'connect', id, observe, tun, p2p })
+          }
           stop={stop}
         />
       )}

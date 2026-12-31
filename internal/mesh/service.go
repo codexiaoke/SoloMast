@@ -225,6 +225,7 @@ func (s *Service) revoke(ctx context.Context, a Actor, member string) error {
 
 // Delivery contains a secret only during the authenticated device claim.
 type Delivery struct {
+	STUNServers                                                               []string
 	AllowTun                                                                  bool
 	Label, InstanceID, Address, Network, Peer, Destination, Credential, State string
 	ValidUntil                                                                time.Time
@@ -247,7 +248,7 @@ func (s *Service) Enroll(ctx context.Context, ws id.WorkspaceID, member, token, 
 		return empty, unavailable()
 	}
 	a := Actor{Workspace: ws, User: m.Owner}
-	d := Delivery{AllowTun: m.AllowTun, Label: n.Name, InstanceID: m.Instance, Address: m.Address, Network: i.Network, Peer: i.Peer, Destination: i.Destination, ValidUntil: m.ValidUntil, State: m.State}
+	d := Delivery{STUNServers: i.STUNServers, AllowTun: m.AllowTun, Label: n.Name, InstanceID: m.Instance, Address: m.Address, Network: i.Network, Peer: i.Peer, Destination: i.Destination, ValidUntil: m.ValidUntil, State: m.State}
 	if action == "inspect" || action == "claim" {
 		records, err := s.Store.Relays(ctx, ws, n.ID)
 		if err != nil {

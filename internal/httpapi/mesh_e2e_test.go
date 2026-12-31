@@ -134,7 +134,11 @@ func TestNetworkAdministration(t *testing.T) {
 	p.change(invite, 409)
 	p.enroll(member, "", "inspect", 403)
 	p.enroll(member, invite.RequestCode, "claim", 403)
+	p.svc.Issuers[0].STUNServers = []string{"192.0.2.1:3478", "192.0.2.2:3478"}
 	d := p.enroll(member, token, "inspect", 200)
+	if strings.Join(d.StunServers, ",") != "192.0.2.1:3478,192.0.2.2:3478" {
+		t.Fatal("missing reviewed STUN servers")
+	}
 	if d.Address != "10.89.21.3/24" || d.State != "pending" {
 		t.Fatalf("invalid reservation %q %s", d.Address, d.State)
 	}

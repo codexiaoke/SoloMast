@@ -121,6 +121,11 @@ schemas:
         type: array
         items: { $ref: "#/schemas/RelayPeer" }
       allowTun: { type: boolean, x-go-type-skip-optional-pointer: true }
+      stunServers:
+        type: array
+        maxItems: 8
+        items: { type: string }
+        x-go-type-skip-optional-pointer: true
       credential:
         type: string
         description: Returned only to the authorized device daemon during a claim.

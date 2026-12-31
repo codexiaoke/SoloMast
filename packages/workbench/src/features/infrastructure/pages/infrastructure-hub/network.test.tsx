@@ -159,7 +159,13 @@ it('defaults to local registration, publishes explicitly and controls only the s
         changedAt: expiresAt,
       },
     },
-    { id: 'second', label: '工作网', state: 'disconnected', allowTun: true },
+    {
+      id: 'second',
+      label: '工作网',
+      state: 'disconnected',
+      allowTun: true,
+      stun: '192.0.2.1:3478, 192.0.2.2:3478',
+    },
     { id: 'third', label: '测试网', state: 'expired' },
   ];
   const daemon = {
@@ -216,11 +222,16 @@ it('defaults to local registration, publishes explicitly and controls only the s
   );
   expect(document.body.textContent).toContain('经中继 · east');
   expect(document.body.textContent).toContain('下一跳 0.32 ms');
+  document.querySelector<HTMLInputElement>('input[aria-label="为 工作网 启用 UDP 打洞"]')?.click();
   document.querySelector<HTMLInputElement>('input[aria-label="查看 工作网 的连接路径"]')?.click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('仅在受信单用户电脑上使用'));
   await click('连接 工作网');
   await vi.waitFor(() =>
-    expect(daemon.connectNetwork).toHaveBeenLastCalledWith({ instanceId: 'second', observe: true }),
+    expect(daemon.connectNetwork).toHaveBeenLastCalledWith({
+      instanceId: 'second',
+      observe: true,
+      p2p: true,
+    }),
   );
   document.querySelector<HTMLInputElement>('input[aria-label="使用 工作网 的虚拟网卡"]')?.click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('本次连接不转发单个端口'));

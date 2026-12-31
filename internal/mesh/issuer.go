@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"solomast/internal/platform/meshspec"
 
 	"solomast/internal/platform/crypto"
 	"solomast/internal/platform/id"
@@ -24,6 +25,7 @@ import (
 
 // Issuer names a dedicated core and service selected by the deployment operator.
 type Issuer struct {
+	STUNServers []string       `json:"stunServers,omitempty"`
 	Workspace   id.WorkspaceID `json:"workspaceId"`
 	CIDR        string         `json:"cidr"`
 	Network     string         `json:"network"`
@@ -39,6 +41,7 @@ func (i Issuer) binding() string {
 	i.RPCPort = 0
 	// Adding a relay must never break revocation of existing device credentials.
 	i.Relays = nil
+	i.STUNServers = nil
 	b, _ := json.Marshal(i)
 	return crypto.HashToken(string(b))
 }
@@ -88,7 +91,7 @@ func LoadIssuers(path string) ([]Issuer, error) {
 		seen["peer:"+i.Peer] = true
 	}
 	for _, i := range list {
-		if !i.valid() || len(i.Relays) > 15 {
+		if !i.valid() || !meshspec.ValidSTUN(i.STUNServers) || len(i.Relays) > 15 {
 			return nil, invalid
 		}
 		for _, r := range i.Relays {

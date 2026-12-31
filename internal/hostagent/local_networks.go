@@ -22,12 +22,14 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/pelletier/go-toml/v2"
+	"solomast/internal/platform/meshspec"
 
 	"solomast/internal/platform/webspec"
 )
 
 // LocalNetwork reports local forwarding readiness separately from peer reachability.
 type LocalNetwork struct {
+	STUN string `json:"stun,omitempty"`
 	LocalShare
 	AllowTun bool         `json:"allowTun,omitempty"`
 	State    string       `json:"state"`
@@ -35,6 +37,8 @@ type LocalNetwork struct {
 }
 
 type meshGrant struct {
+	STUNServers []string `json:"stunServers,omitempty"`
+	p2p         bool
 	AllowTun    bool `json:"allowTun,omitempty"`
 	tun         bool
 	PanelURL    string    `json:"panelUrl"`
@@ -72,7 +76,7 @@ func (g meshGrant) valid() bool {
 		!webspec.Hostname(g.Network) || len(g.Peers) == 0 || len(g.Peers) > 16 {
 		return false
 	}
-	if len(g.RelayIDs) > len(g.Peers) {
+	if len(g.RelayIDs) > len(g.Peers) || !meshspec.ValidSTUN(g.STUNServers) {
 		return false
 	}
 	for _, name := range g.RelayIDs {
@@ -121,7 +125,7 @@ func (s *LocalControlServer) handleNetworks(w http.ResponseWriter, _ *http.Reque
 		if !time.Now().Before(g.ValidUntil) {
 			state = "expired"
 		}
-		result[g.InstanceID] = LocalNetwork{LocalShare: g.share(), AllowTun: g.AllowTun && tunSupported, State: state}
+		result[g.InstanceID] = LocalNetwork{STUN: strings.Join(g.STUNServers, ", "), LocalShare: g.share(), AllowTun: g.AllowTun && tunSupported, State: state}
 	}
 	s.mu.Lock()
 	if epoch != s.grantEpoch {
@@ -159,6 +163,7 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 		return
 	}
 	var options struct {
+		P2P     bool `json:"p2p"`
 		Observe bool `json:"observe"`
 		Tun     bool `json:"tun"`
 	}
@@ -170,6 +175,11 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 			return
 		}
 	}
+	if options.P2P && len(grant.STUNServers) == 0 {
+		writeLocalJSON(w, 403, map[string]string{"error": "no approved STUN servers for this network"})
+		return
+	}
+	grant.p2p = options.P2P
 	local := grant.share()
 	if options.Tun {
 		if !grant.AllowTun || options.Observe {
@@ -220,6 +230,12 @@ func (g meshGrant) config() ([]byte, error) {
 		"tcp_whitelist":    []string{"0"}, "udp_whitelist": []string{"0"},
 		"flags": flags,
 		"peer":  peers, "port_forward": []map[string]string{{"proto": "tcp", "bind_addr": g.share().LocalTarget, "dst_addr": g.Destination}},
+	}
+	// Never inherit public discovery servers or enable TCP traversal implicitly.
+	flags["disable_tcp_hole_punching"] = true
+	flags["disable_udp_hole_punching"] = !g.p2p
+	if g.p2p {
+		cfg["stun_servers"] = g.STUNServers
 	}
 	if g.tun {
 		delete(cfg, "tcp_whitelist")

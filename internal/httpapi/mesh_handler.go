@@ -94,5 +94,5 @@ func (h *apiHandler) EnrollVirtualNetwork(ctx context.Context, r api.EnrollVirtu
 	for _, r := range d.Relays {
 		relays = append(relays, api.RelayPeer{Id: r.ID, Peer: r.Peer})
 	}
-	return api.EnrollVirtualNetwork200JSONResponse{AllowTun: d.AllowTun, Relays: relays, InstanceId: d.InstanceID, Label: d.Label, Network: d.Network, Peer: d.Peer, Address: d.Address, Destination: d.Destination, Credential: d.Credential, ValidUntil: d.ValidUntil, State: d.State}, nil
+	return api.EnrollVirtualNetwork200JSONResponse{StunServers: d.STUNServers, AllowTun: d.AllowTun, Relays: relays, InstanceId: d.InstanceID, Label: d.Label, Network: d.Network, Peer: d.Peer, Address: d.Address, Destination: d.Destination, Credential: d.Credential, ValidUntil: d.ValidUntil, State: d.State}, nil
 }

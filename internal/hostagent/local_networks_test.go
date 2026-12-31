@@ -285,6 +285,32 @@ func TestRouteProjections(t *testing.T) {
 	}
 }
 
+func TestNetworkDiscoveryOptIn(t *testing.T) {
+	g := testGrant(t)
+	dir := t.TempDir()
+	s := NewLocalControlServer(nil, NewPolicyStore(PolicySnapshot{}), "", dir, "test", HostRoleDevChannel)
+	s.SetInitialPanelURL(g.PanelURL)
+	saveMeshGrant(t, dir, g)
+	previewRequest(t, s.Handler(), "POST", "/v1/networks/"+g.InstanceID+"/connection", `{"p2p":true}`, 403)
+	for _, endpoint := range []string{"127.0.0.1:3478", "10.1.1.2:3478", "169.254.169.254:80", "example.org:3478", "192.0.2.1:0", "224.0.0.1:3478"} {
+		g.STUNServers = []string{"10.1.1.2:3478", endpoint}
+		if g.valid() {
+			t.Fatalf("accepted invalid STUN server %s", endpoint)
+		}
+	}
+	g.STUNServers = []string{"192.0.2.1:3478", "192.0.2.2:3478"}
+	if !g.valid() {
+		t.Fatal("rejected valid servers")
+	}
+	for _, enabled := range []bool{false, true} {
+		g.p2p = enabled
+		raw, err := g.config()
+		if err != nil || strings.Contains(string(raw), "192.0.2.1:3478") != enabled || strings.Contains(string(raw), "disable_udp_hole_punching = true") == enabled || !strings.Contains(string(raw), "disable_tcp_hole_punching = true") {
+			t.Fatal("unexpected discovery settings")
+		}
+	}
+}
+
 func TestTunRequiresSeparateApproval(t *testing.T) {
 	dir := t.TempDir()
 	g := testGrant(t)

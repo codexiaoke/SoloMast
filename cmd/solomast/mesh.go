@@ -14,7 +14,7 @@ import (
 )
 
 func runMesh(ctx context.Context, args []string, out io.Writer) error {
-	usage := errors.New("usage: solomast mesh request | inspect <invitation> <local-port> | join <invitation> <local-port> | ls | connect <instance-uuid> [--observe|--tun] | disconnect <instance-uuid>")
+	usage := errors.New("usage: solomast mesh request | inspect <invitation> <local-port> | join <invitation> <local-port> | ls | connect <instance-uuid> [--observe|--tun] [--p2p] | disconnect <instance-uuid>")
 	if len(args) == 1 && args[0] == "request" {
 		var code hostagent.NetworkRequestCode
 		status, err := callLocalDaemon(ctx, http.MethodPost, "/v1/networks/request", nil, &code)
@@ -35,6 +35,9 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 			return errors.New("check the network request, issuer, port and panel trust; inspect the same invitation and port before joining")
 		}
 		_, _ = fmt.Fprintf(out, "%s  %s  %s  %s -> %s  relays=%d  expires %s\n", offer.InstanceID, offer.Label, offer.VirtualAddress, offer.LocalTarget, offer.Destination, offer.RelayCount, offer.ExpiresAt.Format(time.RFC3339))
+		if offer.STUN != "" {
+			_, _ = fmt.Fprintln(out, "Optional UDP discovery (--p2p):", offer.STUN)
+		}
 		if offer.AllowTun {
 			_, _ = fmt.Fprintln(out, "Linux --tun approved. Connecting with --tun exposes local services to this network.")
 		}
@@ -52,6 +55,9 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 			return errors.New("unable to list networks: check the device version and status")
 		}
 		for _, n := range result.Networks {
+			if n.STUN != "" {
+				_, _ = fmt.Fprintln(out, "Optional UDP discovery (--p2p):", n.STUN)
+			}
 			if n.State == "tun" {
 				_, _ = fmt.Fprintf(out, "%s  %s  tun  %s  %s\n", n.ID, n.Label, n.VirtualAddress, n.LocalTarget)
 				continue
@@ -73,9 +79,18 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 		}
 		return nil
 	}
-	observe := len(args) == 3 && args[0] == "connect" && args[2] == "--observe"
-	tun := len(args) == 3 && args[0] == "connect" && args[2] == "--tun"
-	if len(args) != 2 && !observe && !tun {
+	if len(args) < 2 || (len(args) > 2 && args[0] != "connect") {
+		return usage
+	}
+	flags := map[string]bool{}
+	for _, v := range args[2:] {
+		if (v != "--observe" && v != "--tun" && v != "--p2p") || flags[v[2:]] {
+			return usage
+		}
+		flags[v[2:]] = true
+	}
+	tun := flags["tun"]
+	if tun && flags["observe"] {
 		return usage
 	}
 	instance, err := uuid.Parse(args[1])
@@ -89,10 +104,8 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 			Error string `json:"error"`
 		}
 		var options any
-		if tun {
-			options = map[string]bool{"tun": true}
-		} else if observe {
-			options = map[string]bool{"observe": true}
+		if len(flags) > 0 {
+			options = flags
 		}
 		status, err := callLocalDaemon(ctx, http.MethodPost, "/v1/networks/"+args[1]+"/connection", options, &result)
 		if err != nil || status != http.StatusCreated {

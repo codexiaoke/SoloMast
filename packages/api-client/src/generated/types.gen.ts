@@ -4308,6 +4308,7 @@ export type NetworkDelivery = {
     state: string;
     relays: Array<RelayPeer>;
     allowTun?: boolean;
+    stunServers?: Array<string>;
     /**
      * Returned only to the authorized device daemon during a claim.
      */

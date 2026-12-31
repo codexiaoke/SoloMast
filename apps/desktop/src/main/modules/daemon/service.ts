@@ -191,11 +191,22 @@ export class LocalDaemonService {
     return parsed.data;
   }
 
-  async connectNetwork({ instanceId, observe, tun }: ConnectNetworkInput): Promise<LocalNetwork> {
+  async connectNetwork({
+    instanceId,
+    observe,
+    tun,
+    p2p,
+  }: ConnectNetworkInput): Promise<LocalNetwork> {
     const res = await this.requestSocket(
       'POST',
       `/v1/networks/${encodeURIComponent(instanceId)}/connection`,
-      tun ? { tun: true } : observe ? { observe: true } : undefined,
+      tun || observe || p2p
+        ? {
+            ...(tun && { tun: true }),
+            ...(observe && { observe: true }),
+            ...(p2p && { p2p: true }),
+          }
+        : undefined,
       15000,
     );
     const parsed = LocalNetworkSchema.safeParse(res?.data);

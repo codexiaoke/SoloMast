@@ -26,6 +26,7 @@ export const LocalNetworkSchema = ActiveLocalShareSchema.extend({
   destination: z.string().min(1),
   expiresAt: z.string().datetime(),
   allowTun: z.boolean().optional(),
+  stun: z.string().min(1).max(190).optional(),
   state: z.enum(['disconnected', 'expired', 'starting', 'listening', 'tun']),
   path: z
     .object({
@@ -46,6 +47,7 @@ export const LocalNetworkSchema = ActiveLocalShareSchema.extend({
 export const ConnectNetworkInputSchema = z
   .object({
     instanceId: z.string().uuid(),
+    p2p: z.boolean().optional(),
     observe: z.boolean().optional(),
     tun: z.boolean().optional(),
   })
@@ -77,6 +79,7 @@ export const NetworkOfferSchema = z.object({
   destination: z.string().min(1),
   expiresAt: z.string().datetime(),
   allowTun: z.boolean().optional(),
+  stun: z.string().min(1).max(190).optional(),
   confirmed: z.boolean(),
   relayCount: z.number().int().min(0).max(15).optional(),
 });
