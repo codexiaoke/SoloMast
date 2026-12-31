@@ -9133,6 +9133,67 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/topology:
+    get:
+      operationId: listTopology
+      summary: Read workspace resources and trace confirmed dependencies in both directions
+      tags:
+        - topology
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: focus
+          in: query
+          description: Resource ID to trace. Omit for the workspace overview.
+          schema:
+            type: string
+            maxLength: 80
+      responses:
+        '200':
+          description: Read workspace resources and trace confirmed dependencies in both directions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopologySnapshot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    post:
+      operationId: changeTopology
+      summary: Maintain topology annotations without modifying the underlying resources
+      tags:
+        - topology
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopologyChange'
+      responses:
+        '200':
+          description: Maintain topology annotations without modifying the underlying resources
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopologyResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/workspaces/{workspaceId}/hosting:
     get:
       operationId: listHosting
@@ -20443,6 +20504,127 @@ components:
         secret:
           type: string
           x-go-type-skip-optional-pointer: true
+    TopologyNode:
+      type: object
+      required:
+        - id
+        - kind
+        - label
+        - state
+        - environment
+        - updatedAt
+        - pending
+        - manual
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        label:
+          type: string
+        state:
+          type: string
+        environment:
+          type: string
+        updatedAt:
+          type: string
+          description: Source observation or update time, empty if never seen.
+        pending:
+          type: boolean
+          description: The editable revision differs from the applied revision.
+        manual:
+          type: boolean
+    TopologyEdge:
+      type: object
+      required:
+        - consumerId
+        - providerId
+        - relation
+        - source
+        - version
+        - verifiedAt
+        - manualId
+      properties:
+        consumerId:
+          type: string
+        providerId:
+          type: string
+        relation:
+          type: string
+        source:
+          type: string
+        version:
+          type: integer
+        verifiedAt:
+          type: string
+        manualId:
+          type: string
+          description: Only manual links have a removable identifier.
+    TopologySnapshot:
+      type: object
+      required:
+        - nodes
+        - edges
+        - dependencies
+        - dependents
+        - incomplete
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopologyNode'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopologyEdge'
+        dependencies:
+          type: array
+          items:
+            type: string
+        dependents:
+          type: array
+          items:
+            type: string
+        incomplete:
+          type: boolean
+          description: Some references could not be verified or the graph exceeded the response limit.
+    TopologyChange:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - register
+            - forget
+            - link
+            - unlink
+        id:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        kind:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        label:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        consumerId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        providerId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        relation:
+          type: string
+          x-go-type-skip-optional-pointer: true
+    TopologyResult:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
     HostingRoute:
       type: object
       required:

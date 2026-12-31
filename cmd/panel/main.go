@@ -62,6 +62,8 @@ import (
 	projectspg "solomast/internal/projects/pgstore"
 	"solomast/internal/system"
 	systempg "solomast/internal/system/pgstore"
+	"solomast/internal/topology"
+	topologypg "solomast/internal/topology/pgstore"
 	"solomast/internal/worker"
 )
 
@@ -122,6 +124,7 @@ func run(parent context.Context) error {
 	}
 
 	var (
+		topologySvc *topology.Service
 		hosting     *ingress.Service
 		apps        *appstore.Service
 		configStore configs.Service
@@ -166,6 +169,10 @@ func run(parent context.Context) error {
 		configStore = &configpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}
 		deviceStore := devicespg.New(pool)
 		deviceSvc = &devices.Service{Store: deviceStore}
+		topologySvc = &topology.Service{
+			Store: &topologypg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx},
+			Online: deviceSvc.Online,
+		}
 		bgWorker.BindMetricRetention(deviceStore.ExpireMetrics)
 		apps = &appstore.Service{Fleet: deviceSvc, Cipher: cipher, Store: &apppg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}}
 		hosting = &ingress.Service{Apps: apps, Cipher: cipher, Store: &ingresspg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx, Schedule: bgWorker.EnqueueRenewalTx}}
@@ -543,6 +550,7 @@ func run(parent context.Context) error {
 		return fmt.Errorf("open embedded workbench: %w", err)
 	}
 	handler := httpapi.NewServer(httpapi.Deps{
+		Topology:          topologySvc,
 		Web:               bundle,
 		Configs:           configStore,
 		Connections:       links,

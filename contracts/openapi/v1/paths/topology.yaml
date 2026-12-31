@@ -1,0 +1,54 @@
+topology:
+  get:
+    operationId: listTopology
+    summary: Read workspace resources and trace confirmed dependencies in both directions
+    tags: [topology]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: focus
+        in: query
+        description: Resource ID to trace. Omit for the workspace overview.
+        schema: { type: string, maxLength: 80 }
+    responses:
+      "200":
+        description: Read workspace resources and trace confirmed dependencies in both directions
+        content:
+          application/json:
+            schema: { $ref: "../components/topology.yaml#/schemas/TopologySnapshot" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+  post:
+    operationId: changeTopology
+    summary: Maintain topology annotations without modifying the underlying resources
+    tags: [topology]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/topology.yaml#/schemas/TopologyChange" }
+    responses:
+      "200":
+        description: Maintain topology annotations without modifying the underlying resources
+        content:
+          application/json:
+            schema: { $ref: "../components/topology.yaml#/schemas/TopologyResult" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
