@@ -270,6 +270,25 @@ func TestTeamWorkspacesInvitationsGroupsAndProjectRBACE2E(t *testing.T) {
 	if meRec.Code != http.StatusUnauthorized {
 		t.Fatalf("expected disabled user session to be revoked immediately, got %d", meRec.Code)
 	}
+
+	// 9. Upgrade founder's initial personal workspace in place into a team workspace.
+	var bootBody map[string]any
+	decodeJSONBody(t, bootRec.Body, &bootBody)
+	defaultWS, _ := bootBody["defaultWorkspace"].(map[string]any)
+	personalWSID := mustStr(t, defaultWS["id"])
+	convRec := doJSON(t, handler, http.MethodPost, "/api/v1/workspaces/"+personalWSID+"/convert-to-team", map[string]any{
+		"name": "个人转团队工作台",
+	}, adminCookie)
+	var convBody map[string]any
+	decodeJSONBody(t, convRec.Body, &convBody)
+	if convRec.Code != http.StatusOK {
+		t.Fatalf("convert personal workspace to team status = %d body=%v", convRec.Code, convBody)
+	}
+	upgradedWS, _ := convBody["workspace"].(map[string]any)
+	freshPersonal, _ := convBody["newPersonalWorkspace"].(map[string]any)
+	if mustStr(t, upgradedWS["kind"]) != "team" || mustStr(t, freshPersonal["kind"]) != "personal" {
+		t.Fatalf("unexpected convert result: %v", convBody)
+	}
 }
 
 func findSessionCookie(t *testing.T, resp *http.Response) []*http.Cookie {

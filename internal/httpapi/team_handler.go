@@ -223,6 +223,38 @@ func (h *apiHandler) UpdateWorkspace(
 	return generated.UpdateWorkspace200JSONResponse(toWorkspaceDTO(ws)), nil
 }
 
+// ConvertWorkspaceToTeam upgrades a personal workspace in place into a team workspace
+// and provisions a fresh replacement personal workspace for the owner.
+func (h *apiHandler) ConvertWorkspaceToTeam(
+	ctx context.Context,
+	request generated.ConvertWorkspaceToTeamRequestObject,
+) (generated.ConvertWorkspaceToTeamResponseObject, error) {
+	svc, err := h.requireAccessService()
+	if err != nil {
+		return nil, err
+	}
+	actor, ok := actorFromContext(ctx)
+	if !ok {
+		return nil, apperr.Unauthenticated("UNAUTHENTICATED", "Authentication required.")
+	}
+	wsID, err := id.ParseWorkspace(request.WorkspaceId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_WORKSPACE_ID", "Invalid workspace ID.")
+	}
+	var newName string
+	if request.Body != nil && request.Body.Name != nil {
+		newName = *request.Body.Name
+	}
+	res, err := svc.ConvertWorkspaceToTeam(ctx, actor, wsID, newName, requestMetaFromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	return generated.ConvertWorkspaceToTeam200JSONResponse{
+		Workspace:            toWorkspaceDTO(res.Workspace),
+		NewPersonalWorkspace: toWorkspaceDTO(res.NewPersonalWorkspace),
+	}, nil
+}
+
 // DeleteWorkspace dissolves a team workspace (owner only).
 func (h *apiHandler) DeleteWorkspace(
 	ctx context.Context,

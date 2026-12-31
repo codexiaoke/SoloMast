@@ -16,7 +16,7 @@ interface WorkspaceHeaderCardProps {
   canManage: boolean;
 }
 
-/** Summarizes the active workspace with rename, dissolve, and quick team-space creation controls. */
+/** Summarizes the active workspace with rename, upgrade-to-team, dissolve, and quick team creation controls. */
 export function WorkspaceHeaderCard({
   workspaceId,
   workspaceName,
@@ -30,6 +30,8 @@ export function WorkspaceHeaderCard({
   const [newTeamName, setNewTeamName] = useState('');
   const [renameDraft, setRenameDraft] = useState('');
   const [renaming, setRenaming] = useState(false);
+  const [converting, setConverting] = useState(false);
+  const [convertName, setConvertName] = useState('');
 
   return (
     <SurfaceCard className="grid gap-3 p-4 lg:grid-cols-[1.2fr_1fr]">
@@ -44,6 +46,7 @@ export function WorkspaceHeaderCard({
             {activeWs?.role === 'owner' ? '所有者' : activeWs?.role === 'admin' ? '管理员' : '成员'}
           </Badge>
         </div>
+
         {renaming ? (
           <div className="flex items-center gap-2">
             <input
@@ -71,6 +74,41 @@ export function WorkspaceHeaderCard({
               取消
             </Button>
           </div>
+        ) : converting ? (
+          <div className="space-y-2 rounded-[var(--sm-radius-md)] border border-[var(--sm-accent)]/40 bg-[var(--sm-bg-well)] p-3">
+            <p className="text-[12px] text-[var(--sm-text-muted)]">
+              将当前个人空间原地升级为
+              <strong className="mx-1 text-[var(--sm-text)]">团队空间</strong>
+              ：保留全部现有项目与仓库（私有项目默认仍保持私有），同时自动为您新建一个空白的「我的个人空间」。
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                className={TEAM_INPUT_CLS}
+                value={convertName}
+                onChange={(e) => setConvertName(e.target.value)}
+                placeholder="升级后的团队名称（留空沿用当前名称）"
+              />
+              <Button
+                size="sm"
+                disabled={mut.convertToTeamMut.isPending}
+                onClick={() =>
+                  mut.convertToTeamMut.mutate(convertName.trim() || undefined, {
+                    onSuccess: () => {
+                      setConverting(false);
+                      setConvertName('');
+                      showToast('已升级为团队空间，并为您补建了新的个人空间');
+                    },
+                    onError: (err) => showToast(err.message),
+                  })
+                }
+              >
+                {mut.convertToTeamMut.isPending ? '升级中…' : '确认升级'}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setConverting(false)}>
+                取消
+              </Button>
+            </div>
+          </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             {canManage ? (
@@ -83,6 +121,17 @@ export function WorkspaceHeaderCard({
                 }}
               >
                 重命名空间
+              </Button>
+            ) : null}
+            {!isTeam && isOwner ? (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setConvertName(activeWs?.name ?? workspaceName);
+                  setConverting(true);
+                }}
+              >
+                升级为团队空间
               </Button>
             ) : null}
             {isTeam && isOwner ? (

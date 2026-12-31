@@ -63,7 +63,9 @@ export function MembersPanel({
       {!isTeamWorkspace ? (
         <SurfaceCard className="p-4 text-[12.5px] text-[var(--sm-text-muted)]">
           当前处于<strong className="mx-1 text-[var(--sm-text)]">个人空间</strong>
-          ，仅限本人使用。如需邀请协作者或配置成员组，请先在上方新建或切换到团队空间。
+          ，仅限本人使用。如需邀请协作者或配置成员组，可点击上方「
+          <strong className="text-[var(--sm-text)]">升级为团队空间</strong>
+          」（原地保留已有项目与仓库），或在右侧新建独立团队空间。
         </SurfaceCard>
       ) : null}
 

@@ -104,6 +104,32 @@ func (q *Queries) ConsumeAuthChallenge(ctx context.Context, arg ConsumeAuthChall
 	return result.RowsAffected(), nil
 }
 
+const convertWorkspaceToTeam = `-- name: ConvertWorkspaceToTeam :one
+UPDATE access.workspaces
+SET kind = 'team', name = $2, updated_at = NOW()
+WHERE id = $1 AND kind = 'personal'
+RETURNING id, slug, name, kind, created_at, updated_at
+`
+
+type ConvertWorkspaceToTeamParams struct {
+	ID   string
+	Name string
+}
+
+func (q *Queries) ConvertWorkspaceToTeam(ctx context.Context, arg ConvertWorkspaceToTeamParams) (AccessWorkspace, error) {
+	row := q.db.QueryRow(ctx, convertWorkspaceToTeam, arg.ID, arg.Name)
+	var i AccessWorkspace
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.Kind,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const countAuditLogs = `-- name: CountAuditLogs :one
 SELECT COUNT(*)::bigint
 FROM access.audit_logs a

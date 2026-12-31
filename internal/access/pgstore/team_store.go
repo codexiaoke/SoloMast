@@ -113,6 +113,27 @@ func (s *txStore) UpdateWorkspaceName(ctx context.Context, workspaceID id.Worksp
 	}, nil
 }
 
+func (s *txStore) ConvertWorkspaceToTeam(ctx context.Context, workspaceID id.WorkspaceID, name string) (access.Workspace, error) {
+	row, err := s.q.ConvertWorkspaceToTeam(ctx, dbgen.ConvertWorkspaceToTeamParams{
+		ID:   workspaceID.String(),
+		Name: name,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return access.Workspace{}, access.ErrNotFound
+		}
+		return access.Workspace{}, err
+	}
+	return access.Workspace{
+		ID:        id.WorkspaceID(row.ID),
+		Slug:      row.Slug,
+		Name:      row.Name,
+		Kind:      access.WorkspaceKind(row.Kind),
+		CreatedAt: row.CreatedAt,
+		UpdatedAt: row.UpdatedAt,
+	}, nil
+}
+
 func (s *txStore) DeleteWorkspace(ctx context.Context, workspaceID id.WorkspaceID) (bool, error) {
 	n, err := s.q.DeleteWorkspace(ctx, workspaceID.String())
 	if err != nil {

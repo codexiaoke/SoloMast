@@ -274,6 +274,7 @@ type TeamTx interface {
 
 	GetWorkspaceByID(ctx context.Context, workspaceID id.WorkspaceID) (Workspace, error)
 	UpdateWorkspaceName(ctx context.Context, workspaceID id.WorkspaceID, name string) (Workspace, error)
+	ConvertWorkspaceToTeam(ctx context.Context, workspaceID id.WorkspaceID, name string) (Workspace, error)
 	DeleteWorkspace(ctx context.Context, workspaceID id.WorkspaceID) (bool, error)
 	ListWorkspaceMembers(ctx context.Context, workspaceID id.WorkspaceID) ([]WorkspaceMemberDetail, error)
 	UpdateWorkspaceMemberRole(ctx context.Context, workspaceID id.WorkspaceID, userID id.UserID, role WorkspaceRole) (WorkspaceMember, error)

@@ -114,6 +114,30 @@ workspaceById:
       "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
       "404": { $ref: "../components/common.yaml#/responses/NotFound" }
 
+workspaceConvertToTeam:
+  post:
+    operationId: convertWorkspaceToTeam
+    summary: Upgrade a personal workspace in place into a team workspace and provision a fresh personal space
+    tags: [workspaces]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/ConvertWorkspaceToTeamRequest" }
+    responses:
+      "200":
+        description: Upgraded team workspace and fresh personal workspace
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/ConvertWorkspaceToTeamResponse" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+      "409": { $ref: "../components/common.yaml#/responses/Conflict" }
+
 workspaceTransferOwnership:
   post:
     operationId: transferWorkspaceOwnership

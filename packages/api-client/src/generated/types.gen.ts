@@ -390,6 +390,15 @@ export type UpdateWorkspaceRequest = {
     name: string;
 };
 
+export type ConvertWorkspaceToTeamRequest = {
+    name?: string;
+};
+
+export type ConvertWorkspaceToTeamResponse = {
+    workspace: Workspace;
+    newPersonalWorkspace: Workspace;
+};
+
 export type TransferWorkspaceOwnershipRequest = {
     targetUserId: string;
 };
@@ -4938,6 +4947,52 @@ export type UpdateWorkspaceResponses = {
 };
 
 export type UpdateWorkspaceResponse = UpdateWorkspaceResponses[keyof UpdateWorkspaceResponses];
+
+export type ConvertWorkspaceToTeamData = {
+    body?: ConvertWorkspaceToTeamRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/convert-to-team';
+};
+
+export type ConvertWorkspaceToTeamErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ConvertWorkspaceToTeamError = ConvertWorkspaceToTeamErrors[keyof ConvertWorkspaceToTeamErrors];
+
+export type ConvertWorkspaceToTeamResponses = {
+    /**
+     * Upgraded team workspace and fresh personal workspace
+     */
+    200: ConvertWorkspaceToTeamResponse;
+};
+
+export type ConvertWorkspaceToTeamResponse2 = ConvertWorkspaceToTeamResponses[keyof ConvertWorkspaceToTeamResponses];
 
 export type TransferWorkspaceOwnershipData = {
     body: TransferWorkspaceOwnershipRequest;

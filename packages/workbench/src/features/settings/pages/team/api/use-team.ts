@@ -5,6 +5,7 @@ import {
   type CreateUserRequest,
   type CreateWorkspaceInvitationRequest,
   type CreateWorkspaceRequest,
+  convertWorkspaceToTeam,
   createAdminUser,
   createMemberGroup,
   createProjectRoleAssignment,
@@ -155,6 +156,19 @@ export function useTeamMutations(workspaceId: string) {
     },
   });
 
+  const convertToTeamMut = useMutation({
+    mutationFn: (name?: string) =>
+      convertWorkspaceToTeam({
+        client,
+        path: { workspaceId },
+        body: name ? { name } : {},
+      }),
+    onSuccess: async () => {
+      await refreshSession();
+      invalidateTeam();
+    },
+  });
+
   const deleteWorkspaceMut = useMutation({
     mutationFn: () => deleteWorkspace({ client, path: { workspaceId } }),
     onSuccess: async () => {
@@ -299,6 +313,7 @@ export function useTeamMutations(workspaceId: string) {
   return {
     createTeamWorkspaceMut,
     renameWorkspaceMut,
+    convertToTeamMut,
     deleteWorkspaceMut,
     transferOwnershipMut,
     addMemberMut,

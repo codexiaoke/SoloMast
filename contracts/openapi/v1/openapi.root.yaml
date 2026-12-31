@@ -55,6 +55,8 @@ paths:
     $ref: "./paths/auth.yaml#/workspaces"
   /api/v1/workspaces/{workspaceId}:
     $ref: "./paths/team.yaml#/workspaceById"
+  /api/v1/workspaces/{workspaceId}/convert-to-team:
+    $ref: "./paths/team.yaml#/workspaceConvertToTeam"
   /api/v1/workspaces/{workspaceId}/transfer-ownership:
     $ref: "./paths/team.yaml#/workspaceTransferOwnership"
   /api/v1/workspaces/{workspaceId}/members:

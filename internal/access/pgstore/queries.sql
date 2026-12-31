@@ -646,3 +646,9 @@ ORDER BY o.created_at ASC, o.id ASC;
 -- name: DeleteProjectPermissionOverride :execrows
 DELETE FROM access.project_permission_overrides
 WHERE workspace_id = $1 AND project_id = $2 AND id = $3;
+
+-- name: ConvertWorkspaceToTeam :one
+UPDATE access.workspaces
+SET kind = 'team', name = $2, updated_at = NOW()
+WHERE id = $1 AND kind = 'personal'
+RETURNING id, slug, name, kind, created_at, updated_at;

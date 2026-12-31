@@ -94,6 +94,20 @@ schemas:
     properties:
       name: { type: string, minLength: 1, maxLength: 100 }
 
+  ConvertWorkspaceToTeamRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      name: { type: string, maxLength: 100 }
+
+  ConvertWorkspaceToTeamResponse:
+    type: object
+    additionalProperties: false
+    required: [workspace, newPersonalWorkspace]
+    properties:
+      workspace: { $ref: "./auth.yaml#/schemas/Workspace" }
+      newPersonalWorkspace: { $ref: "./auth.yaml#/schemas/Workspace" }
+
   TransferWorkspaceOwnershipRequest:
     type: object
     additionalProperties: false

@@ -594,6 +594,110 @@ func (s *Service) TransferWorkspaceOwnership(ctx context.Context, actor Actor, w
 	return nil
 }
 
+// ConvertWorkspaceToTeamResult returns the upgraded team workspace and the freshly
+// provisioned replacement personal workspace for the owner.
+type ConvertWorkspaceToTeamResult struct {
+	Workspace            Workspace
+	NewPersonalWorkspace Workspace
+}
+
+// ConvertWorkspaceToTeam upgrades an owner's personal workspace in place into a collaborative
+// team workspace while keeping all existing projects private by default and provisioning a
+// fresh blank personal workspace for the owner.
+func (s *Service) ConvertWorkspaceToTeam(
+	ctx context.Context,
+	actor Actor,
+	workspaceID id.WorkspaceID,
+	newName string,
+	meta RequestMeta,
+) (ConvertWorkspaceToTeamResult, error) {
+	if workspaceID.IsZero() {
+		return ConvertWorkspaceToTeamResult{}, apperr.InvalidArgument("INVALID_WORKSPACE_ID", "Workspace ID is required.")
+	}
+	if actor.Role == RoleTemporary {
+		return ConvertWorkspaceToTeamResult{}, apperr.Forbidden("TEMPORARY_ACCOUNT_RESTRICTED", "Temporary accounts cannot convert workspaces to team mode.")
+	}
+	trimmedName := strings.TrimSpace(newName)
+	if len(trimmedName) > maxWorkspaceNameLen {
+		return ConvertWorkspaceToTeamResult{}, apperr.InvalidArgument("INVALID_WORKSPACE_NAME", "Workspace name must be at most 100 characters.")
+	}
+
+	var res ConvertWorkspaceToTeamResult
+	err := s.store.InTx(ctx, func(tx Tx) error {
+		ws, txErr := tx.GetWorkspaceByID(ctx, workspaceID)
+		if txErr != nil {
+			if errors.Is(txErr, ErrNotFound) {
+				return apperr.NotFound("WORKSPACE_NOT_FOUND", "Workspace not found.")
+			}
+			return fmt.Errorf("load workspace: %w", txErr)
+		}
+		if ws.Kind != WorkspaceKindPersonal {
+			return apperr.Conflict("ALREADY_TEAM_WORKSPACE", "This workspace is already a team workspace.")
+		}
+		caller, txErr := tx.GetWorkspaceMember(ctx, workspaceID, actor.UserID)
+		if txErr != nil || caller.Role != WorkspaceRoleOwner {
+			return apperr.Forbidden("WORKSPACE_OWNER_REQUIRED", "Only the workspace owner can upgrade a personal workspace to a team workspace.")
+		}
+
+		finalName := trimmedName
+		if finalName == "" {
+			finalName = ws.Name
+		}
+		upgraded, txErr := tx.ConvertWorkspaceToTeam(ctx, workspaceID, finalName)
+		if txErr != nil {
+			if errors.Is(txErr, ErrNotFound) {
+				return apperr.Conflict("ALREADY_TEAM_WORKSPACE", "This workspace is already a team workspace.")
+			}
+			return fmt.Errorf("convert workspace to team: %w", txErr)
+		}
+		upgraded.Role = WorkspaceRoleOwner
+
+		// Provision a fresh personal workspace so the owner retains a private scratchpad space.
+		freshID := id.NewWorkspace()
+		freshPersonal, txErr := tx.CreateWorkspace(ctx, Workspace{
+			ID:   freshID,
+			Slug: "personal-" + shortSuffix(freshID.String()),
+			Name: "我的个人空间",
+			Kind: WorkspaceKindPersonal,
+		})
+		if txErr != nil {
+			return fmt.Errorf("create replacement personal workspace: %w", txErr)
+		}
+		if _, txErr = tx.InsertWorkspaceMember(ctx, WorkspaceMember{
+			WorkspaceID: freshPersonal.ID,
+			UserID:      actor.UserID,
+			Role:        WorkspaceRoleOwner,
+		}); txErr != nil {
+			return fmt.Errorf("link replacement personal workspace: %w", txErr)
+		}
+		freshPersonal.Role = WorkspaceRoleOwner
+
+		res = ConvertWorkspaceToTeamResult{
+			Workspace:            upgraded,
+			NewPersonalWorkspace: freshPersonal,
+		}
+
+		return s.recordAuditTx(ctx, tx, AuditEntry{
+			WorkspaceID: upgraded.ID,
+			ActorID:     actor.UserID,
+			Action:      "workspace.converted_to_team",
+			TargetType:  "workspace",
+			TargetID:    upgraded.ID.String(),
+			Result:      AuditResultSuccess,
+			IPAddr:      meta.IPAddr,
+			Details: map[string]any{
+				"previousName":           ws.Name,
+				"newName":                upgraded.Name,
+				"replacementPersonalId":  freshPersonal.ID.String(),
+			},
+		})
+	})
+	if err != nil {
+		return ConvertWorkspaceToTeamResult{}, err
+	}
+	return res, nil
+}
+
 // DeleteWorkspace dissolves a team workspace (owner only; personal workspaces cannot be deleted).
 func (s *Service) DeleteWorkspace(ctx context.Context, actor Actor, workspaceID id.WorkspaceID, meta RequestMeta) error {
 	if workspaceID.IsZero() {
