@@ -71,6 +71,27 @@ ssh-keygen -q -t ed25519 -N '' -f "$SOLOMAST_GIT_HOST_KEY"
 
 Linux 主机可将[用户服务单元](../deploy/systemd/solomast-git.service)安装在 `~/.config/systemd/user/`。此单元使用 `~/.local/bin/solomast`，环境文件 `~/.config/solomast/git.env` 权限为 `0600`。逐行填写上节配置的 `KEY=value`，使用绝对路径，不写 `export` 或依赖 Shell 展开。安装后执行 `systemctl --user daemon-reload`。面板须能访问同一用户的 systemd 管理器。首次建目录、配置连接与安装单元仍由管理员负责。
 
+### Debian 单机安装的面板接入
+
+单机安装使用无登录主目录的 `solomast` 账户。`ProtectHome=true` 会隐藏 `/run/user`，仅设置 `XDG_RUNTIME_DIR` 时，诊断可以成功，但面板无法启停 Git 服务。先配置好该账户的用户服务、持久存储和数据库权限，确认 `systemctl --user` 在该账户下能找到 `solomast-git.service`。如需无人登录时保持用户管理器运行，执行 `loginctl enable-linger solomast`。
+
+以 `id -u solomast` 返回 `999` 为例，在 `/etc/systemd/system/solomast-panel.service.d/git.conf` 中写入以下配置。将两处单元名和套接字路径中的数字替换为实际 UID，将 Git 控制套接字路径改成托管进程的配置值。
+
+```ini
+[Unit]
+Wants=user@999.service
+After=user@999.service
+
+[Service]
+Environment=SOLOMAST_GIT_SOCKET=/var/lib/solomast/git-host/git.sock
+Environment=XDG_RUNTIME_DIR=/run/solomast-git-control
+BindReadOnlyPaths=-/run/user/999/systemd/private:/run/solomast-git-control/systemd/private
+```
+
+执行 `systemctl daemon-reload` 和 `systemctl restart solomast-panel`。面板保留主目录隔离，只额外挂入同账户的 systemd 控制套接字。此套接字允许控制该用户管理器中的服务，应使用专用系统账户。若用户管理器重建了套接字，需要重启面板以重新挂载。
+
+### 验证与启停
+
 - `GET /api/v1/apps/solomast-git` 读取进程状态及启用的协议。活动传输数只对主机管理员展示。未配通道为 `unconfigured`，无法核实为 `unknown`。只有管理器确认单元未运行才显示 `stopped`。
 - `POST /api/v1/apps/solomast-git/operations` 仅限 `super_admin`，请求体的 `action` 取 `start`、`stop`、`restart`。停止和重启还须 `confirmInterruption: true`，影响主机全部仓库。只执行固定服务的固定动作，面板重启不改变服务状态。
 - 收到停止信号后拒绝新操作，状态查询仍可看到 `draining`。已有克隆、拉取、引用发现和查询最多再运行 5 秒，超时后断开。已受理的推送、建仓和默认分支切换继续执行，等待写入及回执核实完成后才关闭控制通道。面板的启停请求最多等待 45 秒。超时请重新读取状态，不能据此断定已停止。异常重启策略由服务单元控制，管理员主动停止后不会自行拉起。按需单独设置开机自启。
