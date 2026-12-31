@@ -212,6 +212,10 @@ func (d *Daemon) connect(ctx context.Context, i identity) error {
 			}
 			snap.RootAccess = policy.administrative()
 			snap.Paused = snap.Paused || paused() || policy.RemotePaused
+			snap.Apps = policy.AllowApps && snap.RootAccess && !snap.Paused
+			if _, err := os.Stat("/usr/bin/docker"); err == nil {
+				snap.Docker = true
+			}
 			snap.Terminal = policy.AllowTerminal && policy.terminalAvailable() && !snap.Paused
 			if !snap.Terminal {
 				closeAll()
@@ -227,23 +231,27 @@ func (d *Daemon) connect(ctx context.Context, i identity) error {
 		}
 	})
 	jobs := make(chan proto.Frame, 8)
-	group.Go(func() error {
-		for {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case f := <-jobs:
-				res := proto.Frame{ID: f.ID, Kind: "result"}
-				policy := d.policies.Load()
-				if paused() || policy.RemotePaused || perform(ctx, f, &res, policy) != nil {
-					res = proto.Frame{ID: f.ID, Kind: "result", Error: "rejected"}
-				}
-				if err := proto.Send(ctx, c, res); err != nil {
-					return err
+	// Image pulls must not block ordinary device operations.
+	apps := make(chan proto.Frame, 1)
+	for _, queue := range []chan proto.Frame{jobs, apps} {
+		group.Go(func() error {
+			for {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case f := <-queue:
+					res := proto.Frame{ID: f.ID, Kind: "result"}
+					policy := d.policies.Load()
+					if paused() || policy.RemotePaused || perform(ctx, f, &res, policy) != nil {
+						res = proto.Frame{ID: f.ID, Kind: "result", Error: "rejected"}
+					}
+					if err := proto.Send(ctx, c, res); err != nil {
+						return err
+					}
 				}
 			}
-		}
-	})
+		})
+	}
 	group.Go(func() error {
 		defer closeAll()
 		for {
@@ -252,8 +260,12 @@ func (d *Daemon) connect(ctx context.Context, i identity) error {
 				return err
 			}
 			if f.Kind == "action" {
+				queue := jobs
+				if f.Action == "application" {
+					queue = apps
+				}
 				select {
-				case jobs <- f:
+				case queue <- f:
 				default:
 					// A burst of directory reads must not terminate unrelated PTYs.
 					if err := proto.Send(ctx, c, proto.Frame{Kind: "result", ID: f.ID, Error: "busy"}); err != nil {

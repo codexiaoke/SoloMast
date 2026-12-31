@@ -46,6 +46,11 @@ var processName = regexp.MustCompile(`users:\(\("([^"]+)",pid=([0-9]+)`)
 
 func perform(ctx context.Context, in proto.Frame, out *proto.Frame, policy PolicySnapshot) error {
 	switch in.Action {
+	case "application":
+		if !in.RootAccess || !policy.administrative() || !policy.AllowApps {
+			return errDenied
+		}
+		return callHelper(ctx, in, out)
 	case "services":
 		data, err := output(ctx, "/usr/bin/systemctl", "list-units", "--type=service", "--all", "--no-pager", "--output=json")
 		if err != nil {
@@ -148,7 +153,11 @@ func callHelper(ctx context.Context, in proto.Frame, out *proto.Frame) error {
 		return err
 	}
 	defer func() { _ = conn.Close() }()
-	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+	timeout := 10 * time.Second
+	if in.Action == "application" {
+		timeout = 250 * time.Second
+	}
+	_ = conn.SetDeadline(time.Now().Add(timeout))
 	if err = json.NewEncoder(conn).Encode(in); err != nil {
 		return err
 	}

@@ -7,4 +7,5 @@ ExecStart=/opt/solomast/helper admin
 NoNewPrivileges=true
 RestrictAddressFamilies=AF_UNIX
 PrivateDevices=true
-RuntimeMaxSec=12
+RuntimeMaxSec=245
+UMask=0077

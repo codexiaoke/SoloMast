@@ -34,6 +34,7 @@ type PolicySnapshot struct {
 	PrivilegeMode PrivilegeMode
 	RemotePaused  bool
 	AllowTerminal bool
+	AllowApps     bool
 	RootAccess    bool
 	AllowedPaths  []string
 	MaxCPUPercent int

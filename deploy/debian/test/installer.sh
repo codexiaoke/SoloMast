@@ -35,10 +35,10 @@ expect_mode $'\n192.0.2.10\n\n\nn\n\nn' 'both||192.0.2.10|18080|0.0.0.0|restrict
 expect_mode $'2\npanel.example.com\n24443\n2\ny\n' 'panel|panel.example.com:18443|panel.example.com|24443|127.0.0.1||'
 expect_mode $'2\nhttps://bad.example\n10.0.0.1\n18443\n99999\n20000\n1\nn' 'panel||10.0.0.1|20000|0.0.0.0||'
 expect_mode $'3\n1\nn\n'"$pair"$'\ny' 'device|||||restricted|'
-expect_mode $'1\n192.0.2.10\n\n\nn\n2\ny\ny' 'both||192.0.2.10|18080|0.0.0.0|full|1'
-expect_mode $'3\n2\ny\nn\n'"$pair"$'\ny' 'device|||||full|'
+expect_mode $'1\n192.0.2.10\n\n\nn\n2\ny\ny\nn' 'both||192.0.2.10|18080|0.0.0.0|full|1'
+expect_mode $'3\n2\ny\nn\nn\n'"$pair"$'\ny' 'device|||||full|'
 reject_input $'1\n192.0.2.10\n\n\nn\n9'
-reject_input $'3\n2\ny\ny\n'"$pair"$'\nn'
+reject_input $'3\n2\ny\ny\nn\n'"$pair"$'\nn'
 reject_input $'2\nexample.org:9999'
 reject_input $'3\n1\nn\n'"$pair"$'\nn'
 reject_input $'3\n1\nn\ninvalid\ny'
@@ -118,7 +118,7 @@ if (set --; source ./host.sh <<< $'4\n2\nn'); then exit 1; fi
 if grep -q '^SOLOMAST_ROOT=' "$device_config/config"; then exit 1; fi
 (
   set --
-  source ./host.sh <<< $'4\n2\ny\ny'
+  source ./host.sh <<< $'4\n2\ny\ny\nn'
   [[ $hosting == full && $upgrade == 1 && $terminal == 1 && $allow_root == 1 ]]
   configure_hosting
 )
@@ -145,9 +145,10 @@ if (set -- --hosting restricted --allow-root; source ./host.sh); then exit 1; fi
 if (set -- --allow-root; source ./host.sh); then exit 1; fi
 (
   set --
-  source ./host.sh <<< $'4\n2\ny\nn'
+  source ./host.sh <<< $'4\n2\ny\nn\ny'
   configure_hosting
   grep -qx 'SOLOMAST_ROOT=1' "$device_config/config"
+  grep -qx 'SOLOMAST_APPS=1' "$device_config/config"
   if grep -q '^SOLOMAST_TERMINAL=' "$device_config/config"; then exit 1; fi
 )
 (

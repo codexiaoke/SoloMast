@@ -615,3 +615,9 @@ func NewConfigChange() string { return mustGenerate("cfg") }
 
 // NewConfigClient identifies one runtime reader independently of its bearer.
 func NewConfigClient() string { return mustGenerate("cfr") }
+
+// NewAppInstance isolates the device-side Compose project from display names.
+func NewAppInstance() string { return mustGenerate("app") }
+
+// NewAppSource identifies a workspace catalog independently of its address.
+func NewAppSource() string { return mustGenerate("src") }

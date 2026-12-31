@@ -2,6 +2,7 @@
 source ./web.sh
 hosting=
 allow_root=0
+allow_apps=
 edit_hosting=0
 mode=
 upgrade=0
@@ -20,6 +21,8 @@ while (( $# )); do
     --hosting)
       [[ ${2:-} == restricted || ${2:-} == full ]] || fail '托管模式必须为 restricted 或 full。'
       hosting=$2; shift ;;
+    --apps) allow_apps=1 ;;
+    --no-apps) allow_apps=0 ;;
     --allow-root) allow_root=1 ;;
     --upgrade) upgrade=1 ;;
     --rebind) rebind=1 ;;
@@ -75,7 +78,7 @@ if [[ -z $mode ]];then
 fi
 [[ $mode =~ ^(both|panel|device)$ ]] || fail "Invalid mode."
 if [[ $allow_root == 1 && $hosting != full ]]; then fail '--allow-root 必须与 --hosting full 一起使用。'; fi
-if [[ $mode == panel && -n $hosting$terminal ]]; then fail '仅主面板不提供本机托管和终端。'; fi
+if [[ $mode == panel && -n $hosting$terminal$allow_apps ]]; then fail '仅主面板不提供本机托管和终端。'; fi
 if [[ $mode != device ]];then
   panel_defaults
   if [[ $edit_web == 1 ]];then web_prompts;fi
@@ -105,6 +108,7 @@ if [[ $mode != panel ]]; then
     stored=$(sed -n 's/^SOLOMAST_HOSTING=//p' "$device_config/config")
     current=${stored:-restricted}
     [[ $current == restricted || $current == full ]] || fail '请检查设备配置中的 SOLOMAST_HOSTING。'
+    if [[ -z $allow_apps ]] && grep -qx 'SOLOMAST_APPS=1' "$device_config/config"; then allow_apps=1; fi
     if grep -qx 'SOLOMAST_TERMINAL=1' "$device_config/config"; then terminal=1; fi
     if [[ $current == full ]] && grep -qx 'SOLOMAST_ROOT=1' "$device_config/config"; then current_root=1; fi
   fi
@@ -134,9 +138,15 @@ if [[ $mode != panel ]]; then
       terminal=
       if [[ $answer == y || $answer == Y ]]; then terminal=1; fi
     fi
+    if [[ $allow_root == 1 && ( -z $allow_apps || $edit_hosting == 1 ) ]]; then
+      read -rp '允许应用商店通过 Docker Compose 管理本机容器？[y/N] ' answer || fail '已取消。'
+      allow_apps=0
+      if [[ $answer == y || $answer == Y ]]; then allow_apps=1; fi
+    fi
   fi
   hosting=${hosting:-$current}
   if [[ $hosting == full && $current_root == 1 ]]; then allow_root=1; fi
+  if [[ $allow_root != 1 ]]; then allow_apps=0; fi
   hosting_label='受限托管 · 文件限于 /srv/solomast，终端只读'
   if [[ $allow_root == 1 ]]; then
     hosting_label='完全托管 · root 文件管理和系统服务启停，可控制整台服务器'
@@ -209,10 +219,11 @@ configure_gateway() {
 configure_hosting() {
   local next
   next=$(mktemp "$device_config/config.XXXXXXXX")
-  sed -E '/^SOLOMAST_(HOSTING|ROOT|TERMINAL)=/d' "$device_config/config" > "$next"
+  sed -E '/^SOLOMAST_(HOSTING|ROOT|TERMINAL|APPS)=/d' "$device_config/config" > "$next"
   echo "SOLOMAST_HOSTING=$hosting" >> "$next"
   if [[ $allow_root == 1 ]]; then echo 'SOLOMAST_ROOT=1' >> "$next"; fi
   if [[ $terminal == 1 ]]; then echo 'SOLOMAST_TERMINAL=1' >> "$next"; fi
+  if [[ $allow_root == 1 && $allow_apps == 1 ]]; then echo 'SOLOMAST_APPS=1' >> "$next"; fi
   mv -f "$next" "$device_config/config"
 }
 install_host() {

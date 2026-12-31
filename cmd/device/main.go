@@ -42,6 +42,7 @@ func run(parent context.Context) error {
 		HostingMode:   mode,
 		RootAccess:    os.Getenv("SOLOMAST_ROOT") == "1" && mode == hostagent.HostingModeFull,
 		PrivilegeMode: hostagent.PrivilegePersistent,
+		AllowApps:     os.Getenv("SOLOMAST_APPS") == "1",
 		AllowTerminal: os.Getenv("SOLOMAST_TERMINAL") == "1",
 	})
 	daemon := hostagent.NewDaemon(logger, policies)

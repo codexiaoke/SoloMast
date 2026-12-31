@@ -216,7 +216,11 @@ func (s *Service) Operate(ctx context.Context, k Key, f proto.Frame) (proto.Fram
 		return proto.Frame{}, err
 	}
 	defer st.Release()
-	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	timeout := 12 * time.Second
+	if f.Action == "application" {
+		timeout = 260 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	f.Kind = "action"
 	if err := st.Send(ctx, f); err != nil {

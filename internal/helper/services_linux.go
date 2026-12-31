@@ -71,7 +71,7 @@ func localGrant(raw string, admin, terminal bool) bool {
 	return settings["SOLOMAST_HOSTING"] == "full" && settings["SOLOMAST_ROOT"] == "1"
 }
 
-func authorized(admin, terminal bool) bool {
+func authorized(admin, terminal, apps bool) bool {
 	if _, err := os.Lstat("/etc/solomast-device/paused"); !os.IsNotExist(err) {
 		return false
 	}
@@ -85,12 +85,15 @@ func authorized(admin, terminal bool) bool {
 		return false
 	}
 	raw, err := io.ReadAll(io.LimitReader(f, 8193))
+	if apps && (!admin || !slices.Contains(strings.Split(string(raw), "\n"), "SOLOMAST_APPS=1")) {
+		return false
+	}
 	return err == nil && len(raw) <= 8192 && localGrant(string(raw), admin, terminal)
 }
 
 // ServeConsole admits a root PTY only on the independently enabled terminal socket.
 func ServeConsole() error {
-	if !devicePeer() || !authorized(true, true) {
+	if !devicePeer() || !authorized(true, true, false) {
 		return ErrActionNotAllowed
 	}
 	return hostops.Console(true)
@@ -104,7 +107,7 @@ func ServeService(ctx context.Context, admin bool) error {
 	}
 	var in proto.Frame
 	if json.NewDecoder(io.LimitReader(os.Stdin, 2<<20)).Decode(&in) != nil ||
-		in.RootAccess != admin || !authorized(admin, false) {
+		in.RootAccess != admin || !authorized(admin, false, in.Action == "application") {
 		return ErrActionNotAllowed
 	}
 	return replyToDevice(ctx, os.Stdout, in, admin)
@@ -121,6 +124,11 @@ func replyToDevice(ctx context.Context, w io.Writer, in proto.Frame, admin bool)
 
 func execute(ctx context.Context, in proto.Frame, out *proto.Frame, admin bool) error {
 	switch in.Action {
+	case "application":
+		if !admin {
+			return ErrActionNotAllowed
+		}
+		return runApplication(ctx, in, out, "/usr/bin/docker", []string{"PATH=/usr/bin:/bin", "HOME=/var/empty", "DOCKER_HOST=unix:///var/run/docker.sock"})
 	case "start", "stop", "restart":
 		var raw []byte
 		if !admin {
