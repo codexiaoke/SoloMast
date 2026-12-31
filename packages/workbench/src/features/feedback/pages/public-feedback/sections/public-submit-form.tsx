@@ -4,6 +4,7 @@ import { CheckCircleIcon } from '../../../../../shared/components/icons/glyphs';
 import { Button } from '../../../../../shared/components/ui/button';
 import { useToastStore } from '../../../../../shared/hooks/use-toast';
 import { useSubmitPublicFeedback } from '../../../api/use-feedback';
+import { FIELD_INPUT_CLS, FIELD_TEXTAREA_CLS } from '../../../components/feedback-controls';
 import { CATEGORY_OPTIONS } from '../../../components/feedback-meta';
 
 interface Props {
@@ -99,7 +100,7 @@ export function PublicSubmitForm({ slug, onTrackToken }: Props) {
       className="space-y-4 rounded-[var(--sm-radius-xl)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-stage)] p-5 shadow-[var(--sm-rim-top)]"
     >
       <div className="space-y-1.5">
-        <span className="block text-[12.5px] font-medium text-[var(--sm-text)]">反馈分类</span>
+        <span className="block text-[12px] font-medium text-[var(--sm-text-muted)]">反馈分类</span>
         <div className="flex flex-wrap gap-2">
           {CATEGORY_OPTIONS.map((opt) => (
             <button
@@ -108,7 +109,7 @@ export function PublicSubmitForm({ slug, onTrackToken }: Props) {
               onClick={() => setCategory(opt.id)}
               className={`min-h-[30px] cursor-pointer rounded-full border px-3 text-[12.5px] font-medium transition-colors ${
                 category === opt.id
-                  ? 'border-[var(--sm-tint-indigo-fg)] bg-[var(--sm-tint-indigo-bg)] text-[var(--sm-tint-indigo-fg)]'
+                  ? 'border-[var(--sm-tint-indigo-border)] bg-[var(--sm-tint-indigo-bg)] text-[var(--sm-tint-indigo-fg)]'
                   : 'border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] text-[var(--sm-text-muted)] hover:text-[var(--sm-text)]'
               }`}
             >
@@ -118,10 +119,10 @@ export function PublicSubmitForm({ slug, onTrackToken }: Props) {
         </div>
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         <label
           htmlFor="pub-fbk-title"
-          className="block text-[12.5px] font-medium text-[var(--sm-text)]"
+          className="block text-[12px] font-medium text-[var(--sm-text-muted)]"
         >
           标题 *
         </label>
@@ -132,14 +133,14 @@ export function PublicSubmitForm({ slug, onTrackToken }: Props) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="简要描述你遇到的问题或希望新增的功能"
-          className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] outline-none focus:border-[var(--sm-tint-indigo-fg)]"
+          className={FIELD_INPUT_CLS}
         />
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         <label
           htmlFor="pub-fbk-detail"
-          className="block text-[12.5px] font-medium text-[var(--sm-text)]"
+          className="block text-[12px] font-medium text-[var(--sm-text-muted)]"
         >
           详细说明 *
         </label>
@@ -151,68 +152,79 @@ export function PublicSubmitForm({ slug, onTrackToken }: Props) {
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
           placeholder="请填写复现步骤、期望行为或使用场景…"
-          className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-3 py-2 text-[13px] text-[var(--sm-text)] outline-none focus:border-[var(--sm-tint-indigo-fg)]"
+          className={FIELD_TEXTAREA_CLS}
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1">
-          <label htmlFor="pub-fbk-ver" className="block text-[12px] text-[var(--sm-text-muted)]">
-            使用版本（选填）
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="pub-fbk-ver"
+            className="block text-[12px] font-medium text-[var(--sm-text-muted)]"
+          >
+            使用版本
           </label>
           <input
             id="pub-fbk-ver"
             maxLength={64}
             value={appVersion}
             onChange={(e) => setAppVersion(e.target.value)}
-            placeholder="例如 v1.0.2"
-            className="sm-mono w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-2.5 py-1.5 text-[12.5px] text-[var(--sm-text)] outline-none focus:border-[var(--sm-tint-indigo-fg)]"
+            placeholder="选填，如 v1.0.2"
+            className={`sm-mono ${FIELD_INPUT_CLS}`}
           />
         </div>
-        <div className="space-y-1">
-          <label htmlFor="pub-fbk-name" className="block text-[12px] text-[var(--sm-text-muted)]">
-            称呼（选填）
+        <div className="space-y-1.5">
+          <label
+            htmlFor="pub-fbk-name"
+            className="block text-[12px] font-medium text-[var(--sm-text-muted)]"
+          >
+            称呼
           </label>
           <input
             id="pub-fbk-name"
             maxLength={120}
             value={reporterName}
             onChange={(e) => setReporterName(e.target.value)}
-            placeholder="留空则匿名提交"
-            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-2.5 py-1.5 text-[12.5px] text-[var(--sm-text)] outline-none focus:border-[var(--sm-tint-indigo-fg)]"
+            placeholder="选填，留空匿名"
+            className={FIELD_INPUT_CLS}
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label
             htmlFor="pub-fbk-contact"
-            className="block text-[12px] text-[var(--sm-text-muted)]"
+            className="block text-[12px] font-medium text-[var(--sm-text-muted)]"
           >
-            联系方式（选填 · 仅开发者可见）
+            联系方式（仅开发者可见）
           </label>
           <input
             id="pub-fbk-contact"
             maxLength={200}
             value={reporterContact}
             onChange={(e) => setReporterContact(e.target.value)}
-            placeholder="邮箱或其他方式"
-            className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-2.5 py-1.5 text-[12.5px] text-[var(--sm-text)] outline-none focus:border-[var(--sm-tint-indigo-fg)]"
+            placeholder="选填，邮箱或其他方式"
+            className={FIELD_INPUT_CLS}
           />
         </div>
       </div>
 
-      {submit.error && (
+      {submit.error ? (
         <p className="text-[12.5px] text-[var(--sm-tint-coral-fg)]">
           {isApiClientError(submit.error) && submit.error.status === 429
             ? '提交过于频繁，请稍后再试。'
             : '提交失败，请检查内容后重试。'}
         </p>
-      )}
+      ) : null}
 
-      <div className="flex items-center justify-between gap-3 border-t border-[var(--sm-hairline)] pt-3">
-        <p className="text-[11.5px] text-[var(--sm-text-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--sm-hairline)] pt-4">
+        <p className="min-w-0 flex-1 text-[11.5px] leading-relaxed text-[var(--sm-text-muted)]">
           匿名提交默认仅开发者与你本人凭追踪链接可见，不会自动公开你的原文或联系方式。
         </p>
-        <Button type="submit" disabled={!title.trim() || !detail.trim() || submit.isPending}>
+        <Button
+          type="submit"
+          size="md"
+          disabled={!title.trim() || !detail.trim() || submit.isPending}
+          className="max-sm:w-full"
+        >
           {submit.isPending ? '提交中…' : '提交反馈'}
         </Button>
       </div>
