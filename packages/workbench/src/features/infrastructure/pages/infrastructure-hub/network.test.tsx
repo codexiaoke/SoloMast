@@ -145,7 +145,7 @@ it('defaults to local registration, publishes explicitly and controls only the s
         changedAt: expiresAt,
       },
     },
-    { id: 'second', label: '工作网', state: 'disconnected' },
+    { id: 'second', label: '工作网', state: 'disconnected', allowTun: true },
     { id: 'third', label: '测试网', state: 'expired' },
   ];
   const daemon = {
@@ -207,6 +207,12 @@ it('defaults to local registration, publishes explicitly and controls only the s
   await click('连接 工作网');
   await vi.waitFor(() =>
     expect(daemon.connectNetwork).toHaveBeenLastCalledWith({ instanceId: 'second', observe: true }),
+  );
+  document.querySelector<HTMLInputElement>('input[aria-label="使用 工作网 的虚拟网卡"]')?.click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain('本次连接不转发单个端口'));
+  await click('连接 工作网');
+  await vi.waitFor(() =>
+    expect(daemon.connectNetwork).toHaveBeenLastCalledWith({ instanceId: 'second', tun: true }),
   );
   await click('断开 家庭网');
   await vi.waitFor(() =>

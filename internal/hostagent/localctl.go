@@ -47,6 +47,7 @@ type LocalShare struct {
 	expiry         *time.Timer
 	run            *shareRun
 	path           *atomic.Pointer[NetworkPath]
+	tun            bool
 	ready          bool
 }
 

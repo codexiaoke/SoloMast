@@ -191,11 +191,11 @@ export class LocalDaemonService {
     return parsed.data;
   }
 
-  async connectNetwork({ instanceId, observe }: ConnectNetworkInput): Promise<LocalNetwork> {
+  async connectNetwork({ instanceId, observe, tun }: ConnectNetworkInput): Promise<LocalNetwork> {
     const res = await this.requestSocket(
       'POST',
       `/v1/networks/${encodeURIComponent(instanceId)}/connection`,
-      observe ? { observe: true } : undefined,
+      tun ? { tun: true } : observe ? { observe: true } : undefined,
       15000,
     );
     const parsed = LocalNetworkSchema.safeParse(res?.data);
@@ -203,7 +203,7 @@ export class LocalDaemonService {
       res?.statusCode !== 201 ||
       !parsed.success ||
       parsed.data.id !== instanceId ||
-      parsed.data.state !== 'listening'
+      parsed.data.state !== (tun ? 'tun' : 'listening')
     ) {
       throw new Error('Unable to start the approved local network.');
     }

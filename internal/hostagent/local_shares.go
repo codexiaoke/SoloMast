@@ -49,6 +49,11 @@ func (s *LocalControlServer) startShare(ctx context.Context, share LocalShare, e
 		return share, errors.New("enable the local development channel first")
 	}
 	for _, v := range s.shares {
+		// Two starts can pass the kernel route check before either interface exists.
+		if share.tun && v.tun && sameSubnet(share.VirtualAddress, v.VirtualAddress) {
+			s.mu.Unlock()
+			return share, errors.New("virtual network already in use")
+		}
 		if v.ID == share.ID || v.run != nil && v.LocalTarget == share.LocalTarget {
 			s.mu.Unlock()
 			return share, errors.New("network instance or local port already in use")

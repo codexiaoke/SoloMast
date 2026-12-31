@@ -8,6 +8,7 @@ const labels = {
   disconnected: '未连接',
   expired: '授权已过期',
   starting: '启动中',
+  tun: '网卡已就绪',
   listening: '本机已监听',
 };
 
@@ -22,16 +23,17 @@ export function NetworkList({
   profiles?: LocalNetwork[];
   failed: boolean;
   busy: boolean;
-  connect: (id: string, observe: boolean) => void;
+  connect: (id: string, observe: boolean, tun: boolean) => void;
   stop: (id: string) => void;
 }) {
+  const [tun, setTun] = useState('');
   const [observe, setObserve] = useState('');
   return (
     <SurfaceCard className="space-y-3 text-xs">
       <SectionHeader
         title="虚拟组网"
         badge={<Badge>EasyTier</Badge>}
-        subtitle="可同时连接多张网，每张网只转发一项 TCP 服务。连接后请用实际应用访问本机地址，核对远端服务。"
+        subtitle="可同时连接多张网。默认转发指定的 TCP 服务，获准的 Linux 设备也可选择虚拟网卡。"
       />
       {failed ? (
         <p role="alert">读取网络失败，请检查设备后台版本和本机授权目录。</p>
@@ -43,7 +45,8 @@ export function NetworkList({
         </p>
       ) : (
         profiles.map((n) => {
-          const active = n.state === 'listening' || n.state === 'starting';
+          const useTun = n.allowTun === true && tun === n.id;
+          const active = n.state === 'tun' || n.state === 'listening' || n.state === 'starting';
           return (
             <div
               key={n.id}
@@ -57,13 +60,32 @@ export function NetworkList({
                   </Badge>
                 </div>
                 <div className="sm-mono break-all">
-                  本机 {n.localTarget} → 目标 {n.destination}
+                  {n.state === 'tun'
+                    ? `网卡 ${n.localTarget}`
+                    : useTun
+                      ? '本次连接不转发单个端口'
+                      : `本机 ${n.localTarget} → 目标 ${n.destination}`}
                 </div>
                 <p className="text-[var(--sm-text-muted)]">
                   虚拟地址 {n.virtualAddress} · 授权到期 {new Date(n.expiresAt).toLocaleString()}
                 </p>
                 {active && n.path && <RouteStatus path={n.path} />}
-                {!active && n.state !== 'expired' && (
+                {!active && n.state !== 'expired' && n.allowTun && (
+                  <label className="flex items-start gap-1.5 pt-1">
+                    <input
+                      type="checkbox"
+                      checked={useTun}
+                      disabled={busy}
+                      aria-label={`使用 ${n.label} 的虚拟网卡`}
+                      onChange={(e) => {
+                        setTun(e.target.checked ? n.id : '');
+                        setObserve('');
+                      }}
+                    />
+                    使用虚拟网卡，允许同网设备访问本机开放的服务
+                  </label>
+                )}
+                {!active && !useTun && n.state !== 'expired' && (
                   <label className="flex items-center gap-1.5 pt-1 text-[var(--sm-text-muted)]">
                     <input
                       type="checkbox"
@@ -90,7 +112,8 @@ export function NetworkList({
                 onClick={() => {
                   if (active) stop(n.id);
                   else {
-                    connect(n.id, observe === n.id);
+                    connect(n.id, observe === n.id, useTun);
+                    setTun('');
                     if (observe === n.id) setObserve('');
                   }
                 }}

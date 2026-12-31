@@ -48,10 +48,10 @@ func (s *Store) write(ctx context.Context, a mesh.Actor, action, target string, 
 	return err
 }
 
-const memberFields = `m.id,m.network_id,m.device_name,m.address::text,m.instance_id,m.state,m.invite_until,m.valid_until,m.updated_at,m.approved_by`
+const memberFields = `m.id,m.network_id,m.device_name,m.address::text,m.instance_id,m.state,m.invite_until,m.valid_until,m.updated_at,m.approved_by,m.allow_tun`
 
 func fields(m *mesh.Member) []any {
-	return []any{&m.ID, &m.NetworkID, &m.DeviceName, &m.Address, &m.Instance, &m.State, &m.InviteUntil, &m.ValidUntil, &m.Updated, &m.Owner}
+	return []any{&m.ID, &m.NetworkID, &m.DeviceName, &m.Address, &m.Instance, &m.State, &m.InviteUntil, &m.ValidUntil, &m.Updated, &m.Owner, &m.AllowTun}
 }
 
 // List excludes request digests and RPC endpoint metadata.
@@ -126,12 +126,12 @@ func (s *Store) Invite(ctx context.Context, a mesh.Actor, n mesh.Network, m mesh
     (valid_until<=now() OR (state='pending' AND invite_until<=now()))`, a.Workspace, n.ID); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `INSERT INTO mesh.members(workspace_id,id,network_id,device_name,approved_by,proof_hash,instance_id,address,state,invite_until,valid_until)
-    SELECT $1,$2,$3,$4,$5,$6,$7,n.cidr::inet + k,'pending',$8,$9
+		return tx.QueryRow(ctx, `INSERT INTO mesh.members(workspace_id,id,network_id,device_name,approved_by,proof_hash,instance_id,address,state,invite_until,valid_until,allow_tun)
+    SELECT $1,$2,$3,$4,$5,$6,$7,n.cidr::inet + k,'pending',$8,$9,$11
     FROM mesh.networks n CROSS JOIN generate_series(2,254) AS k
     WHERE n.workspace_id=$1 AND n.id=$3 AND host(n.cidr::inet+k)<>$10
       AND NOT EXISTS (SELECT FROM mesh.members m WHERE m.workspace_id=$1 AND m.network_id=$3 AND m.state<>'revoked' AND m.address=n.cidr::inet+k)
-    ORDER BY k LIMIT 1 RETURNING id`, a.Workspace, m.ID, n.ID, m.DeviceName, a.User, hash, m.Instance, m.InviteUntil, m.ValidUntil, target).Scan(&m.ID)
+    ORDER BY k LIMIT 1 RETURNING id`, a.Workspace, m.ID, n.ID, m.DeviceName, a.User, hash, m.Instance, m.InviteUntil, m.ValidUntil, target, m.AllowTun).Scan(&m.ID)
 	})
 }
 

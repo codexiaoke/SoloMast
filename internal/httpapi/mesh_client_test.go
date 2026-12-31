@@ -33,11 +33,14 @@ func TestNetworkDeviceRoundTrip(t *testing.T) {
 		name := fmt.Sprintf("Network-%d", index)
 		network := p.change(generated.NetworkChange{Action: "create", Name: name, Cidr: issuer.CIDR}, 200)
 		code := strings.Fields(cli(true, "mesh", "request"))[2]
-		member := p.change(generated.NetworkChange{Action: "invite", Name: "Laptop", RequestCode: code, NetworkId: network, Hours: 1}, 200)
+		member := p.change(generated.NetworkChange{Action: "invite", AllowTun: index == 1, Name: "Laptop", RequestCode: code, NetworkId: network, Hours: 1}, 200)
 		ticket := p.ws + "." + member
 		port := strconv.Itoa(int(meshPort(t)))
 		cli(false, "mesh", "join", ticket, port)
 		preview := cli(true, "mesh", "inspect", ticket, port)
+		if strings.Contains(preview, "--tun approved") != (index == 1) {
+			t.Fatal("wrong virtual interface approval")
+		}
 		if !strings.Contains(preview, issuer.Destination) || !strings.Contains(preview, name) {
 			t.Fatal("wrong network preview")
 		}
@@ -54,6 +57,9 @@ func TestNetworkDeviceRoundTrip(t *testing.T) {
 		}
 		if !strings.Contains(cli(true, "mesh", "ls"), "disconnected") {
 			t.Fatal("joined without local start consent")
+		}
+		if index == 0 {
+			cli(false, "mesh", "connect", instance, "--tun")
 		}
 		cli(true, "mesh", "connect", instance)
 		localPorts = append(localPorts, port)

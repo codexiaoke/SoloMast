@@ -20667,6 +20667,9 @@ components:
           type: string
         networkId:
           type: string
+        allowTun:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
         deviceName:
           type: string
         address:
@@ -20742,6 +20745,9 @@ components:
         version:
           type: integer
           minimum: 0
+          x-go-type-skip-optional-pointer: true
+        allowTun:
+          type: boolean
           x-go-type-skip-optional-pointer: true
         requestCode:
           type: string
@@ -20820,6 +20826,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RelayPeer'
+        allowTun:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
         credential:
           type: string
           description: Returned only to the authorized device daemon during a claim.

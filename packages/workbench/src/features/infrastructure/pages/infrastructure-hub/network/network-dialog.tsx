@@ -64,6 +64,7 @@ export function NetworkDialog({
   const [name, setName] = useState('');
   const [cidr, setCidr] = useState(available[0] ?? '');
   const [code, setCode] = useState('');
+  const [allowTun, setAllowTun] = useState(false);
   const [hours, setHours] = useState(24);
   const { action } = edit;
   const mutation = useMutation({
@@ -97,6 +98,7 @@ export function NetworkDialog({
           action,
           networkId: edit.network.id,
           name: name.trim(),
+          ...(allowTun && { allowTun: true }),
           hours,
           requestCode: code.trim(),
         };
@@ -214,6 +216,14 @@ export function NetworkDialog({
                 使用本机申请码
               </Button>
             )}
+            <label className="flex items-start gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={allowTun}
+                onChange={(e) => setAllowTun(e.target.checked)}
+              />
+              允许设备使用 Linux 虚拟网卡。设备用户开启后可与同网设备互访，请核对防火墙。
+            </label>
             <NumberField
               label="授权时长（小时）"
               value={hours}

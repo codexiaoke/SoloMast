@@ -9,7 +9,7 @@ import { PreviewPanel } from './preview-panel';
 
 type Action =
   | { kind: 'preview'; port: number; publish: boolean; ttlMinutes: number }
-  | { kind: 'connect'; id: string; observe: boolean }
+  | { kind: 'connect'; id: string; observe: boolean; tun: boolean }
   | { kind: 'stop'; id: string };
 
 const failure = {
@@ -47,8 +47,10 @@ export function LocalConnections({
       if (input.kind === 'connect') {
         const connection = await desktop.daemon.connectNetwork({
           instanceId: input.id,
+          ...(input.tun && { tun: true }),
           ...(input.observe && { observe: true }),
         });
+        if (input.tun) return `虚拟网卡已启用，本机地址为 ${connection.virtualAddress}。`;
         return `本机端口已监听，请通过 ${connection.localTarget} 验证目标服务。`;
       }
       if (input.kind === 'stop') {
@@ -65,7 +67,9 @@ export function LocalConnections({
       show(
         input.kind === 'preview' && input.publish
           ? '未能确认发布。请检查端口授权和有效期、本机服务、frpc 与 HTTPS 网关。'
-          : failure[input.kind],
+          : input.kind === 'connect' && input.tun
+            ? '无法启用虚拟网卡，请检查 Linux TUN 权限、设备授权和路由冲突。'
+            : failure[input.kind],
       ),
     onSettled: () => client.invalidateQueries({ queryKey: [workspace.id, 'daemon'] }),
     retry: false,
@@ -93,7 +97,7 @@ export function LocalConnections({
           busy={blocked}
           profiles={networks.data}
           failed={networks.isError}
-          connect={(id, observe) => action.mutate({ kind: 'connect', id, observe })}
+          connect={(id, observe, tun) => action.mutate({ kind: 'connect', id, observe, tun })}
           stop={stop}
         />
       )}

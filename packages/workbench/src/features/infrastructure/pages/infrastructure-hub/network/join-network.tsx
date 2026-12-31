@@ -156,6 +156,7 @@ export function JoinNetwork({
               {reviewed.localTarget} → {reviewed.destination}
             </p>
             <p className={muted}>
+              {reviewed.allowTun && '已允许 Linux 虚拟网卡，连接时可选。'}
               {reviewed.relayCount !== undefined &&
                 `优先直连 · ${reviewed.relayCount} 个备用中继 · `}
               授权最晚至 {new Date(reviewed.expiresAt).toLocaleString()}

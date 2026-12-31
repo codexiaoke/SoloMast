@@ -25,7 +25,8 @@ export const LocalNetworkSchema = ActiveLocalShareSchema.extend({
   virtualAddress: z.string().min(1),
   destination: z.string().min(1),
   expiresAt: z.string().datetime(),
-  state: z.enum(['disconnected', 'expired', 'starting', 'listening']),
+  allowTun: z.boolean().optional(),
+  state: z.enum(['disconnected', 'expired', 'starting', 'listening', 'tun']),
   path: z
     .object({
       state: z.enum(['direct', 'relay', 'unreachable', 'unknown']),
@@ -43,8 +44,13 @@ export const LocalNetworkSchema = ActiveLocalShareSchema.extend({
 
 /** The daemon resolves the approved destination for an existing instance. */
 export const ConnectNetworkInputSchema = z
-  .object({ instanceId: z.string().uuid(), observe: z.boolean().optional() })
-  .strict();
+  .object({
+    instanceId: z.string().uuid(),
+    observe: z.boolean().optional(),
+    tun: z.boolean().optional(),
+  })
+  .strict()
+  .refine((input) => !(input.observe && input.tun));
 
 /** The request digest is safe to relay to the approving owner. */
 export const NetworkRequestCodeSchema = z.object({
@@ -70,6 +76,7 @@ export const NetworkOfferSchema = z.object({
   localTarget: z.string().regex(/^127\.0\.0\.1:\d+$/),
   destination: z.string().min(1),
   expiresAt: z.string().datetime(),
+  allowTun: z.boolean().optional(),
   confirmed: z.boolean(),
   relayCount: z.number().int().min(0).max(15).optional(),
 });

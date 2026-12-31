@@ -32,6 +32,7 @@ type Network struct {
 
 // Member holds only metadata, never the EasyTier secret.
 type Member struct {
+	AllowTun                                            bool
 	ID, NetworkID, DeviceName, Address, Instance, State string
 	InviteUntil, ValidUntil, Updated                    time.Time
 	Owner                                               id.UserID
@@ -46,6 +47,7 @@ type Snapshot struct {
 
 // Change carries a single owner intent. RequestCode is the digest, not the bearer.
 type Change struct {
+	AllowTun                                             bool
 	Action, Name, CIDR, NetworkID, RequestCode, MemberID string
 	Hours                                                int
 	RelayID, Binding                                     string
@@ -171,7 +173,7 @@ func (s *Service) Change(ctx context.Context, a Actor, c Change) (string, error)
 		n.Binding = i.binding()
 		dest, _ := netip.ParseAddrPort(i.Destination)
 		now := time.Now().UTC()
-		m := Member{ID: id.NewNetworkMember(), NetworkID: n.ID, DeviceName: name, Instance: uuid.NewString(), InviteUntil: now.Add(10 * time.Minute), ValidUntil: now.Add(time.Duration(c.Hours) * time.Hour)}
+		m := Member{AllowTun: c.AllowTun, ID: id.NewNetworkMember(), NetworkID: n.ID, DeviceName: name, Instance: uuid.NewString(), InviteUntil: now.Add(10 * time.Minute), ValidUntil: now.Add(time.Duration(c.Hours) * time.Hour)}
 		return m.ID, s.Store.Invite(ctx, a, n, m, strings.ToLower(c.RequestCode), dest.Addr().String())
 	case "revoke":
 		return c.MemberID, s.revoke(ctx, a, c.MemberID)
@@ -214,6 +216,7 @@ func (s *Service) revoke(ctx context.Context, a Actor, member string) error {
 
 // Delivery contains a secret only during the authenticated device claim.
 type Delivery struct {
+	AllowTun                                                                  bool
 	Label, InstanceID, Address, Network, Peer, Destination, Credential, State string
 	ValidUntil                                                                time.Time
 	Relays                                                                    []RelayStatus
@@ -235,7 +238,7 @@ func (s *Service) Enroll(ctx context.Context, ws id.WorkspaceID, member, token, 
 		return empty, unavailable()
 	}
 	a := Actor{Workspace: ws, User: m.Owner}
-	d := Delivery{Label: n.Name, InstanceID: m.Instance, Address: m.Address, Network: i.Network, Peer: i.Peer, Destination: i.Destination, ValidUntil: m.ValidUntil, State: m.State}
+	d := Delivery{AllowTun: m.AllowTun, Label: n.Name, InstanceID: m.Instance, Address: m.Address, Network: i.Network, Peer: i.Peer, Destination: i.Destination, ValidUntil: m.ValidUntil, State: m.State}
 	if action == "inspect" || action == "claim" {
 		records, err := s.Store.Relays(ctx, ws, n.ID)
 		if err != nil {

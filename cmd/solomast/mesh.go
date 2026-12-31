@@ -14,7 +14,7 @@ import (
 )
 
 func runMesh(ctx context.Context, args []string, out io.Writer) error {
-	usage := errors.New("usage: solomast mesh request | inspect <invitation> <local-port> | join <invitation> <local-port> | ls | connect <instance-uuid> [--observe] | disconnect <instance-uuid>")
+	usage := errors.New("usage: solomast mesh request | inspect <invitation> <local-port> | join <invitation> <local-port> | ls | connect <instance-uuid> [--observe|--tun] | disconnect <instance-uuid>")
 	if len(args) == 1 && args[0] == "request" {
 		var code hostagent.NetworkRequestCode
 		status, err := callLocalDaemon(ctx, http.MethodPost, "/v1/networks/request", nil, &code)
@@ -35,6 +35,9 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 			return errors.New("check the network request, issuer, port and panel trust; inspect the same invitation and port before joining")
 		}
 		_, _ = fmt.Fprintf(out, "%s  %s  %s  %s -> %s  relays=%d  expires %s\n", offer.InstanceID, offer.Label, offer.VirtualAddress, offer.LocalTarget, offer.Destination, offer.RelayCount, offer.ExpiresAt.Format(time.RFC3339))
+		if offer.AllowTun {
+			_, _ = fmt.Fprintln(out, "Linux --tun approved. Connecting with --tun exposes local services to this network.")
+		}
 		if args[0] == "join" {
 			_, _ = fmt.Fprintf(out, "Saved locally, panel confirmed=%v. Run solomast mesh connect %s to start.\n", offer.Confirmed, offer.InstanceID)
 		}
@@ -49,6 +52,10 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 			return errors.New("unable to list networks: check the device version and status")
 		}
 		for _, n := range result.Networks {
+			if n.State == "tun" {
+				_, _ = fmt.Fprintf(out, "%s  %s  tun  %s  %s\n", n.ID, n.Label, n.VirtualAddress, n.LocalTarget)
+				continue
+			}
 			_, _ = fmt.Fprintf(out, "%s  %s  %s  %s  %s -> %s\n", n.ID, n.Label, n.State, n.VirtualAddress, n.LocalTarget, n.Destination)
 			if p := n.Path; p != nil {
 				_, _ = fmt.Fprintf(out, "  path=%s hops=%d", p.State, p.Hops)
@@ -67,7 +74,8 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 		return nil
 	}
 	observe := len(args) == 3 && args[0] == "connect" && args[2] == "--observe"
-	if len(args) != 2 && !observe {
+	tun := len(args) == 3 && args[0] == "connect" && args[2] == "--tun"
+	if len(args) != 2 && !observe && !tun {
 		return usage
 	}
 	instance, err := uuid.Parse(args[1])
@@ -81,7 +89,9 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 			Error string `json:"error"`
 		}
 		var options any
-		if observe {
+		if tun {
+			options = map[string]bool{"tun": true}
+		} else if observe {
 			options = map[string]bool{"observe": true}
 		}
 		status, err := callLocalDaemon(ctx, http.MethodPost, "/v1/networks/"+args[1]+"/connection", options, &result)
@@ -90,6 +100,13 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 				return errors.New(result.Error)
 			}
 			return errors.New("unable to start network: check the local device version and status")
+		}
+		if tun {
+			if result.State != "tun" {
+				return errors.New("the device did not confirm the virtual interface")
+			}
+			_, _ = fmt.Fprintf(out, "%s interface %s up at %s (peers not probed)\n", result.Label, result.LocalTarget, result.VirtualAddress)
+			return nil
 		}
 		_, _ = fmt.Fprintf(out, "%s listening on %s -> %s (peer not probed)\n", result.Label, result.LocalTarget, result.Destination)
 	case "disconnect":

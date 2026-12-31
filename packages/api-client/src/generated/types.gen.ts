@@ -4231,6 +4231,7 @@ export type VirtualNetwork = {
 export type NetworkMember = {
     id: string;
     networkId: string;
+    allowTun?: boolean;
     deviceName: string;
     address: string;
     state: 'pending' | 'issuing' | 'issued' | 'installed' | 'revoking' | 'revoked' | 'expired';
@@ -4252,6 +4253,7 @@ export type NetworkChange = {
     relayId?: string;
     binding?: string;
     version?: number;
+    allowTun?: boolean;
     requestCode?: string;
     hours?: number;
     memberId?: string;
@@ -4281,6 +4283,7 @@ export type NetworkDelivery = {
     peer: string;
     state: string;
     relays: Array<RelayPeer>;
+    allowTun?: boolean;
     /**
      * Returned only to the authorized device daemon during a claim.
      */

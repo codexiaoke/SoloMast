@@ -34,6 +34,7 @@ schemas:
     properties:
       id: { type: string }
       networkId: { type: string }
+      allowTun: { type: boolean, x-go-type-skip-optional-pointer: true }
       deviceName: { type: string }
       address: { type: string }
       state: { type: string, enum: [pending, issuing, issued, installed, revoking, revoked, expired] }
@@ -63,6 +64,7 @@ schemas:
       relayId: { type: string, maxLength: 29, x-go-type-skip-optional-pointer: true }
       binding: { type: string, maxLength: 64, x-go-type-skip-optional-pointer: true }
       version: { type: integer, minimum: 0, x-go-type-skip-optional-pointer: true }
+      allowTun: { type: boolean, x-go-type-skip-optional-pointer: true }
       requestCode: { type: string, maxLength: 64, x-go-type-skip-optional-pointer: true }
       hours: { type: integer, minimum: 1, maximum: 168, x-go-type-skip-optional-pointer: true }
       memberId: { type: string, x-go-type-skip-optional-pointer: true }
@@ -92,6 +94,7 @@ schemas:
       relays:
         type: array
         items: { $ref: "#/schemas/RelayPeer" }
+      allowTun: { type: boolean, x-go-type-skip-optional-pointer: true }
       credential:
         type: string
         description: Returned only to the authorized device daemon during a claim.

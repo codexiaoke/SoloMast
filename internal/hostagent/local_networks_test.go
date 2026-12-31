@@ -284,3 +284,29 @@ func TestRouteProjections(t *testing.T) {
 		t.Fatal("path change or sample incorrectly attributed")
 	}
 }
+
+func TestTunRequiresSeparateApproval(t *testing.T) {
+	dir := t.TempDir()
+	g := testGrant(t)
+	s := NewLocalControlServer(nil, NewPolicyStore(PolicySnapshot{}), "", dir, "test", HostRoleDevChannel)
+	s.SetInitialPanelURL(g.PanelURL)
+	h := s.Handler()
+	saveMeshGrant(t, dir, g)
+	path := "/v1/networks/" + g.InstanceID + "/connection"
+	previewRequest(t, h, "POST", path, `{"tun":true}`, 403)
+	g.AllowTun = true
+	saveMeshGrant(t, dir, g)
+	previewRequest(t, h, "POST", path, `{"tun":true,"observe":true}`, 403)
+	plain, err := g.config()
+	if err != nil || !strings.Contains(string(plain), "no_tun = true") || !strings.Contains(string(plain), "port_forward") {
+		t.Fatal("approval silently enabled a TUN device")
+	}
+	g.tun = true
+	raw, err := g.config()
+	if err != nil || !strings.Contains(string(raw), "no_tun = false") || !strings.Contains(string(raw), "routes = []") || !strings.Contains(string(raw), g.interfaceName()) || strings.Contains(string(raw), "port_forward") {
+		t.Fatal("incorrect TUN config")
+	}
+	if !sameSubnet(g.Address, "10.65.0.8/24") || !sameSubnet(g.Address, "10.0.0.0/8") || sameSubnet(g.Address, "10.65.1.0/24") {
+		t.Fatal("incorrect route overlap")
+	}
+}

@@ -45,7 +45,7 @@ func (h *apiHandler) ListVirtualNetworks(ctx context.Context, r api.ListVirtualN
 		out.Networks = append(out.Networks, api.VirtualNetwork{Relays: relays, Id: n.ID, Name: n.Name, Cidr: n.CIDR, Destination: n.Destination, Configured: n.Destination != ""})
 	}
 	for _, m := range v.Members {
-		out.Members = append(out.Members, api.NetworkMember{Id: m.ID, NetworkId: m.NetworkID, DeviceName: m.DeviceName, State: api.NetworkMemberState(m.State), Address: m.Address, InviteUntil: m.InviteUntil, ValidUntil: m.ValidUntil})
+		out.Members = append(out.Members, api.NetworkMember{AllowTun: m.AllowTun, Id: m.ID, NetworkId: m.NetworkID, DeviceName: m.DeviceName, State: api.NetworkMemberState(m.State), Address: m.Address, InviteUntil: m.InviteUntil, ValidUntil: m.ValidUntil})
 	}
 	return out, nil
 }
@@ -60,7 +60,7 @@ func (h *apiHandler) ChangeVirtualNetwork(ctx context.Context, r api.ChangeVirtu
 	if b == nil {
 		return nil, mesh.Invalid()
 	}
-	key, err := h.mesh.Change(ctx, a, mesh.Change{Action: string(b.Action), Name: b.Name, NetworkID: b.NetworkId, CIDR: b.Cidr, MemberID: b.MemberId, RequestCode: b.RequestCode, Hours: b.Hours, RelayID: b.RelayId, Binding: b.Binding, Version: b.Version})
+	key, err := h.mesh.Change(ctx, a, mesh.Change{AllowTun: b.AllowTun, Action: string(b.Action), Name: b.Name, NetworkID: b.NetworkId, CIDR: b.Cidr, MemberID: b.MemberId, RequestCode: b.RequestCode, Hours: b.Hours, RelayID: b.RelayId, Binding: b.Binding, Version: b.Version})
 	if err != nil {
 		return nil, err
 	}
@@ -86,5 +86,5 @@ func (h *apiHandler) EnrollVirtualNetwork(ctx context.Context, r api.EnrollVirtu
 	for _, r := range d.Relays {
 		relays = append(relays, api.RelayPeer{Id: r.ID, Peer: r.Peer})
 	}
-	return api.EnrollVirtualNetwork200JSONResponse{Relays: relays, InstanceId: d.InstanceID, Label: d.Label, Network: d.Network, Peer: d.Peer, Address: d.Address, Destination: d.Destination, Credential: d.Credential, ValidUntil: d.ValidUntil, State: d.State}, nil
+	return api.EnrollVirtualNetwork200JSONResponse{AllowTun: d.AllowTun, Relays: relays, InstanceId: d.InstanceID, Label: d.Label, Network: d.Network, Peer: d.Peer, Address: d.Address, Destination: d.Destination, Credential: d.Credential, ValidUntil: d.ValidUntil, State: d.State}, nil
 }

@@ -168,6 +168,7 @@ export function WorkspaceNetworks({
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <strong className="break-all">{m.deviceName}</strong>
+                    {m.allowTun && <span>已授权虚拟网卡</span>}
                     <Badge tone={m.state === 'revoking' ? 'warn' : 'neutral'}>
                       {states[m.state]}
                     </Badge>

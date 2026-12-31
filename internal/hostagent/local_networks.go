@@ -29,11 +29,14 @@ import (
 // LocalNetwork reports local forwarding readiness separately from peer reachability.
 type LocalNetwork struct {
 	LocalShare
-	State string       `json:"state"`
-	Path  *NetworkPath `json:"path,omitempty"`
+	AllowTun bool         `json:"allowTun,omitempty"`
+	State    string       `json:"state"`
+	Path     *NetworkPath `json:"path,omitempty"`
 }
 
 type meshGrant struct {
+	AllowTun    bool `json:"allowTun,omitempty"`
+	tun         bool
 	PanelURL    string    `json:"panelUrl"`
 	InstanceID  string    `json:"instanceId"`
 	Network     string    `json:"network"`
@@ -118,7 +121,7 @@ func (s *LocalControlServer) handleNetworks(w http.ResponseWriter, _ *http.Reque
 		if !time.Now().Before(g.ValidUntil) {
 			state = "expired"
 		}
-		result[g.InstanceID] = LocalNetwork{LocalShare: g.share(), State: state}
+		result[g.InstanceID] = LocalNetwork{LocalShare: g.share(), AllowTun: g.AllowTun && tunSupported, State: state}
 	}
 	s.mu.Lock()
 	if epoch != s.grantEpoch {
@@ -128,7 +131,7 @@ func (s *LocalControlServer) handleNetworks(w http.ResponseWriter, _ *http.Reque
 		if v.Kind == "mesh" {
 			state := "starting"
 			if v.ready {
-				state = "listening"
+				state = networkReadyState(v.tun)
 			}
 			n := LocalNetwork{LocalShare: v, State: state}
 			if v.path != nil {
@@ -157,6 +160,7 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 	}
 	var options struct {
 		Observe bool `json:"observe"`
+		Tun     bool `json:"tun"`
 	}
 	if r.ContentLength != 0 {
 		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128))
@@ -167,6 +171,18 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 		}
 	}
 	local := grant.share()
+	if options.Tun {
+		if !grant.AllowTun || options.Observe {
+			writeLocalJSON(w, http.StatusForbidden, map[string]string{"error": "virtual interface requires explicit approval and cannot expose route observation"})
+			return
+		}
+		if !canCreateTun(grant) {
+			writeLocalJSON(w, http.StatusConflict, map[string]string{"error": "check Linux TUN support, network privileges and conflicting routes"})
+			return
+		}
+		grant.tun, local.tun = true, true
+		local.LocalTarget = grant.interfaceName()
+	}
 	if options.Observe {
 		cli := filepath.Join(filepath.Dir(s.meshPath), "easytier-cli")
 		if f, err := os.Stat(cli); err != nil || !f.Mode().IsRegular() || f.Mode().Perm()&0111 == 0 {
@@ -186,7 +202,7 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 		writeLocalJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
-	writeLocalJSON(w, http.StatusCreated, LocalNetwork{LocalShare: share, State: "listening"})
+	writeLocalJSON(w, http.StatusCreated, LocalNetwork{LocalShare: share, State: networkReadyState(share.tun)})
 }
 
 func (g meshGrant) config() ([]byte, error) {
@@ -194,26 +210,40 @@ func (g meshGrant) config() ([]byte, error) {
 	for _, uri := range g.Peers {
 		peers = append(peers, map[string]string{"uri": uri})
 	}
+	flags := map[string]any{"no_tun": true, "bind_device": false, "enable_ipv6": false, "disable_upnp": true, "disable_p2p": false, "p2p_only": false, "latency_first": false, "disable_relay_data": true, "relay_network_whitelist": "", "private_mode": true}
 	// Empty port whitelists leave inbound traffic unrestricted in this core version.
-	return toml.Marshal(map[string]any{
+	cfg := map[string]any{
 		"instance_id": g.InstanceID, "instance_name": g.InstanceID, "hostname": g.hostname(),
 		"ipv4": g.Address, "listeners": []string{}, "stun_servers": []string{}, "stun_servers_v6": []string{}, "tcp_stun_servers": []string{},
 		"network_identity": map[string]string{"network_name": g.Network},
 		"secure_mode":      map[string]any{"enabled": true, "local_private_key": g.Credential},
 		"tcp_whitelist":    []string{"0"}, "udp_whitelist": []string{"0"},
-		"flags": map[string]any{"no_tun": true, "bind_device": false, "enable_ipv6": false, "disable_upnp": true, "disable_p2p": false, "p2p_only": false, "latency_first": false, "disable_relay_data": true, "relay_network_whitelist": "", "private_mode": true},
+		"flags": flags,
 		"peer":  peers, "port_forward": []map[string]string{{"proto": "tcp", "bind_addr": g.share().LocalTarget, "dst_addr": g.Destination}},
-	})
+	}
+	if g.tun {
+		delete(cfg, "tcp_whitelist")
+		delete(cfg, "udp_whitelist")
+		delete(cfg, "port_forward")
+		// An explicit empty list opts out of routes advertised by peers.
+		cfg["routes"] = []string{}
+		flags["no_tun"], flags["dev_name"] = false, g.interfaceName()
+	}
+	return toml.Marshal(cfg)
 }
 
 func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready chan<- struct{}, sample *atomic.Pointer[NetworkPath]) {
 	addr := g.share().LocalTarget
 	var lc net.ListenConfig
-	reservation, err := lc.Listen(ctx, "tcp", addr)
-	if err != nil {
-		return
+	var reservation net.Listener
+	if !g.tun {
+		var err error
+		reservation, err = lc.Listen(ctx, "tcp", addr)
+		if err != nil {
+			return
+		}
+		defer func() { _ = reservation.Close() }()
 	}
-	defer func() { _ = reservation.Close() }()
 	dir, err := os.MkdirTemp("", "sm-mesh-")
 	if err != nil {
 		return
@@ -239,7 +269,9 @@ func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready 
 	cmd := exec.CommandContext(ctx, s.meshPath, "--state-dir", dir, "--disable-env-parsing", "--rpc-portal", rpcAddr, "--rpc-portal-whitelist", whitelist, "-c", path) //nolint:gosec // G204: Both executable and arguments are selected by the daemon.
 	cmd.Dir = dir
 	cmd.Env = []string{"HOME=" + dir, "TMPDIR=" + dir}
-	_ = reservation.Close()
+	if reservation != nil {
+		_ = reservation.Close()
+	}
 	if cmd.Start() != nil {
 		return
 	}
@@ -259,6 +291,15 @@ func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready 
 		case <-timeout.C:
 			return
 		case <-tick.C:
+			if g.tun {
+				if !g.interfaceReady() {
+					continue
+				}
+				_ = os.Remove(path)
+				ready <- struct{}{}
+				monitorInterface(ctx, g, done)
+				return
+			}
 			d := net.Dialer{Timeout: 200 * time.Millisecond}
 			conn, err := d.DialContext(ctx, "tcp", addr)
 			if err != nil {
