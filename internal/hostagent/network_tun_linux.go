@@ -5,6 +5,8 @@ import (
 	"net/netip"
 	"os"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 const tunSupported = true
@@ -45,7 +47,7 @@ func canCreateTun(g meshGrant) bool {
 		return false
 	}
 	for _, m := range messages {
-		if m.Header.Flags&syscall.NLM_F_DUMP_INTR != 0 || m.Header.Type == syscall.NLMSG_ERROR {
+		if m.Header.Flags&unix.NLM_F_DUMP_INTR != 0 || m.Header.Type == syscall.NLMSG_ERROR {
 			return false
 		}
 		if m.Header.Type != syscall.RTM_NEWROUTE {
