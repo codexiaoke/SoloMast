@@ -355,7 +355,15 @@ schemas:
     type: object
     additionalProperties: false
     required:
-      [commitOid, commitCount, commitCountCapped, languages, contributors, contributorCount, community]
+      [
+        commitOid,
+        commitCount,
+        commitCountCapped,
+        languages,
+        contributors,
+        contributorCount,
+        community,
+      ]
     properties:
       commitOid: { type: string }
       commitCount: { type: integer }

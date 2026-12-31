@@ -93,7 +93,8 @@ releases:
         description: Releases list
         content:
           application/json:
-            schema: { $ref: "../components/artifacts.yaml#/schemas/DistributionReleaseListResponse" }
+            schema:
+              { $ref: "../components/artifacts.yaml#/schemas/DistributionReleaseListResponse" }
       "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
       "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
       "404": { $ref: "../components/common.yaml#/responses/NotFound" }
@@ -244,7 +245,8 @@ publicPortal:
         description: Public portal view
         content:
           application/json:
-            schema: { $ref: "../components/artifacts.yaml#/schemas/PublicDistributionPortalResponse" }
+            schema:
+              { $ref: "../components/artifacts.yaml#/schemas/PublicDistributionPortalResponse" }
       "404": { $ref: "../components/common.yaml#/responses/NotFound" }
 
 publicUpdateCheck:

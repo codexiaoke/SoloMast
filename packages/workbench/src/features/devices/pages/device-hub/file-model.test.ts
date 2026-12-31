@@ -47,7 +47,7 @@ describe('device file manager', () => {
     const rows = ['2', '11', '3'].map((detail, i) => ({
       detail,
       value: i === 2 ? 'dir' : 'file',
-      name: 'Test' + i,
+      name: `Test${i}`,
       extra: '',
       allowed: true,
     }));

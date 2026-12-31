@@ -18,9 +18,7 @@ describe('repository navigation', () => {
     expect(top[2]?.defaultPath).toBe('/repos');
     const items = getDomainSidebarItems('repos', 0);
     expect(items.map((i) => i.to)).toEqual(['/repos', '/repos/pulls', '/repos/imports']);
-    expect(getDomainSidebarItems('projects', 0).some((i) => i.to.startsWith('/repos'))).toBe(
-      false,
-    );
+    expect(getDomainSidebarItems('projects', 0).some((i) => i.to.startsWith('/repos'))).toBe(false);
     for (const item of items) {
       expect(item.unconnected).toBeFalsy();
       expect(resolveRouteContext(item.to, '', [])).toMatchObject({

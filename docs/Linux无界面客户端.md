@@ -19,6 +19,7 @@ bash deploy/linux-client/build.sh
 ```
 
 构建脚本会使用 `CGO_ENABLED=0` 与 `-tags clientonly -trimpath -ldflags="-s -w"` 交叉编译并生成：
+
 - `dist/linux-client/solomast-linux-client-<version>-linux-amd64.tar.gz`
 - `dist/linux-client/solomast-linux-client-<version>-linux-arm64.tar.gz`
 - `dist/linux-client/SHA256SUMS`

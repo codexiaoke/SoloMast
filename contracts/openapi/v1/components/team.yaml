@@ -360,7 +360,19 @@ schemas:
   ProjectPermissionOverrideItem:
     type: object
     additionalProperties: false
-    required: [id, projectId, userId, username, displayName, permission, effect, reason, grantedBy, createdAt]
+    required:
+      [
+        id,
+        projectId,
+        userId,
+        username,
+        displayName,
+        permission,
+        effect,
+        reason,
+        grantedBy,
+        createdAt,
+      ]
     properties:
       id: { type: string }
       projectId: { type: string }
@@ -506,7 +518,8 @@ schemas:
   PreviewProjectPermissionsResponse:
     type: object
     additionalProperties: false
-    required: [targetUserId, targetUsername, targetDisplayName, workspaceRole, before, after, changes]
+    required:
+      [targetUserId, targetUsername, targetDisplayName, workspaceRole, before, after, changes]
     properties:
       targetUserId: { type: string }
       targetUsername: { type: string }

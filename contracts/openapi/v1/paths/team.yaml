@@ -532,7 +532,8 @@ projectPermissionOverrides:
       required: true
       content:
         application/json:
-          schema: { $ref: "../components/team.yaml#/schemas/UpsertProjectPermissionOverrideRequest" }
+          schema:
+            { $ref: "../components/team.yaml#/schemas/UpsertProjectPermissionOverrideRequest" }
     responses:
       "200":
         description: Saved permission override
