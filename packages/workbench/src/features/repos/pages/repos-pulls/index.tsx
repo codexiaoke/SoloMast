@@ -1,46 +1,55 @@
-import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useWorkspace } from '../../../../core/workspace-context';
-import { Badge } from '../../../../shared/components/ui/badge';
-import { useOpenPulls, useRepositories } from '../../api/workspace';
-import { Pending, relative } from '../../components/common';
+import { PopoverSelect } from '../../../../shared/components/ui/popover-select';
+import { workspaceScope } from '../../api/reader';
+import { useRepoPulls, useRepositories } from '../../api/workspace';
+import { Pending } from '../../components/common';
+import { type Filter, matchesPull, PullFilters, PullRow } from '../../components/pull-request-list';
 
 export function ReposPullsPage() {
   const { workspace } = useWorkspace();
   const list = useRepositories(workspace.id);
-  const { rows, failed, loading } = useOpenPulls(
-    (list.data ?? []).filter((r) => r.state === 'ready'),
+  const [state, set] = useState<Filter>('open');
+  const [q, search] = useState('');
+  const [repoId, select] = useState('');
+  const repos = list.data?.filter((r) => r.state === 'ready') ?? [];
+  const result = useRepoPulls(
+    repos.filter((r) => !repoId || r.id === repoId),
+    state === 'all' ? undefined : state,
   );
+  const rows = result.rows.filter(({ pull }) => matchesPull(pull, q));
   return (
     <div className="repo-page repo-stack">
-      <div className="repo-bar">
-        <h1 className="text-[22px] font-semibold">合并请求</h1>
-        <Badge tone="accent">开放中 · {rows.length}</Badge>
+      <div className="repo-bar justify-between">
+        <h1 className="text-[22px] font-semibold">合并请求 · {rows.length}</h1>
+        <PopoverSelect
+          ariaLabel="筛选仓库"
+          value={repoId}
+          onChange={select}
+          options={[
+            { id: '', label: '全部仓库' },
+            ...repos.map((r) => ({ id: r.id, label: r.name })),
+          ]}
+        />
       </div>
-      {list.isError || list.isPending ? (
+      <PullFilters {...{ state, set, q, search }} />
+      {!list.data ? (
         <Pending error={list.error} />
       ) : (
         <>
-          {loading && <p className="repo-sub">正在汇总各仓库…</p>}
-          {failed && <p className="repo-sub">部分仓库暂时无法读取。</p>}
-          {!rows.length && !loading && !failed && <p className="repo-card">暂无开放的合并请求</p>}
-          {rows.map(({ repo, pull }) => (
-            <Link
-              className="repo-card space-y-1 hover:bg-[var(--sm-bg-hover)]"
+          {result.loading && <p className="repo-sub">正在汇总各仓库…</p>}
+          {result.failed && <p className="repo-sub">部分仓库暂时无法读取。</p>}
+          {!rows.length && !result.loading && !result.failed && (
+            <p className="repo-card">暂无匹配的合并请求</p>
+          )}
+          {rows.map(({ pull, repo }) => (
+            <PullRow
               key={`${repo.id}:${pull.number}`}
-              to={`/repos/${repo.id}/pulls`}
-              search={{ pr: pull.number }}
-            >
-              <div className="repo-bar">
-                <h2>{pull.title}</h2>
-                <span className="repo-sub">
-                  {repo.name} #{pull.number}
-                </span>
-                <span className="repo-sub ml-auto">{relative(pull.updatedAt)}</span>
-              </div>
-              <p className="sm-mono repo-sub">
-                {pull.sourceBranch} → {pull.targetBranch}
-              </p>
-            </Link>
+              pull={pull}
+              scope={workspaceScope(repo)}
+              name={repo.name}
+              repos={repos}
+            />
           ))}
         </>
       )}

@@ -66,7 +66,9 @@ async function renderRepo({
     archivedAt: archived ? '2026-01-01' : undefined,
   });
   cache.setQueryData(mirrorOptions(client, scope).queryKey, mirror ?? false);
-  cache.setQueryData([...reader.key, 'write', 'user'], !!writable);
+  cache.setQueryData([...reader.key, 'grants', 'user'], {
+    items: writable ? [] : [{ userId: 'user', role: 'viewer' }],
+  });
   cache.setQueryData(reader.branches().queryKey, {
     items: empty
       ? []

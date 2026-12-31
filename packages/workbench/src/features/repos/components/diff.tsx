@@ -51,10 +51,13 @@ function Stats({ file }: { file: GitDiffFile }) {
     </span>
   );
 }
+export type Anchor = { path: string; side: 'left' | 'right'; line: number };
 export function Diff({
+  comment,
   data,
   oid,
 }: {
+  comment?: (anchor: Anchor) => void;
   data: { patch: string; files: GitDiffFile[]; truncated: boolean };
   oid: string;
 }) {
@@ -110,6 +113,26 @@ export function Diff({
                     <span className="mr-3 inline-block w-12 select-none border-r border-[var(--sm-hairline)] pr-2 text-right text-[var(--sm-text-muted)]">
                       {line.newLine}
                     </span>
+                    {comment && (line.newLine || line.oldLine) && (
+                      <button
+                        type="button"
+                        className="repo-link mr-2 px-1 hover:bg-[var(--sm-bg-selected)]"
+                        aria-label={`添加行内评论 ${file.path}:${line.newLine ?? line.oldLine}`}
+                        onClick={() =>
+                          comment(
+                            line.newLine
+                              ? { path: file.path, line: line.newLine, side: 'right' }
+                              : {
+                                  path: file.oldPath || file.path,
+                                  line: line.oldLine ?? 1,
+                                  side: 'left',
+                                },
+                          )
+                        }
+                      >
+                        ＋
+                      </button>
+                    )}
                     {line.text}
                   </span>
                 ))}

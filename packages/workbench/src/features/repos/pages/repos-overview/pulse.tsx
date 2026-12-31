@@ -5,7 +5,7 @@ import { useApiClient } from '../../../../core/api-context';
 import { gitHostLabel } from '../../../../core/repo-space-types';
 import { StatusDot } from '../../../../shared/components/ui/badge';
 import { gitReader, workspaceScope } from '../../api/reader';
-import { useHost, useOpenPulls, useRepoInterval } from '../../api/workspace';
+import { useHost, useRepoInterval, useRepoPulls } from '../../api/workspace';
 import { CommitLink } from '../../components/commit-summary';
 import { bytes, isEmpty } from '../../components/common';
 
@@ -15,7 +15,7 @@ export function Pulse({ workspaceId, repos }: { workspaceId: string; repos: GitR
   const recent = repos.filter((r) => !r.deletedAt && r.state === 'ready').slice(0, 8);
   const { service, diagnostics } = useHost(workspaceId, true);
   const host = diagnostics.data;
-  const pulls = useOpenPulls(recent);
+  const pulls = useRepoPulls(recent, 'open');
   const queries = useQueries({
     queries: recent.map((r) => ({
       ...gitReader(client, workspaceScope(r)).commits({ ref: 'HEAD', limit: 1 }),

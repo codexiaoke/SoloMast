@@ -1,8 +1,10 @@
 import {
+  type GitPullState,
   type GitRepository,
   getGitDiagnostics,
   getGitRepositoryStats,
   getGitService,
+  isForbiddenError,
   listGitGrants,
   listGitMirrors,
   listGitRepositories,
@@ -95,31 +97,33 @@ export function useWriteAccess(scope: WorkspaceScope, repo?: GitRepository) {
   const { user } = useWorkspace();
   const ready = !!repo && repo.state === 'ready' && !repo.deletedAt && !repo.archivedAt;
   const mirror = useQuery({ ...mirrorOptions(client, scope), enabled: ready });
-  // The API exposes grants and pull mirrors only to administrators. Never infer write access from a workspace role.
   const grants = useQuery({
-    queryKey: [...repoKey(scope), 'write', user?.id],
+    queryKey: [...repoKey(scope), 'grants', user?.id],
     retry: false,
-    enabled: ready && mirror.data === false && !!user,
-    queryFn: async ({ signal }) => {
-      const result = await listGitGrants({ client, path: scope, signal });
-      const own = result.items.filter(
-        (g) => g.userId === user?.id && (!g.expiresAt || Date.parse(g.expiresAt) > Date.now()),
-      );
-      // Owners have implicit full access and do not require an explicit grant.
-      return (
-        own.length === 0 ||
-        own.some(
-          (g) =>
-            ['admin', 'maintainer', 'developer'].includes(g.role) ||
-            g.extraActions?.includes('write'),
-        )
-      );
-    },
+    enabled: !!repo && !repo.deletedAt && !!user,
+    queryFn: ({ signal }) => listGitGrants({ client, path: scope, signal }),
   });
+  const own =
+    grants.data?.items.filter(
+      (g) => g.userId === user?.id && (!g.expiresAt || Date.parse(g.expiresAt) > Date.now()),
+    ) ?? [];
+  // Owners have implicit full access. Both probes are admin-only, so a member's 403
+  // leaves admission to the server. Other failures must not enable writes.
+  const canWrite = grants.isSuccess
+    ? !own.length ||
+      own.some(
+        (g) =>
+          ['admin', 'maintainer', 'developer'].includes(g.role) ||
+          g.extraActions?.includes('write'),
+      )
+    : isForbiddenError(grants.error);
   return {
+    grants: grants.isSuccess ? grants.data.items : undefined,
+    isAdmin: grants.isSuccess,
     mirror: mirror.data,
-    writable: ready && mirror.isSuccess && !mirror.data && grants.isSuccess && grants.data === true,
-    checking: ready && (mirror.isLoading || grants.isLoading),
+    writable:
+      ready && canWrite && !mirror.data && (mirror.isSuccess || isForbiddenError(mirror.error)),
+    checking: grants.isLoading || mirror.isLoading,
   };
 }
 
@@ -155,12 +159,12 @@ export function useReposSidebarSummary(workspaceId: string, activeRepoId?: strin
   };
 }
 
-export function useOpenPulls(repos: GitRepository[]) {
+export function useRepoPulls(repos: GitRepository[], state?: GitPullState) {
   const client = useApiClient();
   const refetchInterval = useRepoInterval();
   const results = useQueries({
     queries: repos.map((r) => ({
-      ...gitReader(client, workspaceScope(r)).pulls('open'),
+      ...gitReader(client, workspaceScope(r)).pulls(state),
       refetchInterval,
     })),
   });

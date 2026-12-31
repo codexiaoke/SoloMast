@@ -1,4 +1,9 @@
-import type { GitRepository, PublicGitRepository } from '@solomast/api-client';
+import {
+  type GitGrant,
+  type GitRepository,
+  isApiClientError,
+  type PublicGitRepository,
+} from '@solomast/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext } from 'react';
 import { useApiClient } from '../../../core/api-context';
@@ -20,6 +25,8 @@ interface RepoView {
   refName: string;
   writable: boolean;
   mirror?: boolean;
+  isAdmin?: boolean;
+  grants?: GitGrant[];
 }
 export const RepoContext = createContext<RepoView | null>(null);
 export function useRepo() {
@@ -29,17 +36,28 @@ export function useRepo() {
   return { ...view, readRef: view.refName === view.repo.defaultBranch ? 'HEAD' : view.refName };
 }
 
+export function useMemberRepo() {
+  const view = useRepo();
+  const client = useApiClient();
+  if (view.scope.mode !== 'workspace' || !('visibility' in view.repo))
+    throw new Error('Workspace repository required');
+  return { ...view, client, scope: view.scope, repo: view.repo };
+}
+
 export function WorkspaceRepo({
   repositoryId,
   search,
   children,
-}: RepoPageProps & { children: ReactNode }) {
+  missing,
+}: RepoPageProps & { children: ReactNode; missing?: ReactNode }) {
   const { workspace } = useWorkspace();
   const scope: WorkspaceScope = { mode: 'workspace', workspaceId: workspace.id, repositoryId };
   const reader = gitReader(useApiClient(), scope);
   const info = useQuery(reader.repository());
   const repo = info.data && 'visibility' in info.data ? info.data : undefined;
-  const { writable, mirror, checking } = useWriteAccess(scope, repo);
+  const { writable, mirror, checking, isAdmin, grants } = useWriteAccess(scope, repo);
+  if (missing && ((isApiClientError(info.error) && info.error.status === 404) || repo?.deletedAt))
+    return missing;
   if (info.isError || !repo)
     return (
       <div className="repo-page">
@@ -48,7 +66,9 @@ export function WorkspaceRepo({
     );
   const refName = search.ref || repo.defaultBranch;
   return (
-    <RepoContext.Provider value={{ scope, repo, reader, search, refName, writable, mirror }}>
+    <RepoContext.Provider
+      value={{ scope, repo, reader, search, refName, writable, mirror, isAdmin, grants }}
+    >
       <div
         key={JSON.stringify([workspace.id, repositoryId, refName, search.path, search.view])}
         className="repo-page repo-stack"

@@ -8,35 +8,13 @@ import { Button } from '../../../../shared/components/ui/button';
 import { Modal } from '../../../../shared/components/ui/dialog-shells';
 import { PopoverSelect } from '../../../../shared/components/ui/popover-select';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
+import { repoFields } from '../../api/validation';
 import { errorText } from '../../components/common';
 
 const ignores = ['go', 'node', 'python', 'rust', 'java', 'generic'] as const;
 const licenses = ['mit', 'apache-2.0', 'bsd-3-clause', 'gpl-3.0'] as const;
 const form = z.object({
-  name: z
-    .string()
-    .trim()
-    .refine(
-      (v) =>
-        /^[a-z0-9][a-z0-9._-]{0,62}$/.test(v) &&
-        !v.includes('..') &&
-        !v.endsWith('.') &&
-        !v.endsWith('.git'),
-      '请用小写字母或数字开头，可包含点、短横线和下划线，最多 63 位。',
-    ),
-  description: z.string().max(1000, '描述最多 1000 字'),
-  defaultBranch: z
-    .string()
-    .trim()
-    .refine(
-      (v) =>
-        /^[A-Za-z0-9_][A-Za-z0-9_./-]{0,126}$/.test(v) &&
-        !v.includes('..') &&
-        !v.endsWith('.') &&
-        v !== 'HEAD' &&
-        v.split('/').every((p) => p && !p.startsWith('.') && !p.endsWith('.lock')),
-      '请输入有效的分支名',
-    ),
+  ...repoFields,
   gitignoreTemplate: z.enum(ignores).optional(),
   licenseTemplate: z.enum(licenses).optional(),
   initReadme: z.boolean(),

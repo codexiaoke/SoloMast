@@ -112,16 +112,63 @@ export function gitReader(client: git.SoloMastApiClient, scope: RepoScope) {
     },
     pulls: (state?: git.GitPullState) =>
       read('pulls', state, async (signal) => {
-        const items: git.PublicGitPullRequest[] = [];
-        for (;;) {
-          const query = { state, limit: 100, offset: items.length };
-          const page = guest
-            ? await git.listPublicGitPullRequests({ ...guest, query, signal })
-            : await git.listGitPullRequests({ ...member, query, signal });
-          items.push(...page.items);
-          if (page.items.length < 100) return items;
+        async function pages(filter?: git.GitPullState) {
+          const items: (git.PublicGitPullRequest | git.GitPullRequest)[] = [];
+          for (;;) {
+            const query = { state: filter, limit: 100, offset: items.length };
+            const page = guest
+              ? await git.listPublicGitPullRequests({ ...guest, query, signal })
+              : await git.listGitPullRequests({ ...member, query, signal });
+            items.push(...page.items);
+            if (page.items.length < 100) return items;
+          }
         }
+        if (!guest) return pages(state);
+        // Public visibility and non-draft status are separate restrictions in the current API.
+        if (state === 'draft') return [];
+        const groups = await Promise.all(
+          (state ? [state] : (['open', 'closed', 'merged'] as const)).map(pages),
+        );
+        return groups
+          .flat()
+          .filter((p) => p.state !== 'draft')
+          .sort((a, b) => b.number - a.number);
       }),
+    pull: (number: number) =>
+      read<git.GitPullRequestDetail | git.PublicGitPullRequest>('pull', number, async (signal) => {
+        if (!guest)
+          return git.getGitPullRequest({ ...member, path: { ...member.path, number }, signal });
+        const item = await git.getPublicGitPullRequest({
+          ...guest,
+          path: { ...guest.path, number },
+          signal,
+        });
+        if (item.state === 'draft')
+          throw new git.ApiClientError({
+            status: 404,
+            code: 'PULL_REQUEST_NOT_FOUND',
+            message: 'Pull request not found.',
+          });
+        return item;
+      }),
+    pullDiff: (number: number, headOid: string, baseOid: string) =>
+      read('pull-diff', { number, headOid, baseOid }, (signal) =>
+        guest
+          ? git.getPublicGitPullRequestDiff({ ...guest, path: { ...guest.path, number }, signal })
+          : git.getGitPullRequestDiff({ ...member, path: { ...member.path, number }, signal }),
+      ),
+    threads: (number: number) =>
+      read<git.GitPrThreadList | git.PublicGitPrThreadList>('threads', number, (signal) =>
+        guest
+          ? git.listPublicGitPrThreads({ ...guest, path: { ...guest.path, number }, signal })
+          : git.listGitPrThreads({ ...member, path: { ...member.path, number }, signal }),
+      ),
+    reviews: (number: number) =>
+      read<git.GitPrReviewList | git.PublicGitPrReviewList>('reviews', number, (signal) =>
+        guest
+          ? git.listPublicGitPrReviews({ ...guest, path: { ...guest.path, number }, signal })
+          : git.listGitPrReviews({ ...member, path: { ...member.path, number }, signal }),
+      ),
     releases: (limit = 100) =>
       read('releases', limit, (signal) => {
         const query = { limit };

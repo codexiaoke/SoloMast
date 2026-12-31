@@ -1,23 +1,36 @@
+import type { GitBranch, GitTag } from '@solomast/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { Badge } from '../../../shared/components/ui/badge';
 import { target } from '../navigation';
 import { Pending, relative } from './common';
 import { useRefs } from './ref-picker';
 import { useRepo } from './repository';
 
-export function Branches() {
+export function Branches({
+  create,
+  branchActions,
+  tagActions,
+}: {
+  create?: (kind: '分支' | '标签') => ReactNode;
+  branchActions?: (branch: GitBranch) => ReactNode;
+  tagActions?: (tag: GitTag) => ReactNode;
+} = {}) {
   const { scope, repo } = useRepo();
   const { branches, tags } = useRefs();
   return (
     <>
       <section className="repo-card space-y-2">
-        <h2>分支 · {branches.data?.items.length ?? '—'}</h2>
+        <div className="repo-bar justify-between">
+          <h2>分支 · {branches.data?.items.length ?? '—'}</h2>
+          {create?.('分支')}
+        </div>
         {!branches.data ? (
           <Pending error={branches.error} />
         ) : (
           branches.data.items.map((b) => (
-            <div key={b.name} className="repo-row">
+            <div key={b.name + b.oid} className="repo-row">
               <div className="repo-bar">
                 <Link className="repo-link sm-mono" {...target(scope, 'code', { ref: b.name })}>
                   {b.name}
@@ -35,7 +48,7 @@ export function Branches() {
                         compare: `${repo.defaultBranch}...${b.name}`,
                       })}
                     >
-                      对比
+                      对比默认分支
                     </Link>
                   </>
                 )}
@@ -47,18 +60,22 @@ export function Branches() {
                 <span className="sm-mono">{b.oid.slice(0, 8)}</span> · {b.subject} ·{' '}
                 {relative(b.committedAt)}
               </Link>
+              {branchActions?.(b)}
             </div>
           ))
         )}
         {!branches.data?.items.length && branches.data && <p className="repo-sub">暂无分支</p>}
       </section>
       <section className="repo-card space-y-2">
-        <h2>标签 · {tags.data?.items.length ?? '—'}</h2>
+        <div className="repo-bar justify-between">
+          <h2>标签 · {tags.data?.items.length ?? '—'}</h2>
+          {create?.('标签')}
+        </div>
         {!tags.data ? (
           <Pending error={tags.error} />
         ) : (
           tags.data.items.map((t) => (
-            <div key={t.name} className="repo-row">
+            <div key={t.name + t.oid} className="repo-row">
               <Link
                 className="repo-link sm-mono"
                 {...target(scope, 'code', { ref: `refs/tags/${t.name}` })}
@@ -67,55 +84,17 @@ export function Branches() {
               </Link>
               <p className="repo-sub">
                 <span className="sm-mono">{t.targetOid.slice(0, 8)}</span> ·{' '}
-                {t.annotated ? '附注标签' : '轻量标签'} {t.message}
+                {t.annotated ? '附注标签' : '轻量标签'} {scope.mode === 'workspace' && t.tagger}{' '}
+                {t.annotated && t.taggedAt && relative(t.taggedAt)}
               </p>
+              {t.message && <p className="whitespace-pre-wrap">{t.message}</p>}
+              {tagActions?.(t)}
             </div>
           ))
         )}
         {!tags.data?.items.length && tags.data && <p className="repo-sub">暂无标签</p>}
       </section>
     </>
-  );
-}
-const states = { draft: '草稿', open: '开放中', merged: '已合并', closed: '已关闭' };
-export function PullRequests() {
-  const { reader, search, scope } = useRepo();
-  const list = useQuery(reader.pulls());
-  if (!list.data) return <Pending error={list.error} />;
-  const rows = [...list.data].sort(
-    (a, b) => Number(b.number === search.pr) - Number(a.number === search.pr),
-  );
-  return (
-    <section className="repo-stack">
-      <h2 className="repo-heading">合并请求 · {rows.length}</h2>
-      {rows.map((pr) => (
-        <article
-          className={
-            'repo-card space-y-2 ' +
-            (pr.number === search.pr ? 'border-[var(--sm-focus-ring)]' : '')
-          }
-          key={pr.number}
-        >
-          <div className="repo-bar">
-            <Badge tone={pr.state === 'open' ? 'ok' : 'neutral'}>{states[pr.state]}</Badge>
-            <Link
-              {...target(scope, 'pulls', { pr: pr.number })}
-              className="font-semibold hover:underline"
-            >
-              #{pr.number} {pr.title}
-            </Link>
-            <span className="repo-sub ml-auto">{relative(pr.updatedAt)}</span>
-          </div>
-          <p className="sm-mono repo-sub">
-            {pr.sourceBranch} → {pr.targetBranch}
-          </p>
-          <p className={pr.number === search.pr ? 'whitespace-pre-wrap' : 'line-clamp-2'}>
-            {pr.description}
-          </p>
-        </article>
-      ))}
-      {!rows.length && <p className="repo-card">暂无合并请求</p>}
-    </section>
   );
 }
 export function Releases() {

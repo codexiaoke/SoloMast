@@ -7,10 +7,11 @@ import { Badge } from '../../../../shared/components/ui/badge';
 import { IconButton } from '../../../../shared/components/ui/button';
 import { useThemeModeStore } from '../../../../shared/hooks/use-theme-mode';
 import { gitReader } from '../../api/reader';
-import { Branches, PullRequests, Releases } from '../../components/catalog';
+import { Branches, Releases } from '../../components/catalog';
 import { Archives, ClonePopover } from '../../components/clone';
 import { CodeBrowser } from '../../components/code-browser';
 import { Commits } from '../../components/commits';
+import { PublicPulls, PullDetail } from '../../components/pull-request-detail';
 import { RepoContext } from '../../components/repository';
 import { type RepoSearch, target } from '../../navigation';
 
@@ -103,7 +104,11 @@ export function PublicRepoShell({ workspaceId, name, search }: Props) {
           ) : tab === 'branches' ? (
             <Branches />
           ) : tab === 'pulls' ? (
-            <PullRequests />
+            search.pr ? (
+              <PullDetail key={search.pr} number={search.pr} />
+            ) : (
+              <PublicPulls />
+            )
           ) : (
             <Releases />
           )}

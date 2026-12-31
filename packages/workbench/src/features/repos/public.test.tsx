@@ -157,7 +157,13 @@ describe('anonymous repository boundary', () => {
     ]);
     const archive = await reader.archive('main', 'zip');
     expect(Array.from(new Uint8Array(await archive.arrayBuffer()))).toEqual([0, 255]);
-    expect(requests).toHaveLength(13);
+    expect(requests).toHaveLength(15);
+    expect(
+      requests
+        .filter((r) => r.url.includes('/pull-requests?'))
+        .map((r) => new URL(r.url).searchParams.get('state'))
+        .sort(),
+    ).toEqual(['closed', 'merged', 'open']);
     for (const request of requests) {
       expect(request.method).toBe('GET');
       expect(request.credentials).toBe('omit');

@@ -17,6 +17,7 @@ export const repoSearch = z.object({
   q: text,
   author: text,
   pr: positive,
+  fromBranch: text,
   line: positive,
   view: z.enum(['tree', 'blob', 'blame']).optional().catch(undefined),
 });

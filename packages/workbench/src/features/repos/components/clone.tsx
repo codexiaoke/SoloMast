@@ -79,15 +79,15 @@ export function ClonePopover({ repo, onlyHttps }: { repo: CloneRepo; onlyHttps?:
     </details>
   );
 }
-export function Archives() {
+export function Archives({ revision }: { revision?: string } = {}) {
   const { reader, repo, refName } = useRepo();
   const save = useMutation({
     mutationKey: [...reader.key, 'archive'],
     meta: reader.meta,
     gcTime: 0,
     mutationFn: async (format: GitArchiveFormat) => {
-      const file = await reader.archive(refName, format);
-      download(file, `${repo.name}-${refName}.${format}`);
+      const file = await reader.archive(revision ?? refName, format);
+      download(file, `${repo.name}-${revision ?? refName}.${format}`);
     },
   });
   return (
