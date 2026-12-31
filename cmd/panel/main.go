@@ -21,6 +21,8 @@ import (
 	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/agents"
 	agentspg "solomast/internal/agents/pgstore"
+	"solomast/internal/configs"
+	configpg "solomast/internal/configs/pgstore"
 	"solomast/internal/connections"
 	connectionspg "solomast/internal/connections/pgstore"
 	"solomast/internal/delivery"
@@ -88,6 +90,7 @@ func run(parent context.Context) error {
 	}
 
 	var (
+		configStore configs.Service
 		links       *connections.Service
 		deviceSvc   *devices.Service
 		gateway     *http.Server
@@ -119,6 +122,7 @@ func run(parent context.Context) error {
 		}
 
 		accessStore := accesspg.New(pool)
+		configStore = &configpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}
 		deviceSvc = &devices.Service{Store: devicespg.New(pool)}
 		if addr := os.Getenv("SOLOMAST_DEVICE_LISTEN"); addr != "" {
 			deviceSvc.Address = os.Getenv("SOLOMAST_DEVICE_ADDRESS")
@@ -319,6 +323,7 @@ func run(parent context.Context) error {
 	}
 	handler := httpapi.NewServer(httpapi.Deps{
 		Web:               bundle,
+		Configs:           configStore,
 		Connections:       links,
 		Devices:           deviceSvc,
 		SetupEntry:        setupEntry,

@@ -9,6 +9,170 @@ servers:
 security:
   - sessionCookie: []
 paths:
+  /api/v1/workspaces/{workspaceId}/configurations:
+    get:
+      operationId: listConfigurations
+      summary: Read workspace policies and selected project configuration
+      tags:
+        - configurations
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Read workspace policies and selected project configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigIndex'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    post:
+      operationId: changeConfiguration
+      summary: Preview, publish or review a configuration change
+      tags:
+        - configurations
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigChange'
+      responses:
+        '200':
+          description: Preview, publish or review a configuration change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigPreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/configurations/history:
+    get:
+      operationId: configurationHistory
+      summary: List the latest revisions at an exact configuration scope
+      tags:
+        - configurations
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: query
+          schema:
+            type: string
+        - name: environment
+          in: query
+          schema:
+            type: string
+        - name: serviceId
+          in: query
+          schema:
+            type: string
+        - name: name
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List the latest revisions at an exact configuration scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigHistory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/configurations/clients:
+    post:
+      operationId: configurationCredential
+      summary: Issue or revoke one service reader token
+      tags:
+        - configurations
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigCredential'
+      responses:
+        '200':
+          description: Issue or revoke one service reader token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigIssued'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/config-runtime:
+    post:
+      operationId: readRuntimeConfig
+      summary: Fetch the current service snapshot or report its use
+      tags:
+        - configurations
+      security:
+        - configBearer: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigReport'
+      responses:
+        '200':
+          description: Fetch the current service snapshot or report its use
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigBundle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/workspaces/{workspaceId}/devices:
     get:
       operationId: listDevices
@@ -6018,6 +6182,9 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
 components:
   securitySchemes:
+    configBearer:
+      type: http
+      scheme: bearer
     sessionCookie:
       type: apiKey
       in: cookie
@@ -6376,6 +6543,326 @@ components:
         format: int32
         minimum: 1
   schemas:
+    ConfigProject:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    ConfigTarget:
+      type: object
+      required:
+        - id
+        - environment
+        - service
+        - version
+        - pollSeconds
+        - tokenDays
+        - directWrites
+      properties:
+        id:
+          type: string
+        environment:
+          type: string
+        service:
+          type: string
+        version:
+          type: string
+        pollSeconds:
+          type: integer
+        tokenDays:
+          type: integer
+        directWrites:
+          type: boolean
+    ConfigEntry:
+      type: object
+      required:
+        - projectId
+        - environment
+        - serviceId
+        - name
+        - format
+        - content
+        - removed
+      properties:
+        projectId:
+          type: string
+        environment:
+          type: string
+        serviceId:
+          type: string
+        name:
+          type: string
+        format:
+          type: string
+        content:
+          type: string
+          maxLength: 65536
+        removed:
+          type: boolean
+    ConfigRevision:
+      type: object
+      required:
+        - id
+        - entry
+        - revision
+        - state
+        - author
+        - reviewer
+        - createdAt
+      properties:
+        id:
+          type: string
+        entry:
+          $ref: '#/components/schemas/ConfigEntry'
+        revision:
+          type: integer
+        state:
+          type: string
+        author:
+          type: string
+        reviewer:
+          type: string
+        createdAt:
+          type: string
+    ConfigConsumer:
+      type: object
+      required:
+        - id
+        - serviceId
+        - environment
+        - service
+        - label
+        - expiresAt
+        - lastSeen
+        - applied
+        - appliedAt
+        - reported
+        - result
+        - reportedAt
+      properties:
+        id:
+          type: string
+        serviceId:
+          type: string
+        environment:
+          type: string
+        service:
+          type: string
+        label:
+          type: string
+        expiresAt:
+          type: string
+        lastSeen:
+          type: string
+        applied:
+          type: string
+        appliedAt:
+          type: string
+        reported:
+          type: string
+        result:
+          type: string
+        reportedAt:
+          type: string
+    ConfigIndex:
+      type: object
+      required:
+        - projects
+        - targets
+        - entries
+        - pending
+        - clients
+        - canManage
+      properties:
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigProject'
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigTarget'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigRevision'
+        pending:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigRevision'
+        clients:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigConsumer'
+        canManage:
+          type: boolean
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - requestId
+        - retryable
+      properties:
+        code:
+          type: string
+          example: INTERNAL_ERROR
+        message:
+          type: string
+          example: An unexpected error occurred.
+        requestId:
+          type: string
+          example: req_01h42ve5p67asdfghjklqwerty
+        retryable:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true
+    ConfigChange:
+      type: object
+      required:
+        - action
+        - entry
+        - baseRevision
+        - preview
+        - reviewId
+      properties:
+        action:
+          type: string
+        entry:
+          $ref: '#/components/schemas/ConfigEntry'
+        baseRevision:
+          type: integer
+        preview:
+          type: string
+        reviewId:
+          type: string
+    ConfigImpact:
+      type: object
+      required:
+        - serviceId
+        - environment
+        - service
+        - changed
+      properties:
+        serviceId:
+          type: string
+        environment:
+          type: string
+        service:
+          type: string
+        changed:
+          type: boolean
+    ConfigPreview:
+      type: object
+      required:
+        - preview
+        - approval
+        - impacts
+        - state
+      properties:
+        preview:
+          type: string
+        approval:
+          type: boolean
+        impacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigImpact'
+        state:
+          type: string
+    ConfigHistory:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigRevision'
+    ConfigCredential:
+      type: object
+      required:
+        - action
+        - projectId
+        - serviceId
+        - environment
+        - label
+        - clientId
+      properties:
+        action:
+          type: string
+        projectId:
+          type: string
+        serviceId:
+          type: string
+        environment:
+          type: string
+        label:
+          type: string
+        clientId:
+          type: string
+    ConfigIssued:
+      type: object
+      required:
+        - token
+        - id
+        - expiresAt
+      properties:
+        token:
+          type: string
+          readOnly: true
+        id:
+          type: string
+        expiresAt:
+          type: string
+    ConfigReport:
+      type: object
+      required:
+        - action
+        - version
+      properties:
+        action:
+          type: string
+        version:
+          type: string
+    ConfigFile:
+      type: object
+      required:
+        - name
+        - format
+        - content
+      properties:
+        name:
+          type: string
+        format:
+          type: string
+        content:
+          type: string
+    ConfigBundle:
+      type: object
+      required:
+        - version
+        - unchanged
+        - pollSeconds
+        - files
+      properties:
+        version:
+          type: string
+        unchanged:
+          type: boolean
+        pollSeconds:
+          type: integer
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigFile'
     DeviceSample:
       type: object
       required:
@@ -6500,29 +6987,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DeviceHost'
-    ErrorResponse:
-      type: object
-      additionalProperties: false
-      required:
-        - code
-        - message
-        - requestId
-        - retryable
-      properties:
-        code:
-          type: string
-          example: INTERNAL_ERROR
-        message:
-          type: string
-          example: An unexpected error occurred.
-        requestId:
-          type: string
-          example: req_01h42ve5p67asdfghjklqwerty
-        retryable:
-          type: boolean
-        details:
-          type: object
-          additionalProperties: true
     DeviceInvitation:
       type: object
       required:

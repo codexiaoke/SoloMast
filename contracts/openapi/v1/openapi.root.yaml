@@ -9,6 +9,14 @@ servers:
 security:
   - sessionCookie: []
 paths:
+  /api/v1/workspaces/{workspaceId}/configurations:
+    $ref: "./paths/configs.yaml#/configurations"
+  /api/v1/workspaces/{workspaceId}/configurations/history:
+    $ref: "./paths/configs.yaml#/configurationshistory"
+  /api/v1/workspaces/{workspaceId}/configurations/clients:
+    $ref: "./paths/configs.yaml#/configurationsclients"
+  /api/v1/workspaces/{workspaceId}/config-runtime:
+    $ref: "./paths/configs.yaml#/configruntime"
   /api/v1/workspaces/{workspaceId}/devices:
     $ref: "./paths/devices.yaml#/listDevices"
   /api/v1/workspaces/{workspaceId}/devices/invitations:
@@ -337,6 +345,9 @@ paths:
 
 components:
   securitySchemes:
+    configBearer:
+      type: http
+      scheme: bearer
     sessionCookie:
       type: apiKey
       in: cookie

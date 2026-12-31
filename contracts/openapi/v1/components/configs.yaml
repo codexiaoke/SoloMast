@@ -1,0 +1,134 @@
+schemas:
+  ConfigEntry:
+    type: object
+    required: [projectId, environment, serviceId, name, format, content, removed]
+    properties:
+      projectId: { type: string }
+      environment: { type: string }
+      serviceId: { type: string }
+      name: { type: string }
+      format: { type: string }
+      content: { type: string, maxLength: 65536 }
+      removed: { type: boolean }
+  ConfigRevision:
+    type: object
+    required: [id, entry, revision, state, author, reviewer, createdAt]
+    properties:
+      id: { type: string }
+      entry: { $ref: "#/schemas/ConfigEntry" }
+      revision: { type: integer }
+      state: { type: string }
+      author: { type: string }
+      reviewer: { type: string }
+      createdAt: { type: string }
+  ConfigTarget:
+    type: object
+    required: [id, environment, service, version, pollSeconds, tokenDays, directWrites]
+    properties:
+      id: { type: string }
+      environment: { type: string }
+      service: { type: string }
+      version: { type: string }
+      pollSeconds: { type: integer }
+      tokenDays: { type: integer }
+      directWrites: { type: boolean }
+  ConfigProject:
+    type: object
+    required: [id, name]
+    properties:
+      id: { type: string }
+      name: { type: string }
+  ConfigConsumer:
+    type: object
+    required: [id, serviceId, environment, service, label, expiresAt, lastSeen, applied, appliedAt, reported, result, reportedAt]
+    properties:
+      id: { type: string }
+      serviceId: { type: string }
+      environment: { type: string }
+      service: { type: string }
+      label: { type: string }
+      expiresAt: { type: string }
+      lastSeen: { type: string }
+      applied: { type: string }
+      appliedAt: { type: string }
+      reported: { type: string }
+      result: { type: string }
+      reportedAt: { type: string }
+  ConfigIndex:
+    type: object
+    required: [projects, targets, entries, pending, clients, canManage]
+    properties:
+      projects: { type: array, items: { $ref: "#/schemas/ConfigProject" } }
+      targets: { type: array, items: { $ref: "#/schemas/ConfigTarget" } }
+      entries: { type: array, items: { $ref: "#/schemas/ConfigRevision" } }
+      pending: { type: array, items: { $ref: "#/schemas/ConfigRevision" } }
+      clients: { type: array, items: { $ref: "#/schemas/ConfigConsumer" } }
+      canManage: { type: boolean }
+  ConfigChange:
+    type: object
+    required: [action, entry, baseRevision, preview, reviewId]
+    properties:
+      action: { type: string }
+      entry: { $ref: "#/schemas/ConfigEntry" }
+      baseRevision: { type: integer }
+      preview: { type: string }
+      reviewId: { type: string }
+  ConfigImpact:
+    type: object
+    required: [serviceId, environment, service, changed]
+    properties:
+      serviceId: { type: string }
+      environment: { type: string }
+      service: { type: string }
+      changed: { type: boolean }
+  ConfigPreview:
+    type: object
+    required: [preview, approval, impacts, state]
+    properties:
+      preview: { type: string }
+      approval: { type: boolean }
+      impacts: { type: array, items: { $ref: "#/schemas/ConfigImpact" } }
+      state: { type: string }
+  ConfigCredential:
+    type: object
+    required: [action, projectId, serviceId, environment, label, clientId]
+    properties:
+      action: { type: string }
+      projectId: { type: string }
+      serviceId: { type: string }
+      environment: { type: string }
+      label: { type: string }
+      clientId: { type: string }
+  ConfigIssued:
+    type: object
+    required: [token, id, expiresAt]
+    properties:
+      token: { type: string, readOnly: true }
+      id: { type: string }
+      expiresAt: { type: string }
+  ConfigReport:
+    type: object
+    required: [action, version]
+    properties:
+      action: { type: string }
+      version: { type: string }
+  ConfigFile:
+    type: object
+    required: [name, format, content]
+    properties:
+      name: { type: string }
+      format: { type: string }
+      content: { type: string }
+  ConfigBundle:
+    type: object
+    required: [version, unchanged, pollSeconds, files]
+    properties:
+      version: { type: string }
+      unchanged: { type: boolean }
+      pollSeconds: { type: integer }
+      files: { type: array, items: { $ref: "#/schemas/ConfigFile" } }
+  ConfigHistory:
+    type: object
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/ConfigRevision" } }

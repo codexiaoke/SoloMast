@@ -1,0 +1,136 @@
+configurations:
+  get:
+    operationId: listConfigurations
+    summary: Read workspace policies and selected project configuration
+    tags: [configurations]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - { name: projectId, in: query, schema: { type: string } }
+    responses:
+      "200":
+        description: Read workspace policies and selected project configuration
+        content:
+          application/json:
+            schema: { $ref: "../components/configs.yaml#/schemas/ConfigIndex" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+  post:
+    operationId: changeConfiguration
+    summary: Preview, publish or review a configuration change
+    tags: [configurations]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/configs.yaml#/schemas/ConfigChange" }
+    responses:
+      "200":
+        description: Preview, publish or review a configuration change
+        content:
+          application/json:
+            schema: { $ref: "../components/configs.yaml#/schemas/ConfigPreview" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+configurationshistory:
+  get:
+    operationId: configurationHistory
+    summary: List the latest revisions at an exact configuration scope
+    tags: [configurations]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - { name: projectId, in: query, schema: { type: string } }
+      - { name: environment, in: query, schema: { type: string } }
+      - { name: serviceId, in: query, schema: { type: string } }
+      - { name: name, in: query, schema: { type: string } }
+    responses:
+      "200":
+        description: List the latest revisions at an exact configuration scope
+        content:
+          application/json:
+            schema: { $ref: "../components/configs.yaml#/schemas/ConfigHistory" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+configurationsclients:
+  post:
+    operationId: configurationCredential
+    summary: Issue or revoke one service reader token
+    tags: [configurations]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/configs.yaml#/schemas/ConfigCredential" }
+    responses:
+      "200":
+        description: Issue or revoke one service reader token
+        content:
+          application/json:
+            schema: { $ref: "../components/configs.yaml#/schemas/ConfigIssued" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+configruntime:
+  post:
+    operationId: readRuntimeConfig
+    summary: Fetch the current service snapshot or report its use
+    tags: [configurations]
+    security:
+      - configBearer: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/configs.yaml#/schemas/ConfigReport" }
+    responses:
+      "200":
+        description: Fetch the current service snapshot or report its use
+        content:
+          application/json:
+            schema: { $ref: "../components/configs.yaml#/schemas/ConfigBundle" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
