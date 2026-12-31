@@ -6180,6 +6180,61 @@ paths:
           $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/app-store:
+    get:
+      operationId: listAppStore
+      summary: Browse applications and authorized deployment targets
+      tags:
+        - apps
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Browse applications and authorized deployment targets
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppStoreIndex'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    post:
+      operationId: changeAppStore
+      summary: Manage application sources and versioned device deployments
+      tags:
+        - apps
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppChange'
+      responses:
+        '200':
+          description: Manage application sources and versioned device deployments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 components:
   securitySchemes:
     configBearer:
@@ -13732,6 +13787,313 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublicGitPRReview'
+    AppParameter:
+      type: object
+      required:
+        - key
+        - label
+        - type
+        - default
+        - advanced
+        - options
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+        default:
+          type: string
+        advanced:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+    AppRelease:
+      type: object
+      required:
+        - app
+        - name
+        - category
+        - description
+        - version
+        - notes
+        - website
+        - memoryMB
+        - diskMB
+        - parameters
+        - compose
+      properties:
+        app:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        version:
+          type: string
+        notes:
+          type: string
+        website:
+          type: string
+        memoryMB:
+          type: integer
+        diskMB:
+          type: integer
+        parameters:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppParameter'
+        compose:
+          type: string
+    AppSource:
+      type: object
+      required:
+        - id
+        - name
+        - kind
+        - url
+        - updatedAt
+        - revision
+        - releases
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        url:
+          type: string
+        updatedAt:
+          type: string
+        revision:
+          type: integer
+        releases:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppRelease'
+    AppRevision:
+      type: object
+      required:
+        - revision
+        - author
+        - createdAt
+        - release
+        - compose
+        - params
+      properties:
+        revision:
+          type: integer
+        author:
+          type: string
+        createdAt:
+          type: string
+        release:
+          $ref: '#/components/schemas/AppRelease'
+        compose:
+          type: string
+        params:
+          type: object
+          additionalProperties:
+            type: string
+    AppInstance:
+      type: object
+      required:
+        - id
+        - name
+        - deviceId
+        - sourceId
+        - sourceName
+        - app
+        - state
+        - locked
+        - generation
+        - current
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        deviceId:
+          type: string
+        sourceId:
+          type: string
+        sourceName:
+          type: string
+        app:
+          type: string
+        state:
+          type: string
+        locked:
+          type: boolean
+        generation:
+          type: integer
+        current:
+          $ref: '#/components/schemas/AppRevision'
+    AppDevice:
+      type: object
+      required:
+        - id
+        - name
+        - system
+        - arch
+        - available
+        - free
+        - online
+        - allowed
+        - docker
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        system:
+          type: string
+        arch:
+          type: string
+        available:
+          type: integer
+          format: int64
+        free:
+          type: integer
+          format: int64
+        online:
+          type: boolean
+        allowed:
+          type: boolean
+        docker:
+          type: boolean
+    AppStoreIndex:
+      type: object
+      required:
+        - sources
+        - instances
+        - devices
+      properties:
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppSource'
+        instances:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppInstance'
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppDevice'
+    AppChange:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - add
+            - sync
+            - forget
+            - template
+            - import
+            - preview
+            - deploy
+            - start
+            - stop
+            - restart
+            - inspect
+            - remove
+            - lock
+            - unlock
+            - reveal
+            - history
+        id:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        name:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        url:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        token:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        catalog:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        sourceId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        deviceId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        app:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        version:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        compose:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        params:
+          type: object
+          additionalProperties:
+            type: string
+          x-go-type-skip-optional-pointer: true
+        generation:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        proof:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        key:
+          type: string
+          x-go-type-skip-optional-pointer: true
+    AppResult:
+      type: object
+      required:
+        - id
+        - state
+        - preview
+        - proof
+        - services
+        - ports
+        - volumes
+        - history
+      properties:
+        id:
+          type: string
+        state:
+          type: string
+        preview:
+          type: string
+        proof:
+          type: string
+        services:
+          type: array
+          items:
+            type: string
+        ports:
+          type: array
+          items:
+            type: string
+        volumes:
+          type: array
+          items:
+            type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppRevision'
+        secret:
+          type: string
+          x-go-type-skip-optional-pointer: true
   responses:
     BadRequest:
       description: Invalid request input

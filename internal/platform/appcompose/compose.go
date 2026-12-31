@@ -14,12 +14,12 @@ import (
 )
 
 var (
-	name    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
-	image   = regexp.MustCompile(`^[a-z0-9][a-z0-9._:/-]{0,192}(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[a-f0-9]{64})$`)
-	port    = regexp.MustCompile(`^(?:(127\.0\.0\.1|0\.0\.0\.0):)?([1-9][0-9]{0,4}):([1-9][0-9]{0,4})(?:/(tcp|udp))?$`)
-	mount   = regexp.MustCompile(`^([a-z0-9][a-z0-9_-]{0,62}):(/[a-zA-Z0-9_./-]+)(?::ro)?$`)
-	key     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
-	invalid = errors.New("invalid or unsupported Compose configuration")
+	name       = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
+	image      = regexp.MustCompile(`^[a-z0-9][a-z0-9._:/-]{0,192}(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[a-f0-9]{64})$`)
+	port       = regexp.MustCompile(`^(?:(127\.0\.0\.1|0\.0\.0\.0):)?([1-9][0-9]{0,4}):([1-9][0-9]{0,4})(?:/(tcp|udp))?$`)
+	mount      = regexp.MustCompile(`^([a-z0-9][a-z0-9_-]{0,62}):(/[a-zA-Z0-9_./-]+)(?::ro)?$`)
+	key        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+	errInvalid = errors.New("invalid or unsupported Compose configuration")
 )
 
 type service struct {
@@ -56,51 +56,51 @@ type Plan struct {
 func Inspect(raw string) (Plan, error) {
 	plan := Plan{Services: []string{}, Volumes: []string{}, Ports: []string{}}
 	if len(raw) > 128<<10 || strings.ContainsAny(raw, "$\x00") {
-		return plan, invalid
+		return plan, errInvalid
 	}
 	var p project
 	d := yaml.NewDecoder(strings.NewReader(raw))
 	d.KnownFields(true)
 	if d.Decode(&p) != nil || d.Decode(new(any)) != io.EOF || len(p.Services) < 1 || len(p.Services) > 24 || len(p.Volumes) > 48 {
-		return plan, invalid
+		return plan, errInvalid
 	}
 	for v := range p.Volumes {
 		if !name.MatchString(v) {
-			return plan, invalid
+			return plan, errInvalid
 		}
 		plan.Volumes = append(plan.Volumes, v)
 	}
 	seen := map[string]bool{}
 	for n, s := range p.Services {
 		if !name.MatchString(n) || !image.MatchString(s.Image) || !slices.Contains([]string{"", "always", "no", "unless-stopped", "on-failure"}, s.Restart) {
-			return plan, invalid
+			return plan, errInvalid
 		}
 		plan.Services = append(plan.Services, n)
 		plan.Images = append(plan.Images, n+"="+s.Image)
 		for k := range s.Environment {
 			if !key.MatchString(k) {
-				return plan, invalid
+				return plan, errInvalid
 			}
 		}
 		for _, v := range s.Volumes {
 			m := mount.FindStringSubmatch(v)
 			if m == nil || strings.Contains(v, "..") {
-				return plan, invalid
+				return plan, errInvalid
 			}
 			if _, ok := p.Volumes[m[1]]; !ok {
-				return plan, invalid
+				return plan, errInvalid
 			}
 		}
 		for _, v := range s.Ports {
 			m := port.FindStringSubmatch(v)
 			if m == nil || !validPort(m[2]) || !validPort(m[3]) || seen[m[2]+strings.TrimSuffix(m[4], "tcp")] {
-				return plan, invalid
+				return plan, errInvalid
 			}
 			seen[m[2]+strings.TrimSuffix(m[4], "tcp")] = true
 			plan.Ports = append(plan.Ports, v)
 		}
 		if s.Health != nil && (len(s.Health.Test) < 2 || s.Health.Test[0] != "CMD") {
-			return plan, invalid
+			return plan, errInvalid
 		}
 	}
 	visited := map[string]bool{}
@@ -124,7 +124,7 @@ func Inspect(raw string) (Plan, error) {
 	}
 	for n := range p.Services {
 		if !acyclic(n) {
-			return plan, invalid
+			return plan, errInvalid
 		}
 	}
 	slices.Sort(plan.Services)
@@ -133,7 +133,7 @@ func Inspect(raw string) (Plan, error) {
 	slices.Sort(plan.Images)
 	content, err := json.Marshal(p)
 	if err != nil || len(content) > 128<<10 || strings.ContainsAny(string(content), "$") {
-		return plan, invalid
+		return plan, errInvalid
 	}
 	plan.Content = string(content)
 	return plan, nil

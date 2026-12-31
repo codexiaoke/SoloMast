@@ -342,6 +342,8 @@ paths:
     $ref: "./paths/git-pulls.yaml#/publicThreads"
   /api/v1/public/repositories/{workspaceId}/{name}/pull-requests/{number}/reviews:
     $ref: "./paths/git-pulls.yaml#/publicReviews"
+  /api/v1/workspaces/{workspaceId}/app-store:
+    $ref: "./paths/apps.yaml#/apps"
 
 components:
   securitySchemes:

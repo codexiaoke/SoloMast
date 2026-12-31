@@ -5,6 +5,7 @@ import (
 
 	"solomast/internal/access"
 	"solomast/internal/agents"
+	"solomast/internal/appstore"
 	"solomast/internal/configs"
 	"solomast/internal/connections"
 	"solomast/internal/delivery"
@@ -26,6 +27,7 @@ type DatabasePinger interface {
 // apiHandler implements generated.StrictServerInterface by delegating each
 // OpenAPI operation to domain services.
 type apiHandler struct {
+	apps        *appstore.Service
 	configs     configs.Service
 	connections *connections.Service
 	git         *delivery.Service

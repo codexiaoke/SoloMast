@@ -2808,6 +2808,113 @@ export type PublicGitPrReviewList = {
     items: Array<PublicGitPrReview>;
 };
 
+export type AppParameter = {
+    key: string;
+    label: string;
+    type: string;
+    default: string;
+    advanced: boolean;
+    options: Array<string>;
+};
+
+export type AppRelease = {
+    app: string;
+    name: string;
+    category: string;
+    description: string;
+    version: string;
+    notes: string;
+    website: string;
+    memoryMB: number;
+    diskMB: number;
+    parameters: Array<AppParameter>;
+    compose: string;
+};
+
+export type AppSource = {
+    id: string;
+    name: string;
+    kind: string;
+    url: string;
+    updatedAt: string;
+    revision: number;
+    releases: Array<AppRelease>;
+};
+
+export type AppRevision = {
+    revision: number;
+    author: string;
+    createdAt: string;
+    release: AppRelease;
+    compose: string;
+    params: {
+        [key: string]: string;
+    };
+};
+
+export type AppInstance = {
+    id: string;
+    name: string;
+    deviceId: string;
+    sourceId: string;
+    sourceName: string;
+    app: string;
+    state: string;
+    locked: boolean;
+    generation: number;
+    current: AppRevision;
+};
+
+export type AppDevice = {
+    id: string;
+    name: string;
+    system: string;
+    arch: string;
+    available: number;
+    free: number;
+    online: boolean;
+    allowed: boolean;
+    docker: boolean;
+};
+
+export type AppStoreIndex = {
+    sources: Array<AppSource>;
+    instances: Array<AppInstance>;
+    devices: Array<AppDevice>;
+};
+
+export type AppChange = {
+    action: 'add' | 'sync' | 'forget' | 'template' | 'import' | 'preview' | 'deploy' | 'start' | 'stop' | 'restart' | 'inspect' | 'remove' | 'lock' | 'unlock' | 'reveal' | 'history';
+    id?: string;
+    name?: string;
+    url?: string;
+    token?: string;
+    catalog?: string;
+    sourceId?: string;
+    deviceId?: string;
+    app?: string;
+    version?: string;
+    compose?: string;
+    params?: {
+        [key: string]: string;
+    };
+    generation?: number;
+    proof?: string;
+    key?: string;
+};
+
+export type AppResult = {
+    id: string;
+    state: string;
+    preview: string;
+    proof: string;
+    services: Array<string>;
+    ports: Array<string>;
+    volumes: Array<string>;
+    history: Array<AppRevision>;
+    secret?: string;
+};
+
 export type ConfigIssuedWritable = {
     id: string;
     expiresAt: string;
@@ -12885,3 +12992,95 @@ export type ListPublicGitPrReviewsResponses = {
 };
 
 export type ListPublicGitPrReviewsResponse = ListPublicGitPrReviewsResponses[keyof ListPublicGitPrReviewsResponses];
+
+export type ListAppStoreData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/app-store';
+};
+
+export type ListAppStoreErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ListAppStoreError = ListAppStoreErrors[keyof ListAppStoreErrors];
+
+export type ListAppStoreResponses = {
+    /**
+     * Browse applications and authorized deployment targets
+     */
+    200: AppStoreIndex;
+};
+
+export type ListAppStoreResponse = ListAppStoreResponses[keyof ListAppStoreResponses];
+
+export type ChangeAppStoreData = {
+    body: AppChange;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/app-store';
+};
+
+export type ChangeAppStoreErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ChangeAppStoreError = ChangeAppStoreErrors[keyof ChangeAppStoreErrors];
+
+export type ChangeAppStoreResponses = {
+    /**
+     * Manage application sources and versioned device deployments
+     */
+    200: AppResult;
+};
+
+export type ChangeAppStoreResponse = ChangeAppStoreResponses[keyof ChangeAppStoreResponses];

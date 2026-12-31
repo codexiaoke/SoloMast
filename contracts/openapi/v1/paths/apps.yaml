@@ -1,0 +1,50 @@
+apps:
+  get:
+    operationId: listAppStore
+    summary: Browse applications and authorized deployment targets
+    tags: [apps]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Browse applications and authorized deployment targets
+        content:
+          application/json:
+            schema: { $ref: "../components/apps.yaml#/schemas/AppStoreIndex" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+  post:
+    operationId: changeAppStore
+    summary: Manage application sources and versioned device deployments
+    tags: [apps]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/apps.yaml#/schemas/AppChange" }
+    responses:
+      "200":
+        description: Manage application sources and versioned device deployments
+        content:
+          application/json:
+            schema: { $ref: "../components/apps.yaml#/schemas/AppResult" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
