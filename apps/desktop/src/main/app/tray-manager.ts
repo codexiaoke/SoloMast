@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { DaemonStatus } from '@solomast/desktop-bridge';
-import { Menu, type MenuItemConstructorOptions, nativeImage, Tray } from 'electron';
+import { app, Menu, type MenuItemConstructorOptions, nativeImage, Tray } from 'electron';
 
 import type { LocalDaemonService } from '../modules/daemon/service';
 import type { WindowManager } from './window-manager';
@@ -25,12 +27,9 @@ export class TrayManager {
   ) {}
 
   init(): void {
-    const icon = nativeImage.createEmpty();
+    const icon = resolveTrayIcon();
     this.tray = new Tray(icon);
     this.tray.setToolTip('SoloMast');
-    if (process.platform === 'darwin') {
-      this.tray.setTitle('SM');
-    }
     this.tray.on('double-click', () => {
       void this.windows.createOrFocusMainWindow();
     });
@@ -117,4 +116,24 @@ export class TrayManager {
 
     this.tray.setContextMenu(Menu.buildFromTemplate(items));
   }
+}
+
+/** Resolves the monochrome Aero Sail tray icon from packaged or dev resources. */
+function resolveTrayIcon(): Electron.NativeImage {
+  const candidates = [
+    join(process.resourcesPath || '', 'icons', 'trayTemplate.png'),
+    join(app.getAppPath(), 'resources', 'icons', 'trayTemplate.png'),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      const image = nativeImage.createFromPath(candidate);
+      if (!image.isEmpty()) {
+        if (process.platform === 'darwin') {
+          image.setTemplateImage(true);
+        }
+        return image;
+      }
+    }
+  }
+  return nativeImage.createEmpty();
 }

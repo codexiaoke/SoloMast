@@ -1,6 +1,7 @@
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { type DaemonStatus, DESKTOP_EVENTS } from '@solomast/desktop-bridge';
-import { BrowserWindow, dialog, nativeTheme } from 'electron';
+import { app, BrowserWindow, dialog, nativeTheme } from 'electron';
 
 import type { SharedConfigStore } from '../core/config-store';
 import type { LocalDaemonService } from '../modules/daemon/service';
@@ -41,6 +42,12 @@ export class WindowManager {
     const stored = await this.configStore.readConnection();
     const bounds = stored.windowBounds;
 
+    const iconCandidates = [
+      join(process.resourcesPath || '', 'icons', 'icon.png'),
+      join(app.getAppPath(), 'resources', 'icons', 'icon.png'),
+    ];
+    const windowIcon = iconCandidates.find((candidate) => existsSync(candidate));
+
     const win = new BrowserWindow({
       width: bounds?.width ?? 1320,
       height: bounds?.height ?? 860,
@@ -49,6 +56,7 @@ export class WindowManager {
       minWidth: 920,
       minHeight: 620,
       show: false,
+      icon: windowIcon,
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1117' : '#f7f8fa',
       title: 'SoloMast',
       titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',

@@ -12,8 +12,13 @@ extraResources:
   - from: resources/bin
     to: bin
     filter:
-      - "**/*"
+      - '**/*'
+  - from: resources/icons
+    to: icons
+    filter:
+      - '**/*'
 mac:
+  icon: resources/icons/icon.png
   category: public.app-category.developer-tools
   target:
     - target: dmg
@@ -21,12 +26,14 @@ mac:
         - arm64
         - x64
 win:
+  icon: resources/icons/icon.png
   target:
     - target: nsis
       arch:
         - x64
         - arm64
 linux:
+  icon: resources/icons/icon.png
   category: Development
   target:
     - target: AppImage

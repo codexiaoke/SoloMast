@@ -20,11 +20,30 @@ function baseProps(size = 15, props: IconProps = {}) {
 }
 
 /** SoloMast geometric mast emblem. */
+/** SoloMast Aero Sail brand mark used across login, navigation rail, and desktop chrome. */
 export function BrandMarkIcon(props: IconProps) {
+  const size = props.size ?? 16;
   return (
-    <svg aria-hidden="true" {...baseProps(props.size ?? 15, props)} strokeWidth={1.8}>
-      <path d="M3 12.2L8 2.8l5 9.4H3z" />
-      <path d="M8 7v5.2" />
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      className={props.className}
+    >
+      <path d="M16.8 4.2C10.8 9.2 7.5 16.5 7.2 23.6H16.8V4.2Z" fill="currentColor" />
+      <path
+        d="M19.4 9.8C22.8 13.6 24.8 18.4 25.1 23.6H19.4V9.8Z"
+        fill="currentColor"
+        fillOpacity="0.52"
+      />
+      <path
+        d="M6.2 26.2C11.5 27.6 20.5 27.6 25.8 26.2"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

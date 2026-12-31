@@ -1,4 +1,6 @@
-import { app, BrowserWindow } from 'electron';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { app, BrowserWindow, nativeImage } from 'electron';
 
 import { SecureClipboard } from '../core/clipboard';
 import { SharedConfigStore } from '../core/config-store';
@@ -133,6 +135,22 @@ export function bootstrapDesktopApp(): void {
       cliInstaller,
       updater,
     });
+
+    if (process.platform === 'darwin' && app.dock) {
+      const dockIconCandidates = [
+        join(process.resourcesPath || '', 'icons', 'icon.png'),
+        join(app.getAppPath(), 'resources', 'icons', 'icon.png'),
+      ];
+      for (const candidate of dockIconCandidates) {
+        if (existsSync(candidate)) {
+          const dockImage = nativeImage.createFromPath(candidate);
+          if (!dockImage.isEmpty()) {
+            app.dock.setIcon(dockImage);
+          }
+          break;
+        }
+      }
+    }
 
     installAppMenu(requestGracefulQuit);
     tray.init();
