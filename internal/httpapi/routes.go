@@ -20,6 +20,7 @@ import (
 	"solomast/internal/feedback"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
+	"solomast/internal/ingress"
 	"solomast/internal/mcp"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
@@ -30,6 +31,7 @@ import (
 
 // Deps bundles explicit HTTP transport dependencies constructed in cmd/panel.
 type Deps struct {
+	Hosting           *ingress.Service
 	Apps              *appstore.Service
 	Configs           configs.Service
 	Connections       *connections.Service
@@ -92,25 +94,26 @@ func NewServer(deps Deps) http.Handler {
 
 	// OpenAPI v1 contract-driven routes.
 	strictImpl := &apiHandler{
-		apps:        deps.Apps,
-		configs:     deps.Configs,
-		connections: deps.Connections,
-		git:         deps.Git,
-		gitWebhooks: deps.GitWebhooks,
-		gitMirrors:  deps.GitMirrors,
-		gitImports:  deps.GitImports,
-		gitHost:     deps.GitHost,
+		hosting:         deps.Hosting,
+		apps:            deps.Apps,
+		configs:         deps.Configs,
+		connections:     deps.Connections,
+		git:             deps.Git,
+		gitWebhooks:     deps.GitWebhooks,
+		gitMirrors:      deps.GitMirrors,
+		gitImports:      deps.GitImports,
+		gitHost:         deps.GitHost,
 		devices:         deps.Devices,
 		feedback:        deps.Feedback,
 		feedbackLimiter: newFeedbackRateLimiter(),
 		version:         version,
-		db:          deps.DB,
-		clock:       clk,
-		access:      deps.Access,
-		agents:      deps.Agents,
-		projects:    deps.Projects,
-		system:      deps.System,
-		harness:     deps.Harness,
+		db:              deps.DB,
+		clock:           clk,
+		access:          deps.Access,
+		agents:          deps.Agents,
+		projects:        deps.Projects,
+		system:          deps.System,
+		harness:         deps.Harness,
 	}
 	strictHandler := generated.NewStrictHandlerWithOptions(
 		strictImpl,

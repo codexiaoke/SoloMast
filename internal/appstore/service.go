@@ -227,3 +227,27 @@ func (s *Service) credentials(a Actor, i Instance) (map[string]string, error) {
 	}
 	return values, nil
 }
+
+// HasWebPort checks a published TCP port without decrypting application secrets.
+func (s *Service) HasWebPort(ctx context.Context, a Actor, device, key, port string) (bool, error) {
+	instances, err := s.Store.Instances(ctx, a)
+	if err != nil {
+		return false, err
+	}
+	for _, i := range instances {
+		if i.ID != key || i.DeviceID != device || i.State != "running" {
+			continue
+		}
+		plan, _, e := render(i.Current.Release, i.Current.Compose, i.Current.Params, nil)
+		if e != nil {
+			return false, e
+		}
+		for _, p := range plan.Ports {
+			_, n, protoName := publishedPort(p)
+			if n == port && protoName == "tcp" {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}

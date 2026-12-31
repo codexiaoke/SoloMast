@@ -1,0 +1,127 @@
+package httpapi_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+	"testing"
+
+	"solomast/internal/access"
+	accesspg "solomast/internal/access/pgstore"
+	"solomast/internal/appstore"
+	"solomast/internal/devices"
+	"solomast/internal/httpapi"
+	api "solomast/internal/httpapi/generated"
+	"solomast/internal/ingress"
+	ingresspg "solomast/internal/ingress/pgstore"
+	"solomast/internal/platform/crypto"
+	proto "solomast/internal/platform/deviceproto"
+	"solomast/internal/platform/id"
+	"solomast/internal/platform/pgdb"
+	"solomast/internal/platform/webspec"
+)
+
+type webFleet struct{ appFleet }
+
+func (f *webFleet) Operate(_ context.Context, _ devices.Key, frame proto.Frame) (proto.Frame, error) {
+	f.last = frame
+	var plan webspec.Plan
+	if frame.Action != "hosting" || !frame.RootAccess {
+		return proto.Frame{Content: "failed"}, nil
+	}
+	if e := json.Unmarshal(frame.Data, &plan); e != nil {
+		return proto.Frame{}, e
+	}
+	if frame.Destination == "stop" {
+		return proto.Frame{Content: "stopped"}, nil
+	}
+	if e := plan.Validate(); e != nil {
+		return proto.Frame{}, e
+	}
+	if f.fail {
+		return proto.Frame{Content: "failed"}, nil
+	}
+	return proto.Frame{Content: "running", Revision: strconv.Itoa(plan.Revision)}, nil
+}
+
+func TestHosting(t *testing.T) {
+	pool := pgdb.OpenTestPool(t)
+	store := accesspg.New(pool)
+	cipher, e := crypto.DeriveEnvelopeCipher("hosting-test-master-key")
+	if e != nil {
+		t.Fatal(e)
+	}
+	svc, e := access.New(store, access.Config{Cipher: cipher})
+	if e != nil {
+		t.Fatal(e)
+	}
+	host := id.NewDevice().String()
+	fleet := &webFleet{appFleet{host: devices.Host{ID: host, Online: true, Snapshot: proto.Snapshot{Apps: true, Docker: true}}}}
+	apps := &appstore.Service{Fleet: fleet, Cipher: cipher}
+	hosting := &ingress.Service{Apps: apps, Cipher: cipher, Store: &ingresspg.Store{Pool: pool, Audit: store.InsertAuditLogTx}}
+	srv := httpapi.NewServer(httpapi.Deps{Access: svc, Apps: apps, Hosting: hosting, Devices: &devices.Service{}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	type m = map[string]any
+	boot := doJSON(t, srv, "POST", "/api/v1/auth/bootstrap", m{"username": "webadmin", "password": "web-passphrase-2026"}, nil)
+	var b api.BootstrapResponse
+	decodeJSON(t, boot.Body.Bytes(), &b)
+	cookies := []*http.Cookie{findCookie(boot.Result().Cookies(), httpapi.SessionCookieName)}
+	address := "https://example.com/api/v1/workspaces/" + b.DefaultWorkspace.Id + "/hosting"
+	request := func(body m, status int) api.HostingResult {
+		t.Helper()
+		rec := doJSON(t, srv, "POST", address, body, cookies)
+		if rec.Code != status || rec.Header().Get("Cache-Control") != "no-store" || strings.Contains(rec.Body.String(), "PRIVATE KEY") || strings.Contains(rec.Body.String(), "sample-password") || strings.Contains(rec.Body.String(), "$2a$") {
+			t.Fatalf("%d want %d %.150s", rec.Code, status, rec.Body.String())
+		}
+		var result api.HostingResult
+		if status == 200 {
+			decodeJSON(t, rec.Body.Bytes(), &result)
+		}
+		return result
+	}
+	run := func(action, key string, revision, status int) api.HostingResult {
+		return request(m{"action": action, "id": key, "revision": revision}, status)
+	}
+	gateway := request(m{"action": "save", "spec": m{"name": "west", "kind": "gateway", "deviceId": host, "engine": "openresty", "port": 80, "httpsPort": 443}}, 200)
+	cert := request(m{"action": "save", "spec": m{"name": "demo", "kind": "certificate", "type": "self", "hosts": []string{"demo.example.com"}}}, 200)
+	site := m{"name": "demo", "kind": "site", "type": "static", "deviceId": host, "hosts": []string{"demo.example.com"}, "tls": "certificate", "certificateId": cert.Id, "content": "<h1>Test</h1>", "username": "test"}
+	saved := request(m{"action": "save", "spec": site, "password": "sample-password"}, 200)
+	run("apply", saved.Id, 1, 409)
+	run("apply", gateway.Id, 1, 200)
+	if !strings.Contains(run("preview", saved.Id, 1, 200).Text, "ssl_certificate") {
+		t.Fatal("missing TLS")
+	}
+	if run("apply", saved.Id, 1, 200).State != "running" {
+		t.Fatal("no confirmation")
+	}
+	run("remove", cert.Id, 1, 409)
+	run("stop", gateway.Id, 1, 409)
+	site["content"] = "new document"
+	request(m{"action": "save", "id": saved.Id, "revision": 1, "spec": site}, 200)
+	request(m{"action": "save", "id": saved.Id, "revision": 1, "spec": site}, 409)
+	fleet.fail = true
+	if run("apply", saved.Id, 2, 200).State != "failed" {
+		t.Fatal("failed deployment was accepted")
+	}
+	list := doJSON(t, srv, "GET", address, nil, cookies)
+	var result api.HostingIndex
+	decodeJSON(t, list.Body.Bytes(), &result)
+	if len(result.Records) != 3 || result.Records[0].Applied != 1 || strings.Contains(list.Body.String(), "new document") {
+		t.Fatalf("wrong deployed revision: %.200s", list.Body.String())
+	}
+	if len(run("history", saved.Id, 2, 200).History) != 2 {
+		t.Fatal("missing history")
+	}
+	request(m{"action": "restore", "id": saved.Id, "revision": 2, "version": 1}, 200)
+	if run("detail", saved.Id, 3, 200).History[0].Spec.Content != "<h1>Test</h1>" {
+		t.Fatal("missing restored HTML")
+	}
+	run("stop", saved.Id, 3, 200)
+	run("remove", saved.Id, 3, 200)
+	run("remove", cert.Id, 1, 200)
+	run("stop", gateway.Id, 1, 200)
+	run("remove", gateway.Id, 1, 200)
+}

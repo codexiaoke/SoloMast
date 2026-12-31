@@ -3123,9 +3123,104 @@ export type AppResult = {
     secret?: string;
 };
 
+export type HostingRoute = {
+    path: string;
+    target: string;
+    strip: boolean;
+};
+
+export type HostingSpec = {
+    name: string;
+    kind: string;
+    deviceId?: string;
+    group?: string;
+    note?: string;
+    type?: string;
+    projectId?: string;
+    environment?: string;
+    appId?: string;
+    runtimeId?: string;
+    certificateId?: string;
+    parentId?: string;
+    templateId?: string;
+    engine?: string;
+    mode?: string;
+    target?: string;
+    directory?: string;
+    index?: string;
+    entry?: string;
+    version?: string;
+    tls?: string;
+    content?: string;
+    format?: string;
+    pem?: string;
+    expires?: string;
+    registrar?: string;
+    provider?: string;
+    connectionId?: string;
+    price?: string;
+    currency?: string;
+    allow?: string;
+    origin?: string;
+    username?: string;
+    port?: number;
+    httpsPort?: number;
+    timeout?: number;
+    rateLimit?: number;
+    gzip?: boolean;
+    spa?: boolean;
+    ipv6?: boolean;
+    forceHttps?: boolean;
+    websocket?: boolean;
+    permanent?: boolean;
+    hosts?: Array<string>;
+    backends?: Array<string>;
+    args?: Array<string>;
+    routes?: Array<HostingRoute>;
+};
+
+export type HostingRecord = {
+    id: string;
+    revision: number;
+    applied: number;
+    state: string;
+    author: string;
+    updatedAt: string;
+    spec: HostingSpec;
+};
+
+export type HostingIndex = {
+    records: Array<HostingRecord>;
+};
+
+export type HostingChange = {
+    action: 'save' | 'preview' | 'apply' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'logs' | 'detail' | 'restore' | 'lookup';
+    id?: string;
+    revision?: number;
+    version?: number;
+    spec?: HostingSpec;
+};
+
+export type HostingResult = {
+    id: string;
+    state: string;
+    text: string;
+    history: Array<HostingRecord>;
+};
+
 export type ConfigIssuedWritable = {
     id: string;
     expiresAt: string;
+};
+
+export type HostingChangeWritable = {
+    action: 'save' | 'preview' | 'apply' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'logs' | 'detail' | 'restore' | 'lookup';
+    id?: string;
+    revision?: number;
+    version?: number;
+    spec?: HostingSpec;
+    privateKey?: string;
+    password?: string;
 };
 
 /**
@@ -13909,3 +14004,95 @@ export type ChangeAppStoreResponses = {
 };
 
 export type ChangeAppStoreResponse = ChangeAppStoreResponses[keyof ChangeAppStoreResponses];
+
+export type ListHostingData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/hosting';
+};
+
+export type ListHostingErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ListHostingError = ListHostingErrors[keyof ListHostingErrors];
+
+export type ListHostingResponses = {
+    /**
+     * List website and runtime resources without private keys
+     */
+    200: HostingIndex;
+};
+
+export type ListHostingResponse = ListHostingResponses[keyof ListHostingResponses];
+
+export type ChangeHostingData = {
+    body: HostingChangeWritable;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/hosting';
+};
+
+export type ChangeHostingErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ChangeHostingError = ChangeHostingErrors[keyof ChangeHostingErrors];
+
+export type ChangeHostingResponses = {
+    /**
+     * Manage versioned websites, certificates, gateways and services
+     */
+    200: HostingResult;
+};
+
+export type ChangeHostingResponse = ChangeHostingResponses[keyof ChangeHostingResponses];

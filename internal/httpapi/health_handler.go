@@ -14,6 +14,7 @@ import (
 	"solomast/internal/feedback"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
+	"solomast/internal/ingress"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
 	"solomast/internal/projects"
@@ -28,25 +29,26 @@ type DatabasePinger interface {
 // apiHandler implements generated.StrictServerInterface by delegating each
 // OpenAPI operation to domain services.
 type apiHandler struct {
-	apps        *appstore.Service
-	configs     configs.Service
-	connections *connections.Service
-	git         *delivery.Service
-	gitWebhooks *delivery.WebhookService
-	gitMirrors  *delivery.MirrorService
-	gitImports  *delivery.ImportService
-	gitHost     *gitlocal.Client
+	hosting         *ingress.Service
+	apps            *appstore.Service
+	configs         configs.Service
+	connections     *connections.Service
+	git             *delivery.Service
+	gitWebhooks     *delivery.WebhookService
+	gitMirrors      *delivery.MirrorService
+	gitImports      *delivery.ImportService
+	gitHost         *gitlocal.Client
 	devices         *devices.Service
 	feedback        *feedback.Service
 	feedbackLimiter *feedbackRateLimiter
 	version         string
-	db          DatabasePinger
-	clock       clock.Clock
-	access      *access.Service
-	agents      *agents.Service
-	projects    *projects.Service
-	system      *system.Service
-	harness     *harness.Service
+	db              DatabasePinger
+	clock           clock.Clock
+	access          *access.Service
+	agents          *agents.Service
+	projects        *projects.Service
+	system          *system.Service
+	harness         *harness.Service
 }
 
 // GetHealth returns the panel health snapshot and dedicated database status.

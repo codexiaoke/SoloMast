@@ -630,3 +630,9 @@ func NewFeedback() string { return mustGenerate("fbk") }
 
 // ValidFeedback validates a feedback item identifier.
 func ValidFeedback(value string) bool { return validate(value, "fbk") == nil }
+
+// NewHosting identifies a managed resource independently of its name or server.
+func NewHosting() string { return mustGenerate("web") }
+
+// ValidHosting limits identifiers used in device paths to canonical TypeIDs.
+func ValidHosting(s string) bool { return validate(s, "web") == nil }

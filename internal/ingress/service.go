@@ -1,0 +1,248 @@
+// Package ingress manages versioned sites, network entry points and runtime definitions.
+package ingress
+
+import (
+	"context"
+	"net"
+	"slices"
+	"strings"
+	"time"
+
+	"solomast/internal/appstore"
+	"solomast/internal/platform/apperr"
+	"solomast/internal/platform/crypto"
+	"solomast/internal/platform/id"
+	"solomast/internal/platform/webspec"
+)
+
+// Record keeps an editable revision and the last confirmed device version separate.
+type Record struct {
+	ID, State, Author, Secret, Operation string
+	Revision, Applied                    int
+	Updated                              time.Time
+	Spec, Active                         webspec.Spec
+}
+
+// Change binds a mutation to the version seen by the operator.
+type Change struct {
+	Action, ID, PrivateKey, Password string
+	Revision, Version                int
+	Spec                             webspec.Spec
+}
+
+// Result returns public material only.
+type Result struct {
+	ID, State, Text string
+	History         []Record
+}
+
+// Store verifies the observed workspace snapshot before persisting a change.
+type Store interface {
+	List(context.Context, appstore.Actor) ([]Record, error)
+	Versions(context.Context, appstore.Actor, string, int) ([]Record, error)
+	Write(context.Context, appstore.Actor, []Record, Record, string) error
+}
+
+// Service shares the owner's authorized app devices and credentials cipher.
+type Service struct {
+	Store  Store
+	Apps   *appstore.Service
+	Cipher *crypto.EnvelopeCipher
+}
+
+// Conflict indicates a changed definition, active reservation or duplicate name.
+func Conflict() error {
+	return apperr.Conflict("HOSTING_CHANGED", "Reload the hosting resources and check for duplicates.")
+}
+
+func invalid() error {
+	return apperr.InvalidArgument("HOSTING_INVALID", "Check the resource and its settings.")
+}
+func linked() error {
+	return apperr.Conflict("HOSTING_LINK", "Check referenced resources and active sites.")
+}
+func find(all []Record, key string) Record {
+	for _, r := range all {
+		if r.ID == key {
+			return r
+		}
+	}
+	return Record{}
+}
+func uses(s webspec.Spec, key string) bool {
+	return key != "" && (s.RuntimeID == key || s.ParentID == key || s.CertificateID == key || s.TemplateID == key)
+}
+func isDevice(s webspec.Spec) bool {
+	return s.Kind == "site" || s.Kind == "gateway" || s.Kind == "runtime"
+}
+
+func checkRefs(all []Record, item Record, remove bool) error {
+	s := item.Spec
+	for _, r := range all {
+		if item.ID == r.ID {
+			continue
+		}
+		if remove && (uses(r.Spec, item.ID) || uses(r.Active, item.ID) || s.Kind == "gateway" && r.Spec.DeviceID == s.DeviceID && r.Applied != 0 && r.Spec.Kind == "site") {
+			return linked()
+		}
+		if s.DeviceID == "" || s.DeviceID != r.Spec.DeviceID || remove {
+			continue
+		}
+		if s.Kind == "site" && r.Spec.Kind == "site" {
+			for _, t := range []webspec.Spec{r.Spec, r.Active} {
+				for _, h := range s.Hosts {
+					if slices.Contains(t.Hosts, h) {
+						return Conflict()
+					}
+				}
+				if (s.Type == "udp" || s.Type == "tcp") && s.Type == t.Type && s.Port == t.Port {
+					return Conflict()
+				}
+			}
+		}
+		if s.Kind == "runtime" && r.Spec.Kind == "runtime" && (s.Port == r.Spec.Port || s.Port == r.Active.Port) {
+			return Conflict()
+		}
+	}
+	if remove {
+		return nil
+	}
+	for kind, ref := range map[string]string{"runtime": s.RuntimeID, "site": s.ParentID, "certificate": s.CertificateID, "template": s.TemplateID} {
+		if ref == "" {
+			continue
+		}
+		r := find(all, ref)
+		if r.ID == item.ID || r.Spec.Kind != kind || isDevice(r.Spec) && r.Spec.DeviceID != s.DeviceID || kind == "site" && r.Spec.Type != "static" {
+			return linked()
+		}
+	}
+	return nil
+}
+
+// Change validates references at save time and repeats host checks before dispatch.
+func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Result, error) {
+	all, err := s.Store.List(ctx, a)
+	if err != nil {
+		return Result{}, err
+	}
+	item := find(all, c.ID)
+	if c.ID != "" && item.ID == "" || c.ID == "" && c.Action != "save" {
+		return Result{}, invalid()
+	}
+	if c.Action == "history" || c.Action == "detail" {
+		v := c.Version
+		if c.Action == "history" {
+			v = 0
+		} else if v == 0 {
+			v = item.Revision
+		}
+		records, e := s.Store.Versions(ctx, a, c.ID, v)
+		return Result{ID: c.ID, History: records}, e
+	}
+	if c.Action == "dns" {
+		hosts := item.Spec.Hosts
+		if item.Spec.Kind == "domain" {
+			hosts = []string{item.Spec.Name}
+		}
+		if len(hosts) == 0 || len(hosts) > 48 {
+			return Result{}, invalid()
+		}
+		timeout, cancel := context.WithTimeout(ctx, 6*time.Second)
+		defer cancel()
+		lines := []string{}
+		for _, h := range hosts {
+			if !webspec.Hostname(h) {
+				return Result{}, invalid()
+			}
+			addr, e := net.DefaultResolver.LookupHost(timeout, h)
+			if e != nil {
+				addr = []string{"—"}
+			}
+			lines = append(lines, h+"   "+strings.Join(addr, ", "))
+		}
+		return Result{ID: c.ID, Text: strings.Join(lines, "\n")}, nil
+	}
+	if item.Revision != c.Revision {
+		return Result{}, Conflict()
+	}
+	if item.Operation != "" && (c.Action != "inspect" || time.Since(item.Updated) <= 5*time.Minute) {
+		return Result{}, Conflict()
+	}
+	switch c.Action {
+	case "restore":
+		if c.Version <= 0 {
+			return Result{}, invalid()
+		}
+		rows, e := s.Store.Versions(ctx, a, c.ID, c.Version)
+		if e != nil {
+			return Result{}, e
+		}
+		if len(rows) != 1 {
+			return Result{}, invalid()
+		}
+		c.Spec = rows[0].Spec
+		item.Secret = rows[0].Secret
+		c.PrivateKey, c.Password = "", ""
+		fallthrough
+	case "save":
+		v := c.Spec
+		v.Name = strings.TrimSpace(v.Name)
+		if v.Kind == "domain" {
+			v.Name = strings.ToLower(v.Name)
+		}
+		if item.ID == "" {
+			item.ID = id.NewHosting()
+			item.State = "draft"
+		} else if item.Spec.Kind != v.Kind || item.Applied > 0 && v.DeviceID != item.Spec.DeviceID {
+			return Result{}, invalid()
+		}
+		if v.Validate() != nil {
+			return Result{}, invalid()
+		}
+		if c.Action == "save" {
+			if err = s.protect(a, &item, &v, c); err != nil {
+				return Result{}, err
+			}
+		}
+		item.Spec = v
+		item.Revision++
+		if err = checkRefs(all, item, false); err != nil {
+			return Result{}, err
+		}
+		if !isDevice(v) {
+			item.State = "saved"
+		}
+		if item.Applied == 0 && item.State != "saved" && item.State != "unknown" {
+			item.State = "draft"
+		}
+		if v.DeviceID != "" {
+			hosts, e := s.Apps.Fleet.List(ctx, a.Workspace.String())
+			if e != nil {
+				return Result{}, e
+			}
+			ok := false
+			for _, h := range hosts {
+				if h.ID == v.DeviceID {
+					ok = true
+				}
+			}
+			if !ok {
+				return Result{}, linked()
+			}
+		}
+	case "remove":
+		if item.Applied != 0 || item.State == "unknown" {
+			return Result{}, linked()
+		}
+		if err = checkRefs(all, item, true); err != nil {
+			return Result{}, err
+		}
+		item.State = "removed"
+	case "preview", "apply", "stop", "inspect", "logs":
+		return s.operate(ctx, a, c.Action, item, all)
+	default:
+		return Result{}, invalid()
+	}
+	err = s.Store.Write(ctx, a, all, item, c.Action)
+	return Result{ID: item.ID, State: item.State}, err
+}

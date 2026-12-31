@@ -1,0 +1,59 @@
+package webspec
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/base64"
+	"strings"
+	"testing"
+
+	"solomast/internal/platform/id"
+)
+
+func TestInvalidDeclarations(t *testing.T) {
+	v := Spec{Name: "demo", Kind: "site", Type: "proxy", Hosts: []string{"web.example.com"}, Target: "http://127.0.0.1:8080"}
+	if err := v.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*Spec){
+		func(s *Spec) { s.Hosts = []string{"evil; include /etc/secret;"} },
+		func(s *Spec) { s.Target = "http://127.0.0.1:0" },
+		func(s *Spec) { s.Target = "http://169.254.169.254:80" },
+		func(s *Spec) { s.Routes = []Route{{Path: "/api\n}", Target: s.Target}} },
+		func(s *Spec) { s.Allow = "all;" },
+		func(s *Spec) { s.Type = "static"; s.Directory = "/srv/solomast/../../etc" },
+		func(s *Spec) { s.Type = "redirect"; s.Target = "https://x.com/$remote_addr" },
+	} {
+		c := v
+		change(&c)
+		if c.Validate() == nil {
+			t.Errorf("accepted %#v", c)
+		}
+	}
+}
+func TestArchive(t *testing.T) {
+	for _, name := range []string{"index.html", "public/font.woff", "../index.html", "/etc/hosts", "a/.env"} {
+		var b bytes.Buffer
+		z := zip.NewWriter(&b)
+		f, e := z.Create(name)
+		if e != nil {
+			t.Fatal(e)
+		}
+		_, _ = f.Write([]byte("test"))
+		_ = z.Close()
+		s := Spec{Format: "zip", Content: base64.StdEncoding.EncodeToString(b.Bytes())}
+		if (s.CheckContent() == nil) != (name == "index.html" || name == "public/font.woff") {
+			t.Error(name)
+		}
+	}
+}
+func TestRender(t *testing.T) {
+	p := Plan{ID: id.NewHosting(), Revision: 1, Spec: Spec{Kind: "site", Name: "demo", Type: "static", Content: "hi", Hosts: []string{"demo.test"}, Routes: []Route{{"/api", "http://127.0.0.1:8100", true}}}, Gateway: Spec{Kind: "gateway", Name: "main", Port: 80, HTTPSPort: 443}}
+	for _, engine := range []string{"openresty", "nginx", "caddy"} {
+		p.Gateway.Engine = engine
+		data, err := p.Render()
+		if err != nil || !strings.Contains(data, "127.0.0.1:8100") || !strings.Contains(data, "demo.test") || !strings.Contains(data, p.DocumentRoot()) {
+			t.Errorf("%s: %v", engine, err)
+		}
+	}
+}

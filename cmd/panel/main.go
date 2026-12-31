@@ -37,6 +37,8 @@ import (
 	"solomast/internal/harness"
 	harnesspg "solomast/internal/harness/pgstore"
 	"solomast/internal/httpapi"
+	"solomast/internal/ingress"
+	ingresspg "solomast/internal/ingress/pgstore"
 	"solomast/internal/mcp"
 	"solomast/internal/platform/clock"
 	"solomast/internal/platform/crypto"
@@ -94,6 +96,7 @@ func run(parent context.Context) error {
 	}
 
 	var (
+		hosting     *ingress.Service
 		apps        *appstore.Service
 		configStore configs.Service
 		links       *connections.Service
@@ -131,6 +134,7 @@ func run(parent context.Context) error {
 		configStore = &configpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}
 		deviceSvc = &devices.Service{Store: devicespg.New(pool)}
 		apps = &appstore.Service{Fleet: deviceSvc, Cipher: cipher, Store: &apppg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}}
+		hosting = &ingress.Service{Apps: apps, Cipher: cipher, Store: &ingresspg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}}
 		if addr := os.Getenv("SOLOMAST_DEVICE_LISTEN"); addr != "" {
 			deviceSvc.Address = os.Getenv("SOLOMAST_DEVICE_ADDRESS")
 			gateway, err = httpapi.DeviceGateway(ctx, deviceSvc, accessStore, addr, os.Getenv("SOLOMAST_DEVICE_CERT"), os.Getenv("SOLOMAST_DEVICE_KEY"), os.Getenv("SOLOMAST_LOCAL_BIND"))
@@ -339,6 +343,7 @@ func run(parent context.Context) error {
 		Web:               bundle,
 		Configs:           configStore,
 		Connections:       links,
+		Hosting:           hosting,
 		Apps:              apps,
 		Devices:           deviceSvc,
 		Feedback:          feedbackSvc,

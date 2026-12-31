@@ -1,0 +1,50 @@
+hosting:
+  get:
+    operationId: listHosting
+    summary: List website and runtime resources without private keys
+    tags: [hosting]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: List website and runtime resources without private keys
+        content:
+          application/json:
+            schema: { $ref: "../components/hosting.yaml#/schemas/HostingIndex" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+  post:
+    operationId: changeHosting
+    summary: Manage versioned websites, certificates, gateways and services
+    tags: [hosting]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/hosting.yaml#/schemas/HostingChange" }
+    responses:
+      "200":
+        description: Manage versioned websites, certificates, gateways and services
+        content:
+          application/json:
+            schema: { $ref: "../components/hosting.yaml#/schemas/HostingResult" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"

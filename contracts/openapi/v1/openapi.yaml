@@ -6714,6 +6714,61 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/hosting:
+    get:
+      operationId: listHosting
+      summary: List website and runtime resources without private keys
+      tags:
+        - hosting
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: List website and runtime resources without private keys
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostingIndex'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    post:
+      operationId: changeHosting
+      summary: Manage versioned websites, certificates, gateways and services
+      tags:
+        - hosting
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostingChange'
+      responses:
+        '200':
+          description: Manage versioned websites, certificates, gateways and services
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostingResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 components:
   securitySchemes:
     configBearer:
@@ -15137,6 +15192,263 @@ components:
         secret:
           type: string
           x-go-type-skip-optional-pointer: true
+    HostingRoute:
+      type: object
+      required:
+        - path
+        - target
+        - strip
+      properties:
+        path:
+          type: string
+        target:
+          type: string
+        strip:
+          type: boolean
+    HostingSpec:
+      type: object
+      required:
+        - name
+        - kind
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+        deviceId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        group:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        note:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        type:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        projectId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        environment:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        appId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        runtimeId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        certificateId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        parentId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        templateId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        engine:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        mode:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        target:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        directory:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        index:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        entry:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        version:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        tls:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        content:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        format:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        pem:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        expires:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        registrar:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        provider:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        connectionId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        price:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        currency:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        allow:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        origin:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        username:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        port:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        httpsPort:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        timeout:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        rateLimit:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        gzip:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        spa:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        ipv6:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        forceHttps:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        websocket:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        permanent:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        hosts:
+          type: array
+          items:
+            type: string
+          x-go-type-skip-optional-pointer: true
+        backends:
+          type: array
+          items:
+            type: string
+          x-go-type-skip-optional-pointer: true
+        args:
+          type: array
+          items:
+            type: string
+          x-go-type-skip-optional-pointer: true
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/HostingRoute'
+          x-go-type-skip-optional-pointer: true
+    HostingRecord:
+      type: object
+      required:
+        - id
+        - revision
+        - applied
+        - state
+        - author
+        - updatedAt
+        - spec
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        applied:
+          type: integer
+        state:
+          type: string
+        author:
+          type: string
+        updatedAt:
+          type: string
+        spec:
+          $ref: '#/components/schemas/HostingSpec'
+    HostingIndex:
+      type: object
+      required:
+        - records
+      properties:
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/HostingRecord'
+    HostingChange:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - save
+            - preview
+            - apply
+            - stop
+            - inspect
+            - remove
+            - history
+            - dns
+            - logs
+            - detail
+            - restore
+            - lookup
+        id:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        revision:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        version:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        spec:
+          $ref: '#/components/schemas/HostingSpec'
+        privateKey:
+          type: string
+          writeOnly: true
+          x-go-type-skip-optional-pointer: true
+        password:
+          type: string
+          writeOnly: true
+          x-go-type-skip-optional-pointer: true
+    HostingResult:
+      type: object
+      required:
+        - id
+        - state
+        - text
+        - history
+      properties:
+        id:
+          type: string
+        state:
+          type: string
+        text:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/HostingRecord'
   responses:
     BadRequest:
       description: Invalid request input

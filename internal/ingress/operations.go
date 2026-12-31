@@ -1,0 +1,182 @@
+package ingress
+
+import (
+	"context"
+	"encoding/json"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"solomast/internal/appstore"
+	"solomast/internal/devices"
+	"solomast/internal/platform/apperr"
+	proto "solomast/internal/platform/deviceproto"
+	"solomast/internal/platform/id"
+	"solomast/internal/platform/webspec"
+)
+
+func (s *Service) plan(ctx context.Context, a appstore.Actor, r Record, all []Record, strict bool) (webspec.Plan, error) {
+	v := r.Spec
+	p := webspec.Plan{ID: r.ID, Revision: r.Revision, Spec: v}
+	if v.Kind != "site" {
+		return p, nil
+	}
+	for _, h := range all {
+		if h.Spec.Kind == "gateway" && h.Spec.DeviceID == v.DeviceID {
+			p.Gateway = h.Spec
+			if strict && (h.Applied != h.Revision || h.State != "running") {
+				return p, linked()
+			}
+		}
+	}
+	if p.Gateway.Kind == "" {
+		return p, apperr.Conflict("HOSTING_GATEWAY", "Configure and start a gateway on this server.")
+	}
+	if v.Type == "app" && strict {
+		u, _ := url.Parse(v.Target)
+		ok, e := s.Apps.HasWebPort(ctx, a, v.DeviceID, v.AppID, u.Port())
+		if e != nil {
+			return p, e
+		}
+		if !ok || u.Hostname() != "127.0.0.1" {
+			return p, linked()
+		}
+	}
+	if v.Type == "runtime" {
+		service := find(all, v.RuntimeID)
+		if strict && (service.State != "running" || service.Applied != service.Revision) || v.Target != "http://127.0.0.1:"+strconv.Itoa(service.Spec.Port) {
+			return p, linked()
+		}
+	}
+	if v.Type == "child" {
+		parent := find(all, v.ParentID)
+		if parent.Applied == 0 || parent.Active.Type != "static" {
+			return p, linked()
+		}
+		p.ParentRoot = webspec.Plan{ID: parent.ID, Revision: parent.Applied, Spec: parent.Active}.DocumentRoot()
+	}
+	var e error
+	if v.Username != "" {
+		p.Hash, e = s.Cipher.Decrypt(r.Secret, aad(a, r.ID))
+		if e != nil {
+			return p, e
+		}
+	}
+	if v.TLS == "certificate" {
+		cert := find(all, v.CertificateID)
+		if cert.ID == "" {
+			return p, linked()
+		}
+		p.Certificate = cert.Spec.Pem
+		p.Key, e = s.Cipher.Decrypt(cert.Secret, aad(a, cert.ID))
+		if e != nil {
+			return p, e
+		}
+	}
+	return p, nil
+}
+
+func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, r Record, all []Record) (Result, error) {
+	result := Result{ID: r.ID}
+	v := r.Spec
+	if !isDevice(v) {
+		return result, invalid()
+	}
+	p := webspec.Plan{ID: r.ID, Revision: r.Revision, Spec: v}
+	if action == "preview" || action == "apply" {
+		plan, e := s.plan(ctx, a, r, all, action == "apply")
+		if e != nil {
+			return result, e
+		}
+		config, e := plan.Render()
+		if e != nil {
+			return result, apperr.InvalidArgument("HOSTING_CAPABILITY", "Check gateway capabilities and certificate coverage.")
+		}
+		if action == "preview" {
+			if plan.Hash != "" {
+				config = strings.ReplaceAll(config, plan.Hash, "[redacted]")
+			}
+			result.Text = config
+			return result, nil
+		}
+		p = plan
+	}
+	for _, other := range all {
+		if other.Spec.DeviceID != v.DeviceID || r.ID == other.ID {
+			continue
+		}
+		if other.Operation != "" && time.Since(other.Updated) < 5*time.Minute {
+			return result, Conflict()
+		}
+		if other.Applied > 0 && other.Spec.Kind == "site" && (action == "stop" || action == "apply") {
+			if v.Kind == "gateway" && (action == "stop" || v.Engine != r.Active.Engine || v.Port != r.Active.Port || v.HTTPSPort != r.Active.HTTPSPort) {
+				return result, linked()
+			}
+			if uses(other.Active, r.ID) && (action == "stop" || v.Kind == "runtime" && v.Port != r.Active.Port) {
+				return result, linked()
+			}
+		}
+	}
+	if r.Applied != 0 && action == "apply" && (v.Engine != r.Active.Engine || v.Mode != r.Active.Mode) {
+		return result, linked()
+	}
+	hosts, e := s.Apps.Fleet.List(ctx, a.Workspace.String())
+	if e != nil {
+		return result, e
+	}
+	ready := false
+	for _, h := range hosts {
+		if h.ID == v.DeviceID && h.Online && h.Snapshot.Apps && !h.Snapshot.Paused {
+			ready = true
+		}
+	}
+	if !ready {
+		return result, apperr.Conflict("HOSTING_HOST", "Check server connection and application controls.")
+	}
+	if action != "apply" {
+		p.Spec = webspec.Spec{Kind: v.Kind, DeviceID: v.DeviceID}
+	}
+	raw, e := json.Marshal(p)
+	if e != nil || len(raw) > 1200<<10 {
+		return result, invalid()
+	}
+	if action != "logs" {
+		r.Operation = id.NewOperation().String()
+		if e = s.Store.Write(ctx, a, all, r, action); e != nil {
+			return result, e
+		}
+	}
+	// Keep the acknowledgement even if the operator closes the tab.
+	op, cancel := context.WithTimeout(context.WithoutCancel(ctx), 265*time.Second)
+	defer cancel()
+	out, dispatch := s.Apps.Fleet.Operate(op, devices.Key{Workspace: a.Workspace.String(), ID: v.DeviceID}, proto.Frame{Action: "hosting", RootAccess: true, Target: r.ID, Destination: action, Data: raw})
+	if action == "logs" {
+		result.Text = out.Content
+		return result, dispatch
+	}
+	switch out.Content {
+	case "running":
+		n, err := strconv.Atoi(out.Revision)
+		if err != nil || n <= 0 || n > r.Revision || action == "apply" && n != r.Revision {
+			r.State = "unknown"
+		} else {
+			r.Applied = n
+			r.State = "running"
+		}
+	case "stopped", "missing":
+		r.State = out.Content
+		r.Applied = 0
+	case "failed", "conflict", "invalid", "unavailable":
+		r.State = out.Content
+	default:
+		r.State = "unknown"
+	}
+	finish, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer stop()
+	if e = s.Store.Write(finish, a, nil, r, "finish"); e != nil {
+		return result, e
+	}
+	result.State = r.State
+	return result, dispatch
+}
