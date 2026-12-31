@@ -30,7 +30,7 @@ func readPrivateProfile(stateDir, name string, dst any) error {
 	}
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 64<<10 {
+	if err != nil || !info.Mode().IsRegular() || !privateGrant(f, info) || info.Size() > 64<<10 {
 		return errors.New("expected a private profile")
 	}
 	d := json.NewDecoder(io.LimitReader(f, 64<<10))

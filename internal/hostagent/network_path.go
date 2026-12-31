@@ -98,7 +98,7 @@ func (g meshGrant) readPath(ctx context.Context, cli, rpc, dir string) NetworkPa
 	defer cancel()
 	cmd := exec.CommandContext(ctx, cli, "-p", rpc, "-i", g.InstanceID, "-o", "json", "--no-trunc", "route") //nolint:gosec // G204: The sibling CLI and loopback RPC are fixed by the daemon.
 	cmd.Dir = dir
-	cmd.Env = []string{"HOME=" + dir, "TMPDIR=" + dir}
+	cmd.Env = coreEnvironment(dir)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil || cmd.Start() != nil {
 		return unknown
@@ -126,7 +126,7 @@ func (p NetworkPath) observed(last *NetworkPath, now time.Time) *NetworkPath {
 
 // Shutdown holds the share registry lock while waiting, so sampling publishes immutable snapshots without that lock.
 func (s *LocalControlServer) watchPath(ctx context.Context, g meshGrant, rpc, dir string, done <-chan struct{}, sample *atomic.Pointer[NetworkPath]) {
-	cli := filepath.Join(filepath.Dir(s.meshPath), "easytier-cli")
+	cli := filepath.Join(filepath.Dir(s.meshPath), "easytier-cli"+exeSuffix)
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	for {

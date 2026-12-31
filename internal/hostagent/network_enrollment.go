@@ -258,7 +258,7 @@ func (s *LocalControlServer) installGrant(g meshGrant) error {
 		return err
 	}
 	dir, err := root.Lstat("network-grants")
-	if err != nil || !dir.IsDir() || dir.Mode().Perm()&0077 != 0 {
+	if err != nil || !dir.IsDir() || !secureGrantDir(filepath.Join(s.stateDir, "network-grants"), dir) {
 		return errors.New("invalid grant directory")
 	}
 	tmp := filepath.Join("network-grants", "."+uuid.NewString())

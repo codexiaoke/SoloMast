@@ -16,6 +16,7 @@ import (
 
 	"solomast/internal/hostagent"
 	"solomast/internal/hostagent/hostops"
+	"solomast/internal/platform/deviceipc"
 	"solomast/internal/platform/redact"
 )
 
@@ -34,30 +35,6 @@ func main() {
 		fmt.Fprintf(os.Stderr, "solomast-device: %v\n", err)
 		os.Exit(1)
 	}
-}
-
-func resolveLocalConfigDir() string {
-	if custom := os.Getenv("SOLOMAST_CONFIG_DIR"); custom != "" {
-		return custom
-	}
-	if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" {
-		return filepath.Join(xdg, "solomast")
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".config", "solomast")
-}
-
-func resolveSocketPath(configDir string) string {
-	if custom := os.Getenv("SOLOMAST_DEVICE_SOCKET"); custom != "" {
-		return custom
-	}
-	if configDir == "" {
-		return ""
-	}
-	return filepath.Join(configDir, "device.sock")
 }
 
 func loadPersistedHostConfig(configDir string) persistedHostConfig {
@@ -105,7 +82,10 @@ func run(parent context.Context) error {
 		ReplaceAttr: redact.ReplaceAttr,
 	}))
 
-	configDir := resolveLocalConfigDir()
+	configDir, err := deviceipc.ConfigDir()
+	if err != nil {
+		return err
+	}
 	persisted := loadPersistedHostConfig(configDir)
 
 	mode := hostagent.HostingMode(os.Getenv("SOLOMAST_HOSTING"))
@@ -149,7 +129,7 @@ func run(parent context.Context) error {
 	localCtl := hostagent.NewLocalControlServer(
 		logger,
 		policies,
-		resolveSocketPath(configDir),
+		deviceipc.Path(configDir),
 		stateDir,
 		deviceVersion,
 		initialRole,

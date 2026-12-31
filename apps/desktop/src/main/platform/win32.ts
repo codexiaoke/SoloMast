@@ -30,7 +30,7 @@ export class Win32PlatformAdapter implements PlatformAdapter {
   }
 
   getDaemonSocketPath(): string {
-    const user = (process.env.USERNAME || 'user').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const user = (process.env.USERNAME || 'user').replace(/[^a-zA-Z0-9._-]/gu, '_');
     return `\\\\.\\pipe\\solomast-device-${user}`;
   }
 

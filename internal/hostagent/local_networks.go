@@ -194,8 +194,8 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 		local.LocalTarget = grant.interfaceName()
 	}
 	if options.Observe {
-		cli := filepath.Join(filepath.Dir(s.meshPath), "easytier-cli")
-		if f, err := os.Stat(cli); err != nil || !f.Mode().IsRegular() || f.Mode().Perm()&0111 == 0 {
+		cli := filepath.Join(filepath.Dir(s.meshPath), "easytier-cli"+exeSuffix)
+		if f, err := os.Stat(cli); err != nil || !f.Mode().IsRegular() || exeSuffix == "" && f.Mode().Perm()&0111 == 0 {
 			writeLocalJSON(w, 409, map[string]string{"error": "install the EasyTier CLI to inspect routes"})
 			return
 		}
@@ -284,7 +284,7 @@ func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready 
 	}
 	cmd := exec.CommandContext(ctx, s.meshPath, "--state-dir", dir, "--disable-env-parsing", "--rpc-portal", rpcAddr, "--rpc-portal-whitelist", whitelist, "-c", path) //nolint:gosec // G204: Both executable and arguments are selected by the daemon.
 	cmd.Dir = dir
-	cmd.Env = []string{"HOME=" + dir, "TMPDIR=" + dir}
+	cmd.Env = coreEnvironment(dir)
 	if reservation != nil {
 		_ = reservation.Close()
 	}

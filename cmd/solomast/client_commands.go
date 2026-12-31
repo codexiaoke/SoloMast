@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"solomast/internal/hostagent"
+	"solomast/internal/platform/deviceipc"
 	"solomast/internal/platform/id"
 )
 
@@ -26,8 +27,7 @@ func daemonSocketClient(socketPath string) *http.Client {
 		Timeout: 4 * time.Second,
 		Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				var dialer net.Dialer
-				return dialer.DialContext(ctx, "unix", socketPath)
+				return deviceipc.Dial(ctx, socketPath)
 			},
 		},
 	}

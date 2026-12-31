@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
+
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +18,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"solomast/internal/platform/deviceipc"
 )
 
 // HostRole represents the three selectable local machine modes.
@@ -106,8 +108,8 @@ func NewLocalControlServer(
 	exe, _ := os.Executable()
 	frpc, mesh := "", ""
 	if filepath.IsAbs(exe) {
-		frpc = filepath.Join(filepath.Dir(exe), "frpc")
-		mesh = filepath.Join(filepath.Dir(exe), "easytier-core")
+		frpc = filepath.Join(filepath.Dir(exe), "frpc"+exeSuffix)
+		mesh = filepath.Join(filepath.Dir(exe), "easytier-core"+exeSuffix)
 	}
 	return &LocalControlServer{
 		frpcPath:   frpc,
@@ -129,27 +131,15 @@ func (s *LocalControlServer) SetInitialPanelURL(panelURL string) {
 	s.mu.Unlock()
 }
 
-// Serve binds the private local Unix socket and serves until ctx is canceled.
+// Serve binds the private local endpoint and serves until ctx is canceled.
 func (s *LocalControlServer) Serve(ctx context.Context) error {
 	if s.socketPath == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(s.socketPath), 0o700); err != nil {
-		return fmt.Errorf("create local control socket dir: %w", err)
-	}
-	_ = os.Remove(s.socketPath)
-
-	var lc net.ListenConfig
-	ln, err := lc.Listen(ctx, "unix", s.socketPath)
+	ln, err := deviceipc.Listen(ctx, s.socketPath)
 	if err != nil {
-		return fmt.Errorf("listen local control socket: %w", err)
+		return fmt.Errorf("listen for local commands: %w", err)
 	}
-	// Restrict socket access strictly to the current OS user.
-	if err := os.Chmod(s.socketPath, 0o600); err != nil {
-		_ = ln.Close()
-		return fmt.Errorf("chmod local control socket: %w", err)
-	}
-
 	srv := &http.Server{
 		Handler:           s.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -161,7 +151,7 @@ func (s *LocalControlServer) Serve(ctx context.Context) error {
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdownCtx)
-		_ = os.Remove(s.socketPath)
+
 	})
 
 	err = srv.Serve(ln)

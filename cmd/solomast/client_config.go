@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
-	"strings"
 	"time"
+
+	"solomast/internal/platform/deviceipc"
 )
 
 type cliConnectionConfig struct {
@@ -31,39 +31,14 @@ type projectBindingsFile struct {
 	Bindings []projectBinding `json:"bindings"`
 }
 
-func clientConfigDir() (string, error) {
-	if custom := strings.TrimSpace(os.Getenv("SOLOMAST_CONFIG_DIR")); custom != "" {
-		return custom, nil
-	}
-	if runtime.GOOS == "windows" {
-		if appData := strings.TrimSpace(os.Getenv("APPDATA")); appData != "" {
-			return filepath.Join(appData, "SoloMast"), nil
-		}
-	}
-	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
-		return filepath.Join(xdg, "solomast"), nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("resolve user home: %w", err)
-	}
-	return filepath.Join(home, ".config", "solomast"), nil
-}
+func clientConfigDir() (string, error) { return deviceipc.ConfigDir() }
 
 func clientDeviceSocketPath() (string, error) {
-	if custom := strings.TrimSpace(os.Getenv("SOLOMAST_DEVICE_SOCKET")); custom != "" {
-		return custom, nil
-	}
-	if runtime.GOOS == "linux" {
-		if runtimeDir := strings.TrimSpace(os.Getenv("XDG_RUNTIME_DIR")); runtimeDir != "" {
-			return filepath.Join(runtimeDir, "solomast-device.sock"), nil
-		}
-	}
 	dir, err := clientConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "device.sock"), nil
+	return deviceipc.Path(dir), nil
 }
 
 func readClientConnection() (cliConnectionConfig, error) {
