@@ -103,3 +103,16 @@ func TestRuntimeFailedCreatePreservesExistingContainers(t *testing.T) {
 		}
 	}
 }
+
+func TestHostingNativeGatewayCheck(t *testing.T) {
+	for _, flag := range []string{"-T", "-t"} {
+		cmd := hostCmd(t.Context(), "/usr/sbin/nginx", flag)
+		args := strings.Join(cmd.Args, " ")
+		if cmd.Path != "/usr/bin/systemd-run" || !strings.Contains(args, "--pipe") || !strings.Contains(args, "RuntimeMaxSec=30") || !strings.HasSuffix(args, " /usr/sbin/nginx "+flag) {
+			t.Fatal(args)
+		}
+	}
+	if cmd := hostCmd(t.Context(), docker, "image", "inspect", "example"); cmd.Path != docker {
+		t.Fatal("unrelated command delegated")
+	}
+}

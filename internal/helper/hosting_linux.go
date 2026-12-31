@@ -30,6 +30,13 @@ type hosted struct {
 type runner func(...string) error
 
 func hostCmd(ctx context.Context, args ...string) *exec.Cmd {
+	// nginx tests its TCP listeners, while the helper itself only has Unix sockets.
+	// Delegate just these two fixed checks, with output confined to the caller's pipe.
+	if len(args) == 2 && args[0] == "/usr/sbin/nginx" && (args[1] == "-t" || args[1] == "-T") {
+		args = []string{"/usr/bin/systemd-run", "--wait", "--pipe", "--quiet", "--collect",
+			"--property=NoNewPrivileges=yes", "--property=PrivateDevices=yes", "--property=RuntimeMaxSec=30",
+			"--property=RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6", "/usr/sbin/nginx", args[1]}
+	}
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...) //nolint:gosec // The helper chooses a fixed absolute executable for each typed action.
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/bin", "HOME=/var/empty", "DOCKER_HOST=unix:///var/run/docker.sock"}
 	return cmd
