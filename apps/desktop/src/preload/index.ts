@@ -1,23 +1,23 @@
-import {
-  type AgentMcpConfigureInput,
-  type BindProjectDirectoryInput,
-  type CloneRepositoryInput,
-  type CopySecretInput,
-  type CreateLocalPreviewInput,
-  type DaemonStatus,
-  DESKTOP_CHANNELS,
-  DESKTOP_EVENTS,
-  type DesktopBridge,
-  type OpenExternalUrlInput,
-  type OpenProjectInToolInput,
-  type ProbePanelInput,
-  type SavePanelConnectionInput,
-  type SetHostRoleInput,
-  type SetRemotePausedInput,
-  type ShowNotificationInput,
-  type StopLocalShareInput,
-  type UnbindProjectDirectoryInput,
+import type {
+  AgentMcpConfigureInput,
+  BindProjectDirectoryInput,
+  CloneRepositoryInput,
+  CopySecretInput,
+  CreateLocalPreviewInput,
+  DaemonStatus,
+  DesktopBridge,
+  OpenExternalUrlInput,
+  OpenProjectInToolInput,
+  ProbePanelInput,
+  SavePanelConnectionInput,
+  SetHostRoleInput,
+  SetRemotePausedInput,
+  ShowNotificationInput,
+  StopLocalShareInput,
+  UnbindProjectDirectoryInput,
 } from '@solomast/desktop-bridge';
+// Import channel constants from the zero-dependency subpath so sandboxed preload never requires zod.
+import { DESKTOP_CHANNELS, DESKTOP_EVENTS } from '@solomast/desktop-bridge/channels';
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
 
 function subscribeEvent<TPayload>(

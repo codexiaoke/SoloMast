@@ -49,7 +49,6 @@ export class WindowManager {
       minWidth: 920,
       minHeight: 620,
       title: 'SoloMast',
-      titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
       webPreferences: {
         preload: join(__dirname, '../preload/index.cjs'),
         contextIsolation: true,

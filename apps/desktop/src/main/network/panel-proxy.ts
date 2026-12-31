@@ -178,9 +178,16 @@ export class PanelLocalProxy {
         if (headers['set-cookie']) {
           headers['set-cookie'] = rewriteProxySetCookies(headers['set-cookie']);
         }
-        // Preserve CORS headers set for the local renderer origin.
+        // Always enforce loopback CORS headers after copying upstream headers so writeHead preserves them.
         delete headers['access-control-allow-origin'];
         delete headers['access-control-allow-credentials'];
+        delete headers['access-control-allow-headers'];
+        delete headers['access-control-allow-methods'];
+        if (req.headers.origin) {
+          headers['access-control-allow-origin'] = req.headers.origin;
+          headers['access-control-allow-credentials'] = 'true';
+          headers.vary = 'Origin';
+        }
 
         const contentType = String(headers['content-type'] || '');
         if (contentType.includes('text/event-stream')) {
