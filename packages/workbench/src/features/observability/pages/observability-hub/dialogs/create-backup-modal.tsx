@@ -84,23 +84,25 @@ export function CreateBackupModal({
         </>
       }
     >
-      <div className="space-y-3.5">
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">备份范围</span>
-          <SegmentedControl<WorkspaceBackupScope>
-            ariaLabel="备份范围"
-            value={scope}
-            options={[
-              { id: 'workspace', label: '整个工作空间' },
-              { id: 'project', label: '指定单个项目' },
-            ]}
-            onChange={setScope}
-          />
+      <div className="space-y-4">
+        <div className="flex flex-col gap-1.5">
+          <span className="block text-[12px] font-medium text-[var(--sm-text)]">备份范围</span>
+          <div>
+            <SegmentedControl<WorkspaceBackupScope>
+              ariaLabel="备份范围"
+              value={scope}
+              options={[
+                { id: 'workspace', label: '整个工作空间' },
+                { id: 'project', label: '指定单个项目' },
+              ]}
+              onChange={setScope}
+            />
+          </div>
         </div>
 
         {scope === 'project' ? (
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">选择项目</span>
+          <div className="flex flex-col gap-1.5">
+            <span className="block text-[12px] font-medium text-[var(--sm-text)]">选择项目</span>
             <PopoverSelect
               ariaLabel="备份项目"
               fullWidth
@@ -115,9 +117,15 @@ export function CreateBackupModal({
           </div>
         ) : null}
 
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">快照备注（可选）</span>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="bkp-label-input"
+            className="block text-[12px] font-medium text-[var(--sm-text)]"
+          >
+            快照备注（可选）
+          </label>
           <input
+            id="bkp-label-input"
             className={BKP_INPUT_CLS}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
@@ -125,8 +133,8 @@ export function CreateBackupModal({
           />
         </div>
 
-        <div className="space-y-1.5">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">包含数据分片</span>
+        <div className="flex flex-col gap-1.5">
+          <span className="block text-[12px] font-medium text-[var(--sm-text)]">包含数据分片</span>
           <div className="flex flex-wrap gap-1.5">
             {ALL_BACKUP_SECTIONS.map((sec) => {
               const active = sections.includes(sec);

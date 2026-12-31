@@ -93,9 +93,9 @@ export function LogSourceModal({
         </>
       }
     >
-      <div className="space-y-3.5">
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">选择项目</span>
+      <div className="space-y-4">
+        <div className="flex flex-col gap-1.5">
+          <span className="block text-[12px] font-medium text-[var(--sm-text)]">选择项目</span>
           <PopoverSelect
             ariaLabel="日志来源项目"
             fullWidth
@@ -167,17 +167,29 @@ export function LogSourceModal({
         </button>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">每日配额上限</span>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="log-daily-limit"
+              className="block text-[12px] font-medium text-[var(--sm-text)]"
+            >
+              每日配额上限
+            </label>
             <input
+              id="log-daily-limit"
               className={LOG_INPUT_CLS}
               value={dailyLimit}
               onChange={(e) => setDailyLimit(e.target.value)}
             />
           </div>
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">保留天数（1–365）</span>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="log-retention-days"
+              className="block text-[12px] font-medium text-[var(--sm-text)]"
+            >
+              保留天数（1–365）
+            </label>
             <input
+              id="log-retention-days"
               className={LOG_INPUT_CLS}
               value={retentionDays}
               onChange={(e) => setRetentionDays(e.target.value)}

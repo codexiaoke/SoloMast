@@ -96,19 +96,25 @@ export function CreateReleaseModal({
         </>
       }
     >
-      <div className="space-y-3.5">
+      <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">语义化版本号</span>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="dist-rel-version"
+              className="block text-[12px] font-medium text-[var(--sm-text)]"
+            >
+              语义化版本号
+            </label>
             <input
+              id="dist-rel-version"
               className={REL_INPUT_CLS}
               value={version}
               onChange={(e) => setVersion(e.target.value)}
               placeholder="1.2.0"
             />
           </div>
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">发布渠道</span>
+          <div className="flex flex-col gap-1.5">
+            <span className="block text-[12px] font-medium text-[var(--sm-text)]">发布渠道</span>
             <PopoverSelect
               ariaLabel="发布渠道"
               fullWidth
@@ -117,9 +123,15 @@ export function CreateReleaseModal({
               onChange={setChannel}
             />
           </div>
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">灰度放量 %</span>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="dist-rel-rollout"
+              className="block text-[12px] font-medium text-[var(--sm-text)]"
+            >
+              灰度放量 %
+            </label>
             <input
+              id="dist-rel-rollout"
               className={REL_INPUT_CLS}
               value={rollout}
               onChange={(e) => setRollout(e.target.value)}
@@ -143,9 +155,15 @@ export function CreateReleaseModal({
           <span className="font-semibold">{mandatory ? '强制更新' : '常规更新'}</span>
         </button>
 
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">更新日志</span>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="dist-rel-notes"
+            className="block text-[12px] font-medium text-[var(--sm-text)]"
+          >
+            更新日志
+          </label>
           <textarea
+            id="dist-rel-notes"
             rows={4}
             className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] p-3 text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)] focus:border-[var(--sm-focus-ring)] focus:outline-none"
             value={notes}
@@ -213,10 +231,10 @@ export function UploadArtifactModal({
         </>
       }
     >
-      <div className="space-y-3.5">
+      <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">目标平台</span>
+          <div className="flex flex-col gap-1.5">
+            <span className="block text-[12px] font-medium text-[var(--sm-text)]">目标平台</span>
             <PopoverSelect
               ariaLabel="目标平台"
               fullWidth
@@ -225,8 +243,8 @@ export function UploadArtifactModal({
               onChange={setPlatform}
             />
           </div>
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">CPU 架构</span>
+          <div className="flex flex-col gap-1.5">
+            <span className="block text-[12px] font-medium text-[var(--sm-text)]">CPU 架构</span>
             <PopoverSelect
               ariaLabel="目标架构"
               fullWidth
@@ -236,9 +254,15 @@ export function UploadArtifactModal({
             />
           </div>
         </div>
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">选择本地安装包文件</span>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="dist-artifact-file"
+            className="block text-[12px] font-medium text-[var(--sm-text)]"
+          >
+            选择本地安装包文件
+          </label>
           <input
+            id="dist-artifact-file"
             type="file"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             className="block w-full cursor-pointer rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] p-2 text-[12.5px] text-[var(--sm-text)]"

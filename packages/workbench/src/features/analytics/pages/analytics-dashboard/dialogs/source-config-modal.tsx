@@ -144,16 +144,22 @@ export function AnalyticsSourceModal({
         </button>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">每日配额上限</span>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="ana-daily-limit"
+              className="block text-[12px] font-medium text-[var(--sm-text)]"
+            >
+              每日配额上限
+            </label>
             <input
+              id="ana-daily-limit"
               className={ANA_INPUT_CLS}
               value={dailyLimit}
               onChange={(e) => setDailyLimit(e.target.value)}
             />
           </div>
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">
+          <div className="flex flex-col gap-1.5">
+            <span className="block text-[12px] font-medium text-[var(--sm-text)]">
               今日已收 / 限流丢弃
             </span>
             <div className="flex h-9 items-center font-mono text-[12.5px] text-[var(--sm-text-muted)]">
@@ -162,11 +168,15 @@ export function AnalyticsSourceModal({
           </div>
         </div>
 
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="ana-allowed-origins"
+            className="block text-[12px] font-medium text-[var(--sm-text)]"
+          >
             允许的浏览器 Origin 白名单（每行一个，留空不限制）
-          </span>
+          </label>
           <textarea
+            id="ana-allowed-origins"
             rows={2}
             className="w-full rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] p-2.5 font-mono text-[12px] text-[var(--sm-text)] focus:border-[var(--sm-focus-ring)] focus:outline-none"
             value={originsText}

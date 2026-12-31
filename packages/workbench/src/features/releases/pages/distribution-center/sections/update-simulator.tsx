@@ -46,57 +46,84 @@ export function UpdateSimulator({ workspaceId, app }: UpdateSimulatorProps) {
           </p>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-3">
-          <PopoverSelect
-            ariaLabel="模拟渠道"
-            fullWidth
-            value={channel}
-            options={[
-              { id: 'stable', label: 'Stable' },
-              { id: 'beta', label: 'Beta' },
-              { id: 'alpha', label: 'Alpha' },
-              { id: 'nightly', label: 'Nightly' },
-            ]}
-            onChange={setChannel}
-          />
-          <PopoverSelect
-            ariaLabel="模拟平台"
-            fullWidth
-            value={platform}
-            options={[
-              { id: 'macos', label: 'macOS' },
-              { id: 'windows', label: 'Windows' },
-              { id: 'linux', label: 'Linux' },
-              { id: 'universal', label: 'Universal' },
-            ]}
-            onChange={setPlatform}
-          />
-          <PopoverSelect
-            ariaLabel="模拟架构"
-            fullWidth
-            value={arch}
-            options={[
-              { id: 'arm64', label: 'arm64' },
-              { id: 'amd64', label: 'amd64' },
-              { id: 'universal', label: 'universal' },
-            ]}
-            onChange={setArch}
-          />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="flex flex-col gap-1.5">
+            <span className="block text-[12px] font-medium text-[var(--sm-text)]">发布渠道</span>
+            <PopoverSelect
+              ariaLabel="模拟渠道"
+              fullWidth
+              value={channel}
+              options={[
+                { id: 'stable', label: 'Stable' },
+                { id: 'beta', label: 'Beta' },
+                { id: 'alpha', label: 'Alpha' },
+                { id: 'nightly', label: 'Nightly' },
+              ]}
+              onChange={setChannel}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="block text-[12px] font-medium text-[var(--sm-text)]">目标平台</span>
+            <PopoverSelect
+              ariaLabel="模拟平台"
+              fullWidth
+              value={platform}
+              options={[
+                { id: 'macos', label: 'macOS' },
+                { id: 'windows', label: 'Windows' },
+                { id: 'linux', label: 'Linux' },
+                { id: 'universal', label: 'Universal' },
+              ]}
+              onChange={setPlatform}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="block text-[12px] font-medium text-[var(--sm-text)]">CPU 架构</span>
+            <PopoverSelect
+              ariaLabel="模拟架构"
+              fullWidth
+              value={arch}
+              options={[
+                { id: 'arm64', label: 'arm64' },
+                { id: 'amd64', label: 'amd64' },
+                { id: 'universal', label: 'universal' },
+              ]}
+              onChange={setArch}
+            />
+          </div>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <input
-            className={REL_INPUT_CLS}
-            value={currentVersion}
-            onChange={(e) => setCurrentVersion(e.target.value)}
-            placeholder="当前客户端版本，如 0.9.0"
-          />
-          <input
-            className={REL_INPUT_CLS}
-            value={clientId}
-            onChange={(e) => setClientId(e.target.value)}
-            placeholder="稳定安装 ID（用于灰度哈希）"
-          />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="sim-current-ver"
+              className="block text-[12px] font-medium text-[var(--sm-text)]"
+            >
+              当前客户端版本
+            </label>
+            <input
+              id="sim-current-ver"
+              className={REL_INPUT_CLS}
+              value={currentVersion}
+              onChange={(e) => setCurrentVersion(e.target.value)}
+              placeholder="如 0.9.0"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="sim-client-id"
+              className="block text-[12px] font-medium text-[var(--sm-text)]"
+            >
+              稳定安装 ID（用于灰度哈希）
+            </label>
+            <input
+              id="sim-client-id"
+              className={REL_INPUT_CLS}
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+              placeholder="如 device-demo-01"
+            />
+          </div>
         </div>
 
         <div className="flex justify-end">

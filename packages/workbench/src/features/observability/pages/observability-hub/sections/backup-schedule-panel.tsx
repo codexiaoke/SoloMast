@@ -58,17 +58,29 @@ export function BackupSchedulePanel({
       </button>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">执行周期（小时）</span>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="bkp-sched-interval"
+            className="block text-[12px] font-medium text-[var(--sm-text)]"
+          >
+            执行周期（小时）
+          </label>
           <input
+            id="bkp-sched-interval"
             className={BKP_INPUT_CLS}
             value={intervalHours}
             onChange={(e) => setIntervalHours(e.target.value)}
           />
         </div>
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">保留份数</span>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="bkp-sched-retention"
+            className="block text-[12px] font-medium text-[var(--sm-text)]"
+          >
+            保留份数
+          </label>
           <input
+            id="bkp-sched-retention"
             className={BKP_INPUT_CLS}
             value={retentionCount}
             onChange={(e) => setRetentionCount(e.target.value)}
@@ -76,8 +88,10 @@ export function BackupSchedulePanel({
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <span className="text-[12px] font-medium text-[var(--sm-text)]">自动包含数据分片</span>
+      <div className="flex flex-col gap-1.5">
+        <span className="block text-[12px] font-medium text-[var(--sm-text)]">
+          自动包含数据分片
+        </span>
         <div className="flex flex-wrap gap-1.5">
           {ALL_BACKUP_SECTIONS.map((sec) => {
             const active = sections.includes(sec);

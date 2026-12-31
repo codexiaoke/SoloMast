@@ -76,9 +76,9 @@ export function CreateAppModal({
         </>
       }
     >
-      <div className="space-y-3.5">
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">所属项目</span>
+      <div className="space-y-4">
+        <div className="flex flex-col gap-1.5">
+          <span className="block text-[12px] font-medium text-[var(--sm-text)]">所属项目</span>
           <PopoverSelect
             ariaLabel="所属项目"
             fullWidth
@@ -92,18 +92,30 @@ export function CreateAppModal({
           />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">应用名称</span>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="dist-app-name"
+              className="block text-[12px] font-medium text-[var(--sm-text)]"
+            >
+              应用名称
+            </label>
             <input
+              id="dist-app-name"
               className={REL_INPUT_CLS}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：SoloMast Desktop"
             />
           </div>
-          <div className="space-y-1">
-            <span className="text-[12px] font-medium text-[var(--sm-text)]">公开路径标识</span>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="dist-app-slug"
+              className="block text-[12px] font-medium text-[var(--sm-text)]"
+            >
+              公开路径标识
+            </label>
             <input
+              id="dist-app-slug"
               className={REL_INPUT_CLS}
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
@@ -111,11 +123,15 @@ export function CreateAppModal({
             />
           </div>
         </div>
-        <div className="space-y-1">
-          <span className="text-[12px] font-medium text-[var(--sm-text)]">
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="dist-app-summary"
+            className="block text-[12px] font-medium text-[var(--sm-text)]"
+          >
             简介（展示在下载页）
-          </span>
+          </label>
           <input
+            id="dist-app-summary"
             className={REL_INPUT_CLS}
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
