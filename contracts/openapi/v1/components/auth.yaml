@@ -345,3 +345,75 @@ schemas:
         type: array
         items:
           $ref: "#/schemas/Workspace"
+
+  ChangePasswordRequest:
+    type: object
+    additionalProperties: false
+    required:
+      - currentPassword
+      - newPassword
+    properties:
+      currentPassword:
+        type: string
+        minLength: 1
+        maxLength: 128
+      newPassword:
+        type: string
+        minLength: 8
+        maxLength: 128
+      revokeOtherSessions:
+        type: boolean
+        default: true
+
+  ChangePasswordResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - revokedOtherSessions
+    properties:
+      revokedOtherSessions:
+        type: integer
+        format: int64
+
+  AuditResult:
+    type: string
+    enum: [success, denied, failed]
+
+  AuditLogEntry:
+    type: object
+    required:
+      - id
+      - action
+      - targetType
+      - targetId
+      - result
+      - ipAddr
+      - details
+      - createdAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      operationId: { type: string }
+      actorId: { type: string }
+      actorUsername: { type: string }
+      actorDisplayName: { type: string }
+      action: { type: string }
+      targetType: { type: string }
+      targetId: { type: string }
+      result: { $ref: "#/schemas/AuditResult" }
+      ipAddr: { type: string }
+      details:
+        type: object
+        additionalProperties: true
+      createdAt: { type: string, format: date-time }
+
+  AuditLogPage:
+    type: object
+    required: [items, total, limit, offset]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/AuditLogEntry" }
+      total: { type: integer, format: int64 }
+      limit: { type: integer }
+      offset: { type: integer }

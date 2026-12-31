@@ -163,6 +163,14 @@ func (s *Service) ConfirmTOTP(ctx context.Context, actor Actor, code string, met
 		return TOTPConfirmResult{}, err
 	}
 
+	s.emitSecurityAlert(ctx, SecurityAlert{
+		ActorID:   actor.UserID,
+		EventType: "security.totp_enabled",
+		Severity:  "info",
+		Title:     fmt.Sprintf("账号 %s 已启用 TOTP 两步验证", actor.Username),
+		Body:      fmt.Sprintf("来源 IP: %s · 后续登录将要求验证器动态码或恢复码。", fallbackIP(meta.IPAddr)),
+	})
+
 	return TOTPConfirmResult{
 		Enabled:       true,
 		ConfirmedAt:   now,
@@ -230,7 +238,7 @@ func (s *Service) DisableTOTP(ctx context.Context, actor Actor, in DisableTOTPIn
 		}
 	}
 
-	return s.store.InTx(ctx, func(tx Tx) error {
+	if err := s.store.InTx(ctx, func(tx Tx) error {
 		deleted, txErr := tx.DeleteUserTOTP(ctx, actor.UserID)
 		if txErr != nil {
 			return fmt.Errorf("delete totp config: %w", txErr)
@@ -246,7 +254,17 @@ func (s *Service) DisableTOTP(ctx context.Context, actor Actor, in DisableTOTPIn
 			Result:     AuditResultSuccess,
 			IPAddr:     in.Meta.IPAddr,
 		})
+	}); err != nil {
+		return err
+	}
+	s.emitSecurityAlert(ctx, SecurityAlert{
+		ActorID:   actor.UserID,
+		EventType: "security.totp_disabled",
+		Severity:  "warn",
+		Title:     fmt.Sprintf("账号 %s 已关闭 TOTP 两步验证", actor.Username),
+		Body:      fmt.Sprintf("来源 IP: %s · 如非本人操作请立即修改密码。", fallbackIP(in.Meta.IPAddr)),
 	})
+	return nil
 }
 
 // VerifyLoginTOTP completes a two-step login challenge using either a 6-digit

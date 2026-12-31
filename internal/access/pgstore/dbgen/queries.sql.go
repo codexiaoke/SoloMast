@@ -69,6 +69,52 @@ func (q *Queries) ConsumeAuthChallenge(ctx context.Context, arg ConsumeAuthChall
 	return result.RowsAffected(), nil
 }
 
+const countAuditLogs = `-- name: CountAuditLogs :one
+SELECT COUNT(*)::bigint
+FROM access.audit_logs a
+LEFT JOIN access.users u ON u.id = a.actor_id
+WHERE (
+    a.workspace_id = $1
+    OR (
+        a.workspace_id IS NULL
+        AND ($2::boolean OR a.actor_id = $3)
+    )
+)
+  AND ($4::text = '' OR a.action ILIKE $4::text || '%')
+  AND ($5::text = '' OR a.result = $5::text)
+  AND (
+      $6::text = ''
+      OR a.action ILIKE '%' || $6::text || '%'
+      OR a.target_type ILIKE '%' || $6::text || '%'
+      OR a.target_id ILIKE '%' || $6::text || '%'
+      OR a.ip_addr ILIKE '%' || $6::text || '%'
+      OR COALESCE(u.username, '') ILIKE '%' || $6::text || '%'
+  )
+`
+
+type CountAuditLogsParams struct {
+	WorkspaceID       *string
+	IncludeGlobalAuth bool
+	ActorID           *string
+	ActionPrefix      string
+	ResultFilter      string
+	Query             string
+}
+
+func (q *Queries) CountAuditLogs(ctx context.Context, arg CountAuditLogsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAuditLogs,
+		arg.WorkspaceID,
+		arg.IncludeGlobalAuth,
+		arg.ActorID,
+		arg.ActionPrefix,
+		arg.ResultFilter,
+		arg.Query,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createAuthChallenge = `-- name: CreateAuthChallenge :one
 INSERT INTO access.auth_challenges (
     token_hash,
@@ -739,6 +785,114 @@ func (q *Queries) ListActiveUserSessions(ctx context.Context, arg ListActiveUser
 	return items, nil
 }
 
+const listAuditLogs = `-- name: ListAuditLogs :many
+SELECT
+    a.id,
+    a.workspace_id,
+    a.operation_id,
+    a.actor_id,
+    COALESCE(u.username, '')::text AS actor_username,
+    COALESCE(u.display_name, '')::text AS actor_display_name,
+    a.action,
+    a.target_type,
+    a.target_id,
+    a.result,
+    a.ip_addr,
+    a.details,
+    a.created_at
+FROM access.audit_logs a
+LEFT JOIN access.users u ON u.id = a.actor_id
+WHERE (
+    a.workspace_id = $1
+    OR (
+        a.workspace_id IS NULL
+        AND ($2::boolean OR a.actor_id = $3)
+    )
+)
+  AND ($4::text = '' OR a.action ILIKE $4::text || '%')
+  AND ($5::text = '' OR a.result = $5::text)
+  AND (
+      $6::text = ''
+      OR a.action ILIKE '%' || $6::text || '%'
+      OR a.target_type ILIKE '%' || $6::text || '%'
+      OR a.target_id ILIKE '%' || $6::text || '%'
+      OR a.ip_addr ILIKE '%' || $6::text || '%'
+      OR COALESCE(u.username, '') ILIKE '%' || $6::text || '%'
+  )
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT $7 OFFSET $8
+`
+
+type ListAuditLogsParams struct {
+	WorkspaceID       *string
+	IncludeGlobalAuth bool
+	ActorID           *string
+	ActionPrefix      string
+	ResultFilter      string
+	Query             string
+	PageLimit         int32
+	PageOffset        int32
+}
+
+type ListAuditLogsRow struct {
+	ID               string
+	WorkspaceID      *string
+	OperationID      *string
+	ActorID          *string
+	ActorUsername    string
+	ActorDisplayName string
+	Action           string
+	TargetType       string
+	TargetID         string
+	Result           string
+	IpAddr           string
+	Details          []byte
+	CreatedAt        time.Time
+}
+
+func (q *Queries) ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([]ListAuditLogsRow, error) {
+	rows, err := q.db.Query(ctx, listAuditLogs,
+		arg.WorkspaceID,
+		arg.IncludeGlobalAuth,
+		arg.ActorID,
+		arg.ActionPrefix,
+		arg.ResultFilter,
+		arg.Query,
+		arg.PageLimit,
+		arg.PageOffset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAuditLogsRow
+	for rows.Next() {
+		var i ListAuditLogsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.OperationID,
+			&i.ActorID,
+			&i.ActorUsername,
+			&i.ActorDisplayName,
+			&i.Action,
+			&i.TargetType,
+			&i.TargetID,
+			&i.Result,
+			&i.IpAddr,
+			&i.Details,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSecretsVisibleToUser = `-- name: ListSecretsVisibleToUser :many
 SELECT id, workspace_id, scope, owner_user_id, name, kind, description, hint, created_by, created_at, updated_at
 FROM access.secrets
@@ -869,6 +1023,26 @@ func (q *Queries) RevokeAllUserSessions(ctx context.Context, arg RevokeAllUserSe
 	return err
 }
 
+const revokeOtherUserSessions = `-- name: RevokeOtherUserSessions :execrows
+UPDATE access.user_sessions
+SET revoked_at = $3
+WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL
+`
+
+type RevokeOtherUserSessionsParams struct {
+	UserID    string
+	ID        string
+	RevokedAt *time.Time
+}
+
+func (q *Queries) RevokeOtherUserSessions(ctx context.Context, arg RevokeOtherUserSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeOtherUserSessions, arg.UserID, arg.ID, arg.RevokedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const revokeUserSession = `-- name: RevokeUserSession :execrows
 UPDATE access.user_sessions
 SET revoked_at = $3
@@ -903,6 +1077,25 @@ type TouchUserSessionParams struct {
 func (q *Queries) TouchUserSession(ctx context.Context, arg TouchUserSessionParams) error {
 	_, err := q.db.Exec(ctx, touchUserSession, arg.ID, arg.LastSeenAt)
 	return err
+}
+
+const updateUserPassword = `-- name: UpdateUserPassword :execrows
+UPDATE access.users
+SET password_hash = $2, updated_at = NOW()
+WHERE id = $1 AND is_active = TRUE
+`
+
+type UpdateUserPasswordParams struct {
+	ID           string
+	PasswordHash string
+}
+
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateUserPassword, arg.ID, arg.PasswordHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateUserTOTPLastUsedStep = `-- name: UpdateUserTOTPLastUsedStep :execrows

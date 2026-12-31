@@ -304,6 +304,12 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 				"retryAfterSec": int(retryAfter.Seconds()) + 1,
 			},
 		})
+		s.emitSecurityAlert(ctx, SecurityAlert{
+			EventType: "security.login_rate_limited",
+			Severity:  "critical",
+			Title:     fmt.Sprintf("检测到疑似暴力登录并已触发锁定：%s", normalizedUser),
+			Body:      fmt.Sprintf("来源 IP: %s · 已限制登录 %d 秒。", fallbackIP(in.Meta.IPAddr), int(retryAfter.Seconds())+1),
+		})
 		return LoginResult{}, rateLimitedError(retryAfter)
 	}
 
@@ -341,6 +347,13 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 			Result:     AuditResultFailed,
 			IPAddr:     in.Meta.IPAddr,
 			Details:    map[string]any{"reason": "invalid_password"},
+		})
+		s.emitSecurityAlert(ctx, SecurityAlert{
+			ActorID:   user.ID,
+			EventType: "security.login_failed",
+			Severity:  "warn",
+			Title:     fmt.Sprintf("账号 %s 登录密码错误", user.Username),
+			Body:      fmt.Sprintf("来源 IP: %s · 如非本人操作请检查安全审计日志并启用两步验证。", fallbackIP(in.Meta.IPAddr)),
 		})
 		return LoginResult{}, apperr.Unauthenticated("INVALID_CREDENTIALS", "Invalid username or password.")
 	}

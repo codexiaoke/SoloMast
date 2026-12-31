@@ -35,14 +35,35 @@ type Config struct {
 // Service orchestrates authentication, TOTP, sessions, workspace authorization,
 // and redacted security audit logging.
 type Service struct {
-	store   Store
-	cipher  *crypto.EnvelopeCipher
-	clock   clock.Clock
-	limiter *LoginRateLimiter
-	cfg     Config
+	store        Store
+	cipher       *crypto.EnvelopeCipher
+	clock        clock.Clock
+	limiter      *LoginRateLimiter
+	cfg          Config
+	securityHook SecurityAlertHook
 	// dummyPasswordHash keeps failed-login verification work constant even when
 	// the requested username does not exist, reducing timing-based user enumeration.
 	dummyPasswordHash string
+}
+
+// SetSecurityAlertHook registers a best-effort callback for security alerts (lockouts, password/TOTP changes).
+func (s *Service) SetSecurityAlertHook(fn SecurityAlertHook) {
+	s.securityHook = fn
+}
+
+func (s *Service) emitSecurityAlert(ctx context.Context, alert SecurityAlert) {
+	if s.securityHook == nil {
+		return
+	}
+	if alert.WorkspaceID.IsZero() {
+		if settings, err := s.store.GetSystemSettings(ctx); err == nil && !settings.DefaultWorkspaceID.IsZero() {
+			alert.WorkspaceID = settings.DefaultWorkspaceID
+		}
+	}
+	if alert.WorkspaceID.IsZero() {
+		return
+	}
+	s.securityHook(ctx, alert)
 }
 
 // New constructs an access Service with explicit dependencies and defaults.

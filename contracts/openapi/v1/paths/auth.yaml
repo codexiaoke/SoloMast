@@ -247,3 +247,64 @@ workspaces:
               $ref: "../components/auth.yaml#/schemas/WorkspaceListResponse"
       "401":
         $ref: "../components/common.yaml#/responses/Unauthorized"
+
+password:
+  post:
+    operationId: changePassword
+    summary: Change the signed-in user's password and optionally revoke other active sessions
+    tags:
+      - auth
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/auth.yaml#/schemas/ChangePasswordRequest"
+    responses:
+      "200":
+        description: Password updated
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/ChangePasswordResponse"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+
+auditLogs:
+  get:
+    operationId: listAuditLogs
+    summary: List redacted security audit logs for a workspace
+    tags:
+      - auth
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: actionPrefix
+        in: query
+        schema: { type: string }
+      - name: result
+        in: query
+        schema: { $ref: "../components/auth.yaml#/schemas/AuditResult" }
+      - name: q
+        in: query
+        schema: { type: string }
+      - name: limit
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 100 }
+      - name: offset
+        in: query
+        schema: { type: integer, minimum: 0 }
+    responses:
+      "200":
+        description: Paginated security audit logs
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/AuditLogPage"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"

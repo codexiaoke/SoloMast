@@ -172,6 +172,12 @@ export function getDomainSidebarItems(
       to: '/settings?tab=notifications',
       icon: BellIcon,
     },
+    {
+      key: 'settings-security',
+      label: '账户与安全',
+      to: '/settings?tab=security',
+      icon: ShieldIcon,
+    },
     { key: 'settings-login', label: '退出登录', to: '/login', icon: LockIcon },
   ];
 }

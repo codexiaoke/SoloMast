@@ -494,6 +494,29 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/auth/password:
+    post:
+      operationId: changePassword
+      summary: Change the signed-in user's password and optionally revoke other active sessions
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Password updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangePasswordResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/v1/workspaces:
     get:
       operationId: listWorkspaces
@@ -509,6 +532,50 @@ paths:
                 $ref: '#/components/schemas/WorkspaceListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/v1/workspaces/{workspaceId}/audit-logs:
+    get:
+      operationId: listAuditLogs
+      summary: List redacted security audit logs for a workspace
+      tags:
+        - auth
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: actionPrefix
+          in: query
+          schema:
+            type: string
+        - name: result
+          in: query
+          schema:
+            $ref: '#/components/schemas/AuditResult'
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Paginated security audit logs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/workspaces/{workspaceId}/ideas:
     get:
       operationId: listIdeas
@@ -8678,6 +8745,33 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuthSession'
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - currentPassword
+        - newPassword
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+        revokeOtherSessions:
+          type: boolean
+          default: true
+    ChangePasswordResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - revokedOtherSessions
+      properties:
+        revokedOtherSessions:
+          type: integer
+          format: int64
     WorkspaceListResponse:
       type: object
       additionalProperties: false
@@ -8688,6 +8782,71 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Workspace'
+    AuditResult:
+      type: string
+      enum:
+        - success
+        - denied
+        - failed
+    AuditLogEntry:
+      type: object
+      required:
+        - id
+        - action
+        - targetType
+        - targetId
+        - result
+        - ipAddr
+        - details
+        - createdAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        operationId:
+          type: string
+        actorId:
+          type: string
+        actorUsername:
+          type: string
+        actorDisplayName:
+          type: string
+        action:
+          type: string
+        targetType:
+          type: string
+        targetId:
+          type: string
+        result:
+          $ref: '#/components/schemas/AuditResult'
+        ipAddr:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+    AuditLogPage:
+      type: object
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogEntry'
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
     IdeaStatus:
       type: string
       enum:

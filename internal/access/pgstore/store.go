@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -523,4 +524,94 @@ func isUniqueViolation(err error) bool {
 		return pgErr.Code == pgUniqueViolationCode
 	}
 	return false
+}
+
+func (s *txStore) UpdateUserPassword(ctx context.Context, userID id.UserID, passwordHash string) (bool, error) {
+	n, err := s.q.UpdateUserPassword(ctx, dbgen.UpdateUserPasswordParams{
+		ID:           userID.String(),
+		PasswordHash: passwordHash,
+	})
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+func (s *txStore) RevokeOtherUserSessions(ctx context.Context, userID id.UserID, keepSessionID id.SessionID, revokedAt time.Time) (int64, error) {
+	return s.q.RevokeOtherUserSessions(ctx, dbgen.RevokeOtherUserSessionsParams{
+		UserID:    userID.String(),
+		ID:        keepSessionID.String(),
+		RevokedAt: &revokedAt,
+	})
+}
+
+func (s *txStore) ListAuditLogs(ctx context.Context, filter access.ListAuditLogsFilter) ([]access.AuditLogRecord, int64, error) {
+	wsStr := filter.WorkspaceID.String()
+	actorStr := filter.ActorID.String()
+	var resFilter string
+	if filter.Result != nil {
+		resFilter = string(*filter.Result)
+	}
+	total, err := s.q.CountAuditLogs(ctx, dbgen.CountAuditLogsParams{
+		WorkspaceID:       &wsStr,
+		IncludeGlobalAuth: filter.IncludeGlobalAuth,
+		ActorID:           &actorStr,
+		ActionPrefix:      filter.ActionPrefix,
+		ResultFilter:      resFilter,
+		Query:             filter.Query,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := s.q.ListAuditLogs(ctx, dbgen.ListAuditLogsParams{
+		WorkspaceID:       &wsStr,
+		IncludeGlobalAuth: filter.IncludeGlobalAuth,
+		ActorID:           &actorStr,
+		ActionPrefix:      filter.ActionPrefix,
+		ResultFilter:      resFilter,
+		Query:             filter.Query,
+		PageLimit:         clampAuditInt32(filter.Limit),
+		PageOffset:        clampAuditInt32(filter.Offset),
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]access.AuditLogRecord, len(rows))
+	for i, r := range rows {
+		details := make(map[string]any)
+		_ = json.Unmarshal(r.Details, &details)
+		rec := access.AuditLogRecord{
+			ID:               id.AuditID(r.ID),
+			ActorUsername:    r.ActorUsername,
+			ActorDisplayName: r.ActorDisplayName,
+			Action:           r.Action,
+			TargetType:       r.TargetType,
+			TargetID:         r.TargetID,
+			Result:           access.AuditResult(r.Result),
+			IPAddr:           r.IpAddr,
+			Details:          details,
+			CreatedAt:        r.CreatedAt,
+		}
+		if r.WorkspaceID != nil {
+			rec.WorkspaceID = id.WorkspaceID(*r.WorkspaceID)
+		}
+		if r.OperationID != nil {
+			rec.OperationID = id.OperationID(*r.OperationID)
+		}
+		if r.ActorID != nil {
+			rec.ActorID = id.UserID(*r.ActorID)
+		}
+		out[i] = rec
+	}
+	return out, total, nil
+}
+
+func clampAuditInt32(v int) int32 {
+	if v < 0 {
+		return 0
+	}
+	if v > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	return int32(v)
 }

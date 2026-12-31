@@ -365,8 +365,45 @@ export type AuthSessionListResponse = {
     items: Array<AuthSession>;
 };
 
+export type ChangePasswordRequest = {
+    currentPassword: string;
+    newPassword: string;
+    revokeOtherSessions?: boolean;
+};
+
+export type ChangePasswordResponse = {
+    revokedOtherSessions: number;
+};
+
 export type WorkspaceListResponse = {
     items: Array<Workspace>;
+};
+
+export type AuditResult = 'success' | 'denied' | 'failed';
+
+export type AuditLogEntry = {
+    id: string;
+    workspaceId?: string;
+    operationId?: string;
+    actorId?: string;
+    actorUsername?: string;
+    actorDisplayName?: string;
+    action: string;
+    targetType: string;
+    targetId: string;
+    result: AuditResult;
+    ipAddr: string;
+    details: {
+        [key: string]: unknown;
+    };
+    createdAt: string;
+};
+
+export type AuditLogPage = {
+    items: Array<AuditLogEntry>;
+    total: number;
+    limit: number;
+    offset: number;
 };
 
 export type IdeaStatus = 'active' | 'shelved' | 'archived' | 'converted';
@@ -4398,6 +4435,35 @@ export type RevokeAuthSessionResponses = {
 
 export type RevokeAuthSessionResponse = RevokeAuthSessionResponses[keyof RevokeAuthSessionResponses];
 
+export type ChangePasswordData = {
+    body: ChangePasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password';
+};
+
+export type ChangePasswordErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+};
+
+export type ChangePasswordError = ChangePasswordErrors[keyof ChangePasswordErrors];
+
+export type ChangePasswordResponses = {
+    /**
+     * Password updated
+     */
+    200: ChangePasswordResponse;
+};
+
+export type ChangePasswordResponse2 = ChangePasswordResponses[keyof ChangePasswordResponses];
+
 export type ListWorkspacesData = {
     body?: never;
     path?: never;
@@ -4422,6 +4488,50 @@ export type ListWorkspacesResponses = {
 };
 
 export type ListWorkspacesResponse = ListWorkspacesResponses[keyof ListWorkspacesResponses];
+
+export type ListAuditLogsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: {
+        actionPrefix?: string;
+        result?: AuditResult;
+        q?: string;
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/audit-logs';
+};
+
+export type ListAuditLogsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListAuditLogsError = ListAuditLogsErrors[keyof ListAuditLogsErrors];
+
+export type ListAuditLogsResponses = {
+    /**
+     * Paginated security audit logs
+     */
+    200: AuditLogPage;
+};
+
+export type ListAuditLogsResponse = ListAuditLogsResponses[keyof ListAuditLogsResponses];
 
 export type ListIdeasData = {
     body?: never;

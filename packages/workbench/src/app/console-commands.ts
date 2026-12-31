@@ -135,6 +135,13 @@ export function buildCommandItems({
       onSelect: () => onNavigateTarget('/settings?tab=notifications'),
     },
     {
+      id: 'nav-security',
+      group: '设置',
+      title: '账户与安全',
+      subtitle: '修改密码、TOTP 两步验证、在线会话与安全审计日志',
+      onSelect: () => onNavigateTarget('/settings?tab=security'),
+    },
+    {
       id: 'act-theme',
       group: '外观',
       title: '切换深色 / 浅色主题',

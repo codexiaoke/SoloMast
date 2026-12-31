@@ -261,6 +261,29 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init notify service: %w", err)
 		}
 		bgWorker.BindNotifyDeliveryHandler(notifySvc)
+		accessSvc.SetSecurityAlertHook(func(hookCtx context.Context, alert access.SecurityAlert) {
+			sev := notify.SeverityInfo
+			switch alert.Severity {
+			case "warn":
+				sev = notify.SeverityWarn
+			case "critical":
+				sev = notify.SeverityCritical
+			}
+			_, nErr := notifySvc.Dispatch(hookCtx, notify.DispatchInput{
+				WorkspaceID:  alert.WorkspaceID,
+				Category:     notify.CategorySecurity,
+				EventType:    alert.EventType,
+				Severity:     sev,
+				Title:        alert.Title,
+				Body:         alert.Body,
+				LinkPath:     "/settings?tab=security",
+				ResourceType: "security_audit",
+				ResourceID:   alert.ActorID.String(),
+			})
+			if nErr != nil {
+				logger.Warn("dispatch security alert notification failed", "event_type", alert.EventType, "err", nErr)
+			}
+		})
 		feedbackSvc.SetOnPublicSubmitted(func(hookCtx context.Context, portal feedback.Portal, item feedback.Item) {
 			portalName := portal.DisplayName
 			if portalName == "" {

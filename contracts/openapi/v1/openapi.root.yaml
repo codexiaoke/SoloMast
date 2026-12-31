@@ -49,8 +49,12 @@ paths:
     $ref: "./paths/auth.yaml#/sessions"
   /api/v1/auth/sessions/{sessionId}:
     $ref: "./paths/auth.yaml#/sessionById"
+  /api/v1/auth/password:
+    $ref: "./paths/auth.yaml#/password"
   /api/v1/workspaces:
     $ref: "./paths/auth.yaml#/workspaces"
+  /api/v1/workspaces/{workspaceId}/audit-logs:
+    $ref: "./paths/auth.yaml#/auditLogs"
 
   /api/v1/workspaces/{workspaceId}/ideas:
     $ref: "./paths/ideas.yaml#/ideas"

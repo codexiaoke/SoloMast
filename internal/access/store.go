@@ -176,6 +176,56 @@ type AuditEntry struct {
 	Details     map[string]any
 }
 
+// AuditLogRecord represents a persisted security audit entry enriched with actor labels.
+type AuditLogRecord struct {
+	ID               id.AuditID
+	WorkspaceID      id.WorkspaceID
+	OperationID      id.OperationID
+	ActorID          id.UserID
+	ActorUsername    string
+	ActorDisplayName string
+	Action           string
+	TargetType       string
+	TargetID         string
+	Result           AuditResult
+	IPAddr           string
+	Details          map[string]any
+	CreatedAt        time.Time
+}
+
+// ListAuditLogsFilter narrows workspace security audit log queries.
+type ListAuditLogsFilter struct {
+	WorkspaceID       id.WorkspaceID
+	ActorID           id.UserID
+	IncludeGlobalAuth bool
+	ActionPrefix      string
+	Result            *AuditResult
+	Query             string
+	Limit             int
+	Offset            int
+}
+
+// AuditLogPage bundles paginated security audit log entries.
+type AuditLogPage struct {
+	Items  []AuditLogRecord
+	Total  int64
+	Limit  int
+	Offset int
+}
+
+// SecurityAlert describes a high-signal authentication or account security event.
+type SecurityAlert struct {
+	WorkspaceID id.WorkspaceID
+	ActorID     id.UserID
+	EventType   string
+	Severity    string
+	Title       string
+	Body        string
+}
+
+// SecurityAlertHook forwards authentication and account security events to the notification center.
+type SecurityAlertHook func(ctx context.Context, alert SecurityAlert)
+
 // Actor identifies an authenticated caller attached to a request context.
 type Actor struct {
 	UserID    id.UserID
@@ -204,6 +254,7 @@ type Tx interface {
 	CreateUser(ctx context.Context, user User) (User, error)
 	GetUserByID(ctx context.Context, userID id.UserID) (User, error)
 	GetUserByUsername(ctx context.Context, username string) (User, error)
+	UpdateUserPassword(ctx context.Context, userID id.UserID, passwordHash string) (bool, error)
 
 	CreateWorkspace(ctx context.Context, ws Workspace) (Workspace, error)
 	InsertWorkspaceMember(ctx context.Context, member WorkspaceMember) (WorkspaceMember, error)
@@ -222,6 +273,7 @@ type Tx interface {
 	TouchUserSession(ctx context.Context, sessionID id.SessionID, lastSeenAt time.Time) error
 	ListActiveUserSessions(ctx context.Context, userID id.UserID, now time.Time) ([]Session, error)
 	RevokeUserSession(ctx context.Context, sessionID id.SessionID, userID id.UserID, revokedAt time.Time) (bool, error)
+	RevokeOtherUserSessions(ctx context.Context, userID id.UserID, keepSessionID id.SessionID, revokedAt time.Time) (int64, error)
 
 	CreateAuthChallenge(ctx context.Context, challenge AuthChallenge) (AuthChallenge, error)
 	GetAuthChallengeByTokenHash(ctx context.Context, tokenHash string) (AuthChallenge, error)
@@ -229,6 +281,7 @@ type Tx interface {
 	ConsumeAuthChallenge(ctx context.Context, tokenHash string, consumedAt time.Time) (bool, error)
 
 	InsertAuditLog(ctx context.Context, entry AuditEntry) error
+	ListAuditLogs(ctx context.Context, filter ListAuditLogsFilter) ([]AuditLogRecord, int64, error)
 
 	CreateSecret(ctx context.Context, secret SecretRecord) (SecretRecord, error)
 	GetSecret(ctx context.Context, workspaceID id.WorkspaceID, secretID id.SecretID) (SecretRecord, error)

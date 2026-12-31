@@ -153,7 +153,8 @@ export function ConsoleLayout() {
           tab === 'connections' ||
           tab === 'configs' ||
           tab === 'agent-credentials' ||
-          tab === 'notifications'
+          tab === 'notifications' ||
+          tab === 'security'
             ? tab
             : 'secrets';
         void navigate({ to: '/settings', search: { tab: validTab } });

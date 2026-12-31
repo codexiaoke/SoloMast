@@ -252,3 +252,72 @@ ORDER BY updated_at DESC, id DESC;
 -- name: DeleteSecret :execrows
 DELETE FROM access.secrets
 WHERE workspace_id = $1 AND id = $2;
+
+-- name: UpdateUserPassword :execrows
+UPDATE access.users
+SET password_hash = $2, updated_at = NOW()
+WHERE id = $1 AND is_active = TRUE;
+
+-- name: RevokeOtherUserSessions :execrows
+UPDATE access.user_sessions
+SET revoked_at = $3
+WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL;
+
+-- name: ListAuditLogs :many
+SELECT
+    a.id,
+    a.workspace_id,
+    a.operation_id,
+    a.actor_id,
+    COALESCE(u.username, '')::text AS actor_username,
+    COALESCE(u.display_name, '')::text AS actor_display_name,
+    a.action,
+    a.target_type,
+    a.target_id,
+    a.result,
+    a.ip_addr,
+    a.details,
+    a.created_at
+FROM access.audit_logs a
+LEFT JOIN access.users u ON u.id = a.actor_id
+WHERE (
+    a.workspace_id = sqlc.arg(workspace_id)
+    OR (
+        a.workspace_id IS NULL
+        AND (sqlc.arg(include_global_auth)::boolean OR a.actor_id = sqlc.arg(actor_id))
+    )
+)
+  AND (sqlc.arg(action_prefix)::text = '' OR a.action ILIKE sqlc.arg(action_prefix)::text || '%')
+  AND (sqlc.arg(result_filter)::text = '' OR a.result = sqlc.arg(result_filter)::text)
+  AND (
+      sqlc.arg(query)::text = ''
+      OR a.action ILIKE '%' || sqlc.arg(query)::text || '%'
+      OR a.target_type ILIKE '%' || sqlc.arg(query)::text || '%'
+      OR a.target_id ILIKE '%' || sqlc.arg(query)::text || '%'
+      OR a.ip_addr ILIKE '%' || sqlc.arg(query)::text || '%'
+      OR COALESCE(u.username, '') ILIKE '%' || sqlc.arg(query)::text || '%'
+  )
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+
+-- name: CountAuditLogs :one
+SELECT COUNT(*)::bigint
+FROM access.audit_logs a
+LEFT JOIN access.users u ON u.id = a.actor_id
+WHERE (
+    a.workspace_id = sqlc.arg(workspace_id)
+    OR (
+        a.workspace_id IS NULL
+        AND (sqlc.arg(include_global_auth)::boolean OR a.actor_id = sqlc.arg(actor_id))
+    )
+)
+  AND (sqlc.arg(action_prefix)::text = '' OR a.action ILIKE sqlc.arg(action_prefix)::text || '%')
+  AND (sqlc.arg(result_filter)::text = '' OR a.result = sqlc.arg(result_filter)::text)
+  AND (
+      sqlc.arg(query)::text = ''
+      OR a.action ILIKE '%' || sqlc.arg(query)::text || '%'
+      OR a.target_type ILIKE '%' || sqlc.arg(query)::text || '%'
+      OR a.target_id ILIKE '%' || sqlc.arg(query)::text || '%'
+      OR a.ip_addr ILIKE '%' || sqlc.arg(query)::text || '%'
+      OR COALESCE(u.username, '') ILIKE '%' || sqlc.arg(query)::text || '%'
+  );
