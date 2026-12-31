@@ -45,7 +45,7 @@ func (s *Service) sendPlan(ctx context.Context, a appstore.Actor, p webspec.Plan
 }
 
 // Validation is scoped to an already reserved site. The public webroot never receives private keys.
-func (s *Service) obtain(ctx context.Context, a appstore.Actor, p *webspec.Plan, force bool) (time.Time, time.Time, error) {
+func (s *Service) obtain(ctx context.Context, a appstore.Actor, p *webspec.Plan, renewing *time.Time) (time.Time, time.Time, error) {
 	proof := webspec.Plan{ID: p.ID, Revision: p.Revision, Gateway: p.Gateway, Spec: webspec.Spec{Kind: "site", DeviceID: p.Spec.DeviceID, TLS: "acme", Hosts: p.Spec.Hosts, Ipv6: p.Spec.Ipv6}}
 	present := func(rows []webspec.HTTPProof) error {
 		proof.Proofs = rows
@@ -57,7 +57,7 @@ func (s *Service) obtain(ctx context.Context, a appstore.Actor, p *webspec.Plan,
 	}
 	order, cancel := context.WithTimeout(ctx, 150*time.Second)
 	defer cancel()
-	expiry, due, err := s.prepareCertificate(order, a, p, force, present)
+	expiry, due, err := s.prepareCertificate(order, a, p, renewing, present)
 	if len(proof.Proofs) != 0 {
 		cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), 25*time.Second)
 		defer stop()
@@ -74,10 +74,12 @@ func (r *Record) activatedTLS(a appstore.Actor, spec webspec.Spec, expiry, due t
 	r.TLSOwner = a.User.String()
 	r.TLSExpires = &expiry
 	r.TLSState = "valid"
-	r.TLSRetry = nil
 	if spec.AutoRenew {
+		// Reapplying the same certificate must leave just one outstanding timer.
+		r.Schedule = r.TLSRetry == nil || r.TLSRetry.UnixMicro() != due.UnixMicro()
 		r.TLSRetry = &due
-		r.Schedule = true
+	} else {
+		r.TLSRetry = nil
 	}
 }
 

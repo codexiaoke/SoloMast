@@ -170,14 +170,14 @@ func (s *Service) acmeKey(ctx context.Context, a appstore.Actor, email string) (
 	return x509.ParseECPrivateKey(block.Bytes)
 }
 
-func (s *Service) prepareCertificate(ctx context.Context, a appstore.Actor, p *webspec.Plan, force bool, serve func([]webspec.HTTPProof) error) (time.Time, time.Time, error) {
+func (s *Service) prepareCertificate(ctx context.Context, a appstore.Actor, p *webspec.Plan, renewing *time.Time, serve func([]webspec.HTTPProof) error) (time.Time, time.Time, error) {
 	var zero time.Time
 	saved, err := s.Store.Certificate(ctx, a, p.ID)
 	if err != nil {
 		return zero, zero, err
 	}
 	scope := aad(a, "acme-leaf:"+p.ID)
-	if !force && saved.Chain != "" && time.Now().Before(saved.RenewAfter) {
+	if saved.Chain != "" && time.Now().Before(saved.RenewAfter) {
 		p.Certificate = saved.Chain
 		p.Key, err = s.Cipher.Decrypt(saved.EncryptedKey, scope)
 		if err != nil {
@@ -185,7 +185,9 @@ func (s *Service) prepareCertificate(ctx context.Context, a appstore.Actor, p *w
 		}
 		if p.CheckCertificate() == nil {
 			pair, _ := tls.X509KeyPair([]byte(p.Certificate), []byte(p.Key))
-			if len(pair.Leaf.DNSNames) == len(p.Spec.Hosts) {
+			// A retry may install a newer order after a failed reload, but the
+			// certificate already in service cannot satisfy an explicit renewal.
+			if len(pair.Leaf.DNSNames) == len(p.Spec.Hosts) && (renewing == nil || pair.Leaf.NotAfter.After(*renewing)) {
 				return pair.Leaf.NotAfter, saved.RenewAfter, nil
 			}
 		}

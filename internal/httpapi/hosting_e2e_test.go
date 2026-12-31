@@ -188,10 +188,14 @@ func TestHosting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var issueCount int
+	var issueCount, scheduled int
 	reject := true
 	var due time.Time
-	webStore.Schedule = func(_ context.Context, _ pgx.Tx, _, _ string, when time.Time) error { due = when; return nil }
+	webStore.Schedule = func(_ context.Context, _ pgx.Tx, _, _ string, when time.Time) error {
+		scheduled++
+		due = when
+		return nil
+	}
 	hosting.Issue = func(_ context.Context, _ *ecdsa.PrivateKey, _ webspec.Spec, stage func([]webspec.HTTPProof) error) (string, string, error) {
 		issueCount++
 		if err := stage([]webspec.HTTPProof{{Host: "example.com", Token: "challengeTokenDemo", Value: "challengeTokenDemo.challengeResponse"}}); err != nil {
@@ -223,6 +227,9 @@ func TestHosting(t *testing.T) {
 	if issueCount != 2 || due.IsZero() {
 		t.Fatalf("certificate orders=%d, due=%v", issueCount, due)
 	}
+	if scheduled != 1 {
+		t.Errorf("repeated publication created %d renewal timers", scheduled)
+	}
 	firstDue := due
 	free["hosts"] = []string{"draft.example.com"}
 	free["content"] = "pending"
@@ -237,8 +244,15 @@ func TestHosting(t *testing.T) {
 	if strings.Contains(res.Body.String(), "PRIVATE KEY") || !strings.Contains(res.Body.String(), `"tlsHosts":["example.com"]`) || !strings.Contains(res.Body.String(), `"tlsState":"valid"`) {
 		t.Fatal("unexpected public TLS state")
 	}
+	reject = true
+	run("renew", web.Id, 2, 409)
+	reject = false
+	run("renew", web.Id, 2, 200)
+	if issueCount != 5 {
+		t.Fatalf("renewal retry reused the previous live certificate: orders=%d", issueCount)
+	}
 	run("stop", web.Id, 2, 200)
-	if err := hosting.RenewDue(t.Context(), workspace, web.Id, firstDue); err != nil || issueCount != 3 {
+	if err := hosting.RenewDue(t.Context(), workspace, web.Id, firstDue); err != nil || issueCount != 5 {
 		t.Fatal("renewed a stopped site")
 	}
 	run("remove", web.Id, 2, 200)

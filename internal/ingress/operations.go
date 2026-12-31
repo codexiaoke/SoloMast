@@ -176,7 +176,11 @@ func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, 
 	defer cancel()
 	var expires, due time.Time
 	if p.Spec.TLS == "acme" {
-		expires, due, e = s.obtain(op, a, &p, action == "renew" && r.TLSState != "failed")
+		var renewing *time.Time
+		if action == "renew" {
+			renewing = r.TLSExpires
+		}
+		expires, due, e = s.obtain(op, a, &p, renewing)
 		if e != nil {
 			return result, s.tlsFailure(ctx, a, r, action == "renew")
 		}
