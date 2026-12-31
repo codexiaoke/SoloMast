@@ -89,12 +89,19 @@ func TestOfflineDeviceUnbind(t *testing.T) {
 	if err := os.Mkdir(state, 0700); err != nil {
 		t.Fatal(err)
 	}
+	grants := filepath.Join(state, "network-grants")
+	if err := os.Mkdir(grants, 0700); err != nil {
+		t.Fatal(err)
+	}
 	file := filepath.Join(state, "identity.json")
 	if err := os.WriteFile(file, []byte("{}"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := runDeviceWithIO(t.Context(), []string{"unbind"}, newCLIIO(nil, nil, nil, false)); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat(grants); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("offline grants survived unbind")
 	}
 	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("offline identity survived unbind")

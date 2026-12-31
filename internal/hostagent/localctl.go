@@ -41,6 +41,7 @@ type LocalShare struct {
 	ExpiresAt   *string `json:"expiresAt"`
 	CreatedBy   string  `json:"createdBy"`
 	expiry      *time.Timer
+	run         *previewRun
 }
 
 // LocalControlStatus is returned by GET /v1/status to both Electron desktop and solomast CLI.
@@ -72,6 +73,9 @@ type LocalControlServer struct {
 	hostRole   HostRole
 	panelURL   string
 	shares     map[string]LocalShare
+	frpcPath   string
+	grantEpoch uint64
+	closed     bool
 	edge       *Daemon
 	resetEdge  context.CancelFunc
 	cancelPair context.CancelFunc
@@ -89,7 +93,13 @@ func NewLocalControlServer(
 	if initialRole == "" {
 		initialRole = HostRoleClientOnly
 	}
+	exe, _ := os.Executable()
+	frpc := ""
+	if filepath.IsAbs(exe) {
+		frpc = filepath.Join(filepath.Dir(exe), "frpc")
+	}
 	return &LocalControlServer{
+		frpcPath:   frpc,
 		logger:     logger,
 		policies:   policies,
 		socketPath: socketPath,
@@ -162,23 +172,11 @@ func (s *LocalControlServer) Handler() http.Handler {
 		mux.HandleFunc("POST /v1/pair", s.handlePair)
 	}
 	mux.HandleFunc("POST /v1/previews", s.handleCreatePreview)
+	mux.HandleFunc("POST /v1/previews/publish", s.handleCreatePreview)
 	mux.HandleFunc("DELETE /v1/previews/{id}", s.handleDeleteShare)
 	mux.HandleFunc("DELETE /v1/shares/{id}", s.handleDeleteShare)
 	mux.HandleFunc("POST /v1/emergency/unbind", s.handleEmergencyUnbind)
 	return mux
-}
-
-func (s *LocalControlServer) stopShares() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.stopSharesLocked()
-}
-
-func (s *LocalControlServer) stopSharesLocked() {
-	for _, share := range s.shares {
-		share.expiry.Stop()
-	}
-	clear(s.shares)
 }
 
 func (s *LocalControlServer) snapshotStatus() LocalControlStatus {
@@ -187,7 +185,9 @@ func (s *LocalControlServer) snapshotStatus() LocalControlStatus {
 
 	list := make([]LocalShare, 0, len(s.shares))
 	for _, share := range s.shares {
-		list = append(list, share)
+		if share.run == nil || share.PublicURL != nil {
+			list = append(list, share)
+		}
 	}
 	sort.Slice(list, func(i, j int) bool {
 		return list[i].ID < list[j].ID
@@ -270,6 +270,7 @@ func (s *LocalControlServer) handleMode(w http.ResponseWriter, r *http.Request) 
 	s.policies.Swap(policy)
 	if oldRole != s.hostRole || oldPanel != s.panelURL {
 		s.stopEdgeLocked()
+		s.grantEpoch++
 		if oldPanel != s.panelURL || s.hostRole == HostRoleClientOnly {
 			s.stopSharesLocked()
 		}
@@ -277,89 +278,6 @@ func (s *LocalControlServer) handleMode(w http.ResponseWriter, r *http.Request) 
 	s.mu.Unlock()
 
 	writeLocalJSON(w, http.StatusOK, s.snapshotStatus())
-}
-
-func (s *LocalControlServer) handleCreatePreview(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Port       int    `json:"port"`
-		Label      string `json:"label"`
-		TTLMinutes *int   `json:"ttlMinutes"`
-		CreatedBy  string `json:"createdBy"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil {
-		writeLocalJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid preview request"})
-		return
-	}
-	if body.Port < 1 || body.Port > 65535 {
-		writeLocalJSON(w, http.StatusBadRequest, map[string]string{"error": "port must be in 1..65535"})
-		return
-	}
-	minutes := 120
-	if body.TTLMinutes != nil {
-		minutes = *body.TTLMinutes
-	}
-	if minutes < 1 || minutes > 7*24*60 {
-		writeLocalJSON(w, http.StatusBadRequest, map[string]string{"error": "preview duration must be between one minute and seven days"})
-		return
-	}
-	label := strings.TrimSpace(body.Label)
-	if label == "" {
-		label = fmt.Sprintf("localhost:%d", body.Port)
-	}
-	createdBy := body.CreatedBy
-	if createdBy != "cli" && createdBy != "mcp" && createdBy != "panel" {
-		createdBy = "desktop"
-	}
-
-	shareID := "prv_" + randomHex(6)
-	expires := time.Now().UTC().Add(time.Duration(minutes) * time.Minute)
-	expiresISO := expires.Format(time.RFC3339)
-	localTarget := fmt.Sprintf("127.0.0.1:%d", body.Port)
-
-	s.mu.Lock()
-	share := LocalShare{
-		ID:          shareID,
-		Kind:        "preview",
-		Label:       label,
-		LocalTarget: localTarget,
-		ExpiresAt:   &expiresISO,
-		CreatedBy:   createdBy,
-	}
-	// Expiry cannot depend on the desktop polling status or staying open.
-	share.expiry = time.AfterFunc(time.Until(expires), func() { s.stopShare(shareID) })
-	s.shares[shareID] = share
-	if s.hostRole == HostRoleClientOnly {
-		s.hostRole = HostRoleDevChannel
-	}
-	s.mu.Unlock()
-
-	if s.logger != nil {
-		s.logger.Info("local preview started", "share_id", shareID, "target", localTarget, "ttl_min", body.TTLMinutes)
-	}
-	writeLocalJSON(w, http.StatusCreated, share)
-}
-
-func (s *LocalControlServer) handleDeleteShare(w http.ResponseWriter, r *http.Request) {
-	shareID := r.PathValue("id")
-	if shareID == "" {
-		writeLocalJSON(w, http.StatusBadRequest, map[string]string{"error": "missing share id"})
-		return
-	}
-
-	existed := s.stopShare(shareID)
-
-	writeLocalJSON(w, http.StatusOK, map[string]bool{"stopped": existed})
-}
-
-func (s *LocalControlServer) stopShare(id string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	share, ok := s.shares[id]
-	if ok {
-		share.expiry.Stop()
-		delete(s.shares, id)
-	}
-	return ok
 }
 
 func (s *LocalControlServer) handleEmergencyUnbind(w http.ResponseWriter, _ *http.Request) {
@@ -375,8 +293,11 @@ func (s *LocalControlServer) handleEmergencyUnbind(w http.ResponseWriter, _ *htt
 	policy.PrivilegeMode = PrivilegeNone
 	s.policies.Swap(policy)
 	s.stopEdgeLocked()
+	s.grantEpoch++
 	if s.stateDir != "" {
-		if err := os.Remove(filepath.Join(s.stateDir, "identity.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		// All profiles in this daemon-owned directory belong to the current binding.
+		grantsErr := os.RemoveAll(filepath.Join(s.stateDir, "network-grants"))
+		if err := os.Remove(filepath.Join(s.stateDir, "identity.json")); grantsErr != nil || err != nil && !errors.Is(err, os.ErrNotExist) {
 			s.mu.Unlock()
 			writeLocalJSON(w, http.StatusInternalServerError, map[string]string{"error": "cannot remove device identity"})
 			return

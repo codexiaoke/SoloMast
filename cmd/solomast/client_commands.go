@@ -58,8 +58,8 @@ func callLocalDaemon(ctx context.Context, method, path string, body any, out any
 		req.Header.Set("Content-Type", "application/json")
 	}
 	client := daemonSocketClient(socketPath)
-	if path == "/v1/pair" {
-		// Enrollment may take up to 12 seconds on the separate device gateway.
+	if path == "/v1/pair" || path == "/v1/previews/publish" {
+		// Pairing and HTTPS route verification wait on a remote endpoint.
 		client.Timeout = 15 * time.Second
 	}
 	defer client.CloseIdleConnections()
@@ -258,7 +258,7 @@ func runLink(args []string, out io.Writer) error {
 func runPreview(ctx context.Context, args []string, out io.Writer) error {
 	first := firstArg(args)
 	if first == "" {
-		return errors.New("usage: solomast preview <port> [--ttl 2h] [--label name] | ls | stop <id>")
+		return errors.New("usage: solomast preview <port> [--publish] [--ttl 2h] [--label name] | ls | stop <id>")
 	}
 	switch first {
 	case "ls":
@@ -299,27 +299,43 @@ func runPreview(ctx context.Context, args []string, out io.Writer) error {
 	default:
 		port, err := strconv.Atoi(first)
 		if err != nil || port < 1 || port > 65535 {
-			return errors.New("usage: solomast preview <port> [--ttl 2h] [--label name]")
+			return errors.New("usage: solomast preview <port> [--publish] [--ttl 2h] [--label name]")
 		}
 		flags := flag.NewFlagSet("preview", flag.ContinueOnError)
+		publish := flags.Bool("publish", false, "Use the approved frp route for this port")
 		ttl := flags.Duration("ttl", 2*time.Hour, "Preview lifetime (e.g. 2h, 30m)")
 		label := flags.String("label", "", "Preview display label")
 		if err := flags.Parse(subArgs(args)); err != nil {
 			return err
 		}
+		path := "/v1/previews"
+		if *publish {
+			path += "/publish"
+			explicit := false
+			flags.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "ttl" })
+			if !explicit {
+				*ttl = 24 * time.Hour
+			}
+		}
 		if flags.NArg() != 0 || *ttl < time.Minute || *ttl > 7*24*time.Hour || *ttl%time.Minute != 0 {
 			return errors.New("preview lifetime must be a whole number of minutes between 1m and 168h")
 		}
 		ttlMin := int(*ttl / time.Minute)
-		var share hostagent.LocalShare
-		code, err := callLocalDaemon(ctx, http.MethodPost, "/v1/previews", map[string]any{
+		var share struct {
+			hostagent.LocalShare
+			Error string `json:"error"`
+		}
+		code, err := callLocalDaemon(ctx, http.MethodPost, path, map[string]any{
 			"port":       port,
 			"label":      *label,
 			"ttlMinutes": ttlMin,
 			"createdBy":  "cli",
 		}, &share)
 		if err != nil || code < 200 || code >= 300 {
-			return errors.New("unable to start preview: ensure solomast-device is running")
+			if code == http.StatusConflict && share.Error != "" {
+				return errors.New(share.Error)
+			}
+			return errors.New("unable to start preview: check the local device version and status")
 		}
 		_, _ = fmt.Fprintf(out, "Preview ID: %s\nTarget:     %s\n", share.ID, share.LocalTarget)
 		if share.PublicURL != nil {

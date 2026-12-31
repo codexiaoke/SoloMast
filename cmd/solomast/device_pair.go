@@ -103,8 +103,12 @@ func applyDeviceChange(ctx context.Context, path string, body map[string]any) er
 			if err != nil {
 				return err
 			}
+			grantErr := os.RemoveAll(filepath.Join(dir, "device-state", "network-grants"))
 			if err := os.Remove(filepath.Join(dir, "device-state", "identity.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return fmt.Errorf("remove device identity: %w", err)
+			}
+			if grantErr != nil {
+				return fmt.Errorf("remove network grants: %w", grantErr)
 			}
 		}
 		return nil
