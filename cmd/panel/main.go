@@ -83,6 +83,16 @@ func run(parent context.Context) error {
 	ctx, stop := signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	if len(os.Args) == 3 && os.Args[1] == "check-certificate-host" {
+		if !webspec.PublicHTTPHost(os.Args[2]) {
+			return errors.New("not a public certificate host")
+		}
+		return nil
+	}
+	if len(os.Args) == 2 && os.Args[1] == "panel-certificate" {
+		return updatePanelCertificate(ctx)
+	}
+
 	webTLS, setupEntry, err := panelTLS()
 	if err != nil {
 		return fmt.Errorf("configure panel HTTPS: %w", err)

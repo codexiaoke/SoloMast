@@ -34,5 +34,15 @@ func panelTLS() (*tls.Config, string, error) {
 			return nil, "", errors.New("invalid setup credential")
 		}
 	}
-	return &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{pair}}, entry, nil
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{pair}}
+	if host := os.Getenv("SOLOMAST_PANEL_TLS_HOST"); host != "" {
+		file, err := panelCertificatePath(host)
+		if err != nil {
+			return nil, "", err
+		}
+		// An IP client sends no SNI. A static certificate would bypass GetCertificate.
+		cfg.Certificates = nil
+		cfg.GetCertificate = panelCertificateGetter(file, host, &pair, nil)
+	}
+	return cfg, entry, nil
 }

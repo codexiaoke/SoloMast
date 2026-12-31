@@ -12,6 +12,8 @@ address=
 panel_host=
 panel_port=
 panel_bind=
+panel_cert=
+accept_acme=0
 wizard=0
 edit_web=0
 if [[ $# == 0 ]];then wizard=1;fi
@@ -29,6 +31,8 @@ while (( $# )); do
     --terminal) terminal=1 ;;
     --address) address=$2; shift ;;
     --panel-host) panel_host=$2; shift ;;
+    --panel-cert) panel_cert=$2; shift ;;
+    --accept-acme-terms) accept_acme=1 ;;
     --panel-port) panel_port=$2; shift ;;
     --local-only) panel_bind=127.0.0.1 ;;
     --remote) panel_bind=0.0.0.0 ;;
@@ -82,6 +86,7 @@ if [[ $mode == panel && -n $hosting$terminal$allow_apps ]]; then fail '仅主面
 if [[ $mode != device ]];then
   panel_defaults
   if [[ $edit_web == 1 ]];then web_prompts;fi
+  choose_panel_certificate
   if [[ $edit_web == 1 && ! -s $config/address && -z $address ]];then
     read -rp '是否允许其他设备接入此面板？[y/N] ' answer || fail '已取消。'
     if [[ $answer == y || $answer == Y ]];then
@@ -90,7 +95,7 @@ if [[ $mode != device ]];then
       address=${address%:18443}:18443
     fi
   fi
-elif [[ -n $panel_host$panel_port$panel_bind ]];then
+elif [[ -n $panel_host$panel_port$panel_bind$panel_cert || $accept_acme == 1 ]];then
   fail '仅受管设备模式不提供面板地址。'
 fi
 if [[ -n $address && ! $address =~ ^[a-zA-Z0-9.-]+:18443$ ]]; then fail 'Expected hostname:18443.'; fi

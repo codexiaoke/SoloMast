@@ -13,12 +13,12 @@ go build -trimpath -buildvcs=false -ldflags='-s -w' -o "$stage/$name/solomast" .
 for binary in device helper; do
   go build -trimpath -buildvcs=false -ldflags='-s -w' -o "$stage/$name/$binary" "./cmd/$binary"
 done
-cp deploy/debian/{install.sh,host.sh,web.sh,smoke.sh,*.service,*.socket} "$stage/$name/"
+cp deploy/debian/{install.sh,host.sh,web.sh,smoke.sh,*.service,*.socket,*.timer} "$stage/$name/"
 cd "$stage/$name"
 checksum() {
   if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi
 }
-checksum panel solomast device helper *.service *.socket *.sh > SHA256SUMS
+checksum panel solomast device helper *.service *.socket *.timer *.sh > SHA256SUMS
 # Exclude macOS metadata so the tarball contains only the release manifest and its files.
 cd "$stage"
 COPYFILE_DISABLE=1 tar --format=ustar -czf "$name.tar.gz" "$name"

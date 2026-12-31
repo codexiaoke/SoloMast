@@ -7,6 +7,8 @@ if [[ -e /etc/solomast-device || -e /srv/solomast ]]; then
   exit 1
 fi
 device_config=/etc/solomast-device
+panel_program=public_for_test
+public_for_test() { [[ $1 == check-certificate-host && $2 == panel.example.org ]]; }
 parse_mode() (
   set --
   # macOS does not provide the Debian user database lookup command.
@@ -159,3 +161,56 @@ if (set -- --allow-root; source ./host.sh); then exit 1; fi
   grep -qx 'SOLOMAST_TERMINAL=1' "$device_config/config"
 )
 echo 'PASS hosting choices, restricted legacy default, upgrade retention and downgrade'
+
+echo panel > "$config/mode"
+printf '%s\n' 'panel.example.org 18080 0.0.0.0' > "$config/web.conf"
+(
+  set --
+  source ./host.sh <<< $'2\n\n\n\n\ny\nn'
+  [[ $panel_cert == auto ]]
+  configure_web
+  grep -qx 'Environment=SOLOMAST_PANEL_TLS_HOST=panel.example.org' "$unit.d/https.conf"
+  grep -qx 'Environment=SOLOMAST_PANEL_ACME_TERMS=1' "$unit_dir/solomast-panel-cert.service.d/source.conf"
+)
+(
+  set -- --upgrade
+  source ./host.sh
+  [[ $panel_cert == auto ]]
+)
+(
+  set -- --upgrade --panel-host different.example.org
+  source ./host.sh
+  [[ $panel_cert == self ]]
+)
+(
+  set -- --upgrade --local-only
+  source ./host.sh
+  [[ $panel_cert == self ]]
+)
+(
+  set -- --upgrade --panel-cert self
+  source ./host.sh
+  configure_web
+  if grep -q SOLOMAST_PANEL_TLS_HOST "$unit.d/https.conf";then exit 1;fi
+)
+(
+  set --
+  source ./host.sh <<< $'2\n\n\n\n\n\nn'
+  [[ $panel_cert == self ]]
+)
+if (set -- --upgrade --panel-cert auto; source ./host.sh);then exit 1;fi
+if (set -- --upgrade --panel-cert bad; source ./host.sh);then exit 1;fi
+if (set -- --upgrade --panel-host 10.0.0.1 --panel-cert auto --accept-acme-terms; source ./host.sh);then exit 1;fi
+(
+  set -- --upgrade --panel-cert auto --accept-acme-terms
+  source ./host.sh
+  [[ $panel_cert == auto ]]
+)
+(
+  set -- --upgrade --panel-cert wks_00000000000000000000000000/web_00000000000000000000000000
+  source ./host.sh
+  configure_web
+  grep -q 'LoadCredential=master.key:' "$unit_dir/solomast-panel-cert.service.d/source.conf"
+  if grep -q 'CAP_NET_BIND_SERVICE' "$unit_dir/solomast-panel-cert.service.d/source.conf";then exit 1;fi
+)
+echo 'PASS public certificate consent, workspace binding, upgrade and local fallback'

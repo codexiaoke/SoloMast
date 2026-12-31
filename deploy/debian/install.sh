@@ -86,6 +86,7 @@ EOF
   fi
 )
 
+panel_program=./panel
 source ./host.sh
 if [[ $mode != panel ]]; then
   echo "本机托管  $hosting_label"
@@ -98,6 +99,7 @@ if [[ $mode != device ]]; then
   echo
   echo "面板地址  https://$panel_host:$panel_port/"
   echo "监听地址  $panel_bind:$panel_port"
+  echo "面板证书  $panel_cert"
   if [[ -n $address ]];then echo "设备网关  $address";fi
 fi
 if [[ $wizard == 1 ]]; then
@@ -190,6 +192,7 @@ fi
 for i in {1..30}; do
   if systemctl is-active --quiet solomast-panel.service && healthy; then
     if [[ $mode == both ]]; then install_host; fi
+    start_panel_certificate
     show_web
     if [[ $mode == both ]]; then echo '登录后可在「运维 → 服务器与设备」查看本机。'; fi
     exit 0

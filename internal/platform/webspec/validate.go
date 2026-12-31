@@ -50,6 +50,19 @@ var specialIPv4 = []netip.Prefix{
 	netip.MustParsePrefix("240.0.0.0/4"),
 }
 
+// PublicHTTPHost filters local names before a panel installer offers public issuance.
+func PublicHTTPHost(host string) bool {
+	if !Hostname(host) || !acmeHost(host, true) {
+		return false
+	}
+	for _, suffix := range []string{".local", ".lan", ".internal", ".home.arpa", ".test", ".example", ".invalid"} {
+		if strings.HasSuffix(host, suffix) {
+			return false
+		}
+	}
+	return true
+}
+
 func acmeHost(host string, httpProof bool) bool {
 	name := strings.TrimPrefix(host, "*.")
 	if addr, err := netip.ParseAddr(name); err == nil {

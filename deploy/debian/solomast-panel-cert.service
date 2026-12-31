@@ -1,0 +1,18 @@
+[Unit]
+Description=SoloMast panel certificate refresh
+Wants=network-online.target
+After=network-online.target postgresql@17-solomast.service
+
+[Service]
+Type=oneshot
+User=solomast
+Group=solomast
+ExecStart=/opt/solomast/panel panel-certificate
+StateDirectory=solomast-panel-tls
+StateDirectoryMode=0700
+TimeoutStartSec=180
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
