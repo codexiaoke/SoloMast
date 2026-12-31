@@ -1,6 +1,7 @@
 import type { AppDevice, AppRelease, AppResult } from '@solomast/api-client';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
 import { field, hostIssue, muted, size } from './store';
+import { PickSecret } from './vault';
 
 export function DeviceInfo({ device, release }: { device?: AppDevice; release: AppRelease }) {
   const issue = hostIssue(device);
@@ -72,7 +73,10 @@ export function Parameters({
                   />
                 )}
                 {secret && !existing && (
-                  <p className={muted}>可用字母、数字或 _ - @ + . /，至少 8 位。</p>
+                  <>
+                    <p className={muted}>可用字母、数字或 _ - @ + . /，至少 8 位。</p>
+                    <PickSecret label={p.label} fill={(v) => set(p.key, v)} />
+                  </>
                 )}
               </div>
             );

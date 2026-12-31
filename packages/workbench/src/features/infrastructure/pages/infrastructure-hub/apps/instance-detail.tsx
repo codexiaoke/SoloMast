@@ -1,12 +1,13 @@
 import { type AppInstance, changeAppStore } from '@solomast/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApiClient } from '../../../../../core/api-context';
 import { useWorkspace } from '../../../../../core/workspace-context';
 import { Button } from '../../../../../shared/components/ui/button';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
 import { Difference } from './compose-editor';
 import { type Draft, message, muted, useStoreChange } from './store';
+import { SaveSecret } from './vault';
 
 export function History({
   item,
@@ -67,6 +68,17 @@ export function History({
 }
 export function Credentials({ item }: { item: AppInstance }) {
   const mutation = useStoreChange();
+  const { data, reset } = mutation;
+  // Hide revealed values when leaving the page or after a short reading window.
+  useEffect(() => {
+    if (!data?.secret) return;
+    const timer = window.setTimeout(reset, 30000);
+    window.addEventListener('blur', reset);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('blur', reset);
+    };
+  }, [data, reset]);
   return (
     <div className="space-y-2">
       {item.current.release.parameters
@@ -98,6 +110,7 @@ export function Credentials({ item }: { item: AppInstance }) {
                 查看
               </Button>
             )}
+            <SaveSecret item={item} field={p.key} label={p.label} />
           </div>
         ))}
       {mutation.error && <p role="alert">{message(mutation.error)}</p>}

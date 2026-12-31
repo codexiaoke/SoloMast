@@ -72,7 +72,11 @@ export function DeployDialog({
         deviceId,
         version: r.version,
         compose,
-        params,
+        params: Object.fromEntries(
+          r.parameters
+            .filter((p) => preview || p.type !== 'secret')
+            .map((p) => [p.key, params[p.key] ?? p.default]),
+        ),
         proof: preview?.proof,
       },
       {
@@ -208,7 +212,7 @@ export function DeployDialog({
             <Parameters
               release={r}
               params={params}
-              set={(k, v) => setParams({ ...params, [k]: v })}
+              set={(k, v) => setParams((prev) => ({ ...prev, [k]: v }))}
               existing={!!i}
             />
             {conflict && (
