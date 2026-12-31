@@ -175,7 +175,17 @@ export function Host({ v, patch, apps, item }: EditProps) {
       label="服务器"
       value={v.deviceId}
       hint={hint}
-      set={(deviceId) => patch({ deviceId, runtimeId: '', appId: '', parentId: '' })}
+      set={(deviceId) => {
+        if (deviceId === v.deviceId) return;
+        const clearPath = v.deviceId && (v.kind === 'runtime' || v.type === 'static');
+        patch({
+          deviceId,
+          runtimeId: '',
+          appId: '',
+          parentId: '',
+          ...(clearPath ? { directory: '' } : {}),
+        });
+      }}
       options={[
         { id: '', label: '稍后绑定' },
         ...apps.devices.map((d) => ({

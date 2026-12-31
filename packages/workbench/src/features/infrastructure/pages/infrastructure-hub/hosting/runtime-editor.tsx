@@ -5,6 +5,7 @@ import { Drawer } from '../../../../../shared/components/ui/dialog-shells';
 import { useToastStore } from '../../../../../shared/hooks/use-toast';
 import { grid, Host, Input, NumberField, Pick, warn } from './fields';
 import { type Item, languages, problem, type Spec, toOptions, useChange } from './hosting';
+import { ServerDirectory } from './server-directory';
 
 const defaults: Record<string, [string, string, number]> = {
   php: ['8.4-cli', '', 8081],
@@ -132,14 +133,7 @@ export function RuntimeEditor({
               : '通过 PORT 传入，程序应自行绑定回环地址。'
           }
         />
-        <Input
-          wide
-          label="运行目录"
-          value={v.directory}
-          required
-          set={(directory) => patch({ directory })}
-          hint="请选择 /srv/solomast/ 或 /var/www/ 下的项目子目录。"
-        />
+        <ServerDirectory v={v} patch={patch} apps={apps} />
         {v.type !== 'php' && (
           <Input
             wide

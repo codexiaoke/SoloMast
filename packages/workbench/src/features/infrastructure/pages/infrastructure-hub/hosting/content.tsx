@@ -5,9 +5,10 @@ import { field, muted } from '../apps/store';
 import { TemplateCode } from '../apps/template-code';
 import { type EditProps, Field, Input, Pick, Toggle, warn } from './fields';
 import { type Item, problem, resourceOptions, type Spec, useRead } from './hosting';
+import { ServerDirectory } from './server-directory';
 import { fillTemplate } from './website-model';
 
-export function Content({ v, patch, items }: EditProps) {
+export function Content({ v, patch, items, apps }: EditProps) {
   const website = v.kind === 'site';
   const templates = items.filter((r) => r.spec.kind === 'template');
   const [mode, setMode] = useState(v.directory ? 'dir' : v.format === 'zip' ? 'zip' : 'html');
@@ -56,14 +57,7 @@ export function Content({ v, patch, items }: EditProps) {
         }}
       />
       {mode === 'dir' ? (
-        <Input
-          label="网站目录"
-          required
-          value={v.directory}
-          set={(directory) => patch({ directory })}
-          placeholder="/var/www/blog"
-          hint="发布时复制 /var/www/ 或 /srv/solomast/ 下的公开目录。限 256 MiB，隐藏文件不会复制。"
-        />
+        <ServerDirectory v={v} patch={patch} apps={apps} />
       ) : mode === 'template' ? (
         <>
           <Pick
