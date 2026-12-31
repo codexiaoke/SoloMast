@@ -32,6 +32,18 @@ func run(ctx context.Context, args []string) error {
 	case "version":
 		fmt.Printf("solomast %s\n", version)
 		return nil
+	case "status":
+		return runStatus(ctx, os.Stdout)
+	case "login":
+		return runLogin(args[1:], os.Stdout)
+	case "link":
+		return runLink(args[1:], os.Stdout)
+	case "preview":
+		return runPreview(ctx, args[1:], os.Stdout)
+	case "device":
+		return runDevice(ctx, args[1:], os.Stdout)
+	case "agent":
+		return runAgent(args[1:], os.Stdout)
 	case "git":
 		return runGit(ctx, args[1:])
 	case "apps":
@@ -92,11 +104,16 @@ func runMigrate(ctx context.Context, args []string) error {
 
 func printUsage() {
 	fmt.Println("Usage: solomast <command>")
-	fmt.Println("  apps index <dir>  Validate and serialize an application catalog")
-	fmt.Println("  config pull --out <dir>  Download service files and variables")
-	fmt.Println("  docs sync --project <id>  Sync tracked Markdown from HEAD via MCP")
-	fmt.Println("  version          Print SoloMast version")
-	fmt.Println("  git init|serve    Initialize or serve local Git storage")
-	fmt.Println("  migrate up       Apply pending panel PostgreSQL migrations")
-	fmt.Println("  migrate status   Print current panel PostgreSQL migration version")
+	fmt.Println("  status                    Show panel connection, host role, and bound project")
+	fmt.Println("  login --panel <url>       Save primary SoloMast panel address")
+	fmt.Println("  link --project <id>       Bind current directory to a SoloMast project")
+	fmt.Println("  preview <port>|ls|stop    Manage time-limited local development previews")
+	fmt.Println("  device status|mode|pause|resume|unbind  Control local solomast-device daemon")
+	fmt.Println("  agent detect              Detect local external coding agent installations")
+	fmt.Println("  apps index <dir>          Validate and serialize an application catalog")
+	fmt.Println("  config pull --out <dir>   Download service files and variables")
+	fmt.Println("  docs sync [--project id]  Sync tracked Markdown from HEAD via MCP")
+	fmt.Println("  version                   Print SoloMast version")
+	fmt.Println("  git init|serve            Initialize or serve local Git storage")
+	fmt.Println("  migrate up|status         Apply or inspect panel PostgreSQL migrations")
 }

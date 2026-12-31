@@ -32,8 +32,16 @@ func runDocs(ctx context.Context, args []string) error {
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
-	if _, err := id.ParseProject(*project); err != nil || flags.NArg() != 0 {
-		return errors.New("provide --project <projectId> from the target checkout")
+	projectID := strings.TrimSpace(*project)
+	if projectID == "" {
+		if cwd, err := os.Getwd(); err == nil {
+			if bound, err := resolveBoundProject(cwd); err == nil && bound != nil {
+				projectID = bound.ProjectID
+			}
+		}
+	}
+	if _, err := id.ParseProject(projectID); err != nil || flags.NArg() != 0 {
+		return errors.New("provide --project <projectId> or bind this directory with `solomast link`")
 	}
 	token := strings.TrimSpace(os.Getenv("SOLOMAST_AGENT_TOKEN"))
 	if token == "" {
@@ -41,7 +49,11 @@ func runDocs(ctx context.Context, args []string) error {
 	}
 	endpoint := strings.TrimSpace(os.Getenv("SOLOMAST_MCP_URL"))
 	if endpoint == "" {
-		endpoint = "http://127.0.0.1:8080/mcp"
+		if cfg, err := readClientConnection(); err == nil && cfg.PanelURL != "" {
+			endpoint = strings.TrimRight(cfg.PanelURL, "/") + "/mcp"
+		} else {
+			endpoint = "http://127.0.0.1:8080/mcp"
+		}
 	}
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Host == "" || u.User != nil {
@@ -51,7 +63,7 @@ func runDocs(ctx context.Context, args []string) error {
 	if u.Scheme != "https" && !localHTTP {
 		return errors.New("use an HTTPS SOLOMAST_MCP_URL or a loopback development server")
 	}
-	client := docsClient{endpoint: endpoint, token: token, project: *project, client: &http.Client{
+	client := docsClient{endpoint: endpoint, token: token, project: projectID, client: &http.Client{
 		Timeout:       30 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}

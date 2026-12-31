@@ -1,13 +1,85 @@
 import { describe, expect, it } from 'vitest';
 
-import { OpenExternalUrlInputSchema } from './schemas';
+import {
+  AgentMcpConfigureInputSchema,
+  CloneRepositoryInputSchema,
+  CreateLocalPreviewInputSchema,
+  OpenExternalUrlInputSchema,
+  PanelUrlSchema,
+  ShowNotificationInputSchema,
+} from './index';
 
-describe('desktop-bridge schemas', () => {
-  it('accepts https URLs and rejects javascript/file protocols', () => {
+describe('desktop-bridge domain schemas', () => {
+  it('accepts http(s) URLs and rejects unsafe protocols for external and panel links', () => {
     expect(OpenExternalUrlInputSchema.safeParse({ url: 'https://example.com' }).success).toBe(true);
     expect(OpenExternalUrlInputSchema.safeParse({ url: 'file:///etc/passwd' }).success).toBe(false);
     expect(OpenExternalUrlInputSchema.safeParse({ url: 'javascript:alert(1)' }).success).toBe(
       false,
     );
+
+    expect(PanelUrlSchema.safeParse('http://192.168.1.20:8080').success).toBe(true);
+    expect(PanelUrlSchema.safeParse('https://panel.solomast.dev').success).toBe(true);
+    expect(PanelUrlSchema.safeParse('ftp://panel.solomast.dev').success).toBe(false);
+  });
+
+  it('validates repository clone inputs against path traversal and unsupported schemes', () => {
+    expect(
+      CloneRepositoryInputSchema.safeParse({
+        cloneUrl: 'https://git.solomast.dev/acme/web.git',
+        repoName: 'web',
+      }).success,
+    ).toBe(true);
+    expect(
+      CloneRepositoryInputSchema.safeParse({
+        cloneUrl: 'git@git.solomast.dev:acme/web.git',
+        repoName: 'web',
+      }).success,
+    ).toBe(true);
+    expect(
+      CloneRepositoryInputSchema.safeParse({
+        cloneUrl: 'file:///etc/shadow',
+        repoName: 'web',
+      }).success,
+    ).toBe(false);
+    expect(
+      CloneRepositoryInputSchema.safeParse({
+        cloneUrl: 'https://git.solomast.dev/acme/web.git',
+        repoName: '../escape',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('enforces safe bounds for local preview ports, MCP endpoints, and notification routes', () => {
+    expect(CreateLocalPreviewInputSchema.safeParse({ port: 5173 }).success).toBe(true);
+    expect(CreateLocalPreviewInputSchema.safeParse({ port: 70000 }).success).toBe(false);
+
+    expect(
+      AgentMcpConfigureInputSchema.safeParse({
+        adapterId: 'codex',
+        endpoint: 'https://panel.solomast.dev/mcp',
+        useEnvVar: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      AgentMcpConfigureInputSchema.safeParse({
+        adapterId: 'codex',
+        endpoint: 'file:///tmp/mcp',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      ShowNotificationInputSchema.safeParse({
+        title: 'Approval required',
+        body: 'Action pending',
+        route: '/operations',
+      }).success,
+    ).toBe(true);
+    expect(
+      ShowNotificationInputSchema.safeParse({
+        title: 'Approval required',
+        body: 'Action pending',
+        route: 'https://evil.example',
+      }).success,
+    ).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
+import { useDesktopBridge } from '../core/desktop-context';
 import { buildProjectModulePath, normalizeProjectTab } from '../core/project-space-types';
 import { useWorkspaceEvents } from '../core/use-workspace-events';
 import { useWorkspaceSummary } from '../core/use-workspace-summary';
@@ -17,9 +18,11 @@ import {
 import { ConsoleShellSkeleton } from '../shared/components/ui/skeleton';
 import { useThemeModeStore } from '../shared/hooks/use-theme-mode';
 import { buildCommandItems, resolveRouteContext } from './console-navigation';
+import { DesktopHostControl } from './desktop-host-drawer';
 
 /** Root layout synchronizing real auth gating, SSE updates, L1 pillars, and L2 sidebar. */
 export function ConsoleLayout() {
+  const desktop = useDesktopBridge();
   const { authStatus, workspace, workspaces, user, signOut } = useWorkspace();
   const location = useLocation();
   const navigate = useNavigate();
@@ -205,6 +208,14 @@ export function ConsoleLayout() {
     [navigate, signOut],
   );
 
+  // Follow deep links and native OS notification clicks emitted by Electron main.
+  useEffect(() => {
+    if (!desktop) return;
+    return desktop.events.onNavigateRoute((route) => {
+      navigateTarget(route);
+    });
+  }, [desktop, navigateTarget]);
+
   const selectDomain = (domain: PrimaryDomainId) => {
     const { top, settings } = buildPrimaryPillars(0);
     const pillar = [...top, settings].find((p) => p.id === domain);
@@ -249,7 +260,12 @@ export function ConsoleLayout() {
       activeProjectTab={ctx.activeProjectTab}
       topbarTitle={currentRepo?.name ?? ctx.title}
       topbarSubtitle={ctx.subtitle}
-      topbarExtra={<NotificationBell workspaceId={workspace.id} onNavigate={navigateTarget} />}
+      topbarExtra={
+        <>
+          <DesktopHostControl />
+          <NotificationBell workspaceId={workspace.id} onNavigate={navigateTarget} />
+        </>
+      }
       pausedTaskCount={summary.data?.pausedTaskCount ?? 0}
       projects={projects}
       devices={devices}

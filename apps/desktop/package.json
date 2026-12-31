@@ -7,7 +7,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "echo \"desktop: verified via desktop-bridge and workbench tests\"",
+    "test": "node scripts/run-main-tests.mjs",
     "pack": "electron-vite build && electron-builder --dir"
   },
   "dependencies": {

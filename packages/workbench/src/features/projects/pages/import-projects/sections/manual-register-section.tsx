@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { z } from 'zod';
 
+import { useDesktopBridge } from '../../../../../core/desktop-context';
 import { Button } from '../../../../../shared/components/ui/button';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
 import { SectionHeader, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
@@ -30,11 +31,24 @@ export interface ManualRegisterSectionProps {
 
 /** Manual project registration form supporting repo-less and server-less software projects. */
 export function ManualRegisterSection({ onSubmit }: ManualRegisterSectionProps) {
+  const desktop = useDesktopBridge();
   const [name, setName] = useState('');
   const [goal, setGoal] = useState('');
   const [repo, setRepo] = useState('');
   const [sourceMode, setSourceMode] = useState<ManualProjectInput['sourceMode']>('git');
   const [errors, setErrors] = useState<{ name?: string; goal?: string }>({});
+
+  const handlePickLocalDir = async () => {
+    if (!desktop) return;
+    const picked = await desktop.workspace.pickDirectory();
+    if (!picked.canceled && picked.directoryPath) {
+      setRepo(picked.directoryPath);
+      if (!name.trim()) {
+        const folderName = picked.directoryPath.split(/[\\/]/).filter(Boolean).pop();
+        if (folderName) setName(folderName);
+      }
+    }
+  };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -104,18 +118,30 @@ export function ManualRegisterSection({ onSubmit }: ManualRegisterSectionProps) 
             >
               {sourceMode === 'git' ? 'Git 仓库地址（可选）' : '本机目录路径'}
             </label>
-            <input
-              id="manual-prj-repo"
-              type="text"
-              value={repo}
-              onChange={(event) => setRepo(event.target.value)}
-              placeholder={
-                sourceMode === 'git'
-                  ? 'git@github.com:xiaoke/clipnote.git'
-                  : '~/code/projects/clipnote'
-              }
-              className={`sm-mono ${INPUT_CLASS}`}
-            />
+            <div className="flex items-center gap-2">
+              <input
+                id="manual-prj-repo"
+                type="text"
+                value={repo}
+                onChange={(event) => setRepo(event.target.value)}
+                placeholder={
+                  sourceMode === 'git'
+                    ? 'git@github.com:xiaoke/clipnote.git'
+                    : '~/code/projects/clipnote'
+                }
+                className={`sm-mono ${INPUT_CLASS}`}
+              />
+              {desktop && sourceMode === 'local' ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handlePickLocalDir()}
+                >
+                  选择目录
+                </Button>
+              ) : null}
+            </div>
           </div>
         ) : null}
 
