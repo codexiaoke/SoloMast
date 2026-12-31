@@ -145,19 +145,27 @@ func (v Spec) hstsValue() string {
 }
 
 func (p Plan) caddy() string {
+	secure := p.Spec.TLS == "auto" || p.Spec.TLS == "certificate"
+	if secure && !p.Spec.ForceHTTPS {
+		// Caddy applies TLS policies to every address in a block, including explicit HTTP listeners.
+		return p.caddyBlock(true) + p.caddyBlock(false)
+	}
+	return p.caddyBlock(secure)
+}
+
+func (p Plan) caddyBlock(secure bool) string {
 	v, g := p.Spec, p.Gateway
 	var buf strings.Builder
 	put := func(f string, a ...any) { fmt.Fprintf(&buf, f+"\n", a...) }
 	names := []string{}
 	redirects := []string{}
 	for _, host := range v.Hosts {
-		if v.TLS == "auto" || v.TLS == "certificate" {
+		if secure {
 			names = append(names, fmt.Sprintf("https://%s:%d", host, g.HTTPSPort))
 			if v.ForceHTTPS {
 				redirects = append(redirects, fmt.Sprintf("http://%s:%d", host, g.Port))
 			}
-		}
-		if v.TLS == "off" || v.TLS == "" || !v.ForceHTTPS {
+		} else {
 			names = append(names, fmt.Sprintf("http://%s:%d", host, g.Port))
 		}
 	}
@@ -178,20 +186,20 @@ func (p Plan) caddy() string {
 		put("  bind 0.0.0.0")
 	}
 	tlsDirective := "  tls"
-	if v.TLS == "certificate" {
+	if secure && v.TLS == "certificate" {
 		tlsDirective += fmt.Sprintf(" %s/chain.pem %s/private.pem", p.Folder(), p.Folder())
 	}
-	if v.TLSPolicy != "" {
+	if secure && v.TLSPolicy != "" {
 		minimum := "tls1.2"
 		switch v.TLSPolicy {
 		case "modern":
 			minimum = "tls1.3"
 		}
 		put("%s {\n    protocols %s tls1.3\n  }", tlsDirective, minimum)
-	} else if v.TLS == "certificate" {
+	} else if secure && v.TLS == "certificate" {
 		put("%s", tlsDirective)
 	}
-	if v.HSTS {
+	if secure && v.HSTS {
 		put("  @secure protocol https")
 		put("  header @secure Strict-Transport-Security \"%s\"", v.hstsValue())
 	}
