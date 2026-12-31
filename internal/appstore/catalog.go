@@ -154,13 +154,28 @@ func (r *Release) prepare() error {
 	if len(defs) > 0 || len(r.Parameters) > 48 {
 		return invalid()
 	}
-	_, _, err := render(*r, r.Compose, nil, nil)
+	// Required fields with no default are supplied on the installation form.
+	sample := map[string]string{}
+	port := 8000
+	for _, p := range r.Parameters {
+		if p.Default != "" || p.Type == "secret" {
+			continue
+		}
+		switch p.Type {
+		case "port":
+			port++
+			sample[p.Key] = strconv.Itoa(port)
+		case "text", "memory":
+			sample[p.Key] = "example"
+		}
+	}
+	_, _, err := render(*r, r.Compose, sample, nil)
 	return err
 }
 
 func render(r Release, raw string, params, secrets map[string]string) (appcompose.Plan, string, error) {
 	var empty appcompose.Plan
-	if len(raw) > 64<<10 || literal.MatchString(raw) || strings.Contains(raw, "PRIVATE KEY-----") {
+	if len(raw) > 64<<10 || strings.Contains(raw, "SM_REDACTED_") || literal.MatchString(raw) || strings.Contains(raw, "PRIVATE KEY-----") {
 		return empty, "", invalid()
 	}
 	values := map[string]string{}

@@ -90,6 +90,19 @@ func (s *Service) Change(ctx context.Context, a Actor, c Change) (Result, error)
 	frame := proto.Frame{Action: "application", RootAccess: true, Target: i.ID, Destination: c.Action, Content: old.Content}
 	deployment := c.Action == "deploy" || c.Action == "preview"
 	if deployment {
+		// Restore the recorded template even if the publisher has dropped that version.
+		if i.Generation > 0 && i.Current.Release.Version != c.Version {
+			history, e := s.Store.History(ctx, a, i.ID)
+			if e != nil {
+				return Result{}, e
+			}
+			for _, rev := range history {
+				if rev.Release.Version == c.Version {
+					v.Sources = append(v.Sources, Source{ID: i.SourceID, Name: i.SourceName, Releases: []Release{rev.Release}})
+					break
+				}
+			}
+		}
 		if err = selectRelease(&i, c, v.Sources); err != nil {
 			return Result{}, err
 		}
@@ -190,7 +203,7 @@ func selectRelease(i *Instance, c Change, sources []Source) error {
 	// A detached instance remains editable even after its catalog has disappeared.
 	if r.Version != c.Version || i.Generation == 0 {
 		for _, src := range sources {
-			if src.ID != i.SourceID {
+			if src.ID != i.SourceID || r.Version == c.Version {
 				continue
 			}
 			for _, release := range src.Releases {
@@ -213,6 +226,9 @@ func selectRelease(i *Instance, c Change, sources []Source) error {
 	i.Current.Params = map[string]string{}
 	for _, p := range r.Parameters {
 		if p.Type == "secret" {
+			if i.Generation > 0 && c.Params[p.Key] != "" {
+				return invalid()
+			}
 			if c.Params[p.Key] != "" && (!safeValue.MatchString(c.Params[p.Key]) || len(c.Params[p.Key]) < 8) {
 				return invalid()
 			}

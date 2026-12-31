@@ -28,3 +28,33 @@ func TestCatalogRejectsUnsafeInput(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvironmentListAndRequiredPort(t *testing.T) {
+	r := Release{Compose: "services:\n  app:\n    image: redis:7\n    command: redis-server\n    environment: [\"REDIS_PASSWORD=${PASSWORD}\"]\n    ports: [\"127.0.0.1:${PORT}:6379\"]"}
+	if err := r.prepare(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := render(r, r.Compose, nil, nil); err == nil {
+		t.Fatal("missing required port")
+	}
+	plan, _, err := render(r, r.Compose, map[string]string{"PORT": "7777"}, nil)
+	if err != nil || !strings.Contains(plan.Content, "SM_REDACTED_PASSWORD") {
+		t.Fatalf("unexpected preview: %v", err)
+	}
+	for _, key := range []string{"HOME", "REDIS_PASSWORD=literal"} {
+		r = Release{Compose: "services: {db: {image: 'redis:7', environment: ['" + key + "']}}"}
+		if r.prepare() == nil {
+			t.Fatal("unsafe environment")
+		}
+	}
+}
+
+func TestDetachedVersion(t *testing.T) {
+	current := Release{App: "cache", Version: "2", Compose: "current"}
+	old := Release{App: "cache", Version: "1", Compose: "original"}
+	i := Instance{Generation: 3, SourceID: "catalog", SourceName: "Detached", App: current.App, Current: Revision{Release: current}}
+	sources := []Source{{ID: "catalog", Name: "Detached", Releases: []Release{current}}, {ID: "catalog", Name: "Detached", Releases: []Release{old}}}
+	if err := selectRelease(&i, Change{Version: "1", Compose: "local"}, sources); err != nil || i.Current.Release.Compose != "original" || i.Current.Compose != "local" {
+		t.Fatal("historical release unavailable", err)
+	}
+}

@@ -23,14 +23,44 @@ var (
 )
 
 type service struct {
-	Image       string            `yaml:"image" json:"image"`
-	Restart     string            `yaml:"restart" json:"restart,omitempty"`
-	Ports       []string          `yaml:"ports" json:"ports,omitempty"`
-	Volumes     []string          `yaml:"volumes" json:"volumes,omitempty"`
-	Environment map[string]string `yaml:"environment" json:"environment,omitempty"`
-	Command     []string          `yaml:"command" json:"command,omitempty"`
-	Needs       []string          `yaml:"depends_on" json:"depends_on,omitempty"`
-	Health      *health           `yaml:"healthcheck" json:"healthcheck,omitempty"`
+	Image       string      `yaml:"image" json:"image"`
+	Restart     string      `yaml:"restart" json:"restart,omitempty"`
+	Ports       []string    `yaml:"ports" json:"ports,omitempty"`
+	Volumes     []string    `yaml:"volumes" json:"volumes,omitempty"`
+	Environment environment `yaml:"environment" json:"environment,omitempty"`
+	Command     any         `yaml:"command" json:"command,omitempty"`
+	Needs       []string    `yaml:"depends_on" json:"depends_on,omitempty"`
+	Health      *health     `yaml:"healthcheck" json:"healthcheck,omitempty"`
+}
+
+type environment map[string]string
+
+// UnmarshalYAML rejects bare keys so no environment is inherited from the helper.
+func (e *environment) UnmarshalYAML(node *yaml.Node) error {
+	values := map[string]string{}
+	switch node.Kind {
+	case yaml.MappingNode:
+		for _, n := range node.Content {
+			if n.Tag == "!!null" {
+				return errInvalid
+			}
+		}
+		if node.Decode(&values) != nil {
+			return errInvalid
+		}
+	case yaml.SequenceNode:
+		for _, n := range node.Content {
+			k, v, ok := strings.Cut(n.Value, "=")
+			if _, dup := values[k]; dup || !ok || n.Tag != "!!str" {
+				return errInvalid
+			}
+			values[k] = v
+		}
+	default:
+		return errInvalid
+	}
+	*e = values
+	return nil
 }
 
 type health struct {
@@ -73,6 +103,17 @@ func Inspect(raw string) (Plan, error) {
 	seen := map[string]bool{}
 	for n, s := range p.Services {
 		if !name.MatchString(n) || !image.MatchString(s.Image) || !slices.Contains([]string{"", "always", "no", "unless-stopped", "on-failure"}, s.Restart) {
+			return plan, errInvalid
+		}
+		switch command := s.Command.(type) {
+		case nil, string:
+		case []any:
+			for _, arg := range command {
+				if _, ok := arg.(string); !ok {
+					return plan, errInvalid
+				}
+			}
+		default:
 			return plan, errInvalid
 		}
 		plan.Services = append(plan.Services, n)
