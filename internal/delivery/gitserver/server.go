@@ -451,7 +451,7 @@ func (s *Server) transfer(ctx context.Context, ss session, t gitexec.Transfer) e
 				return errDenied
 			}
 			for _, change := range changes {
-				if !slices.Contains(p.Changes, change) {
+				if !preparedChangeAllowed(p.Changes, ss.repo.DefaultBranch, change) {
 					return errDenied
 				}
 			}
@@ -522,6 +522,31 @@ func allowed(c delivery.Change, branch string) bool {
 }
 
 func zero(oid string) bool { return len(oid) > 0 && strings.Trim(oid, "0") == "" }
+
+// Git's files backend can emit two benign reference-transaction entries that
+// pre-receive does not list verbatim: a mirrored HEAD update matching the
+// approved default-branch change (Git <= 2.47), and an all-zero loose-ref
+// delete paired with an approved packed-ref deletion.
+func preparedChangeAllowed(approved []delivery.Change, defaultBranch string, change delivery.Change) bool {
+	if slices.Contains(approved, change) {
+		return true
+	}
+	if change.Ref == "HEAD" && !zero(change.New) {
+		return slices.Contains(approved, delivery.Change{
+			Old: change.Old,
+			New: change.New,
+			Ref: "refs/heads/" + defaultBranch,
+		})
+	}
+	if zero(change.Old) && zero(change.New) {
+		for _, item := range approved {
+			if item.Ref == change.Ref && zero(item.New) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 func (s *Server) reconcile(ctx context.Context, r delivery.Repository) error {
 	if r.RestoreOperationID != "" {

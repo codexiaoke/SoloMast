@@ -436,3 +436,35 @@ func TestLifecycleControlAndAdmission(t *testing.T) {
 		t.Fatal("deleted public repository readable")
 	}
 }
+
+func TestPreparedChangeAllowed(t *testing.T) {
+	t.Parallel()
+	z := strings.Repeat("0", 40)
+	a := strings.Repeat("a", 40)
+	b := strings.Repeat("b", 40)
+	c := strings.Repeat("c", 40)
+	approved := []delivery.Change{
+		{Old: a, New: b, Ref: "refs/heads/main"},
+		{Old: c, New: z, Ref: "refs/heads/topic"},
+	}
+	cases := []struct {
+		name   string
+		change delivery.Change
+		want   bool
+	}{
+		{"exact default branch", delivery.Change{Old: a, New: b, Ref: "refs/heads/main"}, true},
+		{"mirrored HEAD for default branch", delivery.Change{Old: a, New: b, Ref: "HEAD"}, true},
+		{"HEAD with mismatched OID rejected", delivery.Change{Old: a, New: c, Ref: "HEAD"}, false},
+		{"HEAD deletion rejected", delivery.Change{Old: a, New: z, Ref: "HEAD"}, false},
+		{"packed ref delete companion all-zero", delivery.Change{Old: z, New: z, Ref: "refs/heads/topic"}, true},
+		{"all-zero for non-deleted ref rejected", delivery.Change{Old: z, New: z, Ref: "refs/heads/main"}, false},
+		{"unapproved branch rejected", delivery.Change{Old: z, New: b, Ref: "refs/heads/other"}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := preparedChangeAllowed(approved, "main", tc.change); got != tc.want {
+				t.Fatalf("preparedChangeAllowed(%+v) = %v, want %v", tc.change, got, tc.want)
+			}
+		})
+	}
+}
