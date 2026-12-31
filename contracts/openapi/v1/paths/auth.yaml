@@ -247,6 +247,32 @@ workspaces:
               $ref: "../components/auth.yaml#/schemas/WorkspaceListResponse"
       "401":
         $ref: "../components/common.yaml#/responses/Unauthorized"
+  post:
+    operationId: createWorkspace
+    summary: Create a shared team workspace owned by the current user
+    tags:
+      - workspaces
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/team.yaml#/schemas/CreateWorkspaceRequest"
+    responses:
+      "201":
+        description: Created team workspace
+        content:
+          application/json:
+            schema:
+              $ref: "../components/auth.yaml#/schemas/Workspace"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
 
 password:
   post:

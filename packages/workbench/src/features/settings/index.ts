@@ -13,3 +13,5 @@ export {
 } from './pages/settings-hub';
 /** Allows application forms to request a single password with explicit selection. */
 export { VaultPasswordPicker } from './pages/settings-hub/dialogs/vault-password-picker';
+/** Team workspaces, members, invitations, member groups, project RBAC, and admin accounts. */
+export { TeamManagementPage } from './pages/team';

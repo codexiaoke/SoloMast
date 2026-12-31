@@ -370,6 +370,18 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 		})
 		return LoginResult{}, apperr.Forbidden("ACCOUNT_DISABLED", "This account is disabled.")
 	}
+	if user.ExpiresAt != nil && !user.ExpiresAt.After(now) {
+		_ = s.RecordAudit(ctx, AuditEntry{
+			ActorID:    user.ID,
+			Action:     "auth.login",
+			TargetType: "user",
+			TargetID:   user.ID.String(),
+			Result:     AuditResultDenied,
+			IPAddr:     in.Meta.IPAddr,
+			Details:    map[string]any{"reason": "account_expired"},
+		})
+		return LoginResult{}, apperr.Forbidden("ACCOUNT_EXPIRED", "This temporary account has expired.")
+	}
 
 	totpEnabled, err := s.isTOTPEnabled(ctx, s.store, user.ID)
 	if err != nil {
@@ -454,6 +466,9 @@ func (s *Service) AuthenticateSession(ctx context.Context, rawToken string) (Act
 	}
 	if !user.IsActive {
 		return Actor{}, apperr.Unauthenticated("ACCOUNT_DISABLED", "This account is disabled.")
+	}
+	if user.ExpiresAt != nil && !user.ExpiresAt.After(now) {
+		return Actor{}, apperr.Unauthenticated("ACCOUNT_EXPIRED", "This temporary account has expired.")
 	}
 
 	// Throttle last_seen_at writes to avoid turning every read request into a DB write.

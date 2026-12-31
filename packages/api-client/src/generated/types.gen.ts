@@ -261,6 +261,8 @@ export type AuthUser = {
     displayName: string;
     role: UserRole;
     isActive: boolean;
+    expiresAt?: string;
+    mustChangePassword?: boolean;
     totpEnabled: boolean;
     createdAt: string;
     updatedAt: string;
@@ -377,6 +379,306 @@ export type ChangePasswordResponse = {
 
 export type WorkspaceListResponse = {
     items: Array<Workspace>;
+};
+
+export type CreateWorkspaceRequest = {
+    name: string;
+    slug?: string;
+};
+
+export type UpdateWorkspaceRequest = {
+    name: string;
+};
+
+export type TransferWorkspaceOwnershipRequest = {
+    targetUserId: string;
+};
+
+export type WorkspaceMemberItem = {
+    userId: string;
+    username: string;
+    displayName: string;
+    accountRole: UserRole;
+    workspaceRole: WorkspaceRole;
+    isActive: boolean;
+    expiresAt?: string;
+    mustChangePassword: boolean;
+    groupIds: Array<string>;
+    joinedAt: string;
+};
+
+export type WorkspaceMemberListResponse = {
+    items: Array<WorkspaceMemberItem>;
+};
+
+export type AddWorkspaceMemberRequest = {
+    userId?: string;
+    username?: string;
+    role?: WorkspaceRole;
+};
+
+export type MemberRemovalHandoverResponse = {
+    removedUserId: string;
+    removedGroups: number;
+    removedRoleAssignments: number;
+    removedOverrides: number;
+};
+
+export type UpdateWorkspaceMemberRoleRequest = {
+    role: WorkspaceRole;
+};
+
+export type WorkspaceInvitationItem = {
+    id: string;
+    workspaceId: string;
+    role: WorkspaceRole;
+    accountRole: UserRole;
+    targetUsername: string;
+    note: string;
+    status: string;
+    expiresAt: string;
+    accountExpiresAt?: string;
+    createdBy: string;
+    createdByName: string;
+    acceptedAt?: string;
+    revokedAt?: string;
+    createdAt: string;
+};
+
+export type WorkspaceInvitationListResponse = {
+    items: Array<WorkspaceInvitationItem>;
+};
+
+export type CreateWorkspaceInvitationRequest = {
+    role?: WorkspaceRole;
+    accountRole?: UserRole;
+    targetUsername?: string;
+    note?: string;
+    expiresInHours?: number;
+    accountExpiresAt?: string;
+};
+
+export type CreateWorkspaceInvitationResponse = {
+    invitation: WorkspaceInvitationItem;
+    token: string;
+    invitePath: string;
+};
+
+export type InvitationPreviewResponse = {
+    id: string;
+    workspaceId: string;
+    workspaceName: string;
+    role: WorkspaceRole;
+    accountRole: UserRole;
+    targetUsername: string;
+    note: string;
+    invitedBy: string;
+    expiresAt: string;
+    accountExpiresAt?: string;
+    valid: boolean;
+    status: string;
+};
+
+export type AcceptWorkspaceInvitationRequest = {
+    username?: string;
+    displayName?: string;
+    password?: string;
+};
+
+export type AcceptWorkspaceInvitationResponse = {
+    workspace: Workspace;
+    user: AuthUser;
+    createdAccount: boolean;
+};
+
+export type MemberGroupItem = {
+    id: string;
+    workspaceId: string;
+    name: string;
+    description: string;
+    memberUserIds: Array<string>;
+    assignedProjectCount: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type MemberGroupListResponse = {
+    items: Array<MemberGroupItem>;
+};
+
+export type UpsertMemberGroupRequest = {
+    name: string;
+    description?: string;
+};
+
+export type SetMemberGroupMembersRequest = {
+    userIds: Array<string>;
+};
+
+export type ProjectSubjectType = 'user' | 'group';
+
+export type ProjectRole = 'lead' | 'developer' | 'operator' | 'tester' | 'guest';
+
+export type ProjectRoleAssignmentItem = {
+    id: string;
+    projectId: string;
+    subjectType: ProjectSubjectType;
+    subjectId: string;
+    subjectLabel: string;
+    role: ProjectRole;
+    expiresAt?: string;
+    grantedBy: string;
+    createdAt: string;
+};
+
+export type PermissionEffect = 'allow' | 'deny';
+
+export type ProjectPermissionOverrideItem = {
+    id: string;
+    projectId: string;
+    userId: string;
+    username: string;
+    displayName: string;
+    permission: string;
+    effect: PermissionEffect;
+    reason: string;
+    expiresAt?: string;
+    grantedBy: string;
+    createdAt: string;
+};
+
+export type RoleCatalogItem = {
+    role: ProjectRole;
+    label: string;
+    description: string;
+    permissions: Array<string>;
+};
+
+export type PermissionCatalogItem = {
+    key: string;
+    label: string;
+    category: string;
+    sensitive: boolean;
+    description: string;
+};
+
+export type ProjectAccessResponse = {
+    projectId: string;
+    visibility: string;
+    assignments: Array<ProjectRoleAssignmentItem>;
+    overrides: Array<ProjectPermissionOverrideItem>;
+    roles: Array<RoleCatalogItem>;
+    permissions: Array<PermissionCatalogItem>;
+};
+
+export type CreateProjectRoleAssignmentRequest = {
+    subjectType: ProjectSubjectType;
+    subjectId: string;
+    role: ProjectRole;
+    expiresAt?: string;
+};
+
+export type UpsertProjectPermissionOverrideRequest = {
+    userId: string;
+    permission: string;
+    effect: PermissionEffect;
+    reason?: string;
+    expiresAt?: string;
+};
+
+export type PreviewProjectPermissionsRequest = {
+    targetUserId: string;
+    hypotheticalVisibility?: string;
+    addAssignments?: Array<CreateProjectRoleAssignmentRequest>;
+    removeAssignmentIds?: Array<string>;
+    addOverrides?: Array<UpsertProjectPermissionOverrideRequest>;
+    removeOverrideIds?: Array<string>;
+    removeFromGroupIds?: Array<string>;
+    addToGroupIds?: Array<string>;
+};
+
+export type PermissionSourceItem = {
+    kind: string;
+    label: string;
+    effect: string;
+    reason?: string;
+    expiresAt?: string;
+};
+
+export type PermissionDecisionItem = {
+    permission: string;
+    label: string;
+    category: string;
+    sensitive: boolean;
+    allowed: boolean;
+    deniedBy?: string;
+    expiresAt?: string;
+    sources: Array<PermissionSourceItem>;
+};
+
+export type PermissionEvaluationItem = {
+    canView: boolean;
+    visibilitySource: string;
+    decisions: Array<PermissionDecisionItem>;
+};
+
+export type PermissionPreviewChangeItem = {
+    permission: string;
+    label: string;
+    before: boolean;
+    after: boolean;
+    summary: string;
+};
+
+export type PreviewProjectPermissionsResponse = {
+    targetUserId: string;
+    targetUsername: string;
+    targetDisplayName: string;
+    workspaceRole: WorkspaceRole;
+    before: PermissionEvaluationItem;
+    after: PermissionEvaluationItem;
+    changes: Array<PermissionPreviewChangeItem>;
+};
+
+export type AdminUserItem = {
+    id: string;
+    username: string;
+    displayName: string;
+    role: UserRole;
+    isActive: boolean;
+    expiresAt?: string;
+    mustChangePassword: boolean;
+    totpEnabled: boolean;
+    workspaceCount: number;
+    activeSessionCount: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type AdminUserListResponse = {
+    items: Array<AdminUserItem>;
+};
+
+export type CreateUserRequest = {
+    username: string;
+    displayName?: string;
+    password: string;
+    role?: UserRole;
+    expiresAt?: string;
+    workspaceId?: string;
+    workspaceRole?: WorkspaceRole;
+};
+
+export type UpdateUserRequest = {
+    displayName?: string;
+    role?: UserRole;
+    isActive?: boolean;
+    expiresAt?: string;
+    clearExpiry?: boolean;
+};
+
+export type ResetUserPasswordRequest = {
+    newPassword: string;
 };
 
 export type AuditResult = 'success' | 'denied' | 'failed';
@@ -4509,6 +4811,1129 @@ export type ListWorkspacesResponses = {
 };
 
 export type ListWorkspacesResponse = ListWorkspacesResponses[keyof ListWorkspacesResponses];
+
+export type CreateWorkspaceData = {
+    body: CreateWorkspaceRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/workspaces';
+};
+
+export type CreateWorkspaceErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type CreateWorkspaceError = CreateWorkspaceErrors[keyof CreateWorkspaceErrors];
+
+export type CreateWorkspaceResponses = {
+    /**
+     * Created team workspace
+     */
+    201: Workspace;
+};
+
+export type CreateWorkspaceResponse = CreateWorkspaceResponses[keyof CreateWorkspaceResponses];
+
+export type DeleteWorkspaceData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}';
+};
+
+export type DeleteWorkspaceErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteWorkspaceError = DeleteWorkspaceErrors[keyof DeleteWorkspaceErrors];
+
+export type DeleteWorkspaceResponses = {
+    /**
+     * Team workspace deleted
+     */
+    204: void;
+};
+
+export type DeleteWorkspaceResponse = DeleteWorkspaceResponses[keyof DeleteWorkspaceResponses];
+
+export type UpdateWorkspaceData = {
+    body: UpdateWorkspaceRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}';
+};
+
+export type UpdateWorkspaceErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpdateWorkspaceError = UpdateWorkspaceErrors[keyof UpdateWorkspaceErrors];
+
+export type UpdateWorkspaceResponses = {
+    /**
+     * Updated workspace
+     */
+    200: Workspace;
+};
+
+export type UpdateWorkspaceResponse = UpdateWorkspaceResponses[keyof UpdateWorkspaceResponses];
+
+export type TransferWorkspaceOwnershipData = {
+    body: TransferWorkspaceOwnershipRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/transfer-ownership';
+};
+
+export type TransferWorkspaceOwnershipErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type TransferWorkspaceOwnershipError = TransferWorkspaceOwnershipErrors[keyof TransferWorkspaceOwnershipErrors];
+
+export type TransferWorkspaceOwnershipResponses = {
+    /**
+     * Ownership transferred
+     */
+    204: void;
+};
+
+export type TransferWorkspaceOwnershipResponse = TransferWorkspaceOwnershipResponses[keyof TransferWorkspaceOwnershipResponses];
+
+export type ListWorkspaceMembersData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/members';
+};
+
+export type ListWorkspaceMembersErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListWorkspaceMembersError = ListWorkspaceMembersErrors[keyof ListWorkspaceMembersErrors];
+
+export type ListWorkspaceMembersResponses = {
+    /**
+     * Workspace members
+     */
+    200: WorkspaceMemberListResponse;
+};
+
+export type ListWorkspaceMembersResponse = ListWorkspaceMembersResponses[keyof ListWorkspaceMembersResponses];
+
+export type AddWorkspaceMemberData = {
+    body: AddWorkspaceMemberRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/members';
+};
+
+export type AddWorkspaceMemberErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type AddWorkspaceMemberError = AddWorkspaceMemberErrors[keyof AddWorkspaceMemberErrors];
+
+export type AddWorkspaceMemberResponses = {
+    /**
+     * Added workspace member
+     */
+    201: WorkspaceMemberItem;
+};
+
+export type AddWorkspaceMemberResponse = AddWorkspaceMemberResponses[keyof AddWorkspaceMemberResponses];
+
+export type RemoveWorkspaceMemberData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/members/{userId}';
+};
+
+export type RemoveWorkspaceMemberErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type RemoveWorkspaceMemberError = RemoveWorkspaceMemberErrors[keyof RemoveWorkspaceMemberErrors];
+
+export type RemoveWorkspaceMemberResponses = {
+    /**
+     * Removal handover summary
+     */
+    200: MemberRemovalHandoverResponse;
+};
+
+export type RemoveWorkspaceMemberResponse = RemoveWorkspaceMemberResponses[keyof RemoveWorkspaceMemberResponses];
+
+export type UpdateWorkspaceMemberRoleData = {
+    body: UpdateWorkspaceMemberRoleRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/members/{userId}';
+};
+
+export type UpdateWorkspaceMemberRoleErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpdateWorkspaceMemberRoleError = UpdateWorkspaceMemberRoleErrors[keyof UpdateWorkspaceMemberRoleErrors];
+
+export type UpdateWorkspaceMemberRoleResponses = {
+    /**
+     * Member role updated
+     */
+    204: void;
+};
+
+export type UpdateWorkspaceMemberRoleResponse = UpdateWorkspaceMemberRoleResponses[keyof UpdateWorkspaceMemberRoleResponses];
+
+export type ListWorkspaceInvitationsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/invitations';
+};
+
+export type ListWorkspaceInvitationsErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListWorkspaceInvitationsError = ListWorkspaceInvitationsErrors[keyof ListWorkspaceInvitationsErrors];
+
+export type ListWorkspaceInvitationsResponses = {
+    /**
+     * Invitation list
+     */
+    200: WorkspaceInvitationListResponse;
+};
+
+export type ListWorkspaceInvitationsResponse = ListWorkspaceInvitationsResponses[keyof ListWorkspaceInvitationsResponses];
+
+export type CreateWorkspaceInvitationData = {
+    body: CreateWorkspaceInvitationRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/invitations';
+};
+
+export type CreateWorkspaceInvitationErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type CreateWorkspaceInvitationError = CreateWorkspaceInvitationErrors[keyof CreateWorkspaceInvitationErrors];
+
+export type CreateWorkspaceInvitationResponses = {
+    /**
+     * Invitation created with one-time raw token
+     */
+    201: CreateWorkspaceInvitationResponse;
+};
+
+export type CreateWorkspaceInvitationResponse2 = CreateWorkspaceInvitationResponses[keyof CreateWorkspaceInvitationResponses];
+
+export type RevokeWorkspaceInvitationData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        invitationId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/invitations/{invitationId}';
+};
+
+export type RevokeWorkspaceInvitationErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type RevokeWorkspaceInvitationError = RevokeWorkspaceInvitationErrors[keyof RevokeWorkspaceInvitationErrors];
+
+export type RevokeWorkspaceInvitationResponses = {
+    /**
+     * Invitation revoked
+     */
+    204: void;
+};
+
+export type RevokeWorkspaceInvitationResponse = RevokeWorkspaceInvitationResponses[keyof RevokeWorkspaceInvitationResponses];
+
+export type GetInvitationPreviewData = {
+    body?: never;
+    path: {
+        token: string;
+    };
+    query?: never;
+    url: '/api/v1/invitations/{token}';
+};
+
+export type GetInvitationPreviewErrors = {
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetInvitationPreviewError = GetInvitationPreviewErrors[keyof GetInvitationPreviewErrors];
+
+export type GetInvitationPreviewResponses = {
+    /**
+     * Invitation preview
+     */
+    200: InvitationPreviewResponse;
+};
+
+export type GetInvitationPreviewResponse = GetInvitationPreviewResponses[keyof GetInvitationPreviewResponses];
+
+export type AcceptWorkspaceInvitationData = {
+    body?: AcceptWorkspaceInvitationRequest;
+    path: {
+        token: string;
+    };
+    query?: never;
+    url: '/api/v1/invitations/{token}/accept';
+};
+
+export type AcceptWorkspaceInvitationErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type AcceptWorkspaceInvitationError = AcceptWorkspaceInvitationErrors[keyof AcceptWorkspaceInvitationErrors];
+
+export type AcceptWorkspaceInvitationResponses = {
+    /**
+     * Workspace joined
+     */
+    200: AcceptWorkspaceInvitationResponse;
+};
+
+export type AcceptWorkspaceInvitationResponse2 = AcceptWorkspaceInvitationResponses[keyof AcceptWorkspaceInvitationResponses];
+
+export type ListMemberGroupsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/groups';
+};
+
+export type ListMemberGroupsErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListMemberGroupsError = ListMemberGroupsErrors[keyof ListMemberGroupsErrors];
+
+export type ListMemberGroupsResponses = {
+    /**
+     * Member groups
+     */
+    200: MemberGroupListResponse;
+};
+
+export type ListMemberGroupsResponse = ListMemberGroupsResponses[keyof ListMemberGroupsResponses];
+
+export type CreateMemberGroupData = {
+    body: UpsertMemberGroupRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/groups';
+};
+
+export type CreateMemberGroupErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type CreateMemberGroupError = CreateMemberGroupErrors[keyof CreateMemberGroupErrors];
+
+export type CreateMemberGroupResponses = {
+    /**
+     * Created member group
+     */
+    201: MemberGroupItem;
+};
+
+export type CreateMemberGroupResponse = CreateMemberGroupResponses[keyof CreateMemberGroupResponses];
+
+export type DeleteMemberGroupData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        groupId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/groups/{groupId}';
+};
+
+export type DeleteMemberGroupErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteMemberGroupError = DeleteMemberGroupErrors[keyof DeleteMemberGroupErrors];
+
+export type DeleteMemberGroupResponses = {
+    /**
+     * Member group deleted
+     */
+    204: void;
+};
+
+export type DeleteMemberGroupResponse = DeleteMemberGroupResponses[keyof DeleteMemberGroupResponses];
+
+export type UpdateMemberGroupData = {
+    body: UpsertMemberGroupRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        groupId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/groups/{groupId}';
+};
+
+export type UpdateMemberGroupErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type UpdateMemberGroupError = UpdateMemberGroupErrors[keyof UpdateMemberGroupErrors];
+
+export type UpdateMemberGroupResponses = {
+    /**
+     * Updated member group
+     */
+    200: MemberGroupItem;
+};
+
+export type UpdateMemberGroupResponse = UpdateMemberGroupResponses[keyof UpdateMemberGroupResponses];
+
+export type SetMemberGroupMembersData = {
+    body: SetMemberGroupMembersRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        groupId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/groups/{groupId}/members';
+};
+
+export type SetMemberGroupMembersErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type SetMemberGroupMembersError = SetMemberGroupMembersErrors[keyof SetMemberGroupMembersErrors];
+
+export type SetMemberGroupMembersResponses = {
+    /**
+     * Updated member group
+     */
+    200: MemberGroupItem;
+};
+
+export type SetMemberGroupMembersResponse = SetMemberGroupMembersResponses[keyof SetMemberGroupMembersResponses];
+
+export type GetProjectAccessData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/access';
+};
+
+export type GetProjectAccessErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetProjectAccessError = GetProjectAccessErrors[keyof GetProjectAccessErrors];
+
+export type GetProjectAccessResponses = {
+    /**
+     * Project access summary
+     */
+    200: ProjectAccessResponse;
+};
+
+export type GetProjectAccessResponse = GetProjectAccessResponses[keyof GetProjectAccessResponses];
+
+export type CreateProjectRoleAssignmentData = {
+    body: CreateProjectRoleAssignmentRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/role-assignments';
+};
+
+export type CreateProjectRoleAssignmentErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type CreateProjectRoleAssignmentError = CreateProjectRoleAssignmentErrors[keyof CreateProjectRoleAssignmentErrors];
+
+export type CreateProjectRoleAssignmentResponses = {
+    /**
+     * Created role assignment
+     */
+    201: ProjectRoleAssignmentItem;
+};
+
+export type CreateProjectRoleAssignmentResponse = CreateProjectRoleAssignmentResponses[keyof CreateProjectRoleAssignmentResponses];
+
+export type DeleteProjectRoleAssignmentData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        projectId: string;
+        assignmentId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/role-assignments/{assignmentId}';
+};
+
+export type DeleteProjectRoleAssignmentErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteProjectRoleAssignmentError = DeleteProjectRoleAssignmentErrors[keyof DeleteProjectRoleAssignmentErrors];
+
+export type DeleteProjectRoleAssignmentResponses = {
+    /**
+     * Role assignment revoked
+     */
+    204: void;
+};
+
+export type DeleteProjectRoleAssignmentResponse = DeleteProjectRoleAssignmentResponses[keyof DeleteProjectRoleAssignmentResponses];
+
+export type UpsertProjectPermissionOverrideData = {
+    body: UpsertProjectPermissionOverrideRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/permission-overrides';
+};
+
+export type UpsertProjectPermissionOverrideErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpsertProjectPermissionOverrideError = UpsertProjectPermissionOverrideErrors[keyof UpsertProjectPermissionOverrideErrors];
+
+export type UpsertProjectPermissionOverrideResponses = {
+    /**
+     * Saved permission override
+     */
+    200: ProjectPermissionOverrideItem;
+};
+
+export type UpsertProjectPermissionOverrideResponse = UpsertProjectPermissionOverrideResponses[keyof UpsertProjectPermissionOverrideResponses];
+
+export type DeleteProjectPermissionOverrideData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        projectId: string;
+        overrideId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/permission-overrides/{overrideId}';
+};
+
+export type DeleteProjectPermissionOverrideErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteProjectPermissionOverrideError = DeleteProjectPermissionOverrideErrors[keyof DeleteProjectPermissionOverrideErrors];
+
+export type DeleteProjectPermissionOverrideResponses = {
+    /**
+     * Permission override deleted
+     */
+    204: void;
+};
+
+export type DeleteProjectPermissionOverrideResponse = DeleteProjectPermissionOverrideResponses[keyof DeleteProjectPermissionOverrideResponses];
+
+export type PreviewProjectPermissionsData = {
+    body: PreviewProjectPermissionsRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/permission-preview';
+};
+
+export type PreviewProjectPermissionsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type PreviewProjectPermissionsError = PreviewProjectPermissionsErrors[keyof PreviewProjectPermissionsErrors];
+
+export type PreviewProjectPermissionsResponses = {
+    /**
+     * Permission preview result
+     */
+    200: PreviewProjectPermissionsResponse;
+};
+
+export type PreviewProjectPermissionsResponse2 = PreviewProjectPermissionsResponses[keyof PreviewProjectPermissionsResponses];
+
+export type ListAdminUsersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/users';
+};
+
+export type ListAdminUsersErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListAdminUsersError = ListAdminUsersErrors[keyof ListAdminUsersErrors];
+
+export type ListAdminUsersResponses = {
+    /**
+     * User account list
+     */
+    200: AdminUserListResponse;
+};
+
+export type ListAdminUsersResponse = ListAdminUsersResponses[keyof ListAdminUsersResponses];
+
+export type CreateAdminUserData = {
+    body: CreateUserRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/users';
+};
+
+export type CreateAdminUserErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type CreateAdminUserError = CreateAdminUserErrors[keyof CreateAdminUserErrors];
+
+export type CreateAdminUserResponses = {
+    /**
+     * Created user account
+     */
+    201: AuthUser;
+};
+
+export type CreateAdminUserResponse = CreateAdminUserResponses[keyof CreateAdminUserResponses];
+
+export type UpdateAdminUserData = {
+    body: UpdateUserRequest;
+    path: {
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/users/{userId}';
+};
+
+export type UpdateAdminUserErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpdateAdminUserError = UpdateAdminUserErrors[keyof UpdateAdminUserErrors];
+
+export type UpdateAdminUserResponses = {
+    /**
+     * Updated user account
+     */
+    200: AuthUser;
+};
+
+export type UpdateAdminUserResponse = UpdateAdminUserResponses[keyof UpdateAdminUserResponses];
+
+export type ResetAdminUserPasswordData = {
+    body: ResetUserPasswordRequest;
+    path: {
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/users/{userId}/reset-password';
+};
+
+export type ResetAdminUserPasswordErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type ResetAdminUserPasswordError = ResetAdminUserPasswordErrors[keyof ResetAdminUserPasswordErrors];
+
+export type ResetAdminUserPasswordResponses = {
+    /**
+     * Password reset and sessions revoked
+     */
+    204: void;
+};
+
+export type ResetAdminUserPasswordResponse = ResetAdminUserPasswordResponses[keyof ResetAdminUserPasswordResponses];
 
 export type ListAuditLogsData = {
     body?: never;

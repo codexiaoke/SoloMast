@@ -20,13 +20,14 @@ import { buildCommandItems, resolveRouteContext } from './console-navigation';
 
 /** Root layout synchronizing real auth gating, SSE updates, L1 pillars, and L2 sidebar. */
 export function ConsoleLayout() {
-  const { authStatus, workspace, workspaces, user, signOut } = useWorkspace();
+  const { authStatus, workspace, workspaces, user, signOut, switchWorkspace } = useWorkspace();
   const location = useLocation();
   const navigate = useNavigate();
   const toggleTheme = useThemeModeStore((s) => s.toggleTheme);
 
   const isAuthPage = location.pathname === '/login';
-  const isPublicPage = location.pathname.startsWith('/public/');
+  const isPublicPage =
+    location.pathname.startsWith('/public/') || location.pathname.startsWith('/invite/');
   const isProtected = !isAuthPage && !isPublicPage;
   const isReadyAuthed = authStatus === 'authenticated' && Boolean(workspace.id);
 
@@ -154,6 +155,7 @@ export function ConsoleLayout() {
           tab === 'configs' ||
           tab === 'agent-credentials' ||
           tab === 'notifications' ||
+          tab === 'team' ||
           tab === 'security'
             ? tab
             : 'secrets';
@@ -240,6 +242,9 @@ export function ConsoleLayout() {
     <AppShell
       workspaceName={workspace.name}
       workspaceVersion={workspace.version}
+      workspaces={workspaces}
+      activeWorkspaceId={workspace.id}
+      onSwitchWorkspace={switchWorkspace}
       activeDomain={ctx.domain}
       activeKey={ctx.activeKey}
       activeRepoId={ctx.activeRepoId}

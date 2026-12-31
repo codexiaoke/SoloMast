@@ -85,14 +85,16 @@ const (
 
 // User represents a persisted SoloMast account.
 type User struct {
-	ID           id.UserID
-	Username     string
-	DisplayName  string
-	PasswordHash string
-	Role         UserRole
-	IsActive     bool
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID                 id.UserID
+	Username           string
+	DisplayName        string
+	PasswordHash       string
+	Role               UserRole
+	IsActive           bool
+	ExpiresAt          *time.Time
+	MustChangePassword bool
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 // Workspace represents a workspace together with the caller's role in it.
@@ -248,6 +250,7 @@ type Store interface {
 
 // Tx defines transactional persistence operations owned by the access domain.
 type Tx interface {
+	TeamTx
 	GetSystemSettings(ctx context.Context) (SystemSettings, error)
 	InsertSystemSettings(ctx context.Context, settings SystemSettings) (SystemSettings, error)
 

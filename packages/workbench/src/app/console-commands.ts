@@ -135,6 +135,13 @@ export function buildCommandItems({
       onSelect: () => onNavigateTarget('/settings?tab=notifications'),
     },
     {
+      id: 'nav-team',
+      group: '设置',
+      title: '团队与成员',
+      subtitle: '管理团队空间、多用户账户、邀请链接、成员组与项目权限预览',
+      onSelect: () => onNavigateTarget('/settings?tab=team'),
+    },
+    {
       id: 'nav-security',
       group: '设置',
       title: '账户与安全',

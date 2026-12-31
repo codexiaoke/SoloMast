@@ -30,9 +30,15 @@ var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
 // Service orchestrates idea pool management, idempotent project conversion, and project CRUD.
 type Service struct {
-	store  Store
-	access AccessChecker
-	clock  clock.Clock
+	store         Store
+	access        AccessChecker
+	projectAccess ProjectVisibilityChecker
+	clock         clock.Clock
+}
+
+// SetProjectVisibilityChecker enables project-level visibility and RBAC filtering.
+func (s *Service) SetProjectVisibilityChecker(checker ProjectVisibilityChecker) {
+	s.projectAccess = checker
 }
 
 // New constructs a projects Service with explicit dependencies.

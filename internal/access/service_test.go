@@ -37,6 +37,7 @@ func (c *mutableClock) Advance(d time.Duration) {
 
 // memoryStore is a thread-safe in-memory fake implementing access.Store for fast unit tests.
 type memoryStore struct {
+	access.TeamTx
 	mu         sync.Mutex
 	settings   *access.SystemSettings
 	users      map[id.UserID]access.User
@@ -444,6 +445,7 @@ func (m *memoryStore) DeleteSecret(ctx context.Context, workspaceID id.Workspace
 }
 
 type memoryTx struct {
+	access.TeamTx
 	settings   *access.SystemSettings
 	users      map[id.UserID]access.User
 	workspaces map[id.WorkspaceID]access.Workspace

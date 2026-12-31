@@ -252,6 +252,7 @@ func run(parent context.Context) error {
 		if err != nil {
 			return fmt.Errorf("init projects service: %w", err)
 		}
+		projectsSvc.SetProjectVisibilityChecker(accessSvc)
 
 		feedbackStore := feedbackpg.New(pool, accessStore.InsertAuditLogTx)
 		feedbackSvc, err = feedback.New(feedbackStore, accessSvc, &projectsFeedbackAdapter{svc: projectsSvc}, clk)

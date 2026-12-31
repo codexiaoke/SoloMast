@@ -372,3 +372,15 @@ export function CheckSquareIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** Collaborators and team workspace glyph. */
+export function UsersIcon(props: IconProps) {
+  return (
+    <svg aria-hidden="true" {...baseProps(props.size ?? 15, props)}>
+      <circle cx="6" cy="5.5" r="2.2" />
+      <path d="M2.2 13c.4-2.2 2-3.4 3.8-3.4s3.4 1.2 3.8 3.4" />
+      <circle cx="11.2" cy="6.2" r="1.7" />
+      <path d="M10.5 9.8c1.5.2 2.8 1.2 3.3 3.2" />
+    </svg>
+  );
+}

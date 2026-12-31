@@ -43,6 +43,11 @@ schemas:
         $ref: "#/schemas/UserRole"
       isActive:
         type: boolean
+      expiresAt:
+        type: string
+        format: date-time
+      mustChangePassword:
+        type: boolean
       totpEnabled:
         type: boolean
       createdAt:

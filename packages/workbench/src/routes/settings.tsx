@@ -7,12 +7,21 @@ import {
   AgentCredentialsPage,
   ConfigurationPage,
   SettingsHubPage,
+  TeamManagementPage,
 } from '../features/settings';
 import { rootRoute } from './__root';
 
 const settingsSearchSchema = z.object({
   tab: z
-    .enum(['connections', 'secrets', 'agent-credentials', 'configs', 'notifications', 'security'])
+    .enum([
+      'connections',
+      'secrets',
+      'agent-credentials',
+      'configs',
+      'notifications',
+      'team',
+      'security',
+    ])
     .optional()
     .default('secrets'),
   configScope: z.string().optional().catch(undefined),
@@ -30,6 +39,7 @@ export const settingsRoute = createRoute({
     if (tab === 'configs')
       return <ConfigurationPage projectId={projectId ?? ''} selected={configScope ?? 'project'} />;
     if (tab === 'notifications') return <NotificationSettingsPage />;
+    if (tab === 'team') return <TeamManagementPage />;
     if (tab === 'security') return <AccountSecurityPage />;
     return <SettingsHubPage initialTab={tab} />;
   },

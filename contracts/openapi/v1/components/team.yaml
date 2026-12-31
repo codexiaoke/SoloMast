@@ -1,0 +1,505 @@
+schemas:
+  ProjectRole:
+    type: string
+    enum: [lead, developer, operator, tester, guest]
+
+  ProjectSubjectType:
+    type: string
+    enum: [user, group]
+
+  PermissionEffect:
+    type: string
+    enum: [allow, deny]
+
+  AdminUserItem:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - username
+      - displayName
+      - role
+      - isActive
+      - mustChangePassword
+      - totpEnabled
+      - workspaceCount
+      - activeSessionCount
+      - createdAt
+      - updatedAt
+    properties:
+      id: { type: string }
+      username: { type: string }
+      displayName: { type: string }
+      role: { $ref: "./auth.yaml#/schemas/UserRole" }
+      isActive: { type: boolean }
+      expiresAt: { type: string, format: date-time }
+      mustChangePassword: { type: boolean }
+      totpEnabled: { type: boolean }
+      workspaceCount: { type: integer }
+      activeSessionCount: { type: integer }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  AdminUserListResponse:
+    type: object
+    additionalProperties: false
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/AdminUserItem" }
+
+  CreateUserRequest:
+    type: object
+    additionalProperties: false
+    required: [username, password]
+    properties:
+      username: { type: string, minLength: 3, maxLength: 64 }
+      displayName: { type: string, maxLength: 100 }
+      password: { type: string, minLength: 8, maxLength: 128 }
+      role: { $ref: "./auth.yaml#/schemas/UserRole" }
+      expiresAt: { type: string, format: date-time }
+      workspaceId: { type: string }
+      workspaceRole: { $ref: "./auth.yaml#/schemas/WorkspaceRole" }
+
+  UpdateUserRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      displayName: { type: string, maxLength: 100 }
+      role: { $ref: "./auth.yaml#/schemas/UserRole" }
+      isActive: { type: boolean }
+      expiresAt: { type: string, format: date-time }
+      clearExpiry: { type: boolean }
+
+  ResetUserPasswordRequest:
+    type: object
+    additionalProperties: false
+    required: [newPassword]
+    properties:
+      newPassword: { type: string, minLength: 8, maxLength: 128 }
+
+  CreateWorkspaceRequest:
+    type: object
+    additionalProperties: false
+    required: [name]
+    properties:
+      name: { type: string, minLength: 1, maxLength: 100 }
+      slug: { type: string, maxLength: 64 }
+
+  UpdateWorkspaceRequest:
+    type: object
+    additionalProperties: false
+    required: [name]
+    properties:
+      name: { type: string, minLength: 1, maxLength: 100 }
+
+  TransferWorkspaceOwnershipRequest:
+    type: object
+    additionalProperties: false
+    required: [targetUserId]
+    properties:
+      targetUserId: { type: string }
+
+  WorkspaceMemberItem:
+    type: object
+    additionalProperties: false
+    required:
+      - userId
+      - username
+      - displayName
+      - accountRole
+      - workspaceRole
+      - isActive
+      - mustChangePassword
+      - groupIds
+      - joinedAt
+    properties:
+      userId: { type: string }
+      username: { type: string }
+      displayName: { type: string }
+      accountRole: { $ref: "./auth.yaml#/schemas/UserRole" }
+      workspaceRole: { $ref: "./auth.yaml#/schemas/WorkspaceRole" }
+      isActive: { type: boolean }
+      expiresAt: { type: string, format: date-time }
+      mustChangePassword: { type: boolean }
+      groupIds:
+        type: array
+        items: { type: string }
+      joinedAt: { type: string, format: date-time }
+
+  WorkspaceMemberListResponse:
+    type: object
+    additionalProperties: false
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/WorkspaceMemberItem" }
+
+  AddWorkspaceMemberRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      userId: { type: string }
+      username: { type: string }
+      role: { $ref: "./auth.yaml#/schemas/WorkspaceRole" }
+
+  UpdateWorkspaceMemberRoleRequest:
+    type: object
+    additionalProperties: false
+    required: [role]
+    properties:
+      role: { $ref: "./auth.yaml#/schemas/WorkspaceRole" }
+
+  MemberRemovalHandoverResponse:
+    type: object
+    additionalProperties: false
+    required: [removedUserId, removedGroups, removedRoleAssignments, removedOverrides]
+    properties:
+      removedUserId: { type: string }
+      removedGroups: { type: integer }
+      removedRoleAssignments: { type: integer }
+      removedOverrides: { type: integer }
+
+  WorkspaceInvitationItem:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - role
+      - accountRole
+      - targetUsername
+      - note
+      - status
+      - expiresAt
+      - createdBy
+      - createdByName
+      - createdAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      role: { $ref: "./auth.yaml#/schemas/WorkspaceRole" }
+      accountRole: { $ref: "./auth.yaml#/schemas/UserRole" }
+      targetUsername: { type: string }
+      note: { type: string }
+      status: { type: string }
+      expiresAt: { type: string, format: date-time }
+      accountExpiresAt: { type: string, format: date-time }
+      createdBy: { type: string }
+      createdByName: { type: string }
+      acceptedAt: { type: string, format: date-time }
+      revokedAt: { type: string, format: date-time }
+      createdAt: { type: string, format: date-time }
+
+  WorkspaceInvitationListResponse:
+    type: object
+    additionalProperties: false
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/WorkspaceInvitationItem" }
+
+  CreateWorkspaceInvitationRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      role: { $ref: "./auth.yaml#/schemas/WorkspaceRole" }
+      accountRole: { $ref: "./auth.yaml#/schemas/UserRole" }
+      targetUsername: { type: string, maxLength: 64 }
+      note: { type: string, maxLength: 300 }
+      expiresInHours: { type: integer, minimum: 1, maximum: 720 }
+      accountExpiresAt: { type: string, format: date-time }
+
+  CreateWorkspaceInvitationResponse:
+    type: object
+    additionalProperties: false
+    required: [invitation, token, invitePath]
+    properties:
+      invitation: { $ref: "#/schemas/WorkspaceInvitationItem" }
+      token: { type: string }
+      invitePath: { type: string }
+
+  InvitationPreviewResponse:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - workspaceName
+      - role
+      - accountRole
+      - targetUsername
+      - note
+      - invitedBy
+      - expiresAt
+      - valid
+      - status
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      workspaceName: { type: string }
+      role: { $ref: "./auth.yaml#/schemas/WorkspaceRole" }
+      accountRole: { $ref: "./auth.yaml#/schemas/UserRole" }
+      targetUsername: { type: string }
+      note: { type: string }
+      invitedBy: { type: string }
+      expiresAt: { type: string, format: date-time }
+      accountExpiresAt: { type: string, format: date-time }
+      valid: { type: boolean }
+      status: { type: string }
+
+  AcceptWorkspaceInvitationRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      username: { type: string, maxLength: 64 }
+      displayName: { type: string, maxLength: 100 }
+      password: { type: string, maxLength: 128 }
+
+  AcceptWorkspaceInvitationResponse:
+    type: object
+    additionalProperties: false
+    required: [workspace, user, createdAccount]
+    properties:
+      workspace: { $ref: "./auth.yaml#/schemas/Workspace" }
+      user: { $ref: "./auth.yaml#/schemas/AuthUser" }
+      createdAccount: { type: boolean }
+
+  MemberGroupItem:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - name
+      - description
+      - memberUserIds
+      - assignedProjectCount
+      - createdAt
+      - updatedAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      name: { type: string }
+      description: { type: string }
+      memberUserIds:
+        type: array
+        items: { type: string }
+      assignedProjectCount: { type: integer }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  MemberGroupListResponse:
+    type: object
+    additionalProperties: false
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/MemberGroupItem" }
+
+  UpsertMemberGroupRequest:
+    type: object
+    additionalProperties: false
+    required: [name]
+    properties:
+      name: { type: string, minLength: 1, maxLength: 64 }
+      description: { type: string, maxLength: 300 }
+
+  SetMemberGroupMembersRequest:
+    type: object
+    additionalProperties: false
+    required: [userIds]
+    properties:
+      userIds:
+        type: array
+        items: { type: string }
+
+  ProjectRoleAssignmentItem:
+    type: object
+    additionalProperties: false
+    required: [id, projectId, subjectType, subjectId, subjectLabel, role, grantedBy, createdAt]
+    properties:
+      id: { type: string }
+      projectId: { type: string }
+      subjectType: { $ref: "#/schemas/ProjectSubjectType" }
+      subjectId: { type: string }
+      subjectLabel: { type: string }
+      role: { $ref: "#/schemas/ProjectRole" }
+      expiresAt: { type: string, format: date-time }
+      grantedBy: { type: string }
+      createdAt: { type: string, format: date-time }
+
+  CreateProjectRoleAssignmentRequest:
+    type: object
+    additionalProperties: false
+    required: [subjectType, subjectId, role]
+    properties:
+      subjectType: { $ref: "#/schemas/ProjectSubjectType" }
+      subjectId: { type: string }
+      role: { $ref: "#/schemas/ProjectRole" }
+      expiresAt: { type: string, format: date-time }
+
+  ProjectPermissionOverrideItem:
+    type: object
+    additionalProperties: false
+    required: [id, projectId, userId, username, displayName, permission, effect, reason, grantedBy, createdAt]
+    properties:
+      id: { type: string }
+      projectId: { type: string }
+      userId: { type: string }
+      username: { type: string }
+      displayName: { type: string }
+      permission: { type: string }
+      effect: { $ref: "#/schemas/PermissionEffect" }
+      reason: { type: string }
+      expiresAt: { type: string, format: date-time }
+      grantedBy: { type: string }
+      createdAt: { type: string, format: date-time }
+
+  UpsertProjectPermissionOverrideRequest:
+    type: object
+    additionalProperties: false
+    required: [userId, permission, effect]
+    properties:
+      userId: { type: string }
+      permission: { type: string }
+      effect: { $ref: "#/schemas/PermissionEffect" }
+      reason: { type: string, maxLength: 300 }
+      expiresAt: { type: string, format: date-time }
+
+  RoleCatalogItem:
+    type: object
+    additionalProperties: false
+    required: [role, label, description, permissions]
+    properties:
+      role: { $ref: "#/schemas/ProjectRole" }
+      label: { type: string }
+      description: { type: string }
+      permissions:
+        type: array
+        items: { type: string }
+
+  PermissionCatalogItem:
+    type: object
+    additionalProperties: false
+    required: [key, label, category, sensitive, description]
+    properties:
+      key: { type: string }
+      label: { type: string }
+      category: { type: string }
+      sensitive: { type: boolean }
+      description: { type: string }
+
+  ProjectAccessResponse:
+    type: object
+    additionalProperties: false
+    required: [projectId, visibility, assignments, overrides, roles, permissions]
+    properties:
+      projectId: { type: string }
+      visibility: { type: string }
+      assignments:
+        type: array
+        items: { $ref: "#/schemas/ProjectRoleAssignmentItem" }
+      overrides:
+        type: array
+        items: { $ref: "#/schemas/ProjectPermissionOverrideItem" }
+      roles:
+        type: array
+        items: { $ref: "#/schemas/RoleCatalogItem" }
+      permissions:
+        type: array
+        items: { $ref: "#/schemas/PermissionCatalogItem" }
+
+  PermissionSourceItem:
+    type: object
+    additionalProperties: false
+    required: [kind, label, effect]
+    properties:
+      kind: { type: string }
+      label: { type: string }
+      effect: { type: string }
+      reason: { type: string }
+      expiresAt: { type: string, format: date-time }
+
+  PermissionDecisionItem:
+    type: object
+    additionalProperties: false
+    required: [permission, label, category, sensitive, allowed, sources]
+    properties:
+      permission: { type: string }
+      label: { type: string }
+      category: { type: string }
+      sensitive: { type: boolean }
+      allowed: { type: boolean }
+      deniedBy: { type: string }
+      expiresAt: { type: string, format: date-time }
+      sources:
+        type: array
+        items: { $ref: "#/schemas/PermissionSourceItem" }
+
+  PermissionEvaluationItem:
+    type: object
+    additionalProperties: false
+    required: [canView, visibilitySource, decisions]
+    properties:
+      canView: { type: boolean }
+      visibilitySource: { type: string }
+      decisions:
+        type: array
+        items: { $ref: "#/schemas/PermissionDecisionItem" }
+
+  PermissionPreviewChangeItem:
+    type: object
+    additionalProperties: false
+    required: [permission, label, before, after, summary]
+    properties:
+      permission: { type: string }
+      label: { type: string }
+      before: { type: boolean }
+      after: { type: boolean }
+      summary: { type: string }
+
+  PreviewProjectPermissionsRequest:
+    type: object
+    additionalProperties: false
+    required: [targetUserId]
+    properties:
+      targetUserId: { type: string }
+      hypotheticalVisibility: { type: string }
+      addAssignments:
+        type: array
+        items: { $ref: "#/schemas/CreateProjectRoleAssignmentRequest" }
+      removeAssignmentIds:
+        type: array
+        items: { type: string }
+      addOverrides:
+        type: array
+        items: { $ref: "#/schemas/UpsertProjectPermissionOverrideRequest" }
+      removeOverrideIds:
+        type: array
+        items: { type: string }
+      removeFromGroupIds:
+        type: array
+        items: { type: string }
+      addToGroupIds:
+        type: array
+        items: { type: string }
+
+  PreviewProjectPermissionsResponse:
+    type: object
+    additionalProperties: false
+    required: [targetUserId, targetUsername, targetDisplayName, workspaceRole, before, after, changes]
+    properties:
+      targetUserId: { type: string }
+      targetUsername: { type: string }
+      targetDisplayName: { type: string }
+      workspaceRole: { $ref: "./auth.yaml#/schemas/WorkspaceRole" }
+      before: { $ref: "#/schemas/PermissionEvaluationItem" }
+      after: { $ref: "#/schemas/PermissionEvaluationItem" }
+      changes:
+        type: array
+        items: { $ref: "#/schemas/PermissionPreviewChangeItem" }

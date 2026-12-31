@@ -568,6 +568,11 @@ type AccessChecker interface {
 	CanWriteWorkspace(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID) error
 }
 
+// ProjectVisibilityChecker optionally enforces project-level visibility and RBAC rules.
+type ProjectVisibilityChecker interface {
+	CanViewProject(ctx context.Context, actorID id.UserID, workspaceID id.WorkspaceID, projectID id.ProjectID, visibility string, createdBy id.UserID) (bool, error)
+}
+
 // Store defines the persistence boundary owned by the projects domain.
 type Store interface {
 	Tx

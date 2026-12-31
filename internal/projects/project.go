@@ -25,6 +25,35 @@ func (s *Service) ListProjects(ctx context.Context, actorID id.UserID, filter Li
 	filter.Limit, filter.Offset = normalizePagination(filter.Limit, filter.Offset)
 	filter.Query = trimOptString(filter.Query)
 
+	if s.projectAccess != nil {
+		allFilter := filter
+		allFilter.Limit = 1000
+		allFilter.Offset = 0
+		allItems, _, err := s.store.ListProjects(ctx, allFilter)
+		if err != nil {
+			return ProjectPage{}, fmt.Errorf("list projects: %w", err)
+		}
+		visible := make([]Project, 0, len(allItems))
+		for _, item := range allItems {
+			ok, vErr := s.projectAccess.CanViewProject(ctx, actorID, filter.WorkspaceID, item.ID, string(item.Visibility), item.CreatedBy)
+			if vErr != nil {
+				return ProjectPage{}, fmt.Errorf("check project visibility: %w", vErr)
+			}
+			if ok {
+				visible = append(visible, item)
+			}
+		}
+		total := int64(len(visible))
+		start := min(filter.Offset, len(visible))
+		end := min(start+filter.Limit, len(visible))
+		return ProjectPage{
+			Items:  visible[start:end],
+			Total:  total,
+			Limit:  filter.Limit,
+			Offset: filter.Offset,
+		}, nil
+	}
+
 	items, total, err := s.store.ListProjects(ctx, filter)
 	if err != nil {
 		return ProjectPage{}, fmt.Errorf("list projects: %w", err)
@@ -174,6 +203,15 @@ func (s *Service) GetProject(ctx context.Context, actorID id.UserID, workspaceID
 		}
 		return Project{}, fmt.Errorf("get project: %w", err)
 	}
+	if s.projectAccess != nil {
+		ok, vErr := s.projectAccess.CanViewProject(ctx, actorID, workspaceID, project.ID, string(project.Visibility), project.CreatedBy)
+		if vErr != nil {
+			return Project{}, fmt.Errorf("check project visibility: %w", vErr)
+		}
+		if !ok {
+			return Project{}, apperr.NotFound("PROJECT_NOT_FOUND", "Project not found in this workspace.")
+		}
+	}
 	return project, nil
 }
 
@@ -197,6 +235,15 @@ func (s *Service) UpdateProject(ctx context.Context, in UpdateProjectInput) (Pro
 				return apperr.NotFound("PROJECT_NOT_FOUND", "Project not found in this workspace.")
 			}
 			return fmt.Errorf("load project for update: %w", txErr)
+		}
+		if s.projectAccess != nil {
+			ok, vErr := s.projectAccess.CanViewProject(ctx, in.ActorID, in.WorkspaceID, current.ID, string(current.Visibility), current.CreatedBy)
+			if vErr != nil {
+				return fmt.Errorf("check project visibility for update: %w", vErr)
+			}
+			if !ok {
+				return apperr.NotFound("PROJECT_NOT_FOUND", "Project not found in this workspace.")
+			}
 		}
 
 		next := current

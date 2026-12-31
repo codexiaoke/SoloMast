@@ -14,9 +14,13 @@ import { buildPrimaryPillars, type PrimaryDomainId } from './navigation-rails';
 import { ProjectContextSidebar } from './project-context-sidebar';
 import { GitHostFooter, RecentRepos, RepoContextSidebar } from './repo-context-sidebar';
 import { getDomainSidebarItems } from './sidebar-config';
+import { type SwitcherWorkspaceItem, WorkspaceSwitcher } from './workspace-switcher';
 
 export interface SidebarPanelProps {
   workspaceName: string;
+  workspaces?: readonly SwitcherWorkspaceItem[];
+  activeWorkspaceId?: string;
+  onSwitchWorkspace?: (workspaceId: string) => void;
   activeDomain: PrimaryDomainId;
   activeKey: string;
   activeRepoId?: string;
@@ -36,6 +40,10 @@ export interface SidebarPanelProps {
 
 /** Compact Linear-proportioned contextual L2 sidebar with concise menu names and node switcher. */
 export function SidebarPanel({
+  workspaceName,
+  workspaces = [],
+  activeWorkspaceId = '',
+  onSwitchWorkspace,
   activeDomain,
   activeKey,
   activeRepoId,
@@ -119,6 +127,16 @@ export function SidebarPanel({
               </IconButton>
             ) : null}
           </div>
+
+          {workspaces.length > 0 && onSwitchWorkspace ? (
+            <WorkspaceSwitcher
+              workspaces={workspaces}
+              activeWorkspaceId={activeWorkspaceId}
+              fallbackName={workspaceName}
+              onSwitchWorkspace={onSwitchWorkspace}
+              onManageTeams={() => onNavigate('/settings?tab=team')}
+            />
+          ) : null}
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 py-2.5">
             {activeProject && showDomainSwitcher ? (

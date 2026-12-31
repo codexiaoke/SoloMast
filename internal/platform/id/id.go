@@ -666,3 +666,27 @@ func ValidErrorIssue(value string) bool { return validate(value, "eiss") == nil 
 
 // NewErrorEvent allocates an individual error event occurrence identifier.
 func NewErrorEvent() string { return mustGenerate("eevt") }
+
+// NewInvitation allocates a workspace invitation identifier.
+func NewInvitation() string { return mustGenerate("inv") }
+
+// ValidInvitation validates a workspace invitation identifier.
+func ValidInvitation(value string) bool { return validate(value, "inv") == nil }
+
+// NewMemberGroup allocates a workspace member group identifier.
+func NewMemberGroup() string { return mustGenerate("grp") }
+
+// ValidMemberGroup validates a workspace member group identifier.
+func ValidMemberGroup(value string) bool { return validate(value, "grp") == nil }
+
+// NewProjectRoleAssignment allocates a project RBAC role assignment identifier.
+func NewProjectRoleAssignment() string { return mustGenerate("pra") }
+
+// ValidProjectRoleAssignment validates a project RBAC role assignment identifier.
+func ValidProjectRoleAssignment(value string) bool { return validate(value, "pra") == nil }
+
+// NewProjectPermissionOverride allocates a per-user project permission override identifier.
+func NewProjectPermissionOverride() string { return mustGenerate("ppo") }
+
+// ValidProjectPermissionOverride validates a per-user project permission override identifier.
+func ValidProjectPermissionOverride(value string) bool { return validate(value, "ppo") == nil }

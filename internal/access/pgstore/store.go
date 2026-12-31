@@ -82,12 +82,14 @@ func (s *txStore) InsertSystemSettings(ctx context.Context, settings access.Syst
 
 func (s *txStore) CreateUser(ctx context.Context, user access.User) (access.User, error) {
 	row, err := s.q.CreateUser(ctx, dbgen.CreateUserParams{
-		ID:           user.ID.String(),
-		Username:     user.Username,
-		DisplayName:  user.DisplayName,
-		PasswordHash: user.PasswordHash,
-		Role:         string(user.Role),
-		IsActive:     user.IsActive,
+		ID:                 user.ID.String(),
+		Username:           user.Username,
+		DisplayName:        user.DisplayName,
+		PasswordHash:       user.PasswordHash,
+		Role:               string(user.Role),
+		IsActive:           user.IsActive,
+		ExpiresAt:          user.ExpiresAt,
+		MustChangePassword: user.MustChangePassword,
 	})
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -436,14 +438,16 @@ func toSystemSettings(row dbgen.AccessSystemSetting) access.SystemSettings {
 
 func toUser(row dbgen.AccessUser) access.User {
 	return access.User{
-		ID:           id.UserID(row.ID),
-		Username:     row.Username,
-		DisplayName:  row.DisplayName,
-		PasswordHash: row.PasswordHash,
-		Role:         access.UserRole(row.Role),
-		IsActive:     row.IsActive,
-		CreatedAt:    row.CreatedAt,
-		UpdatedAt:    row.UpdatedAt,
+		ID:                 id.UserID(row.ID),
+		Username:           row.Username,
+		DisplayName:        row.DisplayName,
+		PasswordHash:       row.PasswordHash,
+		Role:               access.UserRole(row.Role),
+		IsActive:           row.IsActive,
+		ExpiresAt:          row.ExpiresAt,
+		MustChangePassword: row.MustChangePassword,
+		CreatedAt:          row.CreatedAt,
+		UpdatedAt:          row.UpdatedAt,
 	}
 }
 

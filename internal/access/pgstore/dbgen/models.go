@@ -20,6 +20,41 @@ type AccessAuthChallenge struct {
 	CreatedAt  time.Time
 }
 
+type AccessMemberGroup struct {
+	ID          string
+	WorkspaceID string
+	Name        string
+	Description string
+	CreatedBy   string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type AccessProjectPermissionOverride struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   string
+	UserID      string
+	Permission  string
+	Effect      string
+	Reason      string
+	ExpiresAt   *time.Time
+	GrantedBy   string
+	CreatedAt   time.Time
+}
+
+type AccessProjectRoleAssignment struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   string
+	SubjectType string
+	SubjectID   string
+	Role        string
+	ExpiresAt   *time.Time
+	GrantedBy   string
+	CreatedAt   time.Time
+}
+
 type AccessSecret struct {
 	ID          string
 	WorkspaceID string
@@ -46,14 +81,16 @@ type AccessSystemSetting struct {
 }
 
 type AccessUser struct {
-	ID           string
-	Username     string
-	DisplayName  string
-	PasswordHash string
-	Role         string
-	IsActive     bool
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID                 string
+	Username           string
+	DisplayName        string
+	PasswordHash       string
+	Role               string
+	IsActive           bool
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	ExpiresAt          *time.Time
+	MustChangePassword bool
 }
 
 type AccessUserSession struct {
@@ -86,6 +123,23 @@ type AccessWorkspace struct {
 	Kind      string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type AccessWorkspaceInvitation struct {
+	ID               string
+	WorkspaceID      string
+	TokenHash        string
+	Role             string
+	AccountRole      string
+	TargetUsername   string
+	Note             string
+	ExpiresAt        time.Time
+	AccountExpiresAt *time.Time
+	CreatedBy        string
+	AcceptedBy       *string
+	AcceptedAt       *time.Time
+	RevokedAt        *time.Time
+	CreatedAt        time.Time
 }
 
 type AccessWorkspaceMember struct {

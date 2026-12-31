@@ -466,15 +466,18 @@ func (h *apiHandler) ListAuditLogs(
 }
 
 func toAuthUserDTO(u access.User, totpEnabled bool) generated.AuthUser {
+	mustChange := u.MustChangePassword
 	return generated.AuthUser{
-		Id:          u.ID.String(),
-		Username:    u.Username,
-		DisplayName: u.DisplayName,
-		Role:        generated.UserRole(u.Role),
-		IsActive:    u.IsActive,
-		TotpEnabled: totpEnabled,
-		CreatedAt:   u.CreatedAt,
-		UpdatedAt:   u.UpdatedAt,
+		Id:                 u.ID.String(),
+		Username:           u.Username,
+		DisplayName:        u.DisplayName,
+		Role:               generated.UserRole(u.Role),
+		IsActive:           u.IsActive,
+		ExpiresAt:          u.ExpiresAt,
+		MustChangePassword: &mustChange,
+		TotpEnabled:        totpEnabled,
+		CreatedAt:          u.CreatedAt,
+		UpdatedAt:          u.UpdatedAt,
 	}
 }
 
