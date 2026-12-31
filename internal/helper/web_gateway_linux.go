@@ -139,18 +139,30 @@ func changeSite(run runner, g, h hosted, content []byte) error {
 	return replaceChecked(webRoot+"/sites/"+h.ID+"."+h.File, content, func() error { return reload(run, g) })
 }
 
-func stageWeb(p webspec.Plan) error {
-	v := p.Spec
-	if directory(webRoot+"/data/"+p.ID, 0711) != nil || directory(p.Folder(), 0711) != nil {
-		return ErrActionNotAllowed
+func publishSite(run runner, g, old, h hosted, p webspec.Plan, config string) error {
+	if err := stageWeb(p); err != nil {
+		return err
 	}
-	if v.TLS == "certificate" || v.TLS == "acme" {
+	publish := func() error { return changeSite(run, g, h, []byte(config)) }
+	if p.Spec.TLS == "certificate" || p.Spec.TLS == "acme" {
 		if p.CheckCertificate() != nil {
 			return ErrActionNotAllowed
+		}
+		// Reapplying a live revision shares its certificate directory.
+		if old.Revision == p.Revision {
+			return replaceActivePair(p.Folder(), p.Key, p.Certificate, publish, func() error { return reload(run, g) })
 		}
 		if replaceFile(p.Folder()+"/private.pem", []byte(p.Key), 0600) != nil || replaceFile(p.Folder()+"/chain.pem", []byte(p.Certificate), 0600) != nil {
 			return ErrActionNotAllowed
 		}
+	}
+	return publish()
+}
+
+func stageWeb(p webspec.Plan) error {
+	v := p.Spec
+	if directory(webRoot+"/data/"+p.ID, 0711) != nil || directory(p.Folder(), 0711) != nil {
+		return ErrActionNotAllowed
 	}
 	if v.Username != "" {
 		if err := replaceFile(p.Folder()+"/passwd", []byte(v.Username+":"+p.Hash+"\n"), 0644); err != nil {

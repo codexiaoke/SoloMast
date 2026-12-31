@@ -238,10 +238,7 @@ func runHosting(parent context.Context, in proto.Frame, out *proto.Frame) error 
 				out.Content = "conflict"
 				return nil
 			}
-			if err = stageWeb(p); err != nil {
-				return nil
-			}
-			e = changeSite(run, gateway, h, []byte(config))
+			e = publishSite(run, gateway, previous, h, p, config)
 		}
 		if e != nil {
 			return nil

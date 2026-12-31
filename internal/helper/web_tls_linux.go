@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"errors"
 	"os"
 	"strings"
 
@@ -53,15 +54,33 @@ func renewSite(run runner, g, old hosted, p webspec.Plan) error {
 	if e != nil || !strings.Contains(string(config), "  ssl_certificate "+p.Folder()+"/chain.pem;") {
 		return ErrActionNotAllowed
 	}
-	// Never reload a mismatched pair. Roll back the chain before reloading the old key.
-	return replaceChecked(p.Folder()+"/private.pem", []byte(p.Key), func() error {
-		key, err := os.ReadFile(p.Folder() + "/private.pem") //nolint:gosec // The device owns the active revision folder.
-		if err != nil {
-			return err
-		}
-		if string(key) != p.Key {
-			return reload(run, g)
-		}
-		return replaceChecked(p.Folder()+"/chain.pem", []byte(p.Certificate), func() error { return reload(run, g) })
-	})
+	refresh := func() error { return reload(run, g) }
+	return replaceActivePair(p.Folder(), p.Key, p.Certificate, refresh, refresh)
+}
+
+// Restore both files before retrying a reload. Independent per-file retries could
+// reload a mixed key and chain, or reinstall a rejected chain if the key was reused.
+func replaceActivePair(folder, key, chain string, activate, recoverGateway func() error) error {
+	keyFile, chainFile := folder+"/private.pem", folder+"/chain.pem"
+	oldKey, err := os.ReadFile(keyFile) //nolint:gosec // Only the verified active revision folder is passed here.
+	if err != nil {
+		return err
+	}
+	oldChain, err := os.ReadFile(chainFile) //nolint:gosec // The chain sits next to the verified private key.
+	if err != nil {
+		return err
+	}
+	if err = replaceFile(keyFile, []byte(key), 0600); err != nil {
+		return err
+	}
+	if err = replaceFile(chainFile, []byte(chain), 0600); err != nil {
+		return errors.Join(err, replaceFile(keyFile, oldKey, 0600))
+	}
+	if err = activate(); err == nil {
+		return nil
+	}
+	if rollback := errors.Join(replaceFile(keyFile, oldKey, 0600), replaceFile(chainFile, oldChain, 0600)); rollback != nil {
+		return errors.Join(err, rollback)
+	}
+	return errors.Join(err, recoverGateway())
 }

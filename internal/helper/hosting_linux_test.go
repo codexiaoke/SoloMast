@@ -116,3 +116,43 @@ func TestHostingNativeGatewayCheck(t *testing.T) {
 		t.Fatal("unrelated command delegated")
 	}
 }
+
+func TestHostingCertificateRollback(t *testing.T) {
+	for _, nextKey := range []string{"oldKey", "newKey"} {
+		t.Run(nextKey, func(t *testing.T) {
+			dir := t.TempDir()
+			for file, value := range map[string]string{"private.pem": "oldKey", "chain.pem": "oldChain"} {
+				if err := os.WriteFile(filepath.Join(dir, file), []byte(value), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			check := func(key, chain string) {
+				t.Helper()
+				for file, want := range map[string]string{"private.pem": key, "chain.pem": chain} {
+					got, err := os.ReadFile(filepath.Join(dir, file))
+					if err != nil || string(got) != want {
+						t.Fatalf("incorrect %s during reload: %v", file, err)
+					}
+				}
+			}
+			rejected := errors.New("reload rejected")
+			restored := false
+			err := replaceActivePair(dir, nextKey, "newChain", func() error {
+				check(nextKey, "newChain")
+				return rejected
+			}, func() error {
+				check("oldKey", "oldChain")
+				restored = true
+				return nil
+			})
+			if !errors.Is(err, rejected) || !restored {
+				t.Fatal("previous pair not restored")
+			}
+			check("oldKey", "oldChain")
+			if err = replaceActivePair(dir, nextKey, "newChain", func() error { return nil }, func() error { t.Fatal("unexpected rollback"); return nil }); err != nil {
+				t.Fatal(err)
+			}
+			check(nextKey, "newChain")
+		})
+	}
+}
