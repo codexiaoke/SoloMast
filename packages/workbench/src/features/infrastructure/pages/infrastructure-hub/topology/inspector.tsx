@@ -30,6 +30,18 @@ function OpenResource({ node }: { node: TopologyNode }) {
         设备详情
       </Button>
     );
+  if (id.startsWith('drf_'))
+    return (
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() =>
+          void navigate({ to: '/infrastructure', search: { tab: 'drift', resource: id } })
+        }
+      >
+        配置详情
+      </Button>
+    );
   if (node.kind === 'site')
     return (
       <Button

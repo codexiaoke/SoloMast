@@ -20,6 +20,8 @@ import (
 	"solomast/internal/platform/driftprobe"
 	"solomast/internal/platform/id"
 	"solomast/internal/platform/pgdb"
+	"solomast/internal/topology"
+	topologypg "solomast/internal/topology/pgstore"
 )
 
 type driftDevice struct {
@@ -71,7 +73,8 @@ func TestConfigurationDrift(t *testing.T) {
 	}}}
 	db := &configpg.Store{Pool: pool, Audit: store.InsertAuditLogTx}
 	svc := configs.NewDriftService(db, f)
-	srv := httpapi.NewServer(httpapi.Deps{Access: auth, Devices: &devices.Service{}, Drift: svc})
+	graph := &topology.Service{Store: &topologypg.Store{Pool: pool}, Online: f.Online}
+	srv := httpapi.NewServer(httpapi.Deps{Access: auth, Devices: &devices.Service{}, Drift: svc, Topology: graph})
 	type m = map[string]any
 	rec := doJSON(t, srv, "POST", "/api/v1/auth/bootstrap", m{"username": "driftadmin", "password": "test-drift-password-2026"}, nil)
 	var b api.BootstrapResponse
@@ -155,17 +158,42 @@ func TestConfigurationDrift(t *testing.T) {
 		t.Fatal("locked application")
 	}
 	h = request(action(h.Items[1], "ignore"), 200)
+	checkGraph := func(want int) {
+		t.Helper()
+		r := doJSON(t, srv, "GET", strings.TrimSuffix(url, "drift")+"topology?focus="+dev, nil, cookies)
+		if r.Code != 200 || strings.Contains(r.Body.String(), "secret") {
+			t.Fatalf("topology %d: %.240s", r.Code, r.Body.String())
+		}
+		var g api.TopologySnapshot
+		decodeJSON(t, r.Body.Bytes(), &g)
+		count := 0
+		for _, e := range g.Edges {
+			if e.Source != "drift" {
+				continue
+			}
+			if e.ProviderId != dev || e.Relation != "configuredOn" || (e.ConsumerId != h.Items[0].Id && e.ConsumerId != h.Items[1].Id) {
+				t.Fatal("wrong device binding", e)
+			}
+			count++
+		}
+		if count != want {
+			t.Fatalf("expected %d enrolled bindings, got %+v", want, g.Edges)
+		}
+	}
+	checkGraph(0)
 	if h.Items[1].State != "ignored" {
 		t.Fatal("ignore")
 	}
 	f.report.Items[1].Ports = "8080"
 	f.report.Items[1].Actual = driftprobe.Digest([]byte("listen 8080;"))
 	h = request(action(h.Items[0], "enroll"), 200)
-	if h.Items[0].Expected != "always" || h.Items[1].State != "candidate" {
+	checkGraph(1)
+	if h.Items[0].Focus != h.Items[0].Id || h.Items[0].Expected != "always" || h.Items[1].State != "candidate" {
 		t.Fatal("baseline or ignore scope")
 	}
 	request(action(h.Items[2], "restore"), 409)
 	h = request(action(h.Items[1], "enroll"), 200)
+	checkGraph(2)
 	f.report.Items[1].Ports = "9090"
 	f.report.Items[1].Actual = driftprobe.Digest([]byte("listen 9090;"))
 	h = request(m{"action": "scan"}, 200)

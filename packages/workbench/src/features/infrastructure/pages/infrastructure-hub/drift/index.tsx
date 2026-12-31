@@ -1,5 +1,6 @@
 import { changeDrift, type DriftChange, listDrift } from '@solomast/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useApiClient } from '../../../../../core/api-context';
 import { useWorkspace } from '../../../../../core/workspace-context';
@@ -15,7 +16,8 @@ import { Inventory } from './inventory';
 import { problem, type Row } from './model';
 import { Review } from './review';
 
-export function DriftPage() {
+export function DriftPage({ resource }: { resource?: string }) {
+  const navigate = useNavigate();
   const { workspace } = useWorkspace();
   const client = useApiClient();
   const cache = useQueryClient();
@@ -24,21 +26,27 @@ export function DriftPage() {
   const [focus, select] = useState<Row>();
   const queryKey = [workspace.id, 'drift'];
   const path = { workspaceId: workspace.id };
+  function close() {
+    select(undefined);
+    if (resource) void navigate({ to: '/infrastructure', search: { tab: 'drift' }, replace: true });
+  }
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => listDrift({ client, path, signal }),
     retry: false,
     gcTime: 0,
-    refetchInterval: manual || focus ? false : 30000,
-    refetchOnWindowFocus: !manual && !focus,
-    refetchOnReconnect: !manual && !focus,
+    refetchInterval: manual || focus || resource ? false : 30000,
+    refetchOnWindowFocus: !manual && !focus && !resource,
+    refetchOnReconnect: !manual && !focus && !resource,
   });
   const mutation = useMutation({
     mutationFn: (body: DriftChange) => changeDrift({ client, path, body }),
     onMutate: () => cache.cancelQueries({ queryKey }),
     onSuccess: (data, body) => {
       cache.setQueryData(queryKey, data);
-      select(undefined);
+      close();
+      // An enrollment or observation also changes the device's topology neighbors.
+      void cache.invalidateQueries({ queryKey: [workspace.id, 'topology'] });
       toast(
         {
           enable: '已开启自动发现',
@@ -54,12 +62,15 @@ export function DriftPage() {
       );
     },
     onError: () => {
-      select(undefined);
+      close();
       void cache.invalidateQueries({ queryKey });
     },
   });
   const hosts = query.isError ? undefined : query.data?.hosts;
   const busy = mutation.isPending;
+  const target = resource ? hosts?.find((h) => h.items.some((i) => i.id === resource)) : undefined;
+  const item = target?.items.find((i) => i.id === resource);
+  const selected = focus ?? (target && item ? { host: target, item } : undefined);
   return (
     <PageShell
       title="配置漂移"
@@ -97,11 +108,20 @@ export function DriftPage() {
             submit={mutation.mutate}
           />
           <Inventory hosts={hosts} review={select} busy={busy} />
-          {focus && (
+          {resource && !selected && (
+            <p className={warn}>
+              记录不存在或设备已移除。
+              <Button variant="ghost" onClick={close}>
+                返回列表
+              </Button>
+            </p>
+          )}
+          {selected && (
             <Review
-              row={focus}
+              key={selected.item.id + selected.item.revision}
+              row={selected}
               busy={busy}
-              close={() => select(undefined)}
+              close={close}
               submit={mutation.mutate}
             />
           )}

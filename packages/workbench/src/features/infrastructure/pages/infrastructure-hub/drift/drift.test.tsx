@@ -50,7 +50,7 @@ afterEach(() => {
   Object.assign(dialog, { showModal, close });
 });
 
-function render(i: DriftItem, conflict = false) {
+function render(i: DriftItem, conflict = false, resource?: string) {
   const client = createApiClient('https://panel.example');
   const requests: string[] = [];
   const changes: unknown[] = [];
@@ -98,7 +98,7 @@ function render(i: DriftItem, conflict = false) {
   root.render(
     <ApiClientProvider baseUrl="https://panel.example" client={client}>
       <QueryClientProvider client={cache}>
-        <InfrastructureHubPage initialTab="drift" />
+        <InfrastructureHubPage initialTab="drift" resource={resource} />
       </QueryClientProvider>
     </ApiClientProvider>,
   );
@@ -184,4 +184,14 @@ it('shows Nginx listener changes as file evidence with no restore action', async
   await click('查看详情');
   await vi.waitFor(() => expect(document.body.textContent).toContain('文件中的监听端口'));
   expect(document.body.textContent).not.toContain('预演恢复');
+});
+
+it('opens an enrolled resource directly from its topology node', async () => {
+  const { changes } = render({ ...item, focus: item.id }, false, item.id);
+  await click('查看资源拓扑');
+  expect(navigate).toHaveBeenCalledWith({
+    to: '/infrastructure',
+    search: { tab: 'topology', resource: item.id },
+  });
+  expect(changes).toEqual([]);
 });

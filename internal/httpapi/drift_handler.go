@@ -72,6 +72,9 @@ func (h *apiHandler) driftSnapshot(ctx context.Context, a configs.Actor) (api.Dr
 		for _, i := range host.Items {
 			r := i.Reading
 			name, focus := r.Name, r.Owner
+			if focus == "" && i.Expected != "" {
+				focus = i.ID
+			}
 			if focus == "" {
 				focus = host.DeviceID
 			}

@@ -25,7 +25,7 @@ export function InfrastructureHubPage({
   if (initialTab === 'runtimes') return <Runtimes key={workspace.id} />;
   if (initialTab === 'frp') return <NetworkView key={workspace.id} />;
   if (initialTab === 'topology') return <TopologyPage key={workspace.id} focus={resource} />;
-  if (initialTab === 'drift') return <DriftPage key={workspace.id} />;
+  if (initialTab === 'drift') return <DriftPage key={workspace.id} resource={resource} />;
   return (
     <Websites key={workspace.id + initialTab} view={initialTab} resource={resource} appId={appId} />
   );

@@ -16,11 +16,16 @@ export const kinds: Record<string, string> = {
   storage: '存储',
   tunnel: '隧道',
   external: '外部服务',
+  docker: 'Docker 容器',
+  nginx: 'Nginx 配置',
+  systemd: 'systemd 服务',
+  cron: '定时任务',
 };
 export const relations: Record<string, string> = {
   usesService: '使用服务',
   usesResource: '使用资源',
   runsOn: '运行于',
+  configuredOn: '配置位于',
   viaGateway: '经由网关',
   usesApp: '转发至应用',
   usesRuntime: '使用运行环境',
@@ -37,6 +42,7 @@ export const sources: Record<string, string> = {
   projects: '项目环境',
   ingress: '网站与运行环境',
   manual: '手动标注',
+  drift: '配置管理',
 };
 export const states: Record<string, string> = {
   online: '在线',
@@ -45,6 +51,8 @@ export const states: Record<string, string> = {
   healthy: '健康',
   unavailable: '不可用',
   unknown: '待核实',
+  configMatched: '上次核对一致',
+  configChanged: '配置有变化',
   missing: '未部署',
   degraded: '异常',
   stopped: '已停止',
@@ -66,7 +74,9 @@ export const states: Record<string, string> = {
 };
 export function tone(state: string): SemanticTone {
   if (['online', 'running', 'healthy', 'launched'].includes(state)) return 'ok';
-  if (['offline', 'degraded', 'conflict', 'backup_failed', 'unknown'].includes(state))
+  if (
+    ['configChanged', 'offline', 'degraded', 'conflict', 'backup_failed', 'unknown'].includes(state)
+  )
     return 'warn';
   if (['failed', 'invalid', 'unavailable'].includes(state)) return 'error';
   return 'neutral';
