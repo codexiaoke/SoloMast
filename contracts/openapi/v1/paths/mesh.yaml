@@ -1,0 +1,80 @@
+networks:
+  get:
+    operationId: listVirtualNetworks
+    summary: List networks and member installation receipts
+    tags: [mesh]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Successful network operation
+        content:
+          application/json:
+            schema: { $ref: "../components/mesh.yaml#/schemas/VirtualNetworkList" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+  post:
+    operationId: changeVirtualNetwork
+    summary: Manage a network or authorize a device request
+    tags: [mesh]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/mesh.yaml#/schemas/NetworkChange" }
+    responses:
+      "200":
+        description: Successful network operation
+        content:
+          application/json:
+            schema: { $ref: "../components/mesh.yaml#/schemas/NetworkResult" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+enrollment:
+  post:
+    operationId: enrollVirtualNetwork
+    summary: Inspect, claim or confirm a device-specific grant
+    tags: [mesh]
+    security:
+      - meshBearer: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/mesh.yaml#/schemas/NetworkEnrollment" }
+    responses:
+      "200":
+        description: Successful network operation
+        content:
+          application/json:
+            schema: { $ref: "../components/mesh.yaml#/schemas/NetworkDelivery" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"

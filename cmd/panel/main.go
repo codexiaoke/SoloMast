@@ -50,6 +50,8 @@ import (
 	"solomast/internal/logcenter"
 	logcenterpg "solomast/internal/logcenter/pgstore"
 	"solomast/internal/mcp"
+	"solomast/internal/mesh"
+	meshpg "solomast/internal/mesh/pgstore"
 	"solomast/internal/notify"
 	notifypg "solomast/internal/notify/pgstore"
 	"solomast/internal/platform/clock"
@@ -124,28 +126,29 @@ func run(parent context.Context) error {
 	}
 
 	var (
-		topologySvc *topology.Service
-		hosting     *ingress.Service
-		apps        *appstore.Service
-		configStore configs.Service
-		links       *connections.Service
-		deviceSvc   *devices.Service
-		gateway     *http.Server
-		pinger      httpapi.DatabasePinger
-		accessSvc   *access.Service
-		agentsSvc   *agents.Service
-		projectsSvc *projects.Service
-		feedbackSvc *feedback.Service
+		meshSvc      *mesh.Service
+		topologySvc  *topology.Service
+		hosting      *ingress.Service
+		apps         *appstore.Service
+		configStore  configs.Service
+		links        *connections.Service
+		deviceSvc    *devices.Service
+		gateway      *http.Server
+		pinger       httpapi.DatabasePinger
+		accessSvc    *access.Service
+		agentsSvc    *agents.Service
+		projectsSvc  *projects.Service
+		feedbackSvc  *feedback.Service
 		notifySvc    *notify.Service
 		errtrackSvc  *errtrack.Service
 		artifactsSvc *artifacts.Service
 		analyticsSvc *analytics.Service
 		logcenterSvc *logcenter.Service
 		backupsSvc   *backups.Service
-		systemSvc   *system.Service
-		harnessSvc  *harness.Service
-		mcpGateway  *mcp.Gateway
-		bgWorker    *worker.Runner
+		systemSvc    *system.Service
+		harnessSvc   *harness.Service
+		mcpGateway   *mcp.Gateway
+		bgWorker     *worker.Runner
 	)
 	sseBroker := httpapi.NewSSEBroker()
 
@@ -169,8 +172,13 @@ func run(parent context.Context) error {
 		configStore = &configpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}
 		deviceStore := devicespg.New(pool)
 		deviceSvc = &devices.Service{Store: deviceStore}
+		issuers, err := mesh.LoadIssuers(os.Getenv("SOLOMAST_MESH_ISSUERS"))
+		if err != nil {
+			return fmt.Errorf("load network issuers: %w", err)
+		}
+		meshSvc = &mesh.Service{Store: &meshpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}, Issuers: issuers, CLI: os.Getenv("SOLOMAST_EASYTIER_CLI")}
 		topologySvc = &topology.Service{
-			Store: &topologypg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx},
+			Store:  &topologypg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx},
 			Online: deviceSvc.Online,
 		}
 		bgWorker.BindMetricRetention(deviceStore.ExpireMetrics)
@@ -550,6 +558,7 @@ func run(parent context.Context) error {
 		return fmt.Errorf("open embedded workbench: %w", err)
 	}
 	handler := httpapi.NewServer(httpapi.Deps{
+		Mesh:              meshSvc,
 		Topology:          topologySvc,
 		Web:               bundle,
 		Configs:           configStore,

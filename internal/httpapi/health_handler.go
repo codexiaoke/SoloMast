@@ -20,6 +20,7 @@ import (
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/ingress"
 	"solomast/internal/logcenter"
+	"solomast/internal/mesh"
 	"solomast/internal/notify"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
@@ -36,20 +37,21 @@ type DatabasePinger interface {
 // apiHandler implements generated.StrictServerInterface by delegating each
 // OpenAPI operation to domain services.
 type apiHandler struct {
-	topology        *topology.Service
-	hosting         *ingress.Service
-	apps            *appstore.Service
-	configs         configs.Service
-	connections     *connections.Service
-	git             *delivery.Service
-	gitWebhooks     *delivery.WebhookService
-	gitMirrors      *delivery.MirrorService
-	gitImports      *delivery.ImportService
-	gitHost         *gitlocal.Client
-	devices         *devices.Service
-	feedback        *feedback.Service
-	feedbackLimiter *feedbackRateLimiter
-	notify          *notify.Service
+	mesh             *mesh.Service
+	topology         *topology.Service
+	hosting          *ingress.Service
+	apps             *appstore.Service
+	configs          configs.Service
+	connections      *connections.Service
+	git              *delivery.Service
+	gitWebhooks      *delivery.WebhookService
+	gitMirrors       *delivery.MirrorService
+	gitImports       *delivery.ImportService
+	gitHost          *gitlocal.Client
+	devices          *devices.Service
+	feedback         *feedback.Service
+	feedbackLimiter  *feedbackRateLimiter
+	notify           *notify.Service
 	errtrack         *errtrack.Service
 	errtrackLimiter  *feedbackRateLimiter
 	artifacts        *artifacts.Service
@@ -58,14 +60,14 @@ type apiHandler struct {
 	logcenter        *logcenter.Service
 	logcenterLimiter *feedbackRateLimiter
 	backups          *backups.Service
-	version         string
-	db              DatabasePinger
-	clock           clock.Clock
-	access          *access.Service
-	agents          *agents.Service
-	projects        *projects.Service
-	system          *system.Service
-	harness         *harness.Service
+	version          string
+	db               DatabasePinger
+	clock            clock.Clock
+	access           *access.Service
+	agents           *agents.Service
+	projects         *projects.Service
+	system           *system.Service
+	harness          *harness.Service
 }
 
 // GetHealth returns the panel health snapshot and dedicated database status.

@@ -750,3 +750,12 @@ func NewTopologyResource() string { return mustGenerate("res") }
 
 // NewTopologyLink identifies a manual dependency independently of its endpoints.
 func NewTopologyLink() string { return mustGenerate("lnk") }
+
+// NewVirtualNetwork identifies a workspace network independently of its EasyTier name.
+func NewVirtualNetwork() string { return mustGenerate("vnet") }
+
+// NewNetworkMember identifies a single approved device enrollment.
+func NewNetworkMember() string { return mustGenerate("vnm") }
+
+// ValidNetworkMember checks a member ID before it crosses the local control boundary.
+func ValidNetworkMember(value string) bool { return validate(value, "vnm") == nil }

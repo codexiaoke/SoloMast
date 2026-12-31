@@ -1,0 +1,82 @@
+package httpapi
+
+import (
+	"context"
+	"strings"
+
+	api "solomast/internal/httpapi/generated"
+	"solomast/internal/mesh"
+	"solomast/internal/platform/apperr"
+	"solomast/internal/platform/id"
+)
+
+type meshBearer struct{}
+
+func (h *apiHandler) meshActor(ctx context.Context, ws string) (mesh.Actor, error) {
+	if ctx.Value(secureDeviceRequest{}) != true {
+		return mesh.Actor{}, insecureDevice()
+	}
+	user, _ := actorFromContext(ctx)
+	if err := h.deviceAccess(ctx, user, ws); err != nil {
+		return mesh.Actor{}, err
+	}
+	if h.mesh == nil {
+		return mesh.Actor{}, apperr.Unavailable("MESH_DISABLED", "Network management unavailable.", nil)
+	}
+	return mesh.Actor{Workspace: id.WorkspaceID(ws), User: user.UserID}, nil
+}
+
+// ListVirtualNetworks returns owner-visible reservations and device receipts only.
+func (h *apiHandler) ListVirtualNetworks(ctx context.Context, r api.ListVirtualNetworksRequestObject) (api.ListVirtualNetworksResponseObject, error) {
+	a, err := h.meshActor(ctx, r.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.mesh.List(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	out := api.ListVirtualNetworks200JSONResponse{Networks: []api.VirtualNetwork{}, Members: []api.NetworkMember{}, AvailableCidrs: v.Available}
+	for _, n := range v.Networks {
+		out.Networks = append(out.Networks, api.VirtualNetwork{Id: n.ID, Name: n.Name, Cidr: n.CIDR, Destination: n.Destination, Configured: n.Destination != ""})
+	}
+	for _, m := range v.Members {
+		out.Members = append(out.Members, api.NetworkMember{Id: m.ID, NetworkId: m.NetworkID, DeviceName: m.DeviceName, State: api.NetworkMemberState(m.State), Address: m.Address, InviteUntil: m.InviteUntil, ValidUntil: m.ValidUntil})
+	}
+	return out, nil
+}
+
+// ChangeVirtualNetwork accepts only the digest of a device-generated request.
+func (h *apiHandler) ChangeVirtualNetwork(ctx context.Context, r api.ChangeVirtualNetworkRequestObject) (api.ChangeVirtualNetworkResponseObject, error) {
+	a, err := h.meshActor(ctx, r.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	b := r.Body
+	if b == nil {
+		return nil, mesh.Invalid()
+	}
+	key, err := h.mesh.Change(ctx, a, mesh.Change{Action: string(b.Action), Name: b.Name, NetworkID: b.NetworkId, CIDR: b.Cidr, MemberID: b.MemberId, RequestCode: b.RequestCode, Hours: b.Hours})
+	if err != nil {
+		return nil, err
+	}
+	return api.ChangeVirtualNetwork200JSONResponse{Id: key}, nil
+}
+
+// EnrollVirtualNetwork requires proof from the requesting device even for a signed-in owner.
+func (h *apiHandler) EnrollVirtualNetwork(ctx context.Context, r api.EnrollVirtualNetworkRequestObject) (api.EnrollVirtualNetworkResponseObject, error) {
+	if ctx.Value(secureDeviceRequest{}) != true {
+		return nil, insecureDevice()
+	}
+	ws, err := id.ParseWorkspace(r.WorkspaceId)
+	header, _ := ctx.Value(meshBearer{}).(string)
+	proof, ok := strings.CutPrefix(header, "Bearer ")
+	if err != nil || !ok || r.Body == nil || h.mesh == nil || len(proof) != 43 {
+		return nil, mesh.Denied()
+	}
+	d, err := h.mesh.Enroll(ctx, ws, r.Body.MemberId, proof, string(r.Body.Action))
+	if err != nil {
+		return nil, err
+	}
+	return api.EnrollVirtualNetwork200JSONResponse{InstanceId: d.InstanceID, Label: d.Label, Network: d.Network, Peer: d.Peer, Address: d.Address, Destination: d.Destination, Credential: d.Credential, ValidUntil: d.ValidUntil, State: d.State}, nil
+}

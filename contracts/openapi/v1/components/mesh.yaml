@@ -1,0 +1,72 @@
+schemas:
+  VirtualNetwork:
+    type: object
+    required: [id, name, cidr, destination, configured]
+    properties:
+      id: { type: string }
+      name: { type: string }
+      cidr: { type: string }
+      destination: { type: string }
+      configured: { type: boolean }
+  NetworkMember:
+    type: object
+    required: [id, networkId, deviceName, address, state, inviteUntil, validUntil]
+    properties:
+      id: { type: string }
+      networkId: { type: string }
+      deviceName: { type: string }
+      address: { type: string }
+      state: { type: string, enum: [pending, issuing, issued, installed, revoking, revoked, expired] }
+      inviteUntil: { type: string, format: date-time }
+      validUntil: { type: string, format: date-time }
+  VirtualNetworkList:
+    type: object
+    required: [networks, members, availableCidrs]
+    properties:
+      networks:
+        type: array
+        items: { $ref: "#/schemas/VirtualNetwork" }
+      members:
+        type: array
+        items: { $ref: "#/schemas/NetworkMember" }
+      availableCidrs:
+        type: array
+        items: { type: string }
+  NetworkChange:
+    type: object
+    required: [action]
+    properties:
+      action: { type: string, enum: [create, invite, revoke, remove] }
+      name: { type: string, maxLength: 80, x-go-type-skip-optional-pointer: true }
+      cidr: { type: string, maxLength: 32, x-go-type-skip-optional-pointer: true }
+      networkId: { type: string, x-go-type-skip-optional-pointer: true }
+      requestCode: { type: string, maxLength: 64, x-go-type-skip-optional-pointer: true }
+      hours: { type: integer, minimum: 1, maximum: 168, x-go-type-skip-optional-pointer: true }
+      memberId: { type: string, x-go-type-skip-optional-pointer: true }
+  NetworkResult:
+    type: object
+    required: [id]
+    properties:
+      id: { type: string }
+  NetworkEnrollment:
+    type: object
+    required: [action, memberId]
+    properties:
+      action: { type: string, enum: [inspect, claim, confirm] }
+      memberId: { type: string }
+  NetworkDelivery:
+    type: object
+    required: [label, address, destination, validUntil, instanceId, network, peer, state]
+    properties:
+      label: { type: string }
+      address: { type: string }
+      destination: { type: string }
+      validUntil: { type: string, format: date-time }
+      instanceId: { type: string }
+      network: { type: string }
+      peer: { type: string }
+      state: { type: string }
+      credential:
+        type: string
+        description: Returned only to the authorized device daemon during a claim.
+        x-go-type-skip-optional-pointer: true

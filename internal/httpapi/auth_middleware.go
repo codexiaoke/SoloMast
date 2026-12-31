@@ -155,7 +155,9 @@ func strictAuthMiddleware(cfg authMiddlewareConfig) generated.StrictMiddlewareFu
 			}
 
 			// Runtime delivery requires its own bearer, including for logged-in administrators.
-			if operationID == "ReadRuntimeConfig" {
+			if operationID == "EnrollVirtualNetwork" {
+				ctx = context.WithValue(ctx, meshBearer{}, r.Header.Get("Authorization"))
+			} else if operationID == "ReadRuntimeConfig" {
 				ctx = context.WithValue(ctx, configBearer{}, r.Header.Get("Authorization"))
 			} else if !isPublicOperation(operationID) {
 				if cfg.access == nil {

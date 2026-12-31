@@ -27,6 +27,7 @@ import (
 	"solomast/internal/ingress"
 	"solomast/internal/logcenter"
 	"solomast/internal/mcp"
+	"solomast/internal/mesh"
 	"solomast/internal/notify"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
@@ -38,6 +39,7 @@ import (
 
 // Deps bundles explicit HTTP transport dependencies constructed in cmd/panel.
 type Deps struct {
+	Mesh              *mesh.Service
 	Topology          *topology.Service
 	Hosting           *ingress.Service
 	Apps              *appstore.Service
@@ -111,20 +113,21 @@ func NewServer(deps Deps) http.Handler {
 
 	// OpenAPI v1 contract-driven routes.
 	strictImpl := &apiHandler{
-		topology:        deps.Topology,
-		hosting:         deps.Hosting,
-		apps:            deps.Apps,
-		configs:         deps.Configs,
-		connections:     deps.Connections,
-		git:             deps.Git,
-		gitWebhooks:     deps.GitWebhooks,
-		gitMirrors:      deps.GitMirrors,
-		gitImports:      deps.GitImports,
-		gitHost:         deps.GitHost,
-		devices:         deps.Devices,
-		feedback:        deps.Feedback,
-		feedbackLimiter: newFeedbackRateLimiter(),
-		notify:          deps.Notify,
+		mesh:             deps.Mesh,
+		topology:         deps.Topology,
+		hosting:          deps.Hosting,
+		apps:             deps.Apps,
+		configs:          deps.Configs,
+		connections:      deps.Connections,
+		git:              deps.Git,
+		gitWebhooks:      deps.GitWebhooks,
+		gitMirrors:       deps.GitMirrors,
+		gitImports:       deps.GitImports,
+		gitHost:          deps.GitHost,
+		devices:          deps.Devices,
+		feedback:         deps.Feedback,
+		feedbackLimiter:  newFeedbackRateLimiter(),
+		notify:           deps.Notify,
 		errtrack:         deps.ErrTrack,
 		errtrackLimiter:  newFeedbackRateLimiter(),
 		artifacts:        deps.Artifacts,
@@ -133,14 +136,14 @@ func NewServer(deps Deps) http.Handler {
 		logcenter:        deps.LogCenter,
 		logcenterLimiter: newFeedbackRateLimiter(),
 		backups:          deps.Backups,
-		version:         version,
-		db:              deps.DB,
-		clock:           clk,
-		access:          deps.Access,
-		agents:          deps.Agents,
-		projects:        deps.Projects,
-		system:          deps.System,
-		harness:         deps.Harness,
+		version:          version,
+		db:               deps.DB,
+		clock:            clk,
+		access:           deps.Access,
+		agents:           deps.Agents,
+		projects:         deps.Projects,
+		system:           deps.System,
+		harness:          deps.Harness,
 	}
 	strictHandler := generated.NewStrictHandlerWithOptions(
 		strictImpl,

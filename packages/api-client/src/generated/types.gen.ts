@@ -4209,6 +4209,64 @@ export type AppResult = {
     secret?: string;
 };
 
+export type VirtualNetwork = {
+    id: string;
+    name: string;
+    cidr: string;
+    destination: string;
+    configured: boolean;
+};
+
+export type NetworkMember = {
+    id: string;
+    networkId: string;
+    deviceName: string;
+    address: string;
+    state: 'pending' | 'issuing' | 'issued' | 'installed' | 'revoking' | 'revoked' | 'expired';
+    inviteUntil: string;
+    validUntil: string;
+};
+
+export type VirtualNetworkList = {
+    networks: Array<VirtualNetwork>;
+    members: Array<NetworkMember>;
+    availableCidrs: Array<string>;
+};
+
+export type NetworkChange = {
+    action: 'create' | 'invite' | 'revoke' | 'remove';
+    name?: string;
+    cidr?: string;
+    networkId?: string;
+    requestCode?: string;
+    hours?: number;
+    memberId?: string;
+};
+
+export type NetworkResult = {
+    id: string;
+};
+
+export type NetworkEnrollment = {
+    action: 'inspect' | 'claim' | 'confirm';
+    memberId: string;
+};
+
+export type NetworkDelivery = {
+    label: string;
+    address: string;
+    destination: string;
+    validUntil: string;
+    instanceId: string;
+    network: string;
+    peer: string;
+    state: string;
+    /**
+     * Returned only to the authorized device daemon during a claim.
+     */
+    credential?: string;
+};
+
 export type TopologyNode = {
     id: string;
     kind: string;
@@ -18519,6 +18577,144 @@ export type ChangeAppStoreResponses = {
 };
 
 export type ChangeAppStoreResponse = ChangeAppStoreResponses[keyof ChangeAppStoreResponses];
+
+export type ListVirtualNetworksData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/virtual-networks';
+};
+
+export type ListVirtualNetworksErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ListVirtualNetworksError = ListVirtualNetworksErrors[keyof ListVirtualNetworksErrors];
+
+export type ListVirtualNetworksResponses = {
+    /**
+     * Successful network operation
+     */
+    200: VirtualNetworkList;
+};
+
+export type ListVirtualNetworksResponse = ListVirtualNetworksResponses[keyof ListVirtualNetworksResponses];
+
+export type ChangeVirtualNetworkData = {
+    body: NetworkChange;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/virtual-networks';
+};
+
+export type ChangeVirtualNetworkErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ChangeVirtualNetworkError = ChangeVirtualNetworkErrors[keyof ChangeVirtualNetworkErrors];
+
+export type ChangeVirtualNetworkResponses = {
+    /**
+     * Successful network operation
+     */
+    200: NetworkResult;
+};
+
+export type ChangeVirtualNetworkResponse = ChangeVirtualNetworkResponses[keyof ChangeVirtualNetworkResponses];
+
+export type EnrollVirtualNetworkData = {
+    body: NetworkEnrollment;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/virtual-networks/enrollment';
+};
+
+export type EnrollVirtualNetworkErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type EnrollVirtualNetworkError = EnrollVirtualNetworkErrors[keyof EnrollVirtualNetworkErrors];
+
+export type EnrollVirtualNetworkResponses = {
+    /**
+     * Successful network operation
+     */
+    200: NetworkDelivery;
+};
+
+export type EnrollVirtualNetworkResponse = EnrollVirtualNetworkResponses[keyof EnrollVirtualNetworkResponses];
 
 export type ListTopologyData = {
     body?: never;

@@ -503,6 +503,10 @@ paths:
     $ref: "./paths/git-pulls.yaml#/publicReviews"
   /api/v1/workspaces/{workspaceId}/app-store:
     $ref: "./paths/apps.yaml#/apps"
+  /api/v1/workspaces/{workspaceId}/virtual-networks:
+    $ref: "./paths/mesh.yaml#/networks"
+  /api/v1/workspaces/{workspaceId}/virtual-networks/enrollment:
+    $ref: "./paths/mesh.yaml#/enrollment"
   /api/v1/workspaces/{workspaceId}/topology:
     $ref: "./paths/topology.yaml#/topology"
   /api/v1/workspaces/{workspaceId}/hosting:
@@ -510,6 +514,10 @@ paths:
 
 components:
   securitySchemes:
+    meshBearer:
+      type: http
+      scheme: bearer
+      description: One-time proof kept by the joining device daemon.
     configBearer:
       type: http
       scheme: bearer
