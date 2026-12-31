@@ -29,12 +29,6 @@ export interface DailyActivityPoint {
   approvals: number;
 }
 
-export interface HostResourcePoint {
-  time: string;
-  cpuPct: number;
-  memPct: number;
-}
-
 export interface ProjectDecision {
   date: string;
   title: string;
@@ -212,7 +206,6 @@ export interface WorkbenchDataset {
   devices: DeviceNode[];
   latencySeries: LatencyPoint[];
   dailyActivity: DailyActivityPoint[];
-  hostResources: HostResourcePoint[];
   projects: ProjectRecord[];
   schedule: ScheduleItem[];
   ideas: IdeaRecord[];
@@ -281,16 +274,6 @@ const INITIAL_DATASET: WorkbenchDataset = {
     { day: '12-27', deploys: 4, agentReports: 14, approvals: 3 },
     { day: '12-28', deploys: 2, agentReports: 12, approvals: 2 },
     { day: '12-29', deploys: 3, agentReports: 15, approvals: 4 },
-  ],
-  hostResources: [
-    { time: '18:00', cpuPct: 22, memPct: 48 },
-    { time: '19:00', cpuPct: 28, memPct: 51 },
-    { time: '20:00', cpuPct: 45, memPct: 58 },
-    { time: '21:00', cpuPct: 34, memPct: 54 },
-    { time: '21:30', cpuPct: 62, memPct: 66 },
-    { time: '22:00', cpuPct: 41, memPct: 61 },
-    { time: '22:30', cpuPct: 56, memPct: 64 },
-    { time: '22:55', cpuPct: 24, memPct: 53 },
   ],
   projects: [
     {

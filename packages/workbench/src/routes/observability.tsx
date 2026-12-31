@@ -5,6 +5,8 @@ import { ObservabilityHubPage } from '../features/observability';
 import { rootRoute } from './__root';
 
 const observabilitySearchSchema = z.object({
+  host: z.string().optional(),
+  window: z.enum(['15m', '1h', '6h', '24h', '7d']).optional(),
   tab: z.enum(['metrics', 'logs', 'backups']).optional().default('metrics'),
 });
 
@@ -14,7 +16,7 @@ export const observabilityRoute = createRoute({
   path: '/observability',
   validateSearch: (search) => observabilitySearchSchema.parse(search),
   component: function ObservabilityRoutePage() {
-    const { tab } = observabilityRoute.useSearch();
-    return <ObservabilityHubPage initialTab={tab} />;
+    const { tab, host, window } = observabilityRoute.useSearch();
+    return <ObservabilityHubPage initialTab={tab} host={host} window={window} />;
   },
 });

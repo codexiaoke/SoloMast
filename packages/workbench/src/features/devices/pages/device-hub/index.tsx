@@ -31,6 +31,16 @@ export function DeviceHubPage({ host, tab }: { host?: string; tab: Tab }) {
       title={d?.host || '服务器与设备'}
       actions={
         <>
+          {d && tab === 'overview' ? (
+            <Button
+              variant="secondary"
+              onClick={() =>
+                void navigate({ to: '/observability', search: { tab: 'metrics', host: d.id } })
+              }
+            >
+              主机监控
+            </Button>
+          ) : null}
           {host ? (
             <Button variant="ghost" onClick={() => go()}>
               <ArrowLeftIcon size={14} />

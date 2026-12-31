@@ -1,8 +1,5 @@
-import type {
-  DailyActivityPoint,
-  HostResourcePoint,
-  LatencyPoint,
-} from '../../../core/workbench-store';
+import type { DeviceMetrics, DeviceMetricValues } from '@solomast/api-client';
+import type { DailyActivityPoint, LatencyPoint } from '../../../core/workbench-store';
 
 export interface ChartPoint {
   x: number;
@@ -115,27 +112,28 @@ export function computeActivityTotals(series: readonly DailyActivityPoint[]): Ac
   return { deploys, agentReports, approvals, maxDayTotal };
 }
 
-export interface ResourcePeakSummary {
-  peakCpuPct: number;
-  peakMemPct: number;
-  headroomPct: number;
-}
-
-/** Computes peak single-host CPU/memory usage and margin below the 80% protection guard. */
-export function computeResourcePeak(
-  series: readonly HostResourcePoint[],
-  thresholdPct = 80,
-): ResourcePeakSummary {
-  let peakCpuPct = 0;
-  let peakMemPct = 0;
-  for (const point of series) {
-    if (point.cpuPct > peakCpuPct) peakCpuPct = point.cpuPct;
-    if (point.memPct > peakMemPct) peakMemPct = point.memPct;
+/** Projects timestamps without interpolating across outages or unsupported measurements. */
+export function telemetrySegments(
+  data: DeviceMetrics,
+  key: keyof DeviceMetricValues,
+  maximum: number,
+) {
+  const chunks: ChartPoint[][] = [];
+  let current: ChartPoint[] = [];
+  const bounds = { width: 500, height: 100, padTop: 0, padBottom: 0, padRight: 0, padLeft: 0 };
+  for (const point of data.points) {
+    const value = point.average[key];
+    if (point.gap || value == null) current = [];
+    if (value == null) continue;
+    if (!current.length) chunks.push(current);
+    current.push(
+      projectPoint(point.at - data.start, data.end - data.start + 1, value, maximum, bounds),
+    );
   }
-  const highest = Math.max(peakCpuPct, peakMemPct);
+  const lines = chunks.filter((c) => c.length > 1);
   return {
-    peakCpuPct,
-    peakMemPct,
-    headroomPct: Math.max(0, thresholdPct - highest),
+    stroke: lines.map(buildLinePath).join(' '),
+    area: lines.map((chunk) => buildAreaPath(chunk, 100)).join(' '),
+    dots: chunks.filter((c) => c.length === 1).flat(),
   };
 }

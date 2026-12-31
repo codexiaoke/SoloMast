@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { useApiClient } from '../../../core/api-context';
 import { useWorkspace } from '../../../core/workspace-context';
+import { useRefreshModeStore } from '../../../shared/hooks/use-refresh-mode';
 
 // The request must reflect the privileges shown when the user initiated the operation.
 export const RootAccess = createContext(false);
@@ -18,12 +19,15 @@ const key = (ws: string) => [ws, 'devices'] as const;
 /** The shell and the device page observe the same workspace registry. */
 export function useDeviceInventory(workspaceId: string, live = false) {
   const client = useApiClient();
+  const mode = useRefreshModeStore((s) => s.mode);
   return useQuery({
     queryKey: [...key(workspaceId), 'hosts'],
     enabled: !!workspaceId,
     queryFn: ({ signal }) => listDevices({ client, path: { workspaceId }, signal }),
     staleTime: 4000,
-    refetchInterval: live ? 5000 : 30000,
+    refetchInterval: mode === 'manual' ? false : live && mode !== 'low_data' ? 5000 : 30000,
+    refetchOnWindowFocus: mode !== 'manual',
+    refetchOnReconnect: mode !== 'manual',
     retry: false,
   });
 }

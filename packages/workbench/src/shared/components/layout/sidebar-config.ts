@@ -121,7 +121,6 @@ export function getDomainSidebarItems(
         label: '主机监控',
         to: '/observability?tab=metrics',
         icon: SparkIcon,
-        unconnected: true,
       },
       {
         key: 'ops-logs',

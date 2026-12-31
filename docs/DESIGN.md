@@ -79,7 +79,7 @@ SoloMast 面向独立全栈开发者（OPC）与小团队，定位为**自托管
 | ---------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | **`LatencyPulseChart`**      | `shared/components/charts/latency-pulse-chart.tsx`      | 24 小时集群延迟面积折线图，带水平参考线、异常告警高亮窗（如 `21:18` frp 重连峰值）、实时悬停十字准星与点击跳转时间线 |
 | **`ActivityBarChart`**       | `shared/components/charts/activity-bar-chart.tsx`       | 近 7 日操作吞吐堆叠柱状图（部署 / Agent 回报 / 审批拦截），支持逐日悬停明细与按日筛选联动                            |
-| **`ResourceTelemetryChart`** | `shared/components/charts/resource-telemetry-chart.tsx` | 单机 2C2G 宿主 CPU 与内存多曲线趋势图，带 80% 自适应保护虚线阈值（对应 PRD 7.13）及系列显隐切换                      |
+| **`ResourceTelemetryChart`** | `shared/components/charts/resource-telemetry-chart.tsx` | 按主机与实际时间显示资源曲线、区间极值和缺口，支持鼠标、触摸与键盘查看采样详情                      |
 | **`ProgressRing`**           | `shared/components/charts/progress-ring.tsx`            | 高对比度项目完成率 SVG 圆环，带完整可访问名称（已完成/总数/百分比）                                                  |
 | **`StepSegmentBar`**         | `shared/components/charts/step-segment-bar.tsx`         | 10 步骤断点恢复分段进度轨（绿已完成 / 红失败 / 琥珀已检待续 / 靛蓝执行中）                                           |
 | **`DistributionBar`**        | `shared/components/charts/distribution-bar.tsx`         | 水平占比分段条，用于想法调研分布与项目任务状态占比                                                                   |

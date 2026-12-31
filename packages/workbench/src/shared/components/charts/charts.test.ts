@@ -5,8 +5,8 @@ import {
   buildLinePath,
   computeActivityTotals,
   computeLatencyStats,
-  computeResourcePeak,
   projectPoint,
+  telemetrySegments,
 } from './chart-math';
 
 describe('chart-math geometry and telemetry helpers', () => {
@@ -36,7 +36,7 @@ describe('chart-math geometry and telemetry helpers', () => {
     expect(area.endsWith('L 110 100 L 10 100 Z')).toBe(true);
   });
 
-  it('computes latency, activity, and 2C2G headroom summaries accurately', () => {
+  it('computes latency and activity summaries accurately', () => {
     const latency = computeLatencyStats([
       { label: '10:00', ms: 20 },
       { label: '12:00', ms: 80, alert: true },
@@ -49,14 +49,17 @@ describe('chart-math geometry and telemetry helpers', () => {
       { day: '12-29', deploys: 3, agentReports: 12, approvals: 4 },
     ]);
     expect(activity).toEqual({ deploys: 5, agentReports: 22, approvals: 5, maxDayTotal: 19 });
-
-    const peak = computeResourcePeak(
-      [
-        { time: '20:00', cpuPct: 45, memPct: 62 },
-        { time: '21:00', cpuPct: 58, memPct: 66 },
-      ],
-      80,
-    );
-    expect(peak).toEqual({ peakCpuPct: 58, peakMemPct: 66, headroomPct: 14 });
   });
+});
+
+it('positions measurements by elapsed time and breaks lines on outages and absent counters', () => {
+  const points = [0, 5, 10, 70, 75, 80, 85].map((at) => {
+    const v = at === 80 ? {} : { cpu: at };
+    return { at, average: v, maximum: v, minimum: v, gap: at === 70, samples: 1 };
+  });
+  const series = telemetrySegments({ start: 0, end: 100, points, stepSeconds: 5 }, 'cpu', 100);
+  expect(series.stroke.match(/M /g)).toHaveLength(2);
+  expect(series.stroke).toContain('M 350 30');
+  expect(series.dots).toEqual([{ x: 425, y: 15 }]);
+  expect(series.area.match(/ Z/g)).toHaveLength(2);
 });

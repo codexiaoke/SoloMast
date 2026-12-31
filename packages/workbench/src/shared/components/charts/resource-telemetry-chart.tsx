@@ -1,250 +1,236 @@
-import { useId, useState } from 'react';
+import type { DeviceMetricPoint, DeviceMetrics, DeviceMetricValues } from '@solomast/api-client';
+import { useId, useMemo, useState } from 'react';
+import { telemetrySegments } from './chart-math';
 
-import type { HostResourcePoint } from '../../../core/workbench-store';
-import { cn } from '../../lib/cn';
-import {
-  buildAreaPath,
-  buildLinePath,
-  type ChartBounds,
-  computeResourcePeak,
-  projectPoint,
-} from './chart-math';
-
-const BOUNDS: ChartBounds = {
-  width: 960,
-  height: 184,
-  padLeft: 42,
-  padRight: 20,
-  padTop: 16,
-  padBottom: 28,
-};
-
-const Y_TICKS = [0, 40, 80, 100] as const;
-const PROTECTION_THRESHOLD = 80;
-
-export interface ResourceTelemetryChartProps {
-  data: readonly HostResourcePoint[];
-  hostLabel?: string;
-  className?: string;
+/** TelemetrySeries carries one independently observable host measurement. */
+export interface TelemetrySeries {
+  key: keyof DeviceMetricValues;
+  label: string;
+  tone: 'indigo' | 'cyan' | 'emerald' | 'amber';
 }
 
-/** Interactive 2C2G single-host CPU & memory line chart with 80% adaptive protection guard. */
-export function ResourceTelemetryChart({
-  data,
-  hostLabel = 'hk-vps-01 · 2C2G',
-  className,
-}: ResourceTelemetryChartProps) {
-  const cpuGradId = useId();
-  const [activeIndex, setActiveIndex] = useState<number>(Math.max(0, data.length - 1));
-  const [showCpu, setShowCpu] = useState(true);
-  const [showMem, setShowMem] = useState(true);
+interface ChartProps {
+  data: DeviceMetrics;
+  title: string;
+  series: TelemetrySeries[];
+  format: (value: number) => string;
+  ceiling?: number;
+}
 
-  const baselineY = BOUNDS.height - BOUNDS.padBottom;
-  const peak = computeResourcePeak(data, PROTECTION_THRESHOLD);
-  const cpuCoords = data.map((p, i) => projectPoint(i, data.length, p.cpuPct, 100, BOUNDS));
-  const memCoords = data.map((p, i) => projectPoint(i, data.length, p.memPct, 100, BOUNDS));
-  const thresholdY = projectPoint(0, 2, PROTECTION_THRESHOLD, 100, BOUNDS).y;
+const color = (line: TelemetrySeries) => `var(--sm-chart-${line.tone})`;
+const muted = 'text-[11px] text-[var(--sm-text-muted)]';
+const pad = (n: number) => String(n).padStart(2, '0');
+function stamp(at: number, span: number, detail = false) {
+  const d = new Date(at * 1000);
+  const date = `${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (detail) return `${date} ${time}:${pad(d.getSeconds())}`;
+  if (span < 300) return `${time}:${pad(d.getSeconds())}`;
+  return span >= 4 * 86400 ? date : time;
+}
 
-  const activePoint = data[activeIndex] ?? data[0];
-  const activeCpu = cpuCoords[activeIndex];
-  const activeMem = memCoords[activeIndex];
-
+/** ResourceTelemetryChart preserves elapsed time, disconnected intervals and isolated points. */
+export function ResourceTelemetryChart({ title, data, series, format, ceiling }: ChartProps) {
+  const id = useId();
+  const [cursor, seek] = useState<number>();
+  const [hidden, hide] = useState<string[]>([]);
+  const { start, end, points } = data;
+  const span = end - start;
+  const active = points.find((p) => p.at === cursor);
+  const lines = useMemo(() => {
+    const visible = series.filter((l) => !hidden.includes(l.key));
+    return visible.length ? visible : series;
+  }, [series, hidden]);
+  const peak = Math.max(0, ...lines.flatMap((l) => points.map((p) => p.maximum[l.key] ?? 0)));
+  const max = ceiling ?? Math.max(1, peak * 1.1);
+  const paths = useMemo(
+    () => lines.map((line) => ({ line, ...telemetrySegments(data, line.key, max) })),
+    [data, lines, max],
+  );
+  const primary = lines[0];
+  if (!primary) return null;
+  const position = active ? (100 * (active.at - start)) / span : 0;
+  const description =
+    active &&
+    lines
+      .map((l) => {
+        const v = active.average[l.key];
+        return ` ${l.label} ${v == null ? '—' : format(v)}`;
+      })
+      .join('');
+  function hover(ratio: number) {
+    const time = start + ratio * span;
+    const nearest = points.reduce<DeviceMetricPoint | undefined>(
+      (prev, p) => (!prev || Math.abs(p.at - time) < Math.abs(prev.at - time) ? p : prev),
+      undefined,
+    );
+    // A pointer in a long outage must not pick an arbitrarily distant value.
+    seek(nearest && Math.abs(nearest.at - time) <= data.stepSeconds * 2 ? nearest.at : undefined);
+  }
   return (
-    <div className={cn('flex flex-col gap-2.5', className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-pressed={showCpu}
-            onClick={() => setShowCpu((prev) => !prev || !showMem)}
-            className={cn(
-              'inline-flex min-h-[24px] cursor-pointer items-center gap-1.5 rounded-[6px] border px-2 text-[11px] font-medium transition-opacity',
-              showCpu
-                ? 'border-[var(--sm-tint-cyan-border)] bg-[var(--sm-tint-cyan-bg)] text-[var(--sm-tint-cyan-fg)]'
-                : 'border-[var(--sm-hairline)] bg-transparent text-[var(--sm-text-muted)] opacity-60',
-            )}
-          >
-            <span className="h-2 w-2 rounded-full bg-[var(--sm-chart-cyan)]" />
-            CPU 峰值 {peak.peakCpuPct}%
-          </button>
-          <button
-            type="button"
-            aria-pressed={showMem}
-            onClick={() => setShowMem((prev) => !prev || !showCpu)}
-            className={cn(
-              'inline-flex min-h-[24px] cursor-pointer items-center gap-1.5 rounded-[6px] border px-2 text-[11px] font-medium transition-opacity',
-              showMem
-                ? 'border-[var(--sm-tint-indigo-border)] bg-[var(--sm-tint-indigo-bg)] text-[var(--sm-tint-indigo-fg)]'
-                : 'border-[var(--sm-hairline)] bg-transparent text-[var(--sm-text-muted)] opacity-60',
-            )}
-          >
-            <span className="h-2 w-2 rounded-full bg-[var(--sm-chart-indigo)]" />
-            内存峰值 {peak.peakMemPct}%
-          </button>
-          <span className="text-[11px] text-[var(--sm-text-muted)]">
-            {hostLabel} · 距 80% 保护线余量{' '}
-            <strong className="sm-mono text-[var(--sm-text)]">{peak.headroomPct}%</strong>
-          </span>
-        </div>
-
-        {activePoint ? (
-          <div className="sm-mono flex items-center gap-2.5 rounded-[6px] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] px-2.5 py-1 text-[11px]">
-            <span className="text-[var(--sm-text-muted)]">{activePoint.time}</span>
-            {showCpu ? (
-              <span className="text-[var(--sm-tint-cyan-fg)]">CPU {activePoint.cpuPct}%</span>
-            ) : null}
-            {showMem ? (
-              <span className="text-[var(--sm-tint-indigo-fg)]">MEM {activePoint.memPct}%</span>
-            ) : null}
-          </div>
-        ) : null}
+    <div className="tabular-nums">
+      <div className="flex flex-wrap items-baseline justify-between gap-1">
+        <h3 className="text-[13.5px] font-semibold">{title}</h3>
+        <span className={muted}>
+          峰值 <strong className="font-medium text-[var(--sm-text)]">{format(peak)}</strong>
+        </span>
       </div>
-
-      <div className="relative rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-well)] px-2 py-2">
-        <svg
-          viewBox={`0 0 ${BOUNDS.width} ${BOUNDS.height}`}
-          role="img"
-          aria-label="单机 2C2G 资源占用与 80% 自适应保护线监控图"
-          className="h-[184px] w-full overflow-visible"
-        >
-          <title>单机 2C2G CPU 与内存负载监控图</title>
-          <defs>
-            <linearGradient id={cpuGradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--sm-chart-cyan)" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="var(--sm-chart-cyan)" stopOpacity="0.01" />
-            </linearGradient>
-          </defs>
-
-          {Y_TICKS.map((tick) => {
-            const y = projectPoint(0, 2, tick, 100, BOUNDS).y;
-            const isGuard = tick === PROTECTION_THRESHOLD;
-            return (
-              <g key={tick}>
-                <line
-                  x1={BOUNDS.padLeft}
-                  y1={y}
-                  x2={BOUNDS.width - BOUNDS.padRight}
-                  y2={y}
-                  stroke={isGuard ? 'var(--sm-chart-amber)' : 'var(--sm-chart-grid)'}
-                  strokeOpacity={isGuard ? 0.65 : 1}
-                  strokeDasharray={isGuard ? '5 3' : tick === 0 ? undefined : '3 3'}
-                />
-                <text
-                  x={BOUNDS.padLeft - 6}
-                  y={y + 3}
-                  textAnchor="end"
-                  fill={isGuard ? 'var(--sm-tint-amber-fg)' : 'var(--sm-text-muted)'}
-                  fontSize="10"
-                  className="sm-mono"
-                >
-                  {tick}%
-                </text>
-              </g>
-            );
-          })}
-
-          <text
-            x={BOUNDS.width - BOUNDS.padRight - 2}
-            y={thresholdY - 4}
-            textAnchor="end"
-            fill="var(--sm-tint-amber-fg)"
-            fontSize="9.5"
-          >
-            80% 保护线（自动降级并发）
-          </text>
-
-          {showCpu ? (
-            <>
-              <path d={buildAreaPath(cpuCoords, baselineY)} fill={`url(#${cpuGradId})`} />
-              <path
-                d={buildLinePath(cpuCoords)}
-                fill="none"
-                stroke="var(--sm-chart-cyan)"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </>
-          ) : null}
-
-          {showMem ? (
-            <path
-              d={buildLinePath(memCoords)}
-              fill="none"
-              stroke="var(--sm-chart-indigo)"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          ) : null}
-
-          {activeCpu ? (
-            <line
-              x1={activeCpu.x}
-              y1={BOUNDS.padTop}
-              x2={activeCpu.x}
-              y2={baselineY}
-              stroke="var(--sm-hairline-strong)"
-              strokeDasharray="2 2"
-            />
-          ) : null}
-
-          {showCpu && activeCpu ? (
-            <circle
-              cx={activeCpu.x}
-              cy={activeCpu.y}
-              r={4.5}
-              fill="var(--sm-chart-cyan)"
-              stroke="var(--sm-bg-stage)"
-              strokeWidth={1.8}
-            />
-          ) : null}
-
-          {showMem && activeMem ? (
-            <circle
-              cx={activeMem.x}
-              cy={activeMem.y}
-              r={4.5}
-              fill="var(--sm-chart-indigo)"
-              stroke="var(--sm-bg-stage)"
-              strokeWidth={1.8}
-            />
-          ) : null}
-
-          {data.map((point, index) => {
-            const coord = cpuCoords[index];
-            if (!coord) return null;
-            const selected = index === activeIndex;
-            return (
-              <text
-                key={point.time}
-                x={coord.x}
-                y={BOUNDS.height - 8}
-                textAnchor="middle"
-                fill={selected ? 'var(--sm-text)' : 'var(--sm-text-muted)'}
-                fontSize="10"
-                fontWeight={selected ? 600 : 400}
-                className="sm-mono"
-              >
-                {point.time}
-              </text>
-            );
-          })}
-        </svg>
-
-        <div
-          className="absolute inset-y-2 left-[4.4%] right-[2%] grid"
-          style={{ gridTemplateColumns: `repeat(${Math.max(1, data.length)}, minmax(0, 1fr))` }}
-        >
-          {data.map((point, index) => (
+      <div className="mt-2 flex min-h-5 flex-wrap items-center gap-x-4 gap-y-1">
+        {series.map((line) => {
+          const selected = lines.includes(line);
+          const value = (active ?? points.at(-1))?.average[line.key];
+          return (
             <button
-              key={`res-hit-${point.time}`}
+              key={line.key}
               type="button"
-              aria-label={`${point.time} CPU ${point.cpuPct}%，内存 ${point.memPct}%`}
-              onMouseEnter={() => setActiveIndex(index)}
-              onFocus={() => setActiveIndex(index)}
-              onClick={() => setActiveIndex(index)}
-              className="h-full w-full cursor-pointer rounded bg-transparent"
-            />
+              aria-pressed={selected}
+              disabled={selected && lines.length === 1}
+              onClick={() =>
+                hide(selected ? [...hidden, line.key] : hidden.filter((k) => k !== line.key))
+              }
+              className={`inline-flex items-center gap-1.5 text-xs enabled:cursor-pointer ${!selected ? 'opacity-50 line-through' : ''}`}
+            >
+              <span className="h-0.5 w-3 rounded" style={{ backgroundColor: color(line) }} />
+              <span className="text-[var(--sm-text-muted)]">{line.label}</span>
+              {value == null ? '—' : format(value)}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex gap-2">
+        <div
+          className={`flex h-32 shrink-0 flex-col justify-between text-right leading-none ${muted}`}
+        >
+          {[max, max / 2, 0].map((n) => (
+            <span key={n}>{n === 0 ? '0' : format(n)}</span>
           ))}
+        </div>
+        <div className="min-w-0 flex-1 pt-1.5">
+          <div className="relative h-[calc(8rem-0.75rem)] has-[:focus-visible]:outline has-[:focus-visible]:outline-[var(--sm-accent-solid)]">
+            <svg
+              viewBox="0 0 500 100"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={title}
+              className="h-full w-full overflow-visible"
+            >
+              <title>{title}</title>
+              <defs>
+                <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+                  <stop stopColor={color(primary)} stopOpacity=".17" />
+                  <stop offset="100%" stopColor={color(primary)} stopOpacity=".015" />
+                </linearGradient>
+              </defs>
+              {[0, 25, 50, 75, 100].map((y) => (
+                <path
+                  key={y}
+                  d={`M0 ${y}H500`}
+                  stroke="var(--sm-chart-grid)"
+                  strokeDasharray={y === 100 ? undefined : '3 3'}
+                />
+              ))}
+              {paths.map(({ line, stroke, area, dots }, i) => (
+                <g key={line.key}>
+                  {!i && <path d={area} fill={`url(#${id})`} />}
+                  <path
+                    d={stroke}
+                    fill="none"
+                    stroke={color(line)}
+                    vectorEffect="non-scaling-stroke"
+                    strokeWidth="1.75"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                  {dots.map((p) => (
+                    <circle key={p.x} cx={p.x} cy={p.y} r="2.4" fill={color(line)} />
+                  ))}
+                </g>
+              ))}
+            </svg>
+            <input
+              type="range"
+              aria-label={`查看${title}采样`}
+              aria-valuetext={active ? stamp(active.at, span, true) + description : '选择采样时间'}
+              min={start}
+              max={end}
+              value={active?.at ?? end}
+              className="absolute inset-0 h-full w-full cursor-crosshair opacity-0"
+              onChange={(e) => hover((Number(e.target.value) - start) / span)}
+              onKeyDown={(e) => {
+                const dir =
+                  e.key === 'ArrowLeft' || e.key === 'ArrowDown'
+                    ? -1
+                    : e.key === 'ArrowRight' || e.key === 'ArrowUp'
+                      ? 1
+                      : 0;
+                if (!dir && e.key !== 'Home' && e.key !== 'End') return;
+                e.preventDefault();
+                const next = (active ? points.indexOf(active) : points.length - 1) + dir;
+                const at =
+                  e.key === 'Home'
+                    ? 0
+                    : e.key === 'End'
+                      ? points.length - 1
+                      : Math.max(0, Math.min(points.length - 1, next));
+                seek(points[at]?.at);
+              }}
+              onPointerMove={(e) => {
+                const box = e.currentTarget.getBoundingClientRect();
+                hover((e.clientX - box.left) / box.width);
+              }}
+              onPointerLeave={() => seek(undefined)}
+              onFocus={() => seek(points.at(-1)?.at)}
+              onBlur={() => seek(undefined)}
+            />
+            {active && (
+              <>
+                <div
+                  className="pointer-events-none absolute inset-y-0 w-px bg-[var(--sm-text-muted)]"
+                  style={{ left: `${position}%` }}
+                >
+                  {lines.map((l) => {
+                    const v = active.average[l.key];
+                    return v == null ? null : (
+                      <i
+                        key={l.key}
+                        className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[var(--sm-bg-stage)]"
+                        style={{ top: `${100 - (v * 100) / max}%`, background: color(l) }}
+                      />
+                    );
+                  })}
+                </div>
+                <div
+                  className="pointer-events-none absolute -top-4 z-10 w-max max-w-full rounded-lg border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-stage)] px-3 py-2 text-[11px] shadow-lg"
+                  style={{ left: `${position}%`, transform: `translateX(-${position}%)` }}
+                >
+                  <p className={muted}>
+                    {stamp(active.at, span, true)} · {active.samples} 次
+                  </p>
+                  {lines.map((l) => {
+                    const v = active.average[l.key],
+                      lo = active.minimum[l.key],
+                      hi = active.maximum[l.key];
+                    return (
+                      <p key={l.key} className="mt-1">
+                        {l.label} {v == null ? '—' : format(v)}{' '}
+                        {lo != null && hi != null && lo !== hi && (
+                          <span className={muted}>
+                            （{format(lo)} – {format(hi)}）
+                          </span>
+                        )}
+                      </p>
+                    );
+                  })}
+                  {active.gap && <p className="text-[var(--sm-tint-amber-fg)]">采样有中断</p>}
+                </div>
+              </>
+            )}
+          </div>
+          <div className={`mt-2 flex justify-between ${muted}`}>
+            {(span < 300 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((t) => (
+              <span key={t}>{stamp(start + t * span, span)}</span>
+            ))}
+          </div>
         </div>
       </div>
     </div>
