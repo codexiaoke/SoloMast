@@ -28,9 +28,8 @@ export function ConsoleLayout() {
   const toggleTheme = useThemeModeStore((s) => s.toggleTheme);
 
   const isAuthPage = location.pathname === '/login';
-  const isPublicPage =
-    location.pathname.startsWith('/public/') || location.pathname.startsWith('/invite/');
-  const isProtected = !isAuthPage && !isPublicPage;
+  const isInvitePage = location.pathname.startsWith('/invite/');
+  const isProtected = !isAuthPage && !isInvitePage;
   const isReadyAuthed = authStatus === 'authenticated' && Boolean(workspace.id);
 
   // Maintain one real-time SSE connection for the authenticated workspace.
@@ -79,9 +78,9 @@ export function ConsoleLayout() {
 
   // Remember the last visited sub-route inside each L1 pillar so switching pillars feels seamless.
   useEffect(() => {
-    if (isAuthPage || isPublicPage) return;
+    if (isAuthPage || isInvitePage) return;
     lastPathByDomain.current[ctx.domain] = `${location.pathname}${location.searchStr}`;
-  }, [ctx.domain, isAuthPage, isPublicPage, location.pathname, location.searchStr]);
+  }, [ctx.domain, isAuthPage, isInvitePage, location.pathname, location.searchStr]);
 
   const navigateTarget = useCallback(
     (rawTo: string) => {
@@ -245,7 +244,7 @@ export function ConsoleLayout() {
     [navigateTarget, projects, tasks, toggleTheme, repos, gitHost],
   );
 
-  if (isAuthPage || isPublicPage) {
+  if (isAuthPage || isInvitePage) {
     return <Outlet />;
   }
 
