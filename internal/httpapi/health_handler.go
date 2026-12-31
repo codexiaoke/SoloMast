@@ -18,6 +18,7 @@ import (
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/ingress"
+	"solomast/internal/logcenter"
 	"solomast/internal/notify"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
@@ -51,6 +52,8 @@ type apiHandler struct {
 	artifacts        *artifacts.Service
 	analytics        *analytics.Service
 	analyticsLimiter *feedbackRateLimiter
+	logcenter        *logcenter.Service
+	logcenterLimiter *feedbackRateLimiter
 	version         string
 	db              DatabasePinger
 	clock           clock.Clock

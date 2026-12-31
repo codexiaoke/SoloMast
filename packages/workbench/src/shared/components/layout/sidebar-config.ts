@@ -129,7 +129,6 @@ export function getDomainSidebarItems(
         label: '日志中心',
         to: '/observability?tab=logs',
         icon: TerminalIcon,
-        unconnected: true,
       },
       {
         key: 'ops-backups',

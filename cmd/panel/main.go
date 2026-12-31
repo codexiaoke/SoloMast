@@ -45,6 +45,8 @@ import (
 	"solomast/internal/httpapi"
 	"solomast/internal/ingress"
 	ingresspg "solomast/internal/ingress/pgstore"
+	"solomast/internal/logcenter"
+	logcenterpg "solomast/internal/logcenter/pgstore"
 	"solomast/internal/mcp"
 	"solomast/internal/notify"
 	notifypg "solomast/internal/notify/pgstore"
@@ -120,6 +122,7 @@ func run(parent context.Context) error {
 		errtrackSvc  *errtrack.Service
 		artifactsSvc *artifacts.Service
 		analyticsSvc *analytics.Service
+		logcenterSvc *logcenter.Service
 		systemSvc   *system.Service
 		harnessSvc  *harness.Service
 		mcpGateway  *mcp.Gateway
@@ -341,6 +344,11 @@ func run(parent context.Context) error {
 		if err != nil {
 			return fmt.Errorf("init analytics service: %w", err)
 		}
+
+		logcenterSvc, err = logcenter.New(logcenterpg.New(pool), accessSvc, clk)
+		if err != nil {
+			return fmt.Errorf("init logcenter service: %w", err)
+		}
 		// Wire read-only cross-domain error and feedback counts at the composition root.
 		analyticsSvc.SetHealthLinkProvider(func(hctx context.Context, wsID id.WorkspaceID) (map[id.ProjectID]analytics.ProjectHealthCounts, error) {
 			out := make(map[id.ProjectID]analytics.ProjectHealthCounts)
@@ -506,6 +514,7 @@ func run(parent context.Context) error {
 		ErrTrack:          errtrackSvc,
 		Artifacts:         artifactsSvc,
 		Analytics:         analyticsSvc,
+		LogCenter:         logcenterSvc,
 		SetupEntry:        setupEntry,
 		Version:           panelVersion,
 		Git:               gitSvc,

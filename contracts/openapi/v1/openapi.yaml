@@ -3669,6 +3669,205 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/ingest/logs:
+    post:
+      operationId: IngestLogsBatch
+      summary: Ingest a batch of structured logs with automatic server-side secret redaction
+      tags:
+        - logcenter
+      security: []
+      parameters:
+        - name: X-SoloMast-Log-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestLogsBatchRequest'
+      responses:
+        '202':
+          description: Log batch accepted and redacted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestLogsBatchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/workspaces/{workspaceId}/log-sources:
+    get:
+      operationId: ListLogSources
+      summary: List configured structured log sources in a workspace
+      tags:
+        - logcenter
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Configured log sources.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogSourceListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/log-source:
+    get:
+      operationId: GetProjectLogSource
+      summary: Get or provision the structured log ingest source for a project
+      tags:
+        - logcenter
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Project log source metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogSourceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: UpdateProjectLogSource
+      summary: Update project structured log source settings
+      tags:
+        - logcenter
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLogSourceRequest'
+      responses:
+        '200':
+          description: Updated log source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogSourceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/log-source/rotate-key:
+    post:
+      operationId: RotateProjectLogKey
+      summary: Rotate a project's structured log ingest key
+      tags:
+        - logcenter
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Rotated log source with one-time ingest key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogSourceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/logs:
+    get:
+      operationId: QueryWorkspaceLogs
+      summary: Search redacted structured logs across a workspace
+      tags:
+        - logcenter
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: level
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - all
+              - debug
+              - info
+              - warn
+              - error
+              - fatal
+        - name: environment
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: service
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: traceId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Filtered structured log entries and level counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogQueryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/workspaces/{workspaceId}/timeline:
     get:
       operationId: listTimelineEvents
@@ -14325,6 +14524,239 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AnalyticsBreakdownItem'
+    LogLevel:
+      type: string
+      enum:
+        - debug
+        - info
+        - warn
+        - error
+        - fatal
+    IngestLogEntryItem:
+      type: object
+      required:
+        - message
+      properties:
+        environment:
+          type: string
+          maxLength: 48
+        service:
+          type: string
+          maxLength: 64
+        level:
+          $ref: '#/components/schemas/LogLevel'
+        message:
+          type: string
+          minLength: 1
+          maxLength: 16384
+        traceId:
+          type: string
+          maxLength: 128
+        releaseVersion:
+          type: string
+          maxLength: 64
+        attrs:
+          type: object
+          additionalProperties: true
+        occurredAt:
+          type: string
+          format: date-time
+    IngestLogsBatchRequest:
+      type: object
+      required:
+        - entries
+      properties:
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/IngestLogEntryItem'
+    IngestLogsBatchResponse:
+      type: object
+      required:
+        - accepted
+        - dropped
+        - redacted
+      properties:
+        accepted:
+          type: integer
+        dropped:
+          type: integer
+        redacted:
+          type: integer
+    LogSource:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - projectId
+        - projectName
+        - projectSlug
+        - enabled
+        - ingestKeyPrefix
+        - dailyLimit
+        - retentionDays
+        - eventsToday
+        - droppedToday
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        projectId:
+          type: string
+        projectName:
+          type: string
+        projectSlug:
+          type: string
+        enabled:
+          type: boolean
+        ingestKeyPrefix:
+          type: string
+        dailyLimit:
+          type: integer
+        retentionDays:
+          type: integer
+        eventsToday:
+          type: integer
+        droppedToday:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    LogSourceListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogSource'
+    LogSourceResponse:
+      type: object
+      required:
+        - source
+      properties:
+        source:
+          $ref: '#/components/schemas/LogSource'
+        ingestKey:
+          type: string
+          description: Returned only once when first provisioned or rotated.
+    UpdateLogSourceRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        dailyLimit:
+          type: integer
+          minimum: 100
+          maximum: 5000000
+        retentionDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+    LogEntryItem:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - projectId
+        - projectName
+        - environment
+        - service
+        - level
+        - message
+        - traceId
+        - releaseVersion
+        - attrs
+        - redacted
+        - occurredAt
+        - receivedAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        projectId:
+          type: string
+        projectName:
+          type: string
+        environment:
+          type: string
+        service:
+          type: string
+        level:
+          $ref: '#/components/schemas/LogLevel'
+        message:
+          type: string
+        traceId:
+          type: string
+        releaseVersion:
+          type: string
+        attrs:
+          type: object
+          additionalProperties: true
+        redacted:
+          type: boolean
+        occurredAt:
+          type: string
+          format: date-time
+        receivedAt:
+          type: string
+          format: date-time
+    LogLevelCounts:
+      type: object
+      required:
+        - debug
+        - info
+        - warn
+        - error
+        - fatal
+      properties:
+        debug:
+          type: integer
+          format: int64
+        info:
+          type: integer
+          format: int64
+        warn:
+          type: integer
+          format: int64
+        error:
+          type: integer
+          format: int64
+        fatal:
+          type: integer
+          format: int64
+    LogQueryResponse:
+      type: object
+      required:
+        - items
+        - total
+        - counts
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogEntryItem'
+        total:
+          type: integer
+          format: int64
+        counts:
+          $ref: '#/components/schemas/LogLevelCounts'
+        limit:
+          type: integer
+        offset:
+          type: integer
     TimelineEvent:
       type: object
       additionalProperties: false

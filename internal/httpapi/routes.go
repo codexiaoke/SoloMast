@@ -24,6 +24,7 @@ import (
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/ingress"
+	"solomast/internal/logcenter"
 	"solomast/internal/mcp"
 	"solomast/internal/notify"
 	"solomast/internal/platform/apperr"
@@ -51,6 +52,7 @@ type Deps struct {
 	ErrTrack          *errtrack.Service
 	Artifacts         *artifacts.Service
 	Analytics         *analytics.Service
+	LogCenter         *logcenter.Service
 	Web               fs.FS
 	Version           string
 	Logger            *slog.Logger
@@ -89,6 +91,7 @@ func NewServer(deps Deps) http.Handler {
 	r.Use(withPublicFeedbackNoStore)
 	r.Use(withErrorIngestGuard)
 	r.Use(withTelemetryIngestGuard)
+	r.Use(withLogIngestGuard)
 	r.Use(deviceRequestGuard(deps.TrustProxyHeaders))
 	r.Use(recoverPanic(logger))
 	r.Use(requestLogger(logger))
@@ -122,6 +125,8 @@ func NewServer(deps Deps) http.Handler {
 		artifacts:        deps.Artifacts,
 		analytics:        deps.Analytics,
 		analyticsLimiter: newFeedbackRateLimiter(),
+		logcenter:        deps.LogCenter,
+		logcenterLimiter: newFeedbackRateLimiter(),
 		version:         version,
 		db:              deps.DB,
 		clock:           clk,

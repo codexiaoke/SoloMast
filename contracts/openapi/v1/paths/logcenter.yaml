@@ -1,0 +1,159 @@
+ingest:
+  post:
+    operationId: IngestLogsBatch
+    summary: Ingest a batch of structured logs with automatic server-side secret redaction
+    tags: [logcenter]
+    security: []
+    parameters:
+      - name: X-SoloMast-Log-Key
+        in: header
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/logcenter.yaml#/schemas/IngestLogsBatchRequest"
+    responses:
+      "202":
+        description: Log batch accepted and redacted.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/logcenter.yaml#/schemas/IngestLogsBatchResponse"
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "429":
+        description: Rate limit exceeded
+        content:
+          application/json:
+            schema: { $ref: "../components/common.yaml#/schemas/ErrorResponse" }
+
+sources:
+  get:
+    operationId: ListLogSources
+    summary: List configured structured log sources in a workspace
+    tags: [logcenter]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Configured log sources.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/logcenter.yaml#/schemas/LogSourceListResponse"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+
+projectSource:
+  get:
+    operationId: GetProjectLogSource
+    summary: Get or provision the structured log ingest source for a project
+    tags: [logcenter]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    responses:
+      "200":
+        description: Project log source metadata.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/logcenter.yaml#/schemas/LogSourceResponse"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+  put:
+    operationId: UpdateProjectLogSource
+    summary: Update project structured log source settings
+    tags: [logcenter]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/logcenter.yaml#/schemas/UpdateLogSourceRequest"
+    responses:
+      "200":
+        description: Updated log source.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/logcenter.yaml#/schemas/LogSourceResponse"
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+rotateKey:
+  post:
+    operationId: RotateProjectLogKey
+    summary: Rotate a project's structured log ingest key
+    tags: [logcenter]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    responses:
+      "200":
+        description: Rotated log source with one-time ingest key.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/logcenter.yaml#/schemas/LogSourceResponse"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+logs:
+  get:
+    operationId: QueryWorkspaceLogs
+    summary: Search redacted structured logs across a workspace
+    tags: [logcenter]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: query
+        required: false
+        schema: { type: string }
+      - name: level
+        in: query
+        required: false
+        schema: { type: string, enum: [all, debug, info, warn, error, fatal] }
+      - name: environment
+        in: query
+        required: false
+        schema: { type: string }
+      - name: service
+        in: query
+        required: false
+        schema: { type: string }
+      - name: traceId
+        in: query
+        required: false
+        schema: { type: string }
+      - name: q
+        in: query
+        required: false
+        schema: { type: string }
+      - name: limit
+        in: query
+        required: false
+        schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      - name: offset
+        in: query
+        required: false
+        schema: { type: integer, minimum: 0, default: 0 }
+    responses:
+      "200":
+        description: Filtered structured log entries and level counts.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/logcenter.yaml#/schemas/LogQueryResponse"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }

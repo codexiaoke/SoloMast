@@ -720,3 +720,15 @@ func NewAnalyticsEvent() string { return mustGenerate("aevt") }
 
 // ValidAnalyticsEvent validates a product telemetry event identifier.
 func ValidAnalyticsEvent(value string) bool { return validate(value, "aevt") == nil }
+
+// NewLogSource allocates a structured log ingest source identifier.
+func NewLogSource() string { return mustGenerate("lsrc") }
+
+// ValidLogSource validates a structured log ingest source identifier.
+func ValidLogSource(value string) bool { return validate(value, "lsrc") == nil }
+
+// NewLogEntry allocates a structured log entry identifier.
+func NewLogEntry() string { return mustGenerate("log") }
+
+// ValidLogEntry validates a structured log entry identifier.
+func ValidLogEntry(value string) bool { return validate(value, "log") == nil }
