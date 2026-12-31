@@ -5,6 +5,8 @@ export type ClientOptions = {
 };
 
 export type ConfigProject = {
+    environments: Array<string>;
+    pending: number;
     id: string;
     name: string;
 };

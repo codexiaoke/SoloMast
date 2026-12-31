@@ -134,16 +134,6 @@ export interface SecretRefRecord {
   lastUsedAt: string;
 }
 
-export interface LayeredConfigRecord {
-  id: string;
-  key: string;
-  scopeLevel: '全局默认' | '设备覆盖' | '项目覆盖';
-  effectiveValue: string;
-  inheritedFrom: string;
-  impactedServices: string[];
-  description: string;
-}
-
 export interface ImportCandidateRecord {
   id: string;
   sourceKind: '本地目录' | 'Git 仓库' | '运行中容器';
@@ -169,7 +159,6 @@ export interface PlatformV1Dataset {
   adaptiveGuardPct: number;
   feedbacks: FeedbackItemRecord[];
   secrets: SecretRefRecord[];
-  layeredConfigs: LayeredConfigRecord[];
   importCandidates: ImportCandidateRecord[];
 }
 
@@ -666,35 +655,6 @@ const INITIAL_PLATFORM_DATA: PlatformV1Dataset = {
       scopeProjects: ['全局审批与告警'],
       updatedAt: '12-01',
       lastUsedAt: '3 分钟前',
-    },
-  ],
-  layeredConfigs: [
-    {
-      id: 'cfg_1',
-      key: 'telemetry.collection_mode',
-      scopeLevel: '全局默认',
-      effectiveValue: 'standard（15s 采样 / 80% 自适应降级）',
-      inheritedFrom: '系统安全基线',
-      impactedServices: ['hk-vps-01', 'home-mac-mini'],
-      description: '控制主机指标采集频率与高负载自动保护阈值。',
-    },
-    {
-      id: 'cfg_2',
-      key: 'frp.offline_page.enabled',
-      scopeLevel: '设备覆盖',
-      effectiveValue: 'true（断线 5 秒自动展示自定义离线页）',
-      inheritedFrom: '覆盖全局默认（false）',
-      impactedServices: ['home-docs.xiaoke.dev', 'dev-mailpulse.xiaoke.dev'],
-      description: '家庭主机休眠或重连期间对外展示友好提示页而非 502。',
-    },
-    {
-      id: 'cfg_3',
-      key: 'deploy.approval.require_totp',
-      scopeLevel: '项目覆盖',
-      effectiveValue: 'true（生产环境强制 6 位 TOTP 核验）',
-      inheritedFrom: 'MailPulse 安全策略',
-      impactedServices: ['MailPulse 生产发布'],
-      description: '高风险生产发布与数据库迁移必须经人工 TOTP 复核。',
     },
   ],
   importCandidates: [

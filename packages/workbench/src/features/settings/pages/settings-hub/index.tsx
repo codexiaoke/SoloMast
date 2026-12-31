@@ -1,4 +1,3 @@
-import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useWorkspace } from '../../../../core/workspace-context';
 import {
@@ -10,32 +9,19 @@ import {
 import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { Button } from '../../../../shared/components/ui/button';
 import { Modal } from '../../../../shared/components/ui/dialog-shells';
-import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
 import { ListRowsSkeleton } from '../../../../shared/components/ui/skeleton';
 import { PasswordForm } from './dialogs/password-form';
 import { ConnectionPanel } from './sections/connection-panel';
 import { VaultPanel } from './sections/vault-panel';
 import { useVault, vaultError } from './use-vault';
 
-export type SettingsTab = 'connections' | 'secrets' | 'configs';
+export type SettingsTab = 'connections' | 'secrets';
 export interface SettingsHubPageProps {
   initialTab?: SettingsTab;
 }
 
 export function SettingsHubPage({ initialTab = 'secrets' }: SettingsHubPageProps) {
   const { workspace, user } = useWorkspace();
-  const navigate = useNavigate();
-  if (initialTab === 'configs')
-    return (
-      <PageShell title="配置中心">
-        <NotConnectedState
-          title="配置中心暂未接入"
-          description="全局默认、设备级与项目级分层配置管理尚未接入后端。"
-          actionLabel="前往密钥管理"
-          onAction={() => void navigate({ to: '/settings', search: { tab: 'secrets' } })}
-        />
-      </PageShell>
-    );
   return (
     <Hub
       key={[workspace.id, user?.id, initialTab].join('/')}

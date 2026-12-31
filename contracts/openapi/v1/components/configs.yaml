@@ -34,13 +34,29 @@ schemas:
       directWrites: { type: boolean }
   ConfigProject:
     type: object
-    required: [id, name]
+    required: [id, name, environments, pending]
     properties:
+      environments: { type: array, items: { type: string } }
+      pending: { type: integer }
       id: { type: string }
       name: { type: string }
   ConfigConsumer:
     type: object
-    required: [id, serviceId, environment, service, label, expiresAt, lastSeen, applied, appliedAt, reported, result, reportedAt]
+    required:
+      [
+        id,
+        serviceId,
+        environment,
+        service,
+        label,
+        expiresAt,
+        lastSeen,
+        applied,
+        appliedAt,
+        reported,
+        result,
+        reportedAt,
+      ]
     properties:
       id: { type: string }
       serviceId: { type: string }

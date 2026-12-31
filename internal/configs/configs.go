@@ -59,7 +59,11 @@ type Target struct {
 }
 
 // Project is a workspace-scoped navigation destination.
-type Project struct{ ID, Name string }
+type Project struct {
+	ID, Name     string
+	Environments []string
+	Pending      int
+}
 
 // Consumer distinguishes a successful download from an application confirmation.
 type Consumer struct {

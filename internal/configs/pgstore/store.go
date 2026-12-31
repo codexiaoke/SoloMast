@@ -99,7 +99,10 @@ func load(ctx context.Context, tx pgx.Tx, a configs.Actor, p string, write bool)
 			return out, err
 		}
 	}
-	rows, err := tx.Query(ctx, `SELECT id,name FROM projects.projects WHERE workspace_id=$1 AND ($2='' OR id=$2) ORDER BY name,id`, w, p)
+	rows, err := tx.Query(ctx, `SELECT p.id,p.name,
+ ARRAY(SELECT DISTINCT environment FROM projects.environment_services s WHERE s.workspace_id=p.workspace_id AND s.project_id=p.id ORDER BY environment),
+ (SELECT count(*) FROM configs.changes c WHERE c.workspace_id=p.workspace_id AND c.project_id=p.id AND c.state='pending') AS pending
+ FROM projects.projects p WHERE p.workspace_id=$1 AND ($2='' OR p.id=$2) ORDER BY pending DESC,p.name,p.id`, w, p)
 	if err != nil {
 		return out, err
 	}

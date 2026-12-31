@@ -6548,7 +6548,15 @@ components:
       required:
         - id
         - name
+        - environments
+        - pending
       properties:
+        environments:
+          type: array
+          items:
+            type: string
+        pending:
+          type: integer
         id:
           type: string
         name:

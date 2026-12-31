@@ -156,7 +156,6 @@ export function getDomainSidebarItems(
       label: '配置中心',
       to: '/settings?tab=configs',
       icon: SlidersIcon,
-      unconnected: true,
     },
     { key: 'settings-login', label: '退出登录', to: '/login', icon: LockIcon },
   ];

@@ -65,7 +65,7 @@ func (h *apiHandler) ListConfigurations(ctx context.Context, r api.ListConfigura
 	}
 	out := api.ListConfigurations200JSONResponse{CanManage: v.CanManage, Entries: configRows(v.Entries), Pending: configRows(v.Pending), Projects: []api.ConfigProject{}, Clients: []api.ConfigConsumer{}, Targets: []api.ConfigTarget{}}
 	for _, p := range v.Projects {
-		out.Projects = append(out.Projects, api.ConfigProject{Id: p.ID, Name: p.Name})
+		out.Projects = append(out.Projects, api.ConfigProject{Id: p.ID, Name: p.Name, Environments: p.Environments, Pending: p.Pending})
 	}
 	for _, t := range v.Targets {
 		out.Targets = append(out.Targets, api.ConfigTarget{Id: t.ID, Environment: t.Environment, Service: t.Service, Version: t.Version, PollSeconds: t.PollSeconds, TokenDays: t.TokenDays, DirectWrites: t.DirectWrites})
