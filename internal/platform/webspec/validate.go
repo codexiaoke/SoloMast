@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"net/mail"
 	"net/url"
 	"path"
 	"regexp"
@@ -136,7 +137,7 @@ func (s Spec) Validate() error {
 }
 
 func (s Spec) checkSite() error {
-	if s.Username != "" && (!s.ForceHTTPS || s.TLS != "certificate" && s.TLS != "auto" || s.Type == "redirect") {
+	if s.Username != "" && (!s.ForceHTTPS || s.TLS != "certificate" && s.TLS != "auto" && s.TLS != "acme" || s.Type == "redirect") {
 		return errInvalid
 	}
 	if len(s.Backends) > 32 || len(s.Routes) > 48 || s.Timeout < 0 || s.Timeout > 3600 || s.RateLimit < 0 || s.RateLimit > 100000 || s.Username != "" && !file.MatchString(s.Username) {
@@ -164,12 +165,18 @@ func (s Spec) checkSite() error {
 		}
 		return nil
 	}
-	if len(s.Hosts) == 0 || len(s.Hosts) > 48 || !slices.Contains([]string{"", "off", "auto", "certificate"}, s.TLS) || s.TLS == "certificate" && s.CertificateID == "" {
+	if len(s.Hosts) == 0 || len(s.Hosts) > 48 || !slices.Contains([]string{"", "off", "auto", "certificate", "acme"}, s.TLS) || s.TLS == "certificate" && s.CertificateID == "" {
 		return errInvalid
+	}
+	if s.TLS == "acme" {
+		address, err := mail.ParseAddress(s.ACMEEmail)
+		if err != nil || address.Address != s.ACMEEmail || !s.ACMETerms || len(s.ACMEEmail) > 254 {
+			return errInvalid
+		}
 	}
 	names := map[string]bool{}
 	for _, h := range s.Hosts {
-		if !Hostname(h) || names[h] {
+		if !Hostname(h) || names[h] || s.TLS == "acme" && (net.ParseIP(h) != nil || !strings.Contains(h, ".") || strings.HasSuffix(h, ".localhost")) {
 			return errInvalid
 		}
 		names[h] = true

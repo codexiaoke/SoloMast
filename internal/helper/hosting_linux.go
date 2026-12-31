@@ -175,6 +175,32 @@ func runHosting(parent context.Context, in proto.Frame, out *proto.Frame) error 
 	h := hosted{ID: p.ID, Kind: p.Spec.Kind, Engine: p.Spec.Engine, Mode: p.Spec.Mode, Revision: p.Revision}
 	name := webRoot + "/state/" + key
 	out.Content = "failed"
+	if h.Kind == "site" && in.Destination != "logs" {
+		gateway, err := metadata("gateway")
+		if err != nil {
+			return err
+		}
+		if err = restoreProof(run, gateway, p.ID); err != nil {
+			return err
+		}
+		switch in.Destination {
+		case "proof", "clearProof", "renew":
+			if gateway.ID == "" || gateway.Engine == "caddy" {
+				return ErrActionNotAllowed
+			}
+			if in.Destination == "proof" {
+				err = prepareProof(run, gateway, previous, p)
+			}
+			if in.Destination == "renew" {
+				err = renewSite(run, gateway, previous, p)
+			}
+			if err != nil {
+				return err
+			}
+			out.Content = "ready"
+			return nil
+		}
+	}
 	if in.Destination == "logs" {
 		out.Content = hostingLogs(ctx, previous)
 		return nil

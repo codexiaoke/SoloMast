@@ -46,7 +46,7 @@ func TestGatewayContainers(t *testing.T) {
 				}
 			}
 			gateway := Plan{ID: id.NewHosting(), Revision: 1, Spec: Spec{Name: "main", Kind: "gateway", Engine: engine, Port: 8180, HTTPSPort: 8443}}
-			p := Plan{ID: id.NewHosting(), Revision: 1, Spec: Spec{Name: "site", Kind: "site", Type: "static", Hosts: []string{"site.test"}, Content: "working", Gzip: true, Spa: true, Websocket: true, Routes: []Route{{Path: "/api", Target: "http://127.0.0.1:8181", Strip: true}}}, Gateway: gateway.Spec}
+			p := Plan{ID: id.NewHosting(), Revision: 1, Spec: Spec{Name: "site", Kind: "site", Type: "static", Hosts: []string{"site.test", "www.site.test"}, Content: "working", Gzip: true, Spa: true, Websocket: true, Routes: []Route{{Path: "/api", Target: "http://127.0.0.1:8181", Strip: true}}}, Gateway: gateway.Spec}
 			global, e := gateway.Render()
 			if e != nil {
 				t.Fatal(e)
@@ -69,6 +69,18 @@ func TestGatewayContainers(t *testing.T) {
 			write(secure.Folder()+"/private.pem", key)
 			write(secure.Folder()+"/passwd", "demo:"+string(hash)+"\n")
 			write(secure.DocumentRoot()+"/index.html", "protected")
+			if engine != "caddy" {
+				// Exercise new names and a live password-protected vhost during HTTP-01.
+				secure.Gateway.Port = 80
+				secure.Spec.TLS = "acme"
+				secure.Spec.Hosts = append(secure.Spec.Hosts, "new.test")
+				secure.Proofs = []HTTPProof{{"example.com", "sampleTokenForTest", "sampleTokenForTest.exampleProofValue"}, {"new.test", "secondTokenForTest", "secondTokenForTest.anotherProofValue"}}
+				secureConfig, err = secure.WithHTTPProofs(strings.ReplaceAll(secureConfig, "listen 8180;", "listen 80;"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				secureConfig = strings.ReplaceAll(secureConfig, "listen 80;", "listen 8180;")
+			}
 			write("/sites/secure.conf", secureConfig)
 			write("/sites/site.conf", site)
 			write(p.DocumentRoot()+"/index.html", "working")
@@ -90,6 +102,10 @@ func TestGatewayContainers(t *testing.T) {
 				write("/sites/test.stream", stream)
 			}
 			command = `set -e; ` + command + `; wget -qO- --header='Host: site.test' http://127.0.0.1:8180/ | grep working; wget -qO- --header='Host: site.test' http://127.0.0.1:8180/api/ | grep proxied; wget -S -O- --no-check-certificate http://example.com:8180/ 2>&1 | grep -i 'location: https://example.com:8443/'; wget -S -O- --no-check-certificate https://example.com:8443/ 2>&1 | grep '401'; wget -O- --no-check-certificate --header='Authorization: Basic ZGVtbzp0ZXN0LXBhc3NwaHJhc2U=' https://example.com:8443/ | grep protected`
+			command += `; wget -qO- --header='Host: www.site.test' http://127.0.0.1:8180/ | grep working`
+			if engine != "caddy" {
+				command += `; wget -qO- --header='Host: example.com' http://127.0.0.1:8180/.well-known/acme-challenge/sampleTokenForTest | grep exampleProofValue; wget -qO- --header='Host: new.test' http://127.0.0.1:8180/.well-known/acme-challenge/secondTokenForTest | grep anotherProofValue`
+			}
 			cmd := exec.CommandContext(t.Context(), "docker", "run", "--rm", "--network", "none", "--add-host", "example.com:127.0.0.1", "-v", root+":"+Root+":ro", "--tmpfs", Root+"/logs", image, "sh", "-c", command) //nolint:gosec // The test uses a fixed probe and official local images.
 			if b, e := cmd.CombinedOutput(); e != nil {
 				t.Fatalf("%v %s\n%s", e, b, site)

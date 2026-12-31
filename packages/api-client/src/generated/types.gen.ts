@@ -3268,6 +3268,9 @@ export type HostingSpec = {
     index?: string;
     entry?: string;
     version?: string;
+    acmeEmail?: string;
+    acmeTerms?: boolean;
+    autoRenew?: boolean;
     tls?: string;
     content?: string;
     format?: string;
@@ -3301,6 +3304,10 @@ export type HostingRecord = {
     id: string;
     revision: number;
     applied: number;
+    tlsExpires?: string;
+    tlsState?: string;
+    tlsHosts?: Array<string>;
+    tlsRenew?: boolean;
     state: string;
     author: string;
     updatedAt: string;
@@ -3312,7 +3319,7 @@ export type HostingIndex = {
 };
 
 export type HostingChange = {
-    action: 'save' | 'preview' | 'apply' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'dnsCreate' | 'logs' | 'detail' | 'restore' | 'lookup';
+    action: 'save' | 'preview' | 'apply' | 'renew' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'dnsCreate' | 'logs' | 'detail' | 'restore' | 'lookup';
     id?: string;
     revision?: number;
     version?: number;
@@ -3333,7 +3340,7 @@ export type ConfigIssuedWritable = {
 };
 
 export type HostingChangeWritable = {
-    action: 'save' | 'preview' | 'apply' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'dnsCreate' | 'logs' | 'detail' | 'restore' | 'lookup';
+    action: 'save' | 'preview' | 'apply' | 'renew' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'dnsCreate' | 'logs' | 'detail' | 'restore' | 'lookup';
     id?: string;
     revision?: number;
     version?: number;

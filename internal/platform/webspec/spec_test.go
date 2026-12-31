@@ -59,3 +59,33 @@ func TestRender(t *testing.T) {
 		}
 	}
 }
+
+func TestManagedHTTPVerification(t *testing.T) {
+	p := Plan{ID: id.NewHosting(), Revision: 1, Spec: Spec{Name: "demo", Kind: "site", Type: "static", Content: "test", Hosts: []string{"example.org"}, TLS: "acme", ACMEEmail: "operator@example.org", ACMETerms: true}, Gateway: Spec{Name: "gateway", Kind: "gateway", Engine: "openresty", Port: 80, HTTPSPort: 443}, Proofs: []HTTPProof{{"example.org", "sampleTokenForTest", "sampleTokenForTest.exampleProofValue"}}}
+	if preview, e := p.Render(); e != nil || !strings.Contains(preview, "ssl_certificate") || p.CheckCertificate() == nil {
+		t.Fatalf("wrong preview: %v", e)
+	}
+	if config, e := p.WithHTTPProofs(""); e != nil || !strings.Contains(config, "return 404") {
+		t.Fatal("missing challenge isolation")
+	}
+	p.Proofs[0].Value += "; include /etc/secret;"
+	if _, e := p.WithHTTPProofs(""); e == nil {
+		t.Fatal("accepted injected token")
+	}
+	p.Gateway.Port = 8080
+	if p.Validate() == nil {
+		t.Fatal("accepted nonstandard HTTP challenge port")
+	}
+	p.Gateway.Port = 80
+	for _, h := range []string{"*.example.org", "localhost", "127.0.0.1"} {
+		p.Spec.Hosts = []string{h}
+		if p.Validate() == nil {
+			t.Fatal("accepted unsupported host")
+		}
+	}
+	p.Spec.Hosts = []string{"example.org"}
+	p.Spec.ACMETerms = false
+	if p.Validate() == nil {
+		t.Fatal("accepted absent consent")
+	}
+}

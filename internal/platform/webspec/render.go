@@ -32,7 +32,7 @@ func (p Plan) nginx() string {
 		put("}")
 		target = "http://" + p.ID
 	}
-	tls := v.TLS == "certificate"
+	tls := v.TLS == "certificate" || v.TLS == "acme"
 	names := strings.Join(v.Hosts, " ")
 	listen := func(n int, extra string) {
 		put("  listen %d%s;", n, extra)

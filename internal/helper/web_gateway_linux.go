@@ -144,7 +144,10 @@ func stageWeb(p webspec.Plan) error {
 	if directory(webRoot+"/data/"+p.ID, 0711) != nil || directory(p.Folder(), 0711) != nil {
 		return ErrActionNotAllowed
 	}
-	if v.TLS == "certificate" {
+	if v.TLS == "certificate" || v.TLS == "acme" {
+		if p.CheckCertificate() != nil {
+			return ErrActionNotAllowed
+		}
 		if replaceFile(p.Folder()+"/private.pem", []byte(p.Key), 0600) != nil || replaceFile(p.Folder()+"/chain.pem", []byte(p.Certificate), 0600) != nil {
 			return ErrActionNotAllowed
 		}

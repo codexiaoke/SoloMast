@@ -30,6 +30,9 @@ schemas:
       index: { type: string, x-go-type-skip-optional-pointer: true }
       entry: { type: string, x-go-type-skip-optional-pointer: true }
       version: { type: string, x-go-type-skip-optional-pointer: true }
+      acmeEmail: { type: string, x-go-type-skip-optional-pointer: true }
+      acmeTerms: { type: boolean, x-go-type-skip-optional-pointer: true }
+      autoRenew: { type: boolean, x-go-type-skip-optional-pointer: true }
       tls: { type: string, x-go-type-skip-optional-pointer: true }
       content: { type: string, x-go-type-skip-optional-pointer: true }
       format: { type: string, x-go-type-skip-optional-pointer: true }
@@ -69,6 +72,10 @@ schemas:
       id: { type: string }
       revision: { type: integer }
       applied: { type: integer }
+      tlsExpires: { type: string, x-go-type-skip-optional-pointer: true }
+      tlsState: { type: string, x-go-type-skip-optional-pointer: true }
+      tlsHosts: { type: array, items: { type: string }, x-go-type-skip-optional-pointer: true }
+      tlsRenew: { type: boolean, x-go-type-skip-optional-pointer: true }
       state: { type: string }
       author: { type: string }
       updatedAt: { type: string }
@@ -92,6 +99,7 @@ schemas:
               save,
               preview,
               apply,
+              renew,
               stop,
               inspect,
               remove,

@@ -30,6 +30,9 @@ type Spec struct {
 	Index         string   `json:"index,omitempty"`
 	Entry         string   `json:"entry,omitempty"`
 	Version       string   `json:"version,omitempty"`
+	ACMEEmail     string   `json:"acmeEmail,omitempty"`
+	ACMETerms     bool     `json:"acmeTerms,omitempty"`
+	AutoRenew     bool     `json:"autoRenew,omitempty"`
 	TLS           string   `json:"tls,omitempty"`
 	Content       string   `json:"content,omitempty"`
 	Format        string   `json:"format,omitempty"`

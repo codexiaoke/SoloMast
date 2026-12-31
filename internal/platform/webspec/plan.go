@@ -19,6 +19,7 @@ type Plan struct {
 	Gateway                Spec
 	Certificate, Key, Hash string
 	ParentRoot             string
+	Proofs                 []HTTPProof `json:",omitempty"`
 }
 
 // Root confines generated paths to the administrator-owned gateway tree.
@@ -52,18 +53,12 @@ func (p Plan) Validate() error {
 		}
 		return nil
 	}
-	if v.TLS == "auto" && g.Engine != "caddy" || v.RateLimit != 0 && g.Engine == "caddy" {
+	if v.TLS == "acme" && (g.Port != 80 || g.Engine == "caddy") || v.TLS == "auto" && g.Engine != "caddy" || v.RateLimit != 0 && g.Engine == "caddy" {
 		return errInvalid
 	}
-	if v.TLS == "certificate" {
-		pair, e := tls.X509KeyPair([]byte(p.Certificate), []byte(p.Key))
-		if e != nil || pair.Leaf == nil || time.Now().After(pair.Leaf.NotAfter) || time.Now().Before(pair.Leaf.NotBefore) {
+	if v.TLS == "certificate" || v.TLS == "acme" && (p.Key != "" || p.Certificate != "") {
+		if p.CheckCertificate() != nil {
 			return errInvalid
-		}
-		for _, h := range v.Hosts {
-			if pair.Leaf.VerifyHostname(h) != nil {
-				return errInvalid
-			}
 		}
 	}
 	if v.Username != "" && (len(p.Hash) != 60 || !strings.HasPrefix(p.Hash, "$2") || strings.ContainsAny(p.Hash, " \t\r\n;{}#")) {
@@ -119,4 +114,18 @@ http {
 stream { include %s/sites/*.stream; }
 `, p.Spec.Port, Root, Root)
 	}
+}
+
+// CheckCertificate also runs on the device before writing any certificate files.
+func (p Plan) CheckCertificate() error {
+	pair, e := tls.X509KeyPair([]byte(p.Certificate), []byte(p.Key))
+	if e != nil || pair.Leaf == nil || time.Now().After(pair.Leaf.NotAfter) || time.Now().Before(pair.Leaf.NotBefore) || len(p.Spec.Hosts) == 0 {
+		return errInvalid
+	}
+	for _, h := range p.Spec.Hosts {
+		if pair.Leaf.VerifyHostname(h) != nil {
+			return errInvalid
+		}
+	}
+	return nil
 }
