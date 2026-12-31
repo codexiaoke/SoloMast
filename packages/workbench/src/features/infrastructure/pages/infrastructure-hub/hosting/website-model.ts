@@ -92,6 +92,13 @@ export function splitLines(text: string) {
 export const stream = (s: Spec) => s.type === 'tcp' || s.type === 'udp';
 export function normalize(s: Spec) {
   const next = { ...s };
+  if (s.tls !== 'acme') {
+    delete next.autoRenew;
+    delete next.acmeTerms;
+    delete next.acmeEmail;
+  } else {
+    next.acmeEmail = s.acmeEmail?.trim().toLowerCase();
+  }
   if (s.type === 'app' && !s.appId) next.target = '';
   if (s.type === 'runtime' && !s.runtimeId) next.target = '';
   if (s.hosts) next.hosts = splitLines(s.hosts.join(' ')).map((h) => h.toLowerCase());
@@ -103,6 +110,8 @@ export function domainError(hosts: string[]) {
   if (hosts.length > 48) return '每个网站最多绑定 48 个域名。';
   const seen = new Set<string>();
   for (const host of hosts) {
+    if (host.startsWith('*.'))
+      return '请逐个填写具体域名。使用泛域名证书时，可在 HTTPS 中选择已有证书。';
     if (seen.has(host)) return `域名 ${host} 重复了，请移除其中一项。`;
     if (
       host.length > 253 ||
@@ -118,6 +127,17 @@ export function webError(v: Spec) {
     if (!v.hosts?.length) return '请填写网站域名或 IPv4 地址。';
     const issue = domainError(v.hosts);
     if (issue) return issue;
+    if (v.tls === 'acme') {
+      if (
+        v.hosts.some(
+          (h) => !h.includes('.') || /^\d+\.\d+\.\d+\.\d+$/.test(h) || h.endsWith('.localhost'),
+        )
+      )
+        return '免费证书需要公网域名，IP 或内部地址可使用已有证书。';
+      if (!v.acmeEmail || !/^\S+@[^@\s]+\.[^@\s]+$/.test(v.acmeEmail))
+        return '请填写有效的 ACME 账户邮箱。';
+      if (!v.acmeTerms) return '申请前需同意 Let’s Encrypt 服务条款。';
+    }
   }
   if (!v.name) return '请输入名称。';
   if (v.kind === 'gateway' && v.port === v.httpsPort) return 'HTTP 和 HTTPS 端口需分别设置。';
@@ -139,7 +159,7 @@ export function webError(v: Spec) {
 }
 export function siteUrl(s: Spec, gw?: Spec) {
   if (!s.hosts?.[0] || stream(s)) return '';
-  const tls = s.tls === 'auto' || s.tls === 'certificate';
+  const tls = s.tls === 'auto' || s.tls === 'acme' || s.tls === 'certificate';
   const port = tls ? gw?.httpsPort : gw?.port;
   return `${tls ? 'https' : 'http'}://${s.hosts[0]}${port && port !== (tls ? 443 : 80) ? `:${port}` : ''}`;
 }

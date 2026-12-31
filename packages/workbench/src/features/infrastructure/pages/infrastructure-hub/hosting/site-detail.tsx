@@ -8,6 +8,7 @@ import { TemplateCode } from '../apps/template-code';
 import { warn } from './fields';
 import { engines, type Item, problem, siteTypes, useRead } from './hosting';
 import { Operations, Status } from './operations';
+import { tlsSummary } from './site-https';
 import { siteUrl, stream } from './website-model';
 
 export function SiteDetail({
@@ -40,14 +41,7 @@ export function SiteDetail({
     ['分组', v.group ?? '—'],
     ['配置版本', `当前 v${item.revision} · ${item.applied ? `生效 v${item.applied}` : '未发布'}`],
     ['最后修改', `${item.author} · ${new Date(item.updatedAt).toLocaleString()}`],
-    [
-      'HTTPS',
-      cert
-        ? `${cert.spec.name} · ${cert.spec.expires} 到期`
-        : v.tls === 'auto'
-          ? '自动申请与续期'
-          : '未启用',
-    ],
+    ['HTTPS', cert ? `${cert.spec.name} · ${cert.spec.expires} 到期` : tlsSummary(item)],
     ['访问范围', [v.username ? '密码访问' : '', v.allow].filter(Boolean).join(' · ') || '公开'],
     ['备注', v.note],
   ];

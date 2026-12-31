@@ -3,24 +3,15 @@ import { useState } from 'react';
 import { Button } from '../../../../../shared/components/ui/button';
 import { Drawer } from '../../../../../shared/components/ui/dialog-shells';
 import { SegmentedControl } from '../../../../../shared/components/ui/surface-card';
-import { useToastStore } from '../../../../../shared/hooks/use-toast';
 import { muted } from '../apps/store';
 import { Assets } from './assets';
 import { grid, Host, Input, Pick, warn } from './fields';
-import {
-  type Item,
-  kinds,
-  problem,
-  type Spec,
-  siteTypes,
-  toOptions,
-  useChange,
-  useRead,
-} from './hosting';
+import { type Item, kinds, problem, type Spec, siteTypes, toOptions, useRead } from './hosting';
 import { SiteDomains } from './site-domains';
 import { Access, Routes } from './site-settings';
 import { Source } from './site-source';
-import { normalize, stream, webError } from './website-model';
+import { useSiteSubmit } from './use-site-submit';
+import { stream } from './website-model';
 
 export interface EditTarget {
   item?: Item;
@@ -49,12 +40,25 @@ function Form({ item, initial, items, apps, close }: Props) {
   const [v, set] = useState(initial);
   const [secret, setSecret] = useState('');
   const [tab, changeTab] = useState('basic');
-  const [error, setError] = useState('');
-  const save = useChange();
-  const toast = useToastStore((s) => s.show);
   const patch = (change: Partial<Spec>) => {
     setError('');
-    set((prev) => ({ ...prev, ...change }));
+    set((prev) => {
+      const next = { ...prev, ...change };
+      if (prev.deviceId !== next.deviceId && (next.tls === 'auto' || next.tls === 'acme')) {
+        const caddy = items.some(
+          (r) =>
+            r.spec.kind === 'gateway' &&
+            r.spec.deviceId === next.deviceId &&
+            r.spec.engine === 'caddy',
+        );
+        next.tls = caddy ? 'auto' : 'acme';
+        if (prev.tls !== next.tls) {
+          next.autoRenew = true;
+          next.acmeTerms = false;
+        }
+      }
+      return next;
+    });
   };
   const site = v.kind === 'site';
   const gateway = v.kind === 'gateway';
@@ -64,41 +68,11 @@ function Form({ item, initial, items, apps, close }: Props) {
     (readOnly ? '查看' : item ? '配置' : gateway ? '配置' : v.kind === 'domain' ? '登记' : '创建') +
     kinds[v.kind];
   const props = { v, item, apps, items, patch, secret, setSecret };
-  function submit() {
-    if (readOnly || save.isPending) return;
-    const spec = normalize(v);
-    const issue = webError(spec);
-    if (issue) {
-      setError(issue);
-      return;
-    }
-    if (
-      site &&
-      v.username &&
-      (!v.tls || v.tls === 'off' || !v.forceHttps || v.type === 'redirect')
-    ) {
-      setError('密码访问需要强制跳转 HTTPS，重定向网站不支持密码访问。');
-      return;
-    }
-    save.mutate(
-      {
-        action: 'save',
-        id: item?.id,
-        revision: item?.revision,
-        spec,
-        privateKey: v.kind === 'certificate' ? secret : undefined,
-        password: site ? secret : undefined,
-      },
-      {
-        onSuccess: () => {
-          toast(
-            site ? '网站配置已保存，发布后生效' : gateway ? '网关配置已保存，启用后生效' : '已保存',
-          );
-          close();
-        },
-      },
-    );
-  }
+  const { error, setError, save, deploy, pending, canPublish, submit } = useSiteSubmit(
+    props,
+    readOnly,
+    close,
+  );
   return (
     <Drawer
       open
@@ -106,11 +80,11 @@ function Form({ item, initial, items, apps, close }: Props) {
       title={title}
       subtitle={item ? `${item.spec.name} · 版本 ${item.revision}` : undefined}
       onClose={() => {
-        if (!save.isPending) close();
+        if (!pending) close();
       }}
       footer={
         <>
-          <Button variant="ghost" disabled={save.isPending} onClick={close}>
+          <Button variant="ghost" disabled={pending} onClick={close}>
             {readOnly ? '关闭' : '取消'}
           </Button>
           <div className="flex min-w-0 items-center gap-3">
@@ -132,14 +106,26 @@ function Form({ item, initial, items, apps, close }: Props) {
               </Button>
             )}
             {!readOnly && (
-              <Button type="submit" form="hosting-edit" disabled={save.isPending}>
+              <Button
+                type="submit"
+                form="hosting-edit"
+                disabled={pending}
+                variant={canPublish ? 'secondary' : 'primary'}
+              >
                 {save.isPending
                   ? '保存中…'
-                  : site || gateway
-                    ? '保存配置'
-                    : replaceCert
-                      ? '保存新证书'
-                      : '保存'}
+                  : canPublish
+                    ? '仅保存草稿'
+                    : site || gateway
+                      ? '保存配置'
+                      : replaceCert
+                        ? '保存新证书'
+                        : '保存'}
+              </Button>
+            )}
+            {canPublish && (
+              <Button type="submit" form="hosting-edit" value="publish" disabled={pending}>
+                {deploy.isPending ? '正在验证域名并发布…' : '申请证书并发布'}
               </Button>
             )}
           </div>
@@ -163,11 +149,11 @@ function Form({ item, initial, items, apps, close }: Props) {
         className="space-y-5 text-[13px]"
         onSubmit={(e) => {
           e.preventDefault();
-          submit();
+          submit((e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'publish');
         }}
       >
         {tab === 'basic' && (
-          <fieldset disabled={readOnly || save.isPending} className={grid}>
+          <fieldset disabled={readOnly || pending} className={grid}>
             {site && (
               <Pick
                 label="网站类型"

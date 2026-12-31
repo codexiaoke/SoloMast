@@ -2,23 +2,22 @@ import { useRef, useState } from 'react';
 import { CloseIcon, PlusIcon } from '../../../../../shared/components/icons/glyphs';
 import { Button } from '../../../../../shared/components/ui/button';
 import { field, muted } from '../apps/store';
-import { type EditProps, Pick, Toggle, warn } from './fields';
-import { resourceOptions } from './hosting';
+import { type EditProps, warn } from './fields';
+import { SiteHTTPS } from './site-https';
 import { domainError, splitLines } from './website-model';
 
 export function SiteDomains({ v, patch, items }: EditProps) {
   const hosts = v.hosts?.length ? v.hosts : [''];
-  const [keys, setKeys] = useState(() => hosts.map(() => crypto.randomUUID()));
+  const serial = useRef(hosts.length);
+  const [keys, setKeys] = useState(() => hosts.map((_, i) => i));
   const box = useRef<HTMLDivElement>(null);
-  const g = items.find((r) => r.spec.kind === 'gateway' && r.spec.deviceId === v.deviceId);
-  const certs = items.filter((r) => r.spec.kind === 'certificate');
   const focus = (index: number) =>
     requestAnimationFrame(() => box.current?.querySelectorAll('input')[index]?.focus());
   function replace(index: number, count: number, values: string[]) {
     const next = [...hosts];
     next.splice(index, count, ...values);
     const ids = [...keys];
-    ids.splice(index, count, ...values.map(() => crypto.randomUUID()));
+    ids.splice(index, count, ...values.map(() => serial.current++));
     setKeys(ids);
     patch({ hosts: next });
     focus(Math.min(index + Math.max(0, values.length - 1), next.length - 1));
@@ -26,7 +25,7 @@ export function SiteDomains({ v, patch, items }: EditProps) {
   function promote(index: number) {
     const primary = hosts[index];
     const key = keys[index];
-    if (!primary || !key) return;
+    if (!primary || key === undefined) return;
     patch({ hosts: [primary, ...hosts.filter((_, i) => i !== index)] });
     setKeys([key, ...keys.filter((_, i) => i !== index)]);
     focus(0);
@@ -116,36 +115,7 @@ export function SiteDomains({ v, patch, items }: EditProps) {
           <p className={muted}>可粘贴多个域名，用换行或逗号分隔。所有域名指向同一网站。</p>
         )}
       </div>
-      <Pick
-        label="HTTPS"
-        value={v.tls || 'off'}
-        options={[
-          { id: 'off', label: '仅 HTTP' },
-          ...(g?.spec.engine === 'caddy'
-            ? [{ id: 'auto', label: '免费证书 · 自动申请与续期' }]
-            : []),
-          { id: 'certificate', label: '使用已有证书' },
-        ]}
-        set={(tls) => patch({ tls, certificateId: '', forceHttps: tls !== 'off' })}
-      />
-      {v.tls === 'certificate' && (
-        <Pick
-          label="HTTPS 证书"
-          options={resourceOptions(certs)}
-          value={v.certificateId}
-          set={(certificateId) => patch({ certificateId })}
-          hint={certs.length ? '证书须覆盖全部绑定域名。' : '请先在「证书」中上传或生成证书。'}
-        />
-      )}
-      {v.tls && v.tls !== 'off' && (
-        <div className="sm:col-span-2">
-          <Toggle
-            label="HTTP 跳转 HTTPS"
-            value={v.forceHttps}
-            set={(forceHttps) => patch({ forceHttps })}
-          />
-        </div>
-      )}
+      <SiteHTTPS v={v} patch={patch} items={items} />
     </>
   );
 }

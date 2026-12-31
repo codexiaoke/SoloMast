@@ -12,6 +12,7 @@ import { type Item, kinds, problem, states, useChange, useRead } from './hosting
 
 const titles = {
   apply: '确认应用',
+  renew: '立即续签',
   stop: '停用',
   remove: '移除',
   history: '历史版本',
@@ -96,6 +97,7 @@ function More({
     ops.push('preview');
     if (item.spec.deviceId) ops.push('inspect');
     if (active) {
+      if (item.tlsExpires) ops.push('renew');
       ops.push('logs', 'stop');
       if (item.applied === item.revision) ops.push('apply');
     }
@@ -119,6 +121,22 @@ function More({
     />
   );
 }
+export function RenewCertificate({ item }: { item: Item }) {
+  const [show, set] = useState(false);
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={item.state === 'busy'}
+        onClick={() => set(true)}
+      >
+        立即续签
+      </Button>
+      {show && <Operation mode="renew" item={item} close={() => set(false)} />}
+    </>
+  );
+}
 function Operation({
   item: r,
   mode,
@@ -140,6 +158,7 @@ function Operation({
   const run = () => {
     if (
       mode === 'apply' ||
+      mode === 'renew' ||
       mode === 'inspect' ||
       mode === 'stop' ||
       mode === 'remove' ||
@@ -161,25 +180,30 @@ function Operation({
   };
   const v = r.spec;
   const creating = mode === 'apply';
-  const note = creating
-    ? v.kind === 'site'
-      ? '将更新网站入口。配置生效后，请检查域名和实际访问结果。'
-      : v.kind === 'gateway'
-        ? v.engine === 'nginx'
-          ? '将在已有 Nginx 的 conf.d 中添加受管配置并重载。'
-          : `将运行独立网关，共用主机网络，使用端口 ${v.port} 和 ${v.httpsPort}。`
-        : '将根据以下入口启动服务，请确认运行目录和参数。'
-    : mode === 'stop'
-      ? v.kind === 'site'
-        ? '停止转发访问请求，保留网站数据和应用。'
-        : v.kind === 'gateway' && v.engine === 'nginx'
-          ? '仅解除受管配置，原 Nginx 服务将继续运行。'
-          : '将停止此服务，保留配置与文件。'
-      : mode === 'remove'
-        ? '从工作空间移除此记录，服务器上的文件会保留。'
-        : mode === 'inspect'
-          ? '重新读取服务器上的运行状态。'
-          : undefined;
+  const note =
+    mode === 'renew'
+      ? `将为已发布的 ${r.tlsHosts?.join('、')} 重新申请证书。请确保域名指向此服务器且公网 80 端口可访问。未发布的配置将保留在草稿中。`
+      : creating && v.tls === 'acme'
+        ? '发布时将申请或复用覆盖全部域名的 Let’s Encrypt 证书。请确认所有域名指向此服务器，公网可访问 80 端口。'
+        : creating
+          ? v.kind === 'site'
+            ? '将更新网站入口。配置生效后，请检查域名和实际访问结果。'
+            : v.kind === 'gateway'
+              ? v.engine === 'nginx'
+                ? '将在已有 Nginx 的 conf.d 中添加受管配置并重载。'
+                : `将运行独立网关，共用主机网络，使用端口 ${v.port} 和 ${v.httpsPort}。`
+              : '将根据以下入口启动服务，请确认运行目录和参数。'
+          : mode === 'stop'
+            ? v.kind === 'site'
+              ? '停止转发访问请求，保留网站数据和应用。'
+              : v.kind === 'gateway' && v.engine === 'nginx'
+                ? '仅解除受管配置，原 Nginx 服务将继续运行。'
+                : '将停止此服务，保留配置与文件。'
+            : mode === 'remove'
+              ? '从工作空间移除此记录，服务器上的文件会保留。'
+              : mode === 'inspect'
+                ? '重新读取服务器上的运行状态。'
+                : undefined;
   const confirm = note || version > 0;
   return (
     <Modal

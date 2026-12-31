@@ -5,7 +5,8 @@ import { PopoverSelect } from '../../../../../shared/components/ui/popover-selec
 import { EmptyState } from '../../../../../shared/components/ui/surface-card';
 import { field, muted } from '../apps/store';
 import { engines, type Item, siteTypes, states, toOptions } from './hosting';
-import { Operations, Status } from './operations';
+import { Operations, RenewCertificate, Status } from './operations';
+import { tlsSummary } from './site-https';
 import { expiryText, siteUrl, stream, usesAsset, type View, views } from './website-model';
 
 interface Props {
@@ -45,15 +46,24 @@ export function WebsiteList({ view, items, apps, edit, open, create, device }: P
   const [state, setState] = useState('');
   const website = view === 'sites';
   const { kind, empty, action } = views[view];
-  const all = items.filter((r) => r.spec.kind === kind);
+  const all = items.filter(
+    (r) =>
+      r.spec.kind === kind ||
+      (view === 'certificates' &&
+        r.spec.kind === 'site' &&
+        (r.tlsExpires ||
+          r.tlsState === 'failed' ||
+          r.spec.tls === 'auto' ||
+          r.spec.tls === 'acme')),
+  );
   const rows = all.filter((r) => {
     const s = r.spec;
     return (
-      (!device || device === s.deviceId) &&
+      (!device || (!website && view !== 'gateways') || device === s.deviceId) &&
       (!group || s.group === group) &&
       (!type || s.type === type) &&
       (!state || r.state === state) &&
-      [s.name, s.note, s.hosts?.join(' '), s.group, s.target]
+      [s.name, s.note, s.hosts?.join(' '), r.tlsHosts?.join(' '), s.group, s.target]
         .join(' ')
         .toLowerCase()
         .includes(search.toLowerCase().trim())
@@ -129,6 +139,37 @@ export function WebsiteList({ view, items, apps, edit, open, create, device }: P
           {rows.map((r) => {
             const s = r.spec;
             const host = apps.devices.find((d) => d.id === s.deviceId)?.name;
+            if (view === 'certificates' && s.kind === 'site') {
+              const expiry = r.tlsExpires && expiryText(r.tlsExpires.slice(0, 10));
+              return (
+                <div className="flex flex-wrap items-center gap-4 py-4 text-[13px]" key={r.id}>
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      className="break-all text-left font-semibold hover:underline"
+                      onClick={() => open(r)}
+                    >
+                      {s.name}
+                    </button>
+                    <p className={`${muted} break-all`}>
+                      {(r.tlsHosts?.length ? r.tlsHosts : s.hosts)?.join('、')}
+                    </p>
+                  </div>
+                  <span
+                    className={r.tlsState === 'failed' ? 'text-[var(--sm-tint-amber-fg)]' : muted}
+                  >
+                    {tlsSummary(r)}
+                    {expiry && (
+                      <span className="ml-2 text-[var(--sm-tint-amber-fg)]">{expiry}</span>
+                    )}
+                  </span>
+                  <Button size="sm" variant="ghost" onClick={() => open(r)}>
+                    查看网站
+                  </Button>
+                  {r.applied > 0 && r.tlsExpires && <RenewCertificate item={r} />}
+                </div>
+              );
+            }
             const gw = items.find(
               (x) => x.spec.kind === 'gateway' && x.spec.deviceId === s.deviceId,
             );
@@ -204,6 +245,9 @@ export function WebsiteList({ view, items, apps, edit, open, create, device }: P
                 {(website || view === 'gateways') && (
                   <div>
                     <Status item={r} />
+                    {website && r.tlsState === 'failed' && (
+                      <p className="mt-1 text-xs text-[var(--sm-tint-amber-fg)]">{tlsSummary(r)}</p>
+                    )}
                   </div>
                 )}
                 <Operations item={r} host={host} edit={() => edit(r)} />

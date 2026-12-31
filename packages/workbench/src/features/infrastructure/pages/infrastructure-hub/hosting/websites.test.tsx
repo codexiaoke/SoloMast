@@ -64,7 +64,14 @@ function update(label: string, value: string) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(el, value);
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
-it('opens the real site drawer, switches source, adds a route and saves without a host', async () => {
+async function withWebsites(
+  run: (calls: unknown[]) => Promise<void>,
+  records: unknown[] = [],
+  view: 'sites' | 'certificates' = 'sites',
+) {
+  const devices = records.length
+    ? [{ id: 'host', name: 'server', online: true, allowed: true, docker: true }]
+    : [];
   const client = createApiClient('https://panel.example');
   const calls: unknown[] = [];
   client.setConfig({
@@ -72,10 +79,15 @@ it('opens the real site drawer, switches source, adds a route and saves without 
       const req = new Request(input, init);
       if (req.method === 'POST') {
         calls.push(await req.json());
-        return Response.json({ state: 'draft', id: 'site', text: '', history: [] });
+        return Response.json({
+          state: calls.length === 1 ? 'draft' : 'running',
+          id: 'site',
+          text: '',
+          history: [],
+        });
       }
-      if (req.url.endsWith('/hosting')) return Response.json({ records: [] });
-      return Response.json({ sources: [], instances: [], devices: [] });
+      if (req.url.endsWith('/hosting')) return Response.json({ records });
+      return Response.json({ sources: [], instances: [], devices });
     },
   });
   const node = document.createElement('div');
@@ -90,10 +102,21 @@ it('opens the real site drawer, switches source, adds a route and saves without 
     root.render(
       <ApiClientProvider client={client} baseUrl="https://panel.example">
         <QueryClientProvider client={cache}>
-          <Websites view="sites" />
+          <Websites view={view} />
         </QueryClientProvider>
       </ApiClientProvider>,
     );
+    await run(calls);
+  } finally {
+    HTMLDialogElement.prototype.showModal = previous;
+    root.unmount();
+    cache.clear();
+    node.remove();
+  }
+}
+
+it('opens the real site drawer, switches source, adds a route and saves without a host', async () => {
+  await withWebsites(async (calls) => {
     await vi.waitFor(() => expect(button('创建网站').disabled).toBe(false));
     button('创建网站').click();
     await vi.waitFor(() => button('网站类型').click());
@@ -133,12 +156,113 @@ it('opens the real site drawer, switches source, adds a route and saves without 
         }),
       ]),
     );
-  } finally {
-    HTMLDialogElement.prototype.showModal = previous;
-    root.unmount();
-    cache.clear();
-    node.remove();
-  }
+  });
+});
+
+it('requests one certificate for both names only after consent and publishes the saved revision', async () => {
+  await withWebsites(
+    async (calls) => {
+      await vi.waitFor(() => expect(button('创建网站').disabled).toBe(false));
+      button('创建网站').click();
+      await vi.waitFor(() => button('网站类型').click());
+      await vi.waitFor(() => button('反向代理').click());
+      await vi.waitFor(() => update('代理目标', 'http://127.0.0.1:8000'));
+      update('主域名或 IPv4', 'example.com');
+      button('添加域名').click();
+      await vi.waitFor(() => update('域名 2', 'www.example.com'));
+      button('申请免费证书').click();
+      await vi.waitFor(() => update('ACME 账户邮箱', 'Admin@Example.com'));
+      expect(document.body.textContent).toContain('一张证书覆盖 2 个域名');
+      button('申请证书并发布').click();
+      await vi.waitFor(() => expect(document.body.textContent).toContain('申请前需同意'));
+      expect(calls).toEqual([]);
+      button('我同意 Let’s Encrypt 服务条款').click();
+      await vi.waitFor(() =>
+        expect(button('我同意 Let’s Encrypt 服务条款').getAttribute('aria-checked')).toBe('true'),
+      );
+      button('申请证书并发布').click();
+      await vi.waitFor(() =>
+        expect(calls).toEqual([
+          expect.objectContaining({
+            action: 'save',
+            spec: expect.objectContaining({
+              hosts: ['example.com', 'www.example.com'],
+              tls: 'acme',
+              autoRenew: true,
+              forceHttps: true,
+              acmeEmail: 'admin@example.com',
+              acmeTerms: true,
+            }),
+          }),
+          { action: 'apply', id: 'site', revision: 1 },
+        ]),
+      );
+    },
+    [
+      {
+        id: 'gw',
+        state: 'running',
+        revision: 1,
+        applied: 1,
+        spec: initialSpec('gateways', 'host', []),
+      },
+    ],
+  );
+});
+
+it('lists the applied certificate and confirms renewal against the live names with a draft pending', async () => {
+  await withWebsites(
+    async (calls) => {
+      await vi.waitFor(() => button('立即续签').click());
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain('将为已发布的 example.com、www.example.com'),
+      );
+      expect(document.body.textContent).not.toContain('draft.example.com');
+      const confirm = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('dialog button'),
+      ).find((b) => b.textContent === '立即续签');
+      expect(confirm).toBeDefined();
+      confirm?.click();
+      await vi.waitFor(() =>
+        expect(calls).toEqual([{ action: 'renew', id: 'site', revision: 2, version: 0 }]),
+      );
+    },
+    [
+      {
+        id: 'site',
+        state: 'running',
+        revision: 2,
+        applied: 1,
+        tlsRenew: true,
+        tlsExpires: '2027-03-15T01:00:00Z',
+        tlsHosts: ['example.com', 'www.example.com'],
+        spec: {
+          kind: 'site',
+          name: 'demo',
+          deviceId: 'host',
+          hosts: ['draft.example.com'],
+          tls: 'acme',
+        },
+      },
+    ],
+    'certificates',
+  );
+});
+
+it('rejects IP addresses and repeated names for public issuance and discards disabled ACME options', () => {
+  const site = {
+    ...initialSpec('sites', 'host', []),
+    hosts: ['127.0.0.1'],
+    tls: 'acme',
+    acmeEmail: 'admin@example.com',
+    acmeTerms: true,
+    autoRenew: true,
+  };
+  expect(webError(normalize(site))).toContain('公网域名');
+  expect(webError(normalize({ ...site, hosts: ['example.com', 'EXAMPLE.COM'] }))).toContain('重复');
+  expect(siteUrl({ ...site, hosts: ['example.com'] })).toBe('https://example.com');
+  const http = normalize({ ...site, tls: 'off' });
+  for (const key of ['autoRenew', 'acmeTerms', 'acmeEmail']) expect(http).not.toHaveProperty(key);
 });
 
 it('keeps relative and fully qualified DNS records in the registered zone', () => {
