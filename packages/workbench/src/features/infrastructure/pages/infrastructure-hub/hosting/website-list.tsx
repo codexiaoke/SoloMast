@@ -6,7 +6,7 @@ import { EmptyState } from '../../../../../shared/components/ui/surface-card';
 import { field, muted } from '../apps/store';
 import { engines, type Item, siteTypes, states, toOptions } from './hosting';
 import { Operations, Status } from './operations';
-import { siteUrl, stream, type View, views } from './website-model';
+import { expiryText, siteUrl, stream, usesAsset, type View, views } from './website-model';
 
 interface Props {
   view: View;
@@ -17,29 +17,19 @@ interface Props {
   create: () => void;
   device: string;
 }
-function summary(r: Item, items: Item[]) {
+function summary(r: Item) {
   const s = r.spec;
-  const sites = items.filter((x) => x.spec.kind === 'site');
   switch (s.kind) {
     case 'domain':
       return [
         s.registrar || '未登记注册商',
         s.provider || '手动解析',
         s.price ? `${s.price} ${s.currency}` : '',
-        `${sites.filter((x) => x.spec.hosts?.some((h) => h === s.name || h.endsWith(`.${s.name}`))).length} 个网站`,
       ];
     case 'gateway':
-      return [
-        engines[s.engine ?? ''],
-        `HTTP ${s.port} / HTTPS ${s.httpsPort}`,
-        `${sites.filter((x) => x.spec.deviceId === s.deviceId).length} 个网站`,
-      ];
+      return [engines[s.engine ?? ''], `HTTP ${s.port} / HTTPS ${s.httpsPort}`];
     case 'certificate':
-      return [
-        s.type === 'self' ? '自签证书' : '自有证书',
-        s.hosts?.join('、'),
-        `${sites.filter((x) => x.spec.certificateId === r.id).length} 个网站`,
-      ];
+      return [s.type === 'self' ? '自签证书' : '自有证书', s.hosts?.join('、')];
     default:
       return [
         s.format === 'zip' ? 'ZIP 压缩包' : 'HTML 网页',
@@ -143,6 +133,8 @@ export function WebsiteList({ view, items, apps, edit, open, create, device }: P
               (x) => x.spec.kind === 'gateway' && x.spec.deviceId === s.deviceId,
             );
             const url = siteUrl(s, gw?.spec);
+            const links = website ? [] : items.filter((x) => usesAsset(x.spec, r.id, s));
+            const expiry = s.expires && expiryText(s.expires);
             return (
               <div
                 className={`${website ? cols : 'flex flex-wrap gap-4 py-4 items-center'} text-[13px]`}
@@ -170,9 +162,25 @@ export function WebsiteList({ view, items, apps, edit, open, create, device }: P
                       {(s.hosts?.length ?? 0) > 1 && ` 等 ${s.hosts?.length} 个域名`}
                     </div>
                   ) : (
-                    <p className={`${muted} break-all`}>
-                      {summary(r, items).filter(Boolean).join(' · ')}
-                    </p>
+                    <p className={`${muted} break-all`}>{summary(r).filter(Boolean).join(' · ')}</p>
+                  )}
+                  {links.length > 0 && (
+                    <div className={`${muted} flex flex-wrap items-center gap-x-2 gap-y-1 mt-1`}>
+                      <span>关联网站</span>
+                      {links.map((x) => (
+                        <button
+                          type="button"
+                          key={x.id}
+                          onClick={() => open(x)}
+                          className="break-all text-[var(--sm-tint-indigo-fg)] hover:underline"
+                        >
+                          {x.spec.name}
+                          {x.spec.hosts?.[0] && x.spec.hosts[0] !== x.spec.name
+                            ? ` · ${x.spec.hosts[0]}`
+                            : ''}
+                        </button>
+                      ))}
+                    </div>
                   )}
                   {s.note && <p className={`${muted} truncate`}>{s.note}</p>}
                 </div>
@@ -185,7 +193,14 @@ export function WebsiteList({ view, items, apps, edit, open, create, device }: P
                 {(website || view === 'gateways') && (
                   <span className="break-all">{host || '未绑定服务器'}</span>
                 )}
-                {s.expires && <span className={muted}>到期 {s.expires}</span>}
+                {s.expires && (
+                  <span className={muted}>
+                    {s.expires} 到期
+                    {expiry && (
+                      <span className="ml-2 text-[var(--sm-tint-amber-fg)]">{expiry}</span>
+                    )}
+                  </span>
+                )}
                 {(website || view === 'gateways') && (
                   <div>
                     <Status item={r} />

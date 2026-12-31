@@ -29,8 +29,8 @@ export function Websites({
   const [target, set] = useState<EditTarget>();
   const items = query.data?.records ?? [];
   const apps = store.data;
-  const app = appId && apps?.instances.find((i) => i.id === appId);
-  const fresh = initialSpec(view, device || apps?.devices[0]?.id || '', items);
+  const app = appId ? apps?.instances.find((i) => i.id === appId) : undefined;
+  const fresh = initialSpec(view, app?.deviceId || device || apps?.devices[0]?.id || '', items);
   const create = () => set({ initial: fresh });
   const edit = (item: Item) => set({ item, initial: item.spec });
   const go = (tab: View, id?: string) =>
@@ -140,7 +140,7 @@ export function Websites({
             create={create}
             device={device}
             apps={apps}
-            open={(r) => (view === 'sites' ? go(view, r.id) : edit(r))}
+            open={(r) => (r.spec.kind === 'site' ? go('sites', r.id) : edit(r))}
           />
         </>
       )}

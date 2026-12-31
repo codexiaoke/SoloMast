@@ -7,10 +7,12 @@ import { ApiClientProvider } from '../../../../../core/api-context';
 import { recordHost } from './dns-dialog';
 import {
   addresses,
+  expiryText,
   fillTemplate,
   initialSpec,
   normalize,
   siteUrl,
+  usesAsset,
   webError,
 } from './website-model';
 import { Websites } from './websites';
@@ -129,4 +131,16 @@ it('keeps relative and fully qualified DNS records in the registered zone', () =
   expect(recordHost('api.svc', 'demo.test')).toBe('api.svc.demo.test');
   expect(recordHost('API.demo.test.', 'demo.test')).toBe('api.demo.test');
   expect(recordHost('otherdemo.test', 'demo.test')).toBe('otherdemo.test.demo.test');
+});
+
+it('associates exact zones and flags separate certificate and domain deadlines', () => {
+  const site = { kind: 'site', name: 'demo', hosts: ['api.demo.test'], certificateId: 'cert' };
+  expect(usesAsset(site, 'zone', { kind: 'domain', name: 'demo.test' })).toBe(true);
+  expect(usesAsset(site, 'zone', { kind: 'domain', name: 'emo.test' })).toBe(false);
+  expect(usesAsset(site, 'cert', { kind: 'certificate', name: 'TLS' })).toBe(true);
+  expect(usesAsset(site, 'other', { kind: 'certificate', name: 'TLS' })).toBe(false);
+  const today = new Date(2026, 11, 31, 15);
+  expect(expiryText('2026-12-30', today)).toBe('已过期');
+  expect(expiryText('2026-12-31', today)).toBe('今天到期');
+  expect(expiryText('2027-01-01', today)).toBe('剩余 1 天');
 });

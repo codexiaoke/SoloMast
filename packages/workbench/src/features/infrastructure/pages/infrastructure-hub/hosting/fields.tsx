@@ -94,7 +94,7 @@ export function NumberField({
         type="number"
         min={min}
         max={max}
-        value={value ?? ''}
+        value={Number.isNaN(value) ? '' : (value ?? '')}
         onChange={(e) => set(e.target.valueAsNumber)}
       />
     </Field>

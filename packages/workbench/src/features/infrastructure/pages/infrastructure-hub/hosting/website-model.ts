@@ -135,3 +135,28 @@ export function fillTemplate(input: string, values: Record<string, string>) {
       .replaceAll("'", '&#39;'),
   );
 }
+
+export function usesAsset(site: Spec, id: string, asset: Spec) {
+  if (site.kind !== 'site') return false;
+  switch (asset.kind) {
+    case 'domain':
+      return site.hosts?.some((h) => h === asset.name || h.endsWith(`.${asset.name}`)) ?? false;
+    case 'certificate':
+      return site.certificateId === id;
+    case 'template':
+      return site.templateId === id;
+    case 'gateway':
+      return !!asset.deviceId && site.deviceId === asset.deviceId;
+    default:
+      return false;
+  }
+}
+
+export function expiryText(expires: string, now = new Date()) {
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((Date.parse(expires) - today) / 86400000);
+  if (days < 0) return '已过期';
+  if (days === 0) return '今天到期';
+  if (days <= 30) return `剩余 ${days} 天`;
+  return '';
+}

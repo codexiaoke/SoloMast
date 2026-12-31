@@ -4,8 +4,10 @@ import { Content } from './content';
 import { type EditProps, Expires, Field, Input, NumberField, Pick, Toggle } from './fields';
 import { engines, problem, type Spec, toOptions, useChange } from './hosting';
 
-export function Assets(props: EditProps & { secret: string; setSecret: (v: string) => void }) {
-  const { v, patch, item, secret, setSecret } = props;
+export function Assets(
+  props: EditProps & { readOnly: boolean; secret: string; setSecret: (v: string) => void },
+) {
+  const { v, patch, item, secret, setSecret, readOnly } = props;
   switch (v.kind) {
     case 'gateway':
       return (
@@ -84,7 +86,12 @@ export function Assets(props: EditProps & { secret: string; setSecret: (v: strin
             placeholder="每行一个域名或 IP"
             set={(s) => patch({ hosts: s.split('\n') })}
           />
-          {!item && (
+          {item && !readOnly && (
+            <p className={`${muted} sm:col-span-2`}>
+              保存后请在关联网站中选择「更多 → 重新应用」，让新证书生效。
+            </p>
+          )}
+          {!readOnly && (
             <Toggle
               label="生成自签证书"
               value={v.type === 'self'}
@@ -94,7 +101,7 @@ export function Assets(props: EditProps & { secret: string; setSecret: (v: strin
               }}
             />
           )}
-          {v.type === 'self' && !item ? (
+          {v.type === 'self' && !readOnly ? (
             <p className={muted}>有效期一年，适合内部访问。浏览器不会自动信任。</p>
           ) : (
             <>
@@ -109,7 +116,7 @@ export function Assets(props: EditProps & { secret: string; setSecret: (v: strin
                   spellCheck={false}
                 />
               </Field>
-              {!item && (
+              {!readOnly && (
                 <Field wide label="私钥 PEM" hint="私钥将加密保存，不会出现在详情和历史中。">
                   <textarea
                     className={`${field} sm-mono`}

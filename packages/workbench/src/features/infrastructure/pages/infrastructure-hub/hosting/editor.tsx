@@ -57,12 +57,14 @@ function Form({ item, initial, items, apps, close }: Props) {
   };
   const site = v.kind === 'site';
   const gateway = v.kind === 'gateway';
-  const readOnly = v.kind === 'certificate' && !!item;
+  const [replaceCert, replace] = useState(false);
+  const readOnly = v.kind === 'certificate' && !!item && !replaceCert;
   const title =
     (readOnly ? '查看' : item ? '配置' : gateway ? '配置' : v.kind === 'domain' ? '登记' : '创建') +
     kinds[v.kind];
   const props = { v, item, apps, items, patch, secret, setSecret };
   function submit() {
+    if (readOnly || save.isPending) return;
     const spec = normalize(v);
     const issue = webError(spec);
     if (issue) {
@@ -116,9 +118,27 @@ function Form({ item, initial, items, apps, close }: Props) {
                 {error || problem(save.error)}
               </span>
             )}
+            {readOnly && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  replace(true);
+                  patch({ pem: '' });
+                }}
+              >
+                更换证书
+              </Button>
+            )}
             {!readOnly && (
               <Button type="submit" form="hosting-edit" disabled={save.isPending}>
-                {save.isPending ? '保存中…' : site || gateway ? '保存配置' : '保存'}
+                {save.isPending
+                  ? '保存中…'
+                  : site || gateway
+                    ? '保存配置'
+                    : replaceCert
+                      ? '保存新证书'
+                      : '保存'}
               </Button>
             )}
           </div>
@@ -215,7 +235,7 @@ function Form({ item, initial, items, apps, close }: Props) {
                 <Source {...props} />
               </>
             ) : (
-              <Assets {...props} />
+              <Assets {...props} readOnly={readOnly} />
             )}
             <Input
               wide
