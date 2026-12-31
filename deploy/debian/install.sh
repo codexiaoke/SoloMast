@@ -121,7 +121,12 @@ else
   install -m 0644 solomast-panel.service "$unit"
   # Do not expose a TCP listener even during first initialization.
   pg_createcluster --port 55432 --locale C.UTF-8 --encoding UTF8 17 solomast -- --auth-local=peer --auth-host=scram-sha-256
-  printf "%s\n" "listen_addresses = ''" "shared_buffers = '64MB'" "max_connections = 50" > "$cluster/conf.d/solomast.conf"
+  # A restrictive root umask must not prevent PostgreSQL from reading its own settings.
+  install -m 0640 -g postgres /dev/stdin "$cluster/conf.d/solomast.conf" <<'EOF'
+listen_addresses = ''
+shared_buffers = '64MB'
+max_connections = 50
+EOF
   systemctl daemon-reload
   systemctl enable --now "$pg_unit"
   "${pg[@]}" -c 'CREATE ROLE solomast LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE'
