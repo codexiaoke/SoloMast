@@ -1,15 +1,20 @@
 import type { AppRelease, AppResult, AppStoreIndex } from '@solomast/api-client';
 import { useMemo, useState } from 'react';
+import {
+  FileTextIcon,
+  ServerIcon,
+  SlidersIcon,
+} from '../../../../../shared/components/icons/glyphs';
 import { Button } from '../../../../../shared/components/ui/button';
 import { Modal } from '../../../../../shared/components/ui/dialog-shells';
-import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
-import { SegmentedControl } from '../../../../../shared/components/ui/surface-card';
 import { useToastStore } from '../../../../../shared/hooks/use-toast';
 import { ComposeEditor, Difference, mergeTemplate } from './compose-editor';
-import { DeviceInfo, Parameters, Resources } from './deploy-fields';
+import { DeployBasic } from './deploy-basic';
+import { invalidParameters, Resources } from './deploy-fields';
+import { RuntimeFields } from './runtime-fields';
+import { runtimeProblem } from './runtime-model';
 import {
   type Draft,
-  field,
   hostIssue,
   message,
   muted,
@@ -39,11 +44,13 @@ export function DeployDialog({
     i?.deviceId ?? data.devices.find((d) => !hostIssue(d))?.id ?? data.devices[0]?.id ?? '',
   );
   const device = data.devices.find((d) => d.id === deviceId);
-  const initial =
-    draft.compose ??
-    (current
-      ? mergeTemplate(current.release.compose, current.compose, draft.release.compose)
-      : draft.release.compose);
+  const [initial] = useState(
+    () =>
+      draft.compose ??
+      (current
+        ? mergeTemplate(current.release.compose, current.compose, draft.release.compose)
+        : draft.release.compose),
+  );
   const [compose, setCompose] = useState(initial ?? current?.compose ?? r.compose);
   const [conflict, setConflict] = useState(initial === null);
   const [preview, setPreview] = useState<AppResult>();
@@ -51,7 +58,10 @@ export function DeployDialog({
   const toast = useToastStore((s) => s.show);
   const busy = mutation.isPending;
   const [tab, setTab] = useState(i || draft.compose ? 'compose' : 'basic');
-  const { issue } = useMemo(() => readCompose(compose), [compose]);
+  const [openedEditor, setOpenedEditor] = useState(tab === 'compose');
+  const { issue, services } = useMemo(() => readCompose(compose), [compose]);
+  const runtimeError = runtimeProblem(services);
+  const basicError = invalidParameters(r, params) || !name.trim();
   const versions = [...(source?.releases.filter((v) => v.app === r.app) ?? [])];
   if (current && !versions.some((v) => v.version === current.release.version))
     versions.push(current.release);
@@ -59,7 +69,10 @@ export function DeployDialog({
   function select(next: AppRelease) {
     const merged = mergeTemplate(r.compose, compose, next.compose);
     setConflict(merged === null);
-    if (merged === null) setTab('compose');
+    if (merged === null) {
+      setOpenedEditor(true);
+      setTab('compose');
+    }
     if (merged !== null) setCompose(merged);
     // A publisher changing a field's type must not move a typed password into a public input.
     setParams((previous) =>
@@ -131,7 +144,7 @@ export function DeployDialog({
           </Button>
           <Button
             disabled={
-              busy || !name.trim() || !compose.trim() || !!hostIssue(device) || conflict || !!issue
+              busy || basicError || !!hostIssue(device) || conflict || !!issue || !!runtimeError
             }
             onClick={submit}
           >
@@ -160,114 +173,102 @@ export function DeployDialog({
           </>
         ) : (
           <fieldset className="min-w-0 space-y-4" disabled={busy}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <SegmentedControl
-                ariaLabel="安装配置"
-                value={tab}
-                onChange={setTab}
-                options={[
-                  { id: 'basic', label: '基础配置' },
-                  { id: 'compose', label: 'Compose 编辑' },
-                ]}
-              />
-              {issue || conflict ? (
-                <span className="text-xs text-[var(--sm-tint-coral-fg)]">请检查 Compose 配置</span>
-              ) : compose !== r.compose ? (
-                <span className={muted}>已修改模板</span>
-              ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-1 border-b border-[var(--sm-hairline)]">
+              <div
+                role="tablist"
+                aria-label="安装配置"
+                className="flex items-center gap-3 sm:gap-6"
+              >
+                {[
+                  { id: 'basic', label: '基础配置', icon: ServerIcon },
+                  { id: 'runtime', label: '运行设置', icon: SlidersIcon },
+                  { id: 'compose', label: 'Compose 编辑', icon: FileTextIcon },
+                ].map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === id}
+                    className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-0.5 pb-3 text-xs text-[var(--sm-text-muted)] hover:text-[var(--sm-text)] aria-selected:border-[var(--sm-tint-indigo-fg)] aria-selected:font-semibold aria-selected:text-[var(--sm-text)] sm:text-[13px]"
+                    onClick={() => {
+                      if (id === 'compose') setOpenedEditor(true);
+                      setTab(id);
+                    }}
+                  >
+                    <span className="hidden sm:inline">
+                      <Icon size={15} />
+                    </span>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {compose !== r.compose && (
+                <span className={`${muted} hidden pb-3 sm:inline`}>已修改模板</span>
+              )}
             </div>
             {tab === 'basic' && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p>{r.description}</p>
-                  {r.website && (
-                    <a
-                      className="text-[var(--sm-tint-indigo-fg)] hover:underline"
-                      href={r.website}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      官方网站 ↗
-                    </a>
-                  )}
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <span>安装设备</span>
-                    {i || !data.devices.length ? (
-                      <p className={field}>{device?.name ?? i?.deviceId ?? '暂无可选设备'}</p>
-                    ) : (
-                      <PopoverSelect
-                        fullWidth
-                        ariaLabel="安装设备"
-                        value={deviceId}
-                        options={data.devices.map((d) => ({
-                          id: d.id,
-                          label: d.name || d.id,
-                          description: hostIssue(d) || d.system,
-                        }))}
-                        onChange={setDevice}
-                      />
-                    )}
-                  </div>
-                  <div className="space-y-1.5">
-                    <span>应用版本</span>
-                    {versions.length > 1 && !i?.locked ? (
-                      <PopoverSelect
-                        fullWidth
-                        ariaLabel="应用版本"
-                        value={r.version}
-                        options={versions.map((v) => ({ id: v.version, label: v.version }))}
-                        onChange={(v) => {
-                          const next = versions.find((t) => t.version === v);
-                          if (next) select(next);
-                        }}
-                      />
-                    ) : (
-                      <p className={field}>
-                        {r.version}
-                        {i?.locked ? ' · 已锁定' : ''}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <DeviceInfo device={device} release={r} />
-                {r.notes && <p className={muted}>{r.notes}</p>}
-                <label className="block space-y-1.5">
-                  <span>实例名称</span>
-                  <input
-                    className={field}
-                    value={name}
-                    readOnly={!!i}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </label>
-                <Parameters
-                  release={r}
-                  params={params}
-                  set={(k, v) => setParams((prev) => ({ ...prev, [k]: v }))}
-                  existing={!!i}
-                />
-              </div>
+              <DeployBasic
+                devices={data.devices}
+                deviceId={deviceId}
+                setDevice={setDevice}
+                release={r}
+                versions={versions}
+                select={select}
+                existing={!!i}
+                locked={i?.locked}
+                name={name}
+                setName={setName}
+                params={params}
+                set={(k, v) => setParams((prev) => ({ ...prev, [k]: v }))}
+              />
+            )}
+            {tab === 'runtime' && (
+              <RuntimeFields
+                services={services}
+                text={compose}
+                change={setCompose}
+                params={Object.fromEntries(
+                  r.parameters
+                    .filter((p) => p.type !== 'secret')
+                    .map((p) => [p.key, params[p.key] ?? p.default]),
+                )}
+              />
+            )}
+            {tab !== 'compose' && issue && (
+              <p role="alert" className="text-[var(--sm-tint-coral-fg)]">
+                请在「Compose 编辑」中检查配置。{issue.message}
+              </p>
+            )}
+            {tab !== 'basic' && (basicError || hostIssue(device)) && (
+              <p className="text-xs text-[var(--sm-tint-amber-fg)]">
+                {basicError ? '请检查基础配置中的名称和参数。' : hostIssue(device)}
+              </p>
+            )}
+            {runtimeError && (
+              <p role="alert" className="text-xs text-[var(--sm-tint-coral-fg)]">
+                {runtimeError}
+              </p>
             )}
             {conflict && (
               <p role="alert" className="text-[var(--sm-tint-amber-fg)]">
                 模板与本地修改有冲突，已保留编辑稿。请对照上游变更手动合并，或使用目标模板。
               </p>
             )}
-            {tab === 'compose' && (
-              <ComposeEditor
-                key={r.version}
-                current={current}
-                issue={issue}
-                disabled={busy}
-                release={r}
-                value={compose}
-                change={(v) => {
-                  setCompose(v);
-                  setConflict(false);
-                }}
-              />
+            {openedEditor && (
+              <div hidden={tab !== 'compose'}>
+                <ComposeEditor
+                  key={r.version}
+                  current={current}
+                  issue={issue}
+                  disabled={busy}
+                  release={r}
+                  value={compose}
+                  change={(v) => {
+                    setCompose(v);
+                    setConflict(false);
+                  }}
+                />
+              </div>
             )}
           </fieldset>
         )}
