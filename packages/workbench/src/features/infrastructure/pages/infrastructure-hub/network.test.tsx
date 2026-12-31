@@ -192,6 +192,7 @@ it('defaults to local registration, publishes explicitly and controls only the s
       })),
     ),
     createLocalPreview: vi.fn(async () => ({})),
+    checkTunnel: vi.fn(async () => 'routeConflict'),
     connectNetwork: vi.fn(async () => ({ localTarget: '127.0.0.1:3001' })),
     stopLocalShare: vi.fn(async () => ({ stopped: true })),
   };
@@ -235,6 +236,20 @@ it('defaults to local registration, publishes explicitly and controls only the s
   );
   document.querySelector<HTMLInputElement>('input[aria-label="使用 工作网 的虚拟网卡"]')?.click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('本次连接不转发单个端口'));
+  expect(daemon.checkTunnel).not.toHaveBeenCalled();
+  await click('检查网卡环境');
+  await vi.waitFor(() => expect(document.body.textContent).toContain('请核对 VPN 路由'));
+  expect(daemon.checkTunnel).toHaveBeenCalledWith({ instanceId: 'second', p2p: false });
+  expect(daemon.connectNetwork).toHaveBeenCalledTimes(2);
+  document.querySelector<HTMLInputElement>('input[aria-label="为 工作网 启用 UDP 打洞"]')?.click();
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain('请核对 VPN 路由'));
+  daemon.checkTunnel.mockResolvedValueOnce('ready');
+  await click('检查网卡环境');
+  await vi.waitFor(() => expect(document.body.textContent).toContain('本机检查通过'));
+  expect(daemon.checkTunnel).toHaveBeenLastCalledWith({ instanceId: 'second', p2p: true });
+  expect(daemon.connectNetwork).toHaveBeenCalledTimes(2);
+  document.querySelector<HTMLInputElement>('input[aria-label="为 工作网 启用 UDP 打洞"]')?.click();
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain('本机检查通过'));
   await click('连接 工作网');
   await vi.waitFor(() =>
     expect(daemon.connectNetwork).toHaveBeenLastCalledWith({ instanceId: 'second', tun: true }),

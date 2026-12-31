@@ -33,8 +33,20 @@ func TestNetworkDeviceTun(t *testing.T) {
 		}
 		cli(true, "mesh", "join", ticket, port)
 		instance := strings.Fields(preview)[0]
-		result := cli(true, "mesh", "connect", instance, "--tun")
 		name := "sm" + strings.ReplaceAll(instance, "-", "")[:12]
+		if !strings.Contains(cli(false, "mesh", "doctor", instance, "--p2p"), "noStun") {
+			t.Fatal("doctor accepted P2P without STUN")
+		}
+		if !strings.Contains(cli(true, "mesh", "doctor", instance), "ready:") {
+			t.Fatal("preflight did not confirm readiness")
+		}
+		if _, err := net.InterfaceByName(name); err == nil {
+			t.Fatal("preflight created a virtual interface")
+		}
+		result := cli(true, "mesh", "connect", instance, "--tun")
+		if !strings.Contains(cli(false, "mesh", "doctor", instance), "busy") {
+			t.Fatal("preflight failed to detect an active instance")
+		}
 		if _, err := net.InterfaceByName(name); err != nil || !strings.Contains(result, name) {
 			t.Fatalf("interface %d missing", index)
 		}
@@ -58,6 +70,9 @@ func TestNetworkDeviceTun(t *testing.T) {
 		cli(true, "mesh", "disconnect", instance)
 		if _, err := net.InterfaceByName(interfaces[k]); err == nil {
 			t.Fatal("virtual interface survived disconnect")
+		}
+		if !strings.Contains(cli(true, "mesh", "doctor", instance), "ready:") {
+			t.Fatal("preflight not ready after disconnect")
 		}
 		if k == 0 {
 			reach(1)

@@ -17,6 +17,7 @@ export const DESKTOP_CHANNELS = {
   inspectNetwork: 'daemon:inspect-network',
   joinNetwork: 'daemon:join-network',
   listNetworks: 'daemon:list-networks',
+  checkTunnel: 'daemon:check-tunnel',
   connectNetwork: 'daemon:connect-network',
   createLocalPreview: 'daemon:create-preview',
   stopLocalPreview: 'daemon:stop-preview',

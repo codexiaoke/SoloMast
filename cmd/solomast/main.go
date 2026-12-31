@@ -113,7 +113,7 @@ func printUsage(out io.Writer) {
 	_, _ = fmt.Fprintln(out, "  status                    Show panel connection, host role, and bound project")
 	_, _ = fmt.Fprintln(out, "  login [--panel <url>]     Probe & save primary panel (interactive TOFU or --fingerprint)")
 	_, _ = fmt.Fprintln(out, "  link [--project <id>]     Bind current directory to a SoloMast project")
-	_, _ = fmt.Fprintln(out, "  mesh request|inspect|join|ls|connect|disconnect  Manage EasyTier connections")
+	_, _ = fmt.Fprintln(out, "  mesh request|inspect|join|ls|doctor|connect|disconnect  Manage EasyTier connections")
 	_, _ = fmt.Fprintln(out, "  preview [<port>|ls|stop]  Manage local previews or publish with --publish")
 	_, _ = fmt.Fprintln(out, "  device status|pair [--stdin]|mode|install|uninstall|start|stop|pause|resume|unbind")
 	_, _ = fmt.Fprintln(out, "                            Control local solomast-device daemon & Linux systemd unit")

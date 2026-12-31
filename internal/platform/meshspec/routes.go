@@ -1,6 +1,6 @@
 //go:build darwin || windows
 
-package helper
+package meshspec
 
 import (
 	"net"
@@ -8,45 +8,48 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-
-	"solomast/internal/platform/meshspec"
 )
 
-type interfaceCheck struct {
+// InterfaceCheck remembers existing interfaces so the helper can recognize a new adapter.
+type InterfaceCheck struct {
 	name     string
 	prefix   netip.Prefix
 	previous map[int]string
 }
 
-func inspectInterfaces(g meshspec.Grant) (interfaceCheck, bool) {
+// InspectInterfaces checks the local routing table without reserving any resources.
+func InspectInterfaces(g Grant) (InterfaceCheck, TunnelStatus) {
 	prefix, ok := g.TunnelPrefix()
-	c := interfaceCheck{prefix: prefix, name: g.InterfaceName(), previous: map[int]string{}}
-	if !ok || !checkRoutes(prefix, 0) {
-		return c, false
+	c := InterfaceCheck{prefix: prefix, name: g.InterfaceName(), previous: map[int]string{}}
+	if !ok {
+		return c, TunnelDenied
+	}
+	if status := checkRoutes(prefix, 0); status != TunnelReady {
+		return c, status
 	}
 	interfaces, err := net.Interfaces()
 	if err != nil {
-		return c, false
+		return c, TunnelUnknownRoutes
 	}
 	for _, iface := range interfaces {
 		if strings.EqualFold(iface.Name, c.name) {
-			return c, false
+			return c, TunnelConflict
 		}
 		c.previous[iface.Index] = iface.Name
 		addrs, err := iface.Addrs()
 		if err != nil {
-			return c, false
+			return c, TunnelUnknownRoutes
 		}
 		for _, addr := range addrs {
 			if p, err := netip.ParsePrefix(addr.String()); err == nil && p.Overlaps(prefix) {
-				return c, false
+				return c, TunnelConflict
 			}
 		}
 	}
-	return c, true
+	return c, TunnelReady
 }
 
-func (c interfaceCheck) candidate(iface net.Interface) bool {
+func (c InterfaceCheck) candidate(iface net.Interface) bool {
 	if iface.Flags&net.FlagUp == 0 || c.previous[iface.Index] == iface.Name {
 		return false
 	}
@@ -57,7 +60,8 @@ func (c interfaceCheck) candidate(iface net.Interface) bool {
 	return strings.HasPrefix(iface.Name, "utun") && err == nil && n >= 0 && iface.Flags&net.FlagPointToPoint != 0
 }
 
-func (c interfaceCheck) ready() string {
+// Ready requires the new adapter to own the expected address and route.
+func (c InterfaceCheck) Ready() string {
 	interfaces, err := net.Interfaces()
 	if err != nil {
 		return ""
@@ -73,7 +77,7 @@ func (c interfaceCheck) ready() string {
 		for _, addr := range addrs {
 			// A macOS utun can report a /32 local address. Require the real /24 route on that same interface.
 			p, err := netip.ParsePrefix(addr.String())
-			if err == nil && p.Addr() == c.prefix.Addr() && checkRoutes(c.prefix, iface.Index) {
+			if err == nil && p.Addr() == c.prefix.Addr() && checkRoutes(c.prefix, iface.Index) == TunnelReady {
 				return iface.Name
 			}
 		}

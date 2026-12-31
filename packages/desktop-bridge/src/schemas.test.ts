@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AgentMcpConfigureInputSchema,
+  CheckTunnelInputSchema,
   CloneRepositoryInputSchema,
   ConnectNetworkInputSchema,
   CreateLocalPreviewInputSchema,
@@ -9,6 +10,7 @@ import {
   OpenExternalUrlInputSchema,
   PanelUrlSchema,
   ShowNotificationInputSchema,
+  TunnelStatusSchema,
 } from './index';
 
 describe('desktop-bridge domain schemas', () => {
@@ -79,6 +81,11 @@ describe('desktop-bridge domain schemas', () => {
       false,
     );
     const instanceId = '18d9c225-f080-44a9-99cc-7804ee37c97a';
+    expect(CheckTunnelInputSchema.safeParse({ instanceId, p2p: true }).success).toBe(true);
+    expect(CheckTunnelInputSchema.safeParse({ instanceId, tun: true }).success).toBe(false);
+    expect(CheckTunnelInputSchema.safeParse({ instanceId: '../mode' }).success).toBe(false);
+    expect(TunnelStatusSchema.safeParse('routeConflict').success).toBe(true);
+    expect(TunnelStatusSchema.safeParse('private diagnostic').success).toBe(false);
     expect(ConnectNetworkInputSchema.safeParse({ instanceId }).success).toBe(true);
     expect(ConnectNetworkInputSchema.safeParse({ instanceId, observe: 'true' }).success).toBe(
       false,

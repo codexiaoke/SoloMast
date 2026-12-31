@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   type ActiveLocalShare,
   ActiveLocalShareSchema,
+  type CheckTunnelInput,
   type ConnectNetworkInput,
   type CreateLocalPreviewInput,
   type DaemonStatus,
@@ -18,6 +19,8 @@ import {
   type NetworkRequestCode,
   NetworkRequestCodeSchema,
   type SetHostRoleInput,
+  type TunnelStatus,
+  TunnelStatusSchema,
 } from '@solomast/desktop-bridge';
 
 import type { SharedConfigStore } from '../../core/config-store';
@@ -187,6 +190,20 @@ export class LocalDaemonService {
     const parsed = LocalNetworkSchema.array().safeParse(res?.data?.networks);
     if (res?.statusCode !== 200 || !parsed.success) {
       throw new Error('Unable to read local network profiles.');
+    }
+    return parsed.data;
+  }
+
+  async checkTunnel({ instanceId, p2p }: CheckTunnelInput): Promise<TunnelStatus> {
+    const res = await this.requestSocket<{ status: unknown }>(
+      'POST',
+      `/v1/networks/${encodeURIComponent(instanceId)}/check`,
+      { p2p: p2p === true },
+      6000,
+    );
+    const parsed = TunnelStatusSchema.safeParse(res?.data?.status);
+    if (res?.statusCode !== 200 || !parsed.success) {
+      throw new Error('Unable to check the virtual interface.');
     }
     return parsed.data;
   }

@@ -99,6 +99,19 @@ func (s *LocalControlServer) handleNetworks(w http.ResponseWriter, _ *http.Reque
 	writeLocalJSON(w, http.StatusOK, map[string]any{"networks": list})
 }
 
+func readNetworkOptions(w http.ResponseWriter, r *http.Request, options any) bool {
+	if r.ContentLength == 0 {
+		return true
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128))
+	d.DisallowUnknownFields()
+	if d.Decode(options) != nil || d.Decode(new(any)) != io.EOF {
+		writeLocalJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid connection options"})
+		return false
+	}
+	return true
+}
+
 func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	panel, epoch := s.panelURL, s.grantEpoch
@@ -113,13 +126,8 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 		Observe bool `json:"observe"`
 		Tun     bool `json:"tun"`
 	}
-	if r.ContentLength != 0 {
-		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128))
-		d.DisallowUnknownFields()
-		if d.Decode(&options) != nil || d.Decode(new(any)) != io.EOF {
-			writeLocalJSON(w, 400, map[string]string{"error": "invalid connection options"})
-			return
-		}
+	if !readNetworkOptions(w, r, &options) {
+		return
 	}
 	if options.P2P && len(grant.STUNServers) == 0 {
 		writeLocalJSON(w, 403, map[string]string{"error": "no approved STUN servers for this network"})

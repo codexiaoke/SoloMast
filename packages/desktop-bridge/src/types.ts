@@ -14,6 +14,7 @@ import type {
 } from './domains/connection';
 import type {
   ActiveLocalShare,
+  CheckTunnelInput,
   ConnectNetworkInput,
   CreateLocalPreviewInput,
   DaemonStatus,
@@ -24,6 +25,7 @@ import type {
   SetHostRoleInput,
   SetRemotePausedInput,
   StopLocalShareInput,
+  TunnelStatus,
 } from './domains/daemon';
 import type {
   CliStatus,
@@ -72,6 +74,8 @@ export interface DesktopBridge {
     inspectNetwork(input: NetworkInvitationInput): Promise<NetworkOffer>;
     joinNetwork(input: NetworkInvitationInput): Promise<NetworkOffer>;
     listNetworks(): Promise<LocalNetwork[]>;
+    /** Checks this host without creating or reserving an adapter. */
+    checkTunnel(input: CheckTunnelInput): Promise<TunnelStatus>;
     connectNetwork(input: ConnectNetworkInput): Promise<LocalNetwork>;
     createLocalPreview(input: CreateLocalPreviewInput): Promise<ActiveLocalShare>;
     stopLocalPreview(input: StopLocalShareInput): Promise<{ stopped: boolean }>;

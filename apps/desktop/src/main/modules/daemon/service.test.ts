@@ -83,6 +83,8 @@ it('selects explicit publish and network routes over a private socket and reject
         return reply({ ...network, instanceId, confirmed: req.url?.endsWith('join') });
       case 'GET /v1/networks':
         return reply({ networks: [network] });
+      case `POST /v1/networks/${instanceId}/check`:
+        return reply({ status: JSON.parse(body).p2p ? 'routeConflict' : 'private diagnostic' });
       case `POST /v1/networks/${instanceId}/connection`:
         connectionOptions = body;
         return reply({ ...network, state: 'listening' }, 201);
@@ -123,6 +125,8 @@ it('selects explicit publish and network routes over a private socket and reject
   assert.equal((await client.reviewNetwork('join', ticket)).confirmed, true);
   const [profile] = await client.listNetworks();
   assert.ok(profile && !('credential' in profile));
+  assert.equal(await client.checkTunnel({ instanceId, p2p: true }), 'routeConflict');
+  await assert.rejects(client.checkTunnel({ instanceId }), /Unable to check the virtual interface/);
   assert.equal((await client.connectNetwork({ instanceId })).state, 'listening');
   assert.equal(connectionOptions, '');
   await client.connectNetwork({ instanceId, observe: true });

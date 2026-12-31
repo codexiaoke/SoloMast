@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -86,10 +87,21 @@ func (s *meshService) serve(ctx context.Context, ln net.Listener) error {
 }
 
 func (s *meshService) session(ctx context.Context, conn net.Conn) {
-	var req meshspec.TunnelRequest
+	var message struct {
+		meshspec.TunnelRequest
+		Check *meshspec.TunnelRequest
+	}
 	dec := json.NewDecoder(io.LimitReader(conn, 512))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&req) != nil {
+	if dec.Decode(&message) != nil {
+		return
+	}
+	req := message.TunnelRequest
+	// Never let a check, including a rejected or mixed request, reach the lease path.
+	if message.Check != nil {
+		if req == (meshspec.TunnelRequest{}) {
+			_ = json.NewEncoder(conn).Encode(s.checkTunnel(*message.Check))
+		}
 		return
 	}
 	g, ok := s.approved(req)
@@ -124,4 +136,29 @@ func (s *meshService) session(ctx context.Context, conn net.Conn) {
 		_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
 		return json.NewEncoder(conn).Encode(name) == nil
 	})
+}
+
+func (s *meshService) checkTunnel(req meshspec.TunnelRequest) meshspec.TunnelStatus {
+	g, ok := s.approved(req)
+	if !ok {
+		return meshspec.TunnelNoApproval
+	}
+	p, _ := g.TunnelPrefix()
+	s.mu.Lock()
+	busy := s.active[p.Masked()]
+	s.mu.Unlock()
+	if busy {
+		return meshspec.TunnelBusy
+	}
+	core, err := os.Lstat(filepath.Join(s.base, meshCoreName))
+	if err != nil || !core.Mode().IsRegular() || runtime.GOOS != "windows" && core.Mode().Perm()&0111 == 0 {
+		return meshspec.TunnelNoCore
+	}
+	if runtime.GOOS == "windows" {
+		if dll, err := os.Lstat(filepath.Join(s.base, "wintun.dll")); err != nil || !dll.Mode().IsRegular() {
+			return meshspec.TunnelNoDevice
+		}
+	}
+	_, status := meshspec.InspectInterfaces(g)
+	return status
 }

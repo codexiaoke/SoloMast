@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net"
-	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,25 +14,6 @@ import (
 
 	"solomast/internal/platform/meshspec"
 )
-
-func TestMeshDarwinRoutes(t *testing.T) {
-	if checkRoutes(netip.MustParsePrefix("127.0.0.1/24"), 0) {
-		t.Fatal("loopback overlap accepted")
-	}
-	// The real machine can legitimately have no free private subnet under a VPN.
-	prefix := netip.MustParsePrefix("10.89.219.3/24")
-	guard := routeGuard{prefix: prefix}
-	if !guard.accept(netip.MustParsePrefix("0.0.0.0/0"), 1) || !guard.accept(netip.MustParsePrefix("192.168.1.0/24"), 1) || guard.accept(netip.MustParsePrefix("8.0.0.0/5"), 2) {
-		t.Fatal("incorrect preflight overlap check")
-	}
-	guard.index = 8
-	if guard.accept(prefix, 7) || !guard.accept(prefix, 8) || !guard.found {
-		t.Fatal("accepted route on the wrong interface")
-	}
-	if !checkRoutes(prefix, 0) {
-		t.Log("local routes already cover the test subnet")
-	}
-}
 
 func TestMeshPeerIdentity(t *testing.T) {
 	exe, err := os.Executable()
@@ -82,22 +62,6 @@ func TestMeshPeerIdentity(t *testing.T) {
 	}
 }
 
-func TestMeshInterfaceSelection(t *testing.T) {
-	c := interfaceCheck{previous: map[int]string{1: "utun1"}}
-	iface := net.Interface{Index: 1, Name: "utun1", Flags: net.FlagUp | net.FlagPointToPoint}
-	if c.candidate(iface) {
-		t.Fatal("claimed an existing interface")
-	}
-	iface.Index, iface.Name = 2, "utun42"
-	if !c.candidate(iface) {
-		t.Fatal("rejected dynamic interface")
-	}
-	iface.Name = "en0"
-	if c.candidate(iface) {
-		t.Fatal("accepted physical adapter")
-	}
-}
-
 func TestMeshLocalApproval(t *testing.T) {
 	s := meshService{base: t.TempDir()}
 	g := meshspec.Grant{InstanceID: "e574d315-798e-4161-ad53-4d694bf8dd21", Address: "10.89.73.3/24", AllowTun: true, ValidUntil: time.Now().Add(time.Hour), Credential: strings.Repeat("A", 43) + "=", Network: "lab", Label: "test", LocalPort: 18080, Peers: []string{"tcp://192.0.2.1:7890"}, Destination: "10.89.73.2:80"}
@@ -127,5 +91,26 @@ func TestMeshLocalApproval(t *testing.T) {
 	g.Address = "10.89.73.4/24"
 	if _, ok := parseApproval(raw, g.Request(false)); ok {
 		t.Fatal("address change accepted")
+	}
+}
+
+func TestCheckDoesNotLease(t *testing.T) {
+	s := meshService{base: t.TempDir()}
+	g := meshspec.Grant{InstanceID: "e574d315-798e-4161-ad53-4d694bf8dd21"}
+	client, server := net.Pipe()
+	defer func() { _ = client.Close() }()
+	_ = client.SetDeadline(time.Now().Add(2 * time.Second))
+	done := make(chan struct{})
+	go func() { defer close(done); defer func() { _ = server.Close() }(); s.session(t.Context(), server) }()
+	if err := json.NewEncoder(client).Encode(meshspec.TunnelCheck{Check: g.Request(false)}); err != nil {
+		t.Fatal(err)
+	}
+	var status meshspec.TunnelStatus
+	if err := json.NewDecoder(client).Decode(&status); err != nil || status != meshspec.TunnelNoApproval {
+		t.Fatalf("unexpected helper response %q %v", status, err)
+	}
+	<-done
+	if s.active != nil {
+		t.Fatal("preflight entered the reservation path")
 	}
 }

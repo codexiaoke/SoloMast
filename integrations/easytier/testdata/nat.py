@@ -197,6 +197,8 @@ disable_relay_data = false
         write(
             n, f"/tmp/conf/device-state/network-grants/mesh-{key}.json", json.dumps(g)
         )
+        if n == a and "ready:" not in cli(n, "doctor", key, "--p2p"):
+            raise RuntimeError("the isolated adapter failed preflight")
         cli(n, "connect", key, "--tun" if n == a else "--observe", "--p2p")
 
     def probe():

@@ -11,10 +11,11 @@ import (
 
 	"github.com/google/uuid"
 	"solomast/internal/hostagent"
+	"solomast/internal/platform/meshspec"
 )
 
 func runMesh(ctx context.Context, args []string, out io.Writer) error {
-	usage := errors.New("usage: solomast mesh request | inspect <invitation> <local-port> | join <invitation> <local-port> | ls | connect <instance-uuid> [--observe|--tun] [--p2p] | disconnect <instance-uuid>")
+	usage := errors.New("usage: solomast mesh request | inspect <invitation> <local-port> | join <invitation> <local-port> | ls | doctor <instance-uuid> [--p2p] | connect <instance-uuid> [--observe|--tun] [--p2p] | disconnect <instance-uuid>")
 	if len(args) == 1 && args[0] == "request" {
 		var code hostagent.NetworkRequestCode
 		status, err := callLocalDaemon(ctx, http.MethodPost, "/v1/networks/request", nil, &code)
@@ -79,7 +80,7 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 		}
 		return nil
 	}
-	if len(args) < 2 || (len(args) > 2 && args[0] != "connect") {
+	if len(args) < 2 || (len(args) > 2 && args[0] != "connect" && args[0] != "doctor") {
 		return usage
 	}
 	flags := map[string]bool{}
@@ -98,6 +99,21 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 		return usage
 	}
 	switch args[0] {
+	case "doctor":
+		if tun || flags["observe"] {
+			return usage
+		}
+		var result struct {
+			Status meshspec.TunnelStatus `json:"status"`
+		}
+		status, err := callLocalDaemon(ctx, http.MethodPost, "/v1/networks/"+args[1]+"/check", flags, &result)
+		if err != nil || status != http.StatusOK || result.Status.Hint() == "" {
+			return errors.New("unable to check the virtual interface: check the local device version and status")
+		}
+		if result.Status != meshspec.TunnelReady {
+			return fmt.Errorf("%s: %s", result.Status, result.Status.Hint())
+		}
+		_, _ = fmt.Fprintf(out, "%s: %s\n", result.Status, result.Status.Hint())
 	case "connect":
 		var result struct {
 			hostagent.LocalNetwork

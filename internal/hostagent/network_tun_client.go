@@ -76,3 +76,16 @@ func hasAddress(name, address string) bool {
 	}
 	return false
 }
+
+func checkTunnelLease(conn net.Conn, g meshGrant, p2p bool) meshspec.TunnelStatus {
+	defer func() { _ = conn.Close() }()
+	if conn.SetDeadline(time.Now().Add(2*time.Second)) != nil {
+		return meshspec.TunnelRejected
+	}
+	request := meshspec.TunnelCheck{Check: meshspec.Grant(g).Request(p2p)}
+	var status meshspec.TunnelStatus
+	if json.NewEncoder(conn).Encode(request) != nil || json.NewDecoder(io.LimitReader(conn, 128)).Decode(&status) != nil || status.Hint() == "" {
+		return meshspec.TunnelRejected
+	}
+	return status
+}

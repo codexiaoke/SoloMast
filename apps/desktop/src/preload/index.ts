@@ -1,6 +1,7 @@
 import type {
   AgentMcpConfigureInput,
   BindProjectDirectoryInput,
+  CheckTunnelInput,
   CloneRepositoryInput,
   ConnectNetworkInput,
   CopySecretInput,
@@ -56,6 +57,8 @@ const bridge: DesktopBridge = {
     joinNetwork: (input: NetworkInvitationInput) =>
       ipcRenderer.invoke(DESKTOP_CHANNELS.joinNetwork, input),
     listNetworks: () => ipcRenderer.invoke(DESKTOP_CHANNELS.listNetworks),
+    checkTunnel: (input: CheckTunnelInput) =>
+      ipcRenderer.invoke(DESKTOP_CHANNELS.checkTunnel, input),
     connectNetwork: (input: ConnectNetworkInput) =>
       ipcRenderer.invoke(DESKTOP_CHANNELS.connectNetwork, input),
     createLocalPreview: (input: CreateLocalPreviewInput) =>

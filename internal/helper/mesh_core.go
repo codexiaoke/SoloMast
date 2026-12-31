@@ -13,8 +13,8 @@ import (
 )
 
 func (s *meshService) runCore(ctx context.Context, g meshspec.Grant, req meshspec.TunnelRequest, ready func(string) bool) {
-	check, ok := inspectInterfaces(g)
-	if !ok {
+	check, status := meshspec.InspectInterfaces(g)
+	if status != meshspec.TunnelReady {
 		return
 	}
 	dir, err := os.MkdirTemp(filepath.Join(s.base, "private"), "run-")
@@ -64,7 +64,7 @@ func (s *meshService) runCore(ctx context.Context, g meshspec.Grant, req meshspe
 			if _, ok := s.approved(req); !ok {
 				return
 			}
-			current := check.ready()
+			current := check.Ready()
 			if name != "" {
 				if name != current {
 					return

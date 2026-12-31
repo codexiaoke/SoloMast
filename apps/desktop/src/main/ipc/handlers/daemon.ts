@@ -1,4 +1,5 @@
 import {
+  CheckTunnelInputSchema,
   ConnectNetworkInputSchema,
   CreateLocalPreviewInputSchema,
   DESKTOP_CHANNELS,
@@ -42,6 +43,9 @@ export function registerDaemonHandlers({ daemon, notifier }: DaemonHandlerDeps):
     daemon.reviewNetwork('join', input),
   );
   registerVerifiedIpc(DESKTOP_CHANNELS.listNetworks, EmptyInputSchema, () => daemon.listNetworks());
+  registerVerifiedIpc(DESKTOP_CHANNELS.checkTunnel, CheckTunnelInputSchema, (input) =>
+    daemon.checkTunnel(input),
+  );
   registerVerifiedIpc(DESKTOP_CHANNELS.connectNetwork, ConnectNetworkInputSchema, (input) =>
     daemon.connectNetwork(input),
   );

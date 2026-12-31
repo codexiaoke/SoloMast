@@ -16,6 +16,8 @@ import (
 	"solomast/internal/platform/meshspec"
 )
 
+const meshCoreName = "easytier-core.exe"
+
 // ServeMesh only starts under the Service Control Manager.
 func ServeMesh(_ context.Context) error {
 	ok, err := svc.IsWindowsService()
@@ -142,7 +144,7 @@ func (s *meshService) verifyAgent(_ context.Context, c net.Conn) bool {
 func (s *meshService) coreCommand(ctx context.Context, dir string, args []string) *exec.Cmd {
 	// An unmodified upstream binary rejects this option before it can add broad firewall rules.
 	args = append([]string{"--solomast-managed-tun"}, args...)
-	cmd := exec.CommandContext(ctx, filepath.Join(s.base, "easytier-core.exe"), args...) //nolint:gosec // G204: Only the protected installation and fixed switches are used.
+	cmd := exec.CommandContext(ctx, filepath.Join(s.base, meshCoreName), args...) //nolint:gosec // G204: Only the protected installation and fixed switches are used.
 	cmd.Dir = dir
 	root := os.Getenv("SystemRoot")
 	cmd.Env = []string{"HOME=" + dir, "TEMP=" + dir, "TMP=" + dir, "USERPROFILE=" + dir, "SystemRoot=" + root, "PATH=" + filepath.Join(root, "System32")}

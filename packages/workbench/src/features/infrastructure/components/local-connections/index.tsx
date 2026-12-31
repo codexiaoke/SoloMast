@@ -69,7 +69,7 @@ export function LocalConnections({
         input.kind === 'preview' && input.publish
           ? '未能确认发布。请检查端口授权和有效期、本机服务、frpc 与 HTTPS 网关。'
           : input.kind === 'connect' && input.tun
-            ? '无法启用虚拟网卡，请检查 本机网卡服务、设备授权和路由冲突。'
+            ? '无法启用虚拟网卡。请勾选虚拟网卡并点击「检查网卡环境」。'
             : failure[input.kind],
       ),
     onSettled: () => client.invalidateQueries({ queryKey: [workspace.id, 'daemon'] }),
@@ -96,6 +96,8 @@ export function LocalConnections({
       {enabled && (
         <NetworkList
           busy={blocked}
+          key={workspace.id}
+          checkTunnel={(input) => desktop.daemon.checkTunnel(input)}
           profiles={networks.data}
           failed={networks.isError}
           connect={(id, observe, tun, p2p) =>

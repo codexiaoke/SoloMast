@@ -43,6 +43,34 @@ export const LocalNetworkSchema = ActiveLocalShareSchema.extend({
     .optional(),
 });
 
+/** Preflight accepts no paths, routes, credentials or lease options. */
+export const CheckTunnelInputSchema = z
+  .object({
+    instanceId: z.string().uuid(),
+    p2p: z.boolean().optional(),
+  })
+  .strict();
+
+/** Only normalized local check results can reach the renderer. */
+export const TunnelStatusSchema = z.enum([
+  'ready',
+  'disabled',
+  'invalidGrant',
+  'expired',
+  'notApproved',
+  'noStun',
+  'busy',
+  'routeConflict',
+  'routesUnavailable',
+  'coreMissing',
+  'tunMissing',
+  'permissionDenied',
+  'helperOffline',
+  'helperRejected',
+  'localApprovalMissing',
+  'unsupported',
+]);
+
 /** The daemon resolves the approved destination for an existing instance. */
 export const ConnectNetworkInputSchema = z
   .object({
@@ -132,6 +160,10 @@ export const StopLocalShareInputSchema = z.object({
   shareId: z.string().min(1).max(128),
 });
 
+/** Identifies an existing virtual network for a read-only check. */
+export type CheckTunnelInput = z.infer<typeof CheckTunnelInputSchema>;
+/** Local preflight result without any host diagnostics. */
+export type TunnelStatus = z.infer<typeof TunnelStatusSchema>;
 export type ConnectNetworkInput = z.infer<typeof ConnectNetworkInputSchema>;
 export type LocalNetwork = z.infer<typeof LocalNetworkSchema>;
 export type HostRole = z.infer<typeof HostRoleSchema>;

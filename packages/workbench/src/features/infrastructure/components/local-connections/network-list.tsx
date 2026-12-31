@@ -1,8 +1,10 @@
-import type { LocalNetwork } from '@solomast/desktop-bridge';
+import type { DesktopBridge, LocalNetwork } from '@solomast/desktop-bridge';
 import { useState } from 'react';
 import { Badge } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
 import { SectionHeader, SurfaceCard } from '../../../../shared/components/ui/surface-card';
+
+import { TunnelCheck } from './tunnel-check';
 
 const labels = {
   disconnected: '未连接',
@@ -17,12 +19,14 @@ export function NetworkList({
   profiles,
   failed,
   busy,
+  checkTunnel,
   connect,
   stop,
 }: {
   profiles?: LocalNetwork[];
   failed: boolean;
   busy: boolean;
+  checkTunnel: DesktopBridge['daemon']['checkTunnel'];
   connect: (id: string, observe: boolean, tun: boolean, p2p: boolean) => void;
   stop: (id: string) => void;
 }) {
@@ -101,6 +105,15 @@ export function NetworkList({
                       {n.stun}
                     </span>
                   </label>
+                )}
+                {!active && useTun && n.state !== 'expired' && (
+                  <TunnelCheck
+                    key={`${n.expiresAt}-${n.virtualAddress}-${n.stun}-${p2p === n.id}`}
+                    check={checkTunnel}
+                    busy={busy}
+                    instanceId={n.id}
+                    p2p={!!n.stun && p2p === n.id}
+                  />
                 )}
                 {!active && !useTun && n.state !== 'expired' && (
                   <label className="flex items-center gap-1.5 pt-1 text-[var(--sm-text-muted)]">

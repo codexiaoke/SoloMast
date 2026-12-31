@@ -1,4 +1,4 @@
-package helper
+package meshspec
 
 import (
 	"net"
@@ -8,14 +8,14 @@ import (
 	"golang.org/x/net/route"
 )
 
-func checkRoutes(prefix netip.Prefix, index int) bool {
+func checkRoutes(prefix netip.Prefix, index int) TunnelStatus {
 	raw, err := route.FetchRIB(syscall.AF_INET, route.RIBTypeRoute, 0)
 	if err != nil {
-		return false
+		return TunnelUnknownRoutes
 	}
 	msgs, err := route.ParseRIB(route.RIBTypeRoute, raw)
 	if err != nil {
-		return false
+		return TunnelUnknownRoutes
 	}
 	guard := routeGuard{prefix: prefix, index: index}
 	for _, msg := range msgs {
@@ -31,11 +31,11 @@ func checkRoutes(prefix netip.Prefix, index int) bool {
 		if m.Flags&syscall.RTF_HOST == 0 {
 			mask, ok := m.Addrs[syscall.RTAX_NETMASK].(*route.Inet4Addr)
 			if !ok {
-				return false
+				return TunnelUnknownRoutes
 			}
 			size, total := net.IPMask(mask.IP[:]).Size()
 			if total != 32 {
-				return false
+				return TunnelUnknownRoutes
 			}
 			bits = size
 		}
@@ -45,8 +45,11 @@ func checkRoutes(prefix netip.Prefix, index int) bool {
 			continue
 		}
 		if !guard.accept(netip.PrefixFrom(ip, bits), m.Index) {
-			return false
+			return TunnelConflict
 		}
 	}
-	return index == 0 || guard.found
+	if index != 0 && !guard.found {
+		return TunnelUnknownRoutes
+	}
+	return TunnelReady
 }

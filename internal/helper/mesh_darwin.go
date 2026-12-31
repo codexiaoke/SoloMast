@@ -17,6 +17,8 @@ import (
 	"solomast/internal/platform/meshspec"
 )
 
+const meshCoreName = "easytier-core"
+
 func privateFile(_ string, info os.FileInfo) bool {
 	st, ok := info.Sys().(*syscall.Stat_t)
 	return ok && st.Uid == 0 && info.Mode().Perm()&0077 == 0
@@ -28,7 +30,7 @@ func ServeMesh(ctx context.Context) error {
 	if os.Geteuid() != 0 {
 		return ErrActionNotAllowed
 	}
-	for _, path := range []string{filepath.Dir(base), base, filepath.Join(base, "private"), filepath.Join(base, "easytier-core")} {
+	for _, path := range []string{filepath.Dir(base), base, filepath.Join(base, "private"), filepath.Join(base, meshCoreName)} {
 		st, err := os.Lstat(path)
 		if err != nil || st.Mode()&os.ModeSymlink != 0 || st.Mode().Perm()&0022 != 0 {
 			return ErrActionNotAllowed
@@ -95,7 +97,7 @@ func (s *meshService) verifyAgent(ctx context.Context, c net.Conn) bool {
 }
 
 func (s *meshService) coreCommand(ctx context.Context, dir string, args []string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, filepath.Join(s.base, "easytier-core"), args...) //nolint:gosec // G204: The launchd service owns the executable and arguments.
+	cmd := exec.CommandContext(ctx, filepath.Join(s.base, meshCoreName), args...) //nolint:gosec // G204: The launchd service owns the executable and arguments.
 	cmd.Dir = dir
 	cmd.Env = []string{"PATH=/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + dir, "TMPDIR=" + dir}
 	return cmd

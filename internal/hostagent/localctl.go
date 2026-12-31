@@ -177,6 +177,7 @@ func (s *LocalControlServer) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/networks/request", s.handleNetworkRequest)
 	mux.HandleFunc("POST /v1/networks/inspect", s.handleNetworkInvitation)
 	mux.HandleFunc("POST /v1/networks/join", s.handleNetworkInvitation)
+	mux.HandleFunc("POST /v1/networks/{id}/check", s.handleCheckTunnel)
 	mux.HandleFunc("POST /v1/networks/{id}/connection", s.handleConnectNetwork)
 	mux.HandleFunc("POST /v1/previews", s.handleCreatePreview)
 	mux.HandleFunc("POST /v1/previews/publish", s.handleCreatePreview)

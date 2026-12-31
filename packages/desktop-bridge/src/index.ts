@@ -37,6 +37,8 @@ export {
 export {
   type ActiveLocalShare,
   ActiveLocalShareSchema,
+  type CheckTunnelInput,
+  CheckTunnelInputSchema,
   type ConnectNetworkInput,
   ConnectNetworkInputSchema,
   type CreateLocalPreviewInput,
@@ -59,6 +61,8 @@ export {
   SetRemotePausedInputSchema,
   type StopLocalShareInput,
   StopLocalShareInputSchema,
+  type TunnelStatus,
+  TunnelStatusSchema,
 } from './domains/daemon';
 export {
   type CliStatus,

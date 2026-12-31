@@ -41,6 +41,19 @@ func readPrivateProfile(stateDir, name string, dst any) error {
 	return nil
 }
 
+func (s *LocalControlServer) shareConflictLocked(share LocalShare) error {
+	for _, v := range s.shares {
+		// Two starts can pass the kernel route check before either interface exists.
+		if share.tun && v.tun && sameSubnet(share.VirtualAddress, v.VirtualAddress) {
+			return errors.New("virtual network already in use")
+		}
+		if v.ID == share.ID || v.run != nil && v.LocalTarget == share.LocalTarget {
+			return errors.New("network instance or local port already in use")
+		}
+	}
+	return nil
+}
+
 // Reserve the instance before spawning so offline unbind can also cancel a pending start.
 func (s *LocalControlServer) startShare(ctx context.Context, share LocalShare, epoch uint64, expires time.Time, worker func(context.Context, chan<- struct{})) (LocalShare, error) {
 	s.mu.Lock()
@@ -48,16 +61,9 @@ func (s *LocalControlServer) startShare(ctx context.Context, share LocalShare, e
 		s.mu.Unlock()
 		return share, errors.New("enable the local development channel first")
 	}
-	for _, v := range s.shares {
-		// Two starts can pass the kernel route check before either interface exists.
-		if share.tun && v.tun && sameSubnet(share.VirtualAddress, v.VirtualAddress) {
-			s.mu.Unlock()
-			return share, errors.New("virtual network already in use")
-		}
-		if v.ID == share.ID || v.run != nil && v.LocalTarget == share.LocalTarget {
-			s.mu.Unlock()
-			return share, errors.New("network instance or local port already in use")
-		}
+	if err := s.shareConflictLocked(share); err != nil {
+		s.mu.Unlock()
+		return share, err
 	}
 	// Keep the share alive after the caller disconnects, bounded by the grant and daemon lifecycle.
 	life, cancel := context.WithDeadline(context.Background(), expires)
