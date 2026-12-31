@@ -58,3 +58,16 @@ func TestDetachedVersion(t *testing.T) {
 		t.Fatal("historical release unavailable", err)
 	}
 }
+
+func TestCatalogRejectsDisguisedCredentialDefaults(t *testing.T) {
+	for _, raw := range []string{
+		"services: {db: {image: 'redis:7', environment: {PASSWORD: '${VALUE:-inline}'}}}",
+		"services: {db: {image: 'redis:7', environment: {PASSWORD: '${PASSWORD}', ADMIN_PASSWORD: '${PASSWORD:-inline}'}}}",
+		"services: {db: {image: 'redis:7', environment: {DATABASE_URL: 'postgres://user:pass@database:5432'}}}",
+	} {
+		release := Release{Compose: raw}
+		if release.prepare() == nil {
+			t.Errorf("inline secret was accepted")
+		}
+	}
+}

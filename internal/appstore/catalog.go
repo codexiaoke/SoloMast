@@ -52,11 +52,13 @@ type Source struct {
 }
 
 var (
-	slug        = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	placeholder = regexp.MustCompile(`\$\{([a-zA-Z_][a-zA-Z0-9_]*)(?::-([a-zA-Z0-9_./-]+))?\}`)
-	sensitive   = regexp.MustCompile(`(?i)(PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY|AUTH_KEY|^PASS$)`)
-	literal     = regexp.MustCompile(`(?i)(?:password|passwd|secret|token|api_key|private_key|access_key|requirepass)["']?\s*[:=, ]+\s*["']?[^$"'\s]`)
-	safeValue   = regexp.MustCompile(`^[A-Za-z0-9_./@+-]{1,160}$`)
+	slug          = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+	placeholder   = regexp.MustCompile(`\$\{([a-zA-Z_][a-zA-Z0-9_]*)(?::-([a-zA-Z0-9_./-]+))?\}`)
+	sensitive     = regexp.MustCompile(`(?i)(PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY|AUTH_KEY|^PASS$)`)
+	literal       = regexp.MustCompile(`(?i)(?:password|passwd|secret|token|api_key|private_key|access_key|requirepass)["']?\s*[:=, ]+\s*["']?[^$"'\s]`)
+	urlCredential = regexp.MustCompile(`://[^/\s:@]+:[^@$\s]+@`)
+	redactedValue = regexp.MustCompile(`SM_REDACTED_[a-zA-Z0-9_]+`)
+	safeValue     = regexp.MustCompile(`^[A-Za-z0-9_./@+-]{1,160}$`)
 )
 
 func invalid() error {
@@ -179,6 +181,7 @@ func render(r Release, raw string, params, secrets map[string]string) (appcompos
 		return empty, "", invalid()
 	}
 	values := map[string]string{}
+	private := map[string]bool{}
 	for _, p := range r.Parameters {
 		v, ok := params[p.Key]
 		if !ok {
@@ -186,6 +189,7 @@ func render(r Release, raw string, params, secrets map[string]string) (appcompos
 		}
 		switch p.Type {
 		case "secret":
+			private[p.Key] = true
 			v = "SM_REDACTED_" + p.Key
 			if secrets != nil {
 				v = secrets[p.Key]
@@ -204,7 +208,7 @@ func render(r Release, raw string, params, secrets map[string]string) (appcompos
 				return empty, "", invalid()
 			}
 		}
-		if !safeValue.MatchString(v) {
+		if !safeValue.MatchString(v) || strings.Contains(v, "SM_REDACTED_") && p.Type != "secret" {
 			return empty, "", invalid()
 		}
 		values[p.Key] = v
@@ -215,7 +219,11 @@ func render(r Release, raw string, params, secrets map[string]string) (appcompos
 		}
 	}
 	rendered := placeholder.ReplaceAllStringFunc(raw, func(m string) string {
-		if v, ok := values[placeholder.FindStringSubmatch(m)[1]]; ok {
+		match := placeholder.FindStringSubmatch(m)
+		if private[match[1]] && match[2] != "" {
+			return m
+		}
+		if v, ok := values[match[1]]; ok {
 			return v
 		}
 		return m
@@ -223,6 +231,13 @@ func render(r Release, raw string, params, secrets map[string]string) (appcompos
 	plan, err := appcompose.Inspect(rendered)
 	if err != nil {
 		return empty, "", invalid()
+	}
+	// Check resolved fields as well as YAML so a renamed public parameter cannot carry a password.
+	if secrets == nil {
+		masked := redactedValue.ReplaceAllLiteralString(plan.Content, "$")
+		if literal.MatchString(masked) || urlCredential.MatchString(masked) {
+			return empty, "", invalid()
+		}
 	}
 	return plan, rendered, nil
 }
