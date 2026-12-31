@@ -1,4 +1,5 @@
 import type { AppStoreIndex } from '@solomast/api-client';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { PageShell } from '../../../../../shared/components/layout/page-shell';
 import { Button } from '../../../../../shared/components/ui/button';
@@ -26,6 +27,7 @@ export function SiteDetail({
   https: () => void;
   back: () => void;
 }) {
+  const navigate = useNavigate();
   const v = item.spec;
   const gw = items.find((r) => r.spec.kind === 'gateway' && r.spec.deviceId === v.deviceId);
   const cert = items.find((r) => r.id === v.certificateId);
@@ -58,6 +60,15 @@ export function SiteDetail({
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" onClick={back}>
           ← 网站列表
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() =>
+            void navigate({ to: '/infrastructure', search: { tab: 'topology', resource: item.id } })
+          }
+        >
+          资源拓扑
         </Button>
         <Status item={item} />
         {host && !host.online && <span className={warn}>服务器离线，显示上次状态</span>}

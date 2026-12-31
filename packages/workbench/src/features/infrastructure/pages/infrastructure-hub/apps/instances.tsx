@@ -192,6 +192,18 @@ function InstanceRow({ data, item: i, updates, open, save }: Props & { item: App
             >
               检查状态
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                void navigate({
+                  to: '/infrastructure',
+                  search: { tab: 'topology', resource: i.id },
+                })
+              }
+            >
+              资源拓扑
+            </Button>
             <Button variant="ghost" size="sm" onClick={() => setPanel('history')}>
               配置历史
             </Button>

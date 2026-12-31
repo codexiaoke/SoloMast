@@ -31,6 +31,19 @@ export function DeviceHubPage({ host, tab }: { host?: string; tab: Tab }) {
       title={d?.host || '服务器与设备'}
       actions={
         <>
+          {d && tab === 'overview' && (
+            <Button
+              variant="secondary"
+              onClick={() =>
+                void navigate({
+                  to: '/infrastructure',
+                  search: { tab: 'topology', resource: d.id },
+                })
+              }
+            >
+              资源拓扑
+            </Button>
+          )}
           {d && tab === 'overview' ? (
             <Button
               variant="secondary"

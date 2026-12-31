@@ -1,8 +1,10 @@
 import type { ExternalAgent, Project, ProjectMemory, ProjectSource } from '@solomast/api-client';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import type { ProjectModuleKey, ProjectSpaceConfig } from '../../../../../core/project-space-types';
 import type { ProjectRecord } from '../../../../../core/workbench-store';
+import { useWorkspace } from '../../../../../core/workspace-context';
 import { CommitActivityChart } from '../../../../../shared/components/charts/commit-activity-chart';
 import { Badge, StatusDot } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
@@ -39,6 +41,10 @@ export function OverviewSection({
   onOpenEdit,
   onNavigateTab,
 }: OverviewSectionProps) {
+  const { user, workspace, workspaces } = useWorkspace();
+  const owner =
+    user?.role === 'super_admin' &&
+    workspaces.some((w) => w.id === workspace.id && w.role === 'owner');
   const [showInspector, setShowInspector] = useState(true);
 
   const primaryGitSource =
@@ -71,6 +77,15 @@ export function OverviewSection({
               </Badge>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {owner && (
+                <Link
+                  className="text-xs text-[var(--sm-text-muted)] hover:underline"
+                  to="/infrastructure"
+                  search={{ tab: 'topology', resource: apiProject.id }}
+                >
+                  资源拓扑
+                </Link>
+              )}
               <Button
                 variant="secondary"
                 size="sm"
