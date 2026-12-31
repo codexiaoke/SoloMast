@@ -9,6 +9,7 @@ export interface CodeProps {
   change?: (text: string) => void;
   label: string;
   json?: boolean;
+  filename?: string;
   issue?: CodeIssue;
   placeholder?: string;
   disabled?: boolean;

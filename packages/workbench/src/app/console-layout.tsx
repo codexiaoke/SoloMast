@@ -125,7 +125,11 @@ export function ConsoleLayout() {
       }
       if (pathPart === '/infrastructure') {
         const validTab =
-          tab === 'frp' || tab === 'domains' || tab === 'topology' || tab === 'drift'
+          tab === 'runtimes' ||
+          tab === 'frp' ||
+          tab === 'domains' ||
+          tab === 'topology' ||
+          tab === 'drift'
             ? tab
             : 'apps';
         void navigate({ to: '/infrastructure', search: { tab: validTab } });

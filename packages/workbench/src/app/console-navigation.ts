@@ -122,6 +122,7 @@ export function resolveRouteContext(
     return { domain: 'ops', activeKey: 'ops-devices', title: '服务器与设备', subtitle: '运维' };
   if (pathname.startsWith('/infrastructure')) {
     const infraMap: Record<string, { key: string; title: string }> = {
+      runtimes: { key: 'ops-runtimes', title: '运行环境' },
       frp: { key: 'ops-network', title: '网站与 frp' },
       domains: { key: 'ops-network', title: '网站与 frp' },
       topology: { key: 'ops-topology', title: '资源拓扑' },

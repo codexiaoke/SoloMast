@@ -105,6 +105,12 @@ export function getDomainSidebarItems(
         unconnected: true,
       },
       {
+        key: 'ops-runtimes',
+        label: '运行环境',
+        to: '/infrastructure?tab=runtimes',
+        icon: TerminalIcon,
+      },
+      {
         key: 'ops-topology',
         label: '资源拓扑',
         to: '/infrastructure?tab=topology',

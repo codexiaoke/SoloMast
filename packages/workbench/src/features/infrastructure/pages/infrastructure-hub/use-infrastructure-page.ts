@@ -10,7 +10,7 @@ import {
   useUpdateFrpTunnel,
 } from '../../api/use-infrastructure';
 
-export type InfrastructureTab = 'apps' | 'frp' | 'domains' | 'topology' | 'drift';
+export type InfrastructureTab = 'apps' | 'runtimes' | 'frp' | 'domains' | 'topology' | 'drift';
 
 /** Orchestrates App Store, websites/frp, interactive topology, and SSH config drift views. */
 export function useInfrastructurePage(initialTab: InfrastructureTab = 'apps') {

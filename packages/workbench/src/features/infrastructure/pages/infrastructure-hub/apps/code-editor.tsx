@@ -71,6 +71,7 @@ export default function CodeEditor({
   change,
   issue,
   label,
+  filename,
   json: isJson,
   placeholder: hint,
   disabled,
@@ -96,7 +97,7 @@ export default function CodeEditor({
       extensions: [
         basicSetup,
         EditorView.lineWrapping,
-        isJson ? json() : yaml(),
+        filename ? [] : isJson ? json() : yaml(),
         theme,
         syntaxHighlighting(colors),
         phrases,
@@ -134,7 +135,7 @@ export default function CodeEditor({
       view.destroy();
       editor.current = null;
     };
-  }, [isJson, label, readOnly, hint]);
+  }, [filename, isJson, label, readOnly, hint]);
 
   // File import and template reset replace the document without echoing a user edit.
   useEffect(() => {
@@ -169,7 +170,7 @@ export default function CodeEditor({
     <div className="min-w-0 overflow-hidden rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline-strong)] focus-within:border-[var(--sm-tint-indigo-fg)]">
       <div className="flex flex-wrap items-center gap-0.5 border-b border-[var(--sm-hairline)] bg-[var(--sm-bg-elevated)] px-2 py-1">
         <span className="sm-mono mr-auto px-1 text-xs">
-          {isJson ? 'index.json' : 'compose.yaml'}
+          {filename ?? (isJson ? 'index.json' : 'compose.yaml')}
         </span>
         {!readOnly && (
           <>
@@ -210,7 +211,7 @@ export default function CodeEditor({
             第 {line} 行 · {issue.message}
           </span>
         ) : (
-          <span>{readOnly ? '只读' : isJson ? 'JSON' : 'YAML'} · 2 空格</span>
+          <span>{readOnly ? '只读' : filename ? 'HTML' : isJson ? 'JSON' : 'YAML'} · 2 空格</span>
         )}
         <span>{cursor}</span>
       </div>
