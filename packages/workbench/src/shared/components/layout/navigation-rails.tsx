@@ -112,7 +112,7 @@ export function ActivityRail({
           onClick={() => onSelectDomain('workspace')}
           className="sm-pressable inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-pill)] text-[var(--sm-text)] shadow-[var(--sm-rim-top)]"
         >
-          <BrandMarkIcon size={15} />
+          <BrandMarkIcon size={19} />
         </button>
 
         <div className="my-1 h-px w-5 bg-[var(--sm-hairline-strong)]" />

@@ -53,8 +53,8 @@ export function AuthCardSection({
 
       <div className="w-full max-w-[420px] space-y-4">
         <div className="flex flex-col items-center text-center">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-pill)] text-[var(--sm-text)] shadow-[var(--sm-module-shadow)]">
-            <BrandMarkIcon size={18} />
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-[12px] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-pill)] text-[var(--sm-text)] shadow-[var(--sm-module-shadow)]">
+            <BrandMarkIcon size={23} />
           </span>
           <h1 className="mt-3 text-[18px] font-semibold text-[var(--sm-text)]">
             {isBootstrap ? '初始化 SoloMast 面板' : '登录 SoloMast 控制台'}
