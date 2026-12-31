@@ -191,3 +191,42 @@ it('explains restricted access without exposing controls or internal messages', 
   expect(document.body.textContent).not.toContain('登记外部资源');
   expect(document.body.textContent).not.toContain('private');
 });
+
+it('keeps the focused resource visible when a narrow viewport replaces the desktop layout', async () => {
+  let notify = () => {};
+  let observed: HTMLElement | undefined;
+  const disconnect = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        notify = callback;
+      }
+      observe(target: HTMLElement) {
+        observed = target;
+      }
+      disconnect = disconnect;
+    },
+  );
+  try {
+    render('dev');
+    await vi.waitFor(() =>
+      expect(document.querySelector('button[aria-pressed="true"]')).toBeTruthy(),
+    );
+    const selected = document.querySelector<HTMLElement>('button[aria-pressed="true"]');
+    if (!observed || !selected) throw Error('Missing graph resize observation');
+    const viewport = observed;
+    Object.defineProperty(viewport, 'clientWidth', { value: 350, configurable: true });
+    viewport.scrollLeft = 0;
+    notify();
+    await vi.waitFor(() => {
+      const left = Number.parseFloat(selected.style.left) - viewport.scrollLeft;
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(left + Number.parseFloat(selected.style.width)).toBeLessThanOrEqual(350);
+    });
+    await click('资源列表');
+    await vi.waitFor(() => expect(disconnect).toHaveBeenCalled());
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -1,5 +1,5 @@
 import type { TopologyEdge, TopologyNode } from '@solomast/api-client';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import {
   BranchIcon,
   FolderIcon,
@@ -14,6 +14,7 @@ import { Button } from '../../../../../shared/components/ui/button';
 import { cn } from '../../../../../shared/lib/cn';
 import { cardHeight, cardWidth, connector, layout, visibleNodes } from './layout';
 import { kinds, optional, relations, states, tone } from './model';
+import { useGraphViewport } from './use-graph-viewport';
 
 const icons: Record<string, typeof ServerIcon> = {
   device: ServerIcon,
@@ -48,24 +49,14 @@ export function TopologyGraph({
   focus?: string;
   select: (id: string) => void;
 }) {
-  const [percent, setPercent] = useState(100);
-  const zoom = percent / 100;
   const [hover, setHover] = useState('');
-  const ref = useRef<HTMLDivElement>(null);
   const marker = useId();
   const visible = visibleNodes(nodes, edges, focus);
   const ids = new Map(visible.map((n) => [n.id, n]));
   const links = edges.filter((e) => ids.has(e.consumerId) && ids.has(e.providerId));
   const { positions, width, height } = layout(visible, links);
   const point = focus ? positions.get(focus) : undefined;
-  const { x, y } = point ?? {};
-  // Keep the selected card in the viewport after direct navigation, re-layout or zoom.
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.scrollLeft = x === undefined ? 0 : (x + cardWidth / 2) * zoom - el.clientWidth / 2;
-    el.scrollTop = y === undefined ? 0 : (y + cardHeight / 2) * zoom - el.clientHeight / 2;
-  }, [x, y, zoom]);
+  const { ref, percent, setPercent, zoom } = useGraphViewport(width, point);
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sm-hairline)] px-3 py-2 text-[11.5px] text-[var(--sm-text-muted)]">
@@ -86,7 +77,12 @@ export function TopologyGraph({
           >
             −
           </Button>
-          <Button variant="ghost" size="sm" aria-label="重置缩放" onClick={() => setPercent(100)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="重置缩放"
+            onClick={() => setPercent(undefined)}
+          >
             {percent}%
           </Button>
           <Button
