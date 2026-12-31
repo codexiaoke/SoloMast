@@ -45,6 +45,7 @@ type apiHandler struct {
 	feedbackLimiter *feedbackRateLimiter
 	notify          *notify.Service
 	errtrack        *errtrack.Service
+	errtrackLimiter *feedbackRateLimiter
 	version         string
 	db              DatabasePinger
 	clock           clock.Clock

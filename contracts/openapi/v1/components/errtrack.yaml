@@ -26,6 +26,7 @@ schemas:
       - sampleRate
       - notifyOnNew
       - notifyOnRegression
+      - allowedOrigins
       - eventsToday
       - droppedToday
       - createdAt
@@ -43,6 +44,10 @@ schemas:
       sampleRate: { type: number, format: double }
       notifyOnNew: { type: boolean }
       notifyOnRegression: { type: boolean }
+      allowedOrigins:
+        type: array
+        maxItems: 16
+        items: { type: string, maxLength: 255 }
       eventsToday: { type: integer }
       droppedToday: { type: integer }
       createdAt: { type: string, format: date-time }
@@ -66,6 +71,10 @@ schemas:
       sampleRate: { type: number, format: double, minimum: 0.01, maximum: 1 }
       notifyOnNew: { type: boolean }
       notifyOnRegression: { type: boolean }
+      allowedOrigins:
+        type: array
+        maxItems: 16
+        items: { type: string, maxLength: 255 }
 
   UpsertErrorSourceResponse:
     type: object
@@ -241,7 +250,6 @@ schemas:
         type: object
         additionalProperties: true
       occurredAt: { type: string, format: date-time }
-      isTest: { type: boolean }
 
   IngestErrorEventResponse:
     type: object

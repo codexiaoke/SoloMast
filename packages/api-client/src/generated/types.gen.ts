@@ -1149,7 +1149,6 @@ export type IngestErrorEventRequest = {
         [key: string]: unknown;
     };
     occurredAt?: string;
-    isTest?: boolean;
 };
 
 export type IngestErrorEventResponse = {
@@ -1174,6 +1173,7 @@ export type ErrorSource = {
     sampleRate: number;
     notifyOnNew: boolean;
     notifyOnRegression: boolean;
+    allowedOrigins: Array<string>;
     eventsToday: number;
     droppedToday: number;
     createdAt: string;
@@ -1191,6 +1191,7 @@ export type UpsertErrorSourceRequest = {
     sampleRate?: number;
     notifyOnNew?: boolean;
     notifyOnRegression?: boolean;
+    allowedOrigins?: Array<string>;
 };
 
 export type UpsertErrorSourceResponse = {

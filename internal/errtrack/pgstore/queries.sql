@@ -4,7 +4,7 @@
 SELECT
     s.id, s.workspace_id, s.project_id, p.name AS project_name, p.slug AS project_slug,
     s.enabled, s.ingest_key_prefix, s.daily_limit, s.retention_days, s.sample_rate,
-    s.notify_on_new, s.notify_on_regression,
+    s.notify_on_new, s.notify_on_regression, s.allowed_origins,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.events_today ELSE 0 END::integer AS events_today,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.dropped_today ELSE 0 END::integer AS dropped_today,
     s.quota_date, s.created_at, s.updated_at
@@ -17,7 +17,7 @@ ORDER BY p.name ASC, s.id ASC;
 SELECT
     s.id, s.workspace_id, s.project_id, p.name AS project_name, p.slug AS project_slug,
     s.enabled, s.ingest_key_prefix, s.daily_limit, s.retention_days, s.sample_rate,
-    s.notify_on_new, s.notify_on_regression,
+    s.notify_on_new, s.notify_on_regression, s.allowed_origins,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.events_today ELSE 0 END::integer AS events_today,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.dropped_today ELSE 0 END::integer AS dropped_today,
     s.quota_date, s.created_at, s.updated_at
@@ -29,7 +29,7 @@ WHERE s.workspace_id = $1 AND s.project_id = $2;
 SELECT
     s.id, s.workspace_id, s.project_id, p.name AS project_name, p.slug AS project_slug,
     s.enabled, s.ingest_key_prefix, s.daily_limit, s.retention_days, s.sample_rate,
-    s.notify_on_new, s.notify_on_regression,
+    s.notify_on_new, s.notify_on_regression, s.allowed_origins,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.events_today ELSE 0 END::integer AS events_today,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.dropped_today ELSE 0 END::integer AS dropped_today,
     s.quota_date, s.created_at, s.updated_at
@@ -41,8 +41,9 @@ WHERE s.ingest_key_hash = $1;
 WITH saved AS (
     INSERT INTO errtrack.sources (
         id, workspace_id, project_id, enabled, ingest_key_hash, ingest_key_prefix,
-        daily_limit, retention_days, sample_rate, notify_on_new, notify_on_regression
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        daily_limit, retention_days, sample_rate, notify_on_new, notify_on_regression,
+        allowed_origins
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
     ON CONFLICT (workspace_id, project_id) DO UPDATE
     SET
         enabled = EXCLUDED.enabled,
@@ -51,16 +52,17 @@ WITH saved AS (
         sample_rate = EXCLUDED.sample_rate,
         notify_on_new = EXCLUDED.notify_on_new,
         notify_on_regression = EXCLUDED.notify_on_regression,
+        allowed_origins = EXCLUDED.allowed_origins,
         updated_at = NOW()
     RETURNING
         id, workspace_id, project_id, enabled, ingest_key_prefix, daily_limit, retention_days,
-        sample_rate, notify_on_new, notify_on_regression, events_today, dropped_today, quota_date,
+        sample_rate, notify_on_new, notify_on_regression, allowed_origins, events_today, dropped_today, quota_date,
         created_at, updated_at, (xmax = 0) AS inserted
 )
 SELECT
     s.id, s.workspace_id, s.project_id, p.name AS project_name, p.slug AS project_slug,
     s.enabled, s.ingest_key_prefix, s.daily_limit, s.retention_days, s.sample_rate,
-    s.notify_on_new, s.notify_on_regression,
+    s.notify_on_new, s.notify_on_regression, s.allowed_origins,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.events_today ELSE 0 END::integer AS events_today,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.dropped_today ELSE 0 END::integer AS dropped_today,
     s.quota_date, s.created_at, s.updated_at, s.inserted
@@ -77,13 +79,13 @@ WITH updated AS (
     WHERE s.workspace_id = $1 AND s.project_id = $2
     RETURNING
         s.id, s.workspace_id, s.project_id, s.enabled, s.ingest_key_prefix, s.daily_limit,
-        s.retention_days, s.sample_rate, s.notify_on_new, s.notify_on_regression,
+        s.retention_days, s.sample_rate, s.notify_on_new, s.notify_on_regression, s.allowed_origins,
         s.events_today, s.dropped_today, s.quota_date, s.created_at, s.updated_at
 )
 SELECT
     s.id, s.workspace_id, s.project_id, p.name AS project_name, p.slug AS project_slug,
     s.enabled, s.ingest_key_prefix, s.daily_limit, s.retention_days, s.sample_rate,
-    s.notify_on_new, s.notify_on_regression,
+    s.notify_on_new, s.notify_on_regression, s.allowed_origins,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.events_today ELSE 0 END::integer AS events_today,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.dropped_today ELSE 0 END::integer AS dropped_today,
     s.quota_date, s.created_at, s.updated_at

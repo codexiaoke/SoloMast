@@ -6,7 +6,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/url"
+	"slices"
 	"strings"
+	"sync"
+	"time"
 	"unicode/utf8"
 
 	"solomast/internal/platform/apperr"
@@ -30,7 +34,46 @@ const (
 	maxEnvLen            = 48
 	maxExcTypeLen        = 120
 	maxTitleRunes        = 220
+	maxAllowedOrigins    = 16
+	alertWindowDuration  = 10 * time.Minute
+	maxAlertsPerWindow   = 5
+	maxTrackedAlertProjs = 2048
 )
+
+type alertThrottle struct {
+	mu      sync.Mutex
+	buckets map[id.ProjectID][]time.Time
+}
+
+func newAlertThrottle() *alertThrottle {
+	return &alertThrottle{buckets: make(map[id.ProjectID][]time.Time)}
+}
+
+func (t *alertThrottle) allow(projectID id.ProjectID, now time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	cutoff := now.Add(-alertWindowDuration)
+	if len(t.buckets) > maxTrackedAlertProjs {
+		for k, times := range t.buckets {
+			if len(times) == 0 || times[len(times)-1].Before(cutoff) {
+				delete(t.buckets, k)
+			}
+		}
+	}
+	entries := t.buckets[projectID]
+	kept := entries[:0]
+	for _, ts := range entries {
+		if ts.After(cutoff) {
+			kept = append(kept, ts)
+		}
+	}
+	if len(kept) >= maxAlertsPerWindow {
+		t.buckets[projectID] = kept
+		return false
+	}
+	t.buckets[projectID] = append(kept, now)
+	return true
+}
 
 // Service coordinates per-project error collection, grouping, triage, and task conversion.
 type Service struct {
@@ -39,6 +82,7 @@ type Service struct {
 	tasks     ProjectTaskCreator
 	clock     clock.Clock
 	alertHook AlertHook
+	alerts    *alertThrottle
 }
 
 // New constructs an errtrack Service with explicit dependencies.
@@ -57,6 +101,7 @@ func New(store Store, access AccessChecker, tasks ProjectTaskCreator, clk clock.
 		access: access,
 		tasks:  tasks,
 		clock:  clk,
+		alerts: newAlertThrottle(),
 	}, nil
 }
 
@@ -112,6 +157,10 @@ func (s *Service) UpsertSource(ctx context.Context, in UpsertSourceInput) (Upser
 	if sampleRate <= 0 || sampleRate > 1.0 {
 		return UpsertSourceResult{}, apperr.InvalidArgument("INVALID_SAMPLE_RATE", "Sample rate must be in (0, 1].")
 	}
+	allowedOrigins, err := normalizeAllowedOrigins(in.AllowedOrigins)
+	if err != nil {
+		return UpsertSourceResult{}, err
+	}
 
 	rawKey, keyHash, keyPrefix, err := generateIngestKey()
 	if err != nil {
@@ -129,6 +178,7 @@ func (s *Service) UpsertSource(ctx context.Context, in UpsertSourceInput) (Upser
 		SampleRate:         sampleRate,
 		NotifyOnNew:        in.NotifyOnNew,
 		NotifyOnRegression: in.NotifyOnRegression,
+		AllowedOrigins:     allowedOrigins,
 	}, keyHash, in.ActorID)
 	if err != nil {
 		if errors.Is(err, ErrProjectNotFound) {
@@ -213,6 +263,14 @@ func (s *Service) Ingest(ctx context.Context, in IngestInput) (IngestResult, err
 	if !src.Enabled {
 		return IngestResult{}, apperr.Forbidden("ERROR_SOURCE_DISABLED", "Error collection is disabled for this project.")
 	}
+	if len(src.AllowedOrigins) > 0 {
+		origin, ok := extractNormalizedOrigin(in.RequestOrigin)
+		if !ok || !slices.Contains(src.AllowedOrigins, origin) {
+			return IngestResult{}, apperr.Forbidden("ORIGIN_NOT_ALLOWED", "Request origin is not permitted for this project error key.")
+		}
+	}
+	// External ingest endpoints must never bypass daily quotas or production stats via client-supplied isTest.
+	in.IsTest = false
 	return s.ingestForSource(ctx, src, in)
 }
 
@@ -332,15 +390,18 @@ func (s *Service) ingestForSource(ctx context.Context, src Source, in IngestInpu
 		return IngestResult{}, fmt.Errorf("ingest error event: %w", err)
 	}
 
-	// Never trigger production alerts for synthetic test events or deduplicated retries.
+	// Never trigger production alerts for synthetic test events or deduplicated retries,
+	// and throttle per project so randomized fingerprint floods cannot bomb external channels.
 	if s.alertHook != nil && !in.IsTest && !res.Deduplicated {
 		if (res.IsNewIssue && src.NotifyOnNew) || (res.Regressed && src.NotifyOnRegression) {
-			s.alertHook(ctx, AlertEvent{
-				WorkspaceID: src.WorkspaceID,
-				ProjectName: src.ProjectName,
-				Issue:       savedIssue,
-				Regressed:   res.Regressed,
-			})
+			if s.alerts == nil || s.alerts.allow(src.ProjectID, now) {
+				s.alertHook(ctx, AlertEvent{
+					WorkspaceID: src.WorkspaceID,
+					ProjectName: src.ProjectName,
+					Issue:       savedIssue,
+					Regressed:   res.Regressed,
+				})
+			}
 		}
 	}
 	return res, nil
@@ -603,4 +664,64 @@ func validStatus(st Status) bool {
 
 func issueNotFound() error {
 	return apperr.NotFound("ERROR_ISSUE_NOT_FOUND", "Error issue not found.")
+}
+
+func normalizeAllowedOrigins(raw []string) ([]string, error) {
+	if len(raw) > maxAllowedOrigins {
+		return nil, apperr.InvalidArgument("TOO_MANY_ALLOWED_ORIGINS", "At most 16 allowed origins may be configured.")
+	}
+	out := make([]string, 0, len(raw))
+	for _, entry := range raw {
+		trimmed := strings.TrimSpace(entry)
+		if trimmed == "" {
+			continue
+		}
+		origin, ok := parseStrictOrigin(trimmed)
+		if !ok {
+			return nil, apperr.InvalidArgument("INVALID_ALLOWED_ORIGIN", "Allowed origins must be explicit http(s) origins such as https://app.example.com.")
+		}
+		if !slices.Contains(out, origin) {
+			out = append(out, origin)
+		}
+	}
+	return out, nil
+}
+
+// extractNormalizedOrigin parses either an Origin header or full Referer URL into scheme://host[:port].
+func extractNormalizedOrigin(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.EqualFold(trimmed, "null") {
+		return "", false
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u == nil || u.Host == "" || u.User != nil {
+		return "", false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "https" && scheme != "http" {
+		return "", false
+	}
+	return scheme + "://" + strings.ToLower(u.Host), true
+}
+
+func parseStrictOrigin(raw string) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u == nil || u.Host == "" || u.User != nil {
+		return "", false
+	}
+	if u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+		return "", false
+	}
+	if strings.Contains(u.Host, "*") {
+		return "", false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	host := strings.ToLower(u.Hostname())
+	if scheme == "https" {
+		return "https://" + strings.ToLower(u.Host), true
+	}
+	if scheme == "http" && (host == "localhost" || host == "127.0.0.1") {
+		return "http://" + strings.ToLower(u.Host), true
+	}
+	return "", false
 }

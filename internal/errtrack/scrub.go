@@ -11,6 +11,7 @@ import (
 )
 
 const (
+	maxRawScrubBytes   = 48 << 10
 	maxStackTraceBytes = 32 << 10
 	maxMessageRunes    = 2000
 	maxTagEntries      = 24
@@ -38,7 +39,11 @@ var (
 )
 
 // scrubText removes common credential/secret patterns and enforces UTF-8 safety and length limits.
+// Input is byte-capped before regex scanning so malicious payloads cannot amplify CPU usage.
 func scrubText(raw string, maxRunes int) string {
+	if len(raw) > maxRawScrubBytes {
+		raw = raw[:maxRawScrubBytes]
+	}
 	clean := strings.ReplaceAll(raw, "\x00", "")
 	if !utf8.ValidString(clean) {
 		clean = strings.ToValidUTF8(clean, "")

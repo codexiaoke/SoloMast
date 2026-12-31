@@ -10875,8 +10875,6 @@ components:
         occurredAt:
           type: string
           format: date-time
-        isTest:
-          type: boolean
     IngestErrorEventResponse:
       type: object
       required:
@@ -10914,6 +10912,7 @@ components:
         - sampleRate
         - notifyOnNew
         - notifyOnRegression
+        - allowedOrigins
         - eventsToday
         - droppedToday
         - createdAt
@@ -10944,6 +10943,12 @@ components:
           type: boolean
         notifyOnRegression:
           type: boolean
+        allowedOrigins:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 255
         eventsToday:
           type: integer
         droppedToday:
@@ -10987,6 +10992,12 @@ components:
           type: boolean
         notifyOnRegression:
           type: boolean
+        allowedOrigins:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 255
     UpsertErrorSourceResponse:
       type: object
       required:

@@ -2,13 +2,52 @@ package httpapi
 
 import (
 	"context"
+	"net/http"
 	"strings"
 
 	"solomast/internal/errtrack"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/platform/apperr"
+	"solomast/internal/platform/crypto"
 	"solomast/internal/platform/id"
 )
+
+const (
+	errorIngestIPLimit  = 60
+	errorIngestKeyLimit = 120
+)
+
+type ctxKeyIngestOrigin struct{}
+
+// withErrorIngestGuard sets no-store, handles CORS preflight for browser SDKs,
+// and captures Origin/Referer headers for strict per-project allowlist validation.
+func withErrorIngestGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/ingest/errors" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		origin := strings.TrimSpace(r.Header.Get("Origin"))
+		if origin != "" {
+			w.Header().Set("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-SoloMast-Error-Key")
+			w.Header().Set("Access-Control-Max-Age", "600")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		reqOrigin := origin
+		if reqOrigin == "" {
+			reqOrigin = strings.TrimSpace(r.Header.Get("Referer"))
+		}
+		ctx := context.WithValue(r.Context(), ctxKeyIngestOrigin{}, reqOrigin)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
 
 func (h *apiHandler) errtrackService() (*errtrack.Service, error) {
 	if h.errtrack == nil {
@@ -18,6 +57,10 @@ func (h *apiHandler) errtrackService() (*errtrack.Service, error) {
 }
 
 func errorSourceDTO(s errtrack.Source) generated.ErrorSource {
+	origins := s.AllowedOrigins
+	if origins == nil {
+		origins = []string{}
+	}
 	return generated.ErrorSource{
 		Id:                 s.ID,
 		WorkspaceId:        s.WorkspaceID.String(),
@@ -31,6 +74,7 @@ func errorSourceDTO(s errtrack.Source) generated.ErrorSource {
 		SampleRate:         s.SampleRate,
 		NotifyOnNew:        s.NotifyOnNew,
 		NotifyOnRegression: s.NotifyOnRegression,
+		AllowedOrigins:     origins,
 		EventsToday:        int(s.EventsToday),
 		DroppedToday:       int(s.DroppedToday),
 		CreatedAt:          s.CreatedAt,
@@ -116,6 +160,29 @@ func (h *apiHandler) IngestErrorEvent(ctx context.Context, req generated.IngestE
 	if req.Body == nil {
 		return nil, apperr.InvalidArgument("INVALID_REQUEST", "Request body is required.")
 	}
+	now := h.clock.Now()
+	ip := requestMetaFromContext(ctx).IPAddr
+	// Enforce per-IP and per-key burst limits in memory before querying PostgreSQL.
+	if h.errtrackLimiter != nil {
+		if !h.errtrackLimiter.allow("err_ip:"+ip, errorIngestIPLimit, now) {
+			return nil, &apperr.Error{
+				Kind:      apperr.KindTooManyRequests,
+				Code:      "RATE_LIMITED",
+				Message:   "Too many error reports from this client. Please slow down.",
+				Retryable: true,
+			}
+		}
+		if key := strings.TrimSpace(req.Params.XSoloMastErrorKey); key != "" {
+			if !h.errtrackLimiter.allow("err_key:"+crypto.HashToken(key), errorIngestKeyLimit, now) {
+				return nil, &apperr.Error{
+					Kind:      apperr.KindTooManyRequests,
+					Code:      "RATE_LIMITED",
+					Message:   "Project error ingestion rate limit exceeded.",
+					Retryable: true,
+				}
+			}
+		}
+	}
 	var level errtrack.Level
 	if req.Body.Level != nil {
 		level = errtrack.Level(*req.Body.Level)
@@ -132,8 +199,10 @@ func (h *apiHandler) IngestErrorEvent(ctx context.Context, req generated.IngestE
 	if req.Body.Context != nil {
 		ctxMap = *req.Body.Context
 	}
+	reqOrigin, _ := ctx.Value(ctxKeyIngestOrigin{}).(string)
 	res, err := svc.Ingest(ctx, errtrack.IngestInput{
 		IngestKey:      req.Params.XSoloMastErrorKey,
+		RequestOrigin:  reqOrigin,
 		ClientEventID:  derefString(req.Body.ClientEventId),
 		ExceptionType:  derefString(req.Body.ExceptionType),
 		Message:        req.Body.Message,
@@ -148,7 +217,6 @@ func (h *apiHandler) IngestErrorEvent(ctx context.Context, req generated.IngestE
 		Tags:           tags,
 		Context:        ctxMap,
 		OccurredAt:     req.Body.OccurredAt,
-		IsTest:         derefBool(req.Body.IsTest),
 	})
 	if err != nil {
 		return nil, err
@@ -221,6 +289,10 @@ func (h *apiHandler) UpsertErrorSource(ctx context.Context, req generated.Upsert
 	if req.Body.SampleRate != nil {
 		sampleRate = *req.Body.SampleRate
 	}
+	var allowedOrigins []string
+	if req.Body.AllowedOrigins != nil {
+		allowedOrigins = *req.Body.AllowedOrigins
+	}
 	res, err := svc.UpsertSource(ctx, errtrack.UpsertSourceInput{
 		WorkspaceID:        wsID,
 		ProjectID:          prjID,
@@ -231,6 +303,7 @@ func (h *apiHandler) UpsertErrorSource(ctx context.Context, req generated.Upsert
 		SampleRate:         sampleRate,
 		NotifyOnNew:        notifyNew,
 		NotifyOnRegression: notifyReg,
+		AllowedOrigins:     allowedOrigins,
 	})
 	if err != nil {
 		return nil, err

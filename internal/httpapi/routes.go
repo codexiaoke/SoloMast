@@ -83,6 +83,7 @@ func NewServer(deps Deps) http.Handler {
 	r.Use(withRequestID)
 	r.Use(withGitBrowseResponse)
 	r.Use(withPublicFeedbackNoStore)
+	r.Use(withErrorIngestGuard)
 	r.Use(deviceRequestGuard(deps.TrustProxyHeaders))
 	r.Use(recoverPanic(logger))
 	r.Use(requestLogger(logger))
@@ -112,6 +113,7 @@ func NewServer(deps Deps) http.Handler {
 		feedbackLimiter: newFeedbackRateLimiter(),
 		notify:          deps.Notify,
 		errtrack:        deps.ErrTrack,
+		errtrackLimiter: newFeedbackRateLimiter(),
 		version:         version,
 		db:              deps.DB,
 		clock:           clk,
@@ -219,6 +221,10 @@ func gitRequestLimit(w http.ResponseWriter, r *http.Request) int64 {
 	path := r.URL.EscapedPath()
 	if !strings.HasPrefix(path, "/api/v1/") {
 		return 0
+	}
+	if path == "/api/v1/ingest/errors" {
+		w.Header().Set("Cache-Control", "no-store")
+		return 64 << 10
 	}
 	if path == "/api/v1/apps/solomast-git/diagnostics" {
 		w.Header().Set("Cache-Control", "no-store")

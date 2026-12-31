@@ -212,7 +212,7 @@ const getSourceByKeyHash = `-- name: GetSourceByKeyHash :one
 SELECT
     s.id, s.workspace_id, s.project_id, p.name AS project_name, p.slug AS project_slug,
     s.enabled, s.ingest_key_prefix, s.daily_limit, s.retention_days, s.sample_rate,
-    s.notify_on_new, s.notify_on_regression,
+    s.notify_on_new, s.notify_on_regression, s.allowed_origins,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.events_today ELSE 0 END::integer AS events_today,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.dropped_today ELSE 0 END::integer AS dropped_today,
     s.quota_date, s.created_at, s.updated_at
@@ -234,6 +234,7 @@ type GetSourceByKeyHashRow struct {
 	SampleRate         float64
 	NotifyOnNew        bool
 	NotifyOnRegression bool
+	AllowedOrigins     []string
 	EventsToday        int32
 	DroppedToday       int32
 	QuotaDate          pgtype.Date
@@ -257,6 +258,7 @@ func (q *Queries) GetSourceByKeyHash(ctx context.Context, ingestKeyHash string) 
 		&i.SampleRate,
 		&i.NotifyOnNew,
 		&i.NotifyOnRegression,
+		&i.AllowedOrigins,
 		&i.EventsToday,
 		&i.DroppedToday,
 		&i.QuotaDate,
@@ -270,7 +272,7 @@ const getSourceByProject = `-- name: GetSourceByProject :one
 SELECT
     s.id, s.workspace_id, s.project_id, p.name AS project_name, p.slug AS project_slug,
     s.enabled, s.ingest_key_prefix, s.daily_limit, s.retention_days, s.sample_rate,
-    s.notify_on_new, s.notify_on_regression,
+    s.notify_on_new, s.notify_on_regression, s.allowed_origins,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.events_today ELSE 0 END::integer AS events_today,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.dropped_today ELSE 0 END::integer AS dropped_today,
     s.quota_date, s.created_at, s.updated_at
@@ -297,6 +299,7 @@ type GetSourceByProjectRow struct {
 	SampleRate         float64
 	NotifyOnNew        bool
 	NotifyOnRegression bool
+	AllowedOrigins     []string
 	EventsToday        int32
 	DroppedToday       int32
 	QuotaDate          pgtype.Date
@@ -320,6 +323,7 @@ func (q *Queries) GetSourceByProject(ctx context.Context, arg GetSourceByProject
 		&i.SampleRate,
 		&i.NotifyOnNew,
 		&i.NotifyOnRegression,
+		&i.AllowedOrigins,
 		&i.EventsToday,
 		&i.DroppedToday,
 		&i.QuotaDate,
@@ -868,7 +872,7 @@ const listSources = `-- name: ListSources :many
 SELECT
     s.id, s.workspace_id, s.project_id, p.name AS project_name, p.slug AS project_slug,
     s.enabled, s.ingest_key_prefix, s.daily_limit, s.retention_days, s.sample_rate,
-    s.notify_on_new, s.notify_on_regression,
+    s.notify_on_new, s.notify_on_regression, s.allowed_origins,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.events_today ELSE 0 END::integer AS events_today,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.dropped_today ELSE 0 END::integer AS dropped_today,
     s.quota_date, s.created_at, s.updated_at
@@ -891,6 +895,7 @@ type ListSourcesRow struct {
 	SampleRate         float64
 	NotifyOnNew        bool
 	NotifyOnRegression bool
+	AllowedOrigins     []string
 	EventsToday        int32
 	DroppedToday       int32
 	QuotaDate          pgtype.Date
@@ -921,6 +926,7 @@ func (q *Queries) ListSources(ctx context.Context, workspaceID string) ([]ListSo
 			&i.SampleRate,
 			&i.NotifyOnNew,
 			&i.NotifyOnRegression,
+			&i.AllowedOrigins,
 			&i.EventsToday,
 			&i.DroppedToday,
 			&i.QuotaDate,
@@ -1068,13 +1074,13 @@ WITH updated AS (
     WHERE s.workspace_id = $1 AND s.project_id = $2
     RETURNING
         s.id, s.workspace_id, s.project_id, s.enabled, s.ingest_key_prefix, s.daily_limit,
-        s.retention_days, s.sample_rate, s.notify_on_new, s.notify_on_regression,
+        s.retention_days, s.sample_rate, s.notify_on_new, s.notify_on_regression, s.allowed_origins,
         s.events_today, s.dropped_today, s.quota_date, s.created_at, s.updated_at
 )
 SELECT
     s.id, s.workspace_id, s.project_id, p.name AS project_name, p.slug AS project_slug,
     s.enabled, s.ingest_key_prefix, s.daily_limit, s.retention_days, s.sample_rate,
-    s.notify_on_new, s.notify_on_regression,
+    s.notify_on_new, s.notify_on_regression, s.allowed_origins,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.events_today ELSE 0 END::integer AS events_today,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.dropped_today ELSE 0 END::integer AS dropped_today,
     s.quota_date, s.created_at, s.updated_at
@@ -1102,6 +1108,7 @@ type RotateSourceKeyRow struct {
 	SampleRate         float64
 	NotifyOnNew        bool
 	NotifyOnRegression bool
+	AllowedOrigins     []string
 	EventsToday        int32
 	DroppedToday       int32
 	QuotaDate          pgtype.Date
@@ -1130,6 +1137,7 @@ func (q *Queries) RotateSourceKey(ctx context.Context, arg RotateSourceKeyParams
 		&i.SampleRate,
 		&i.NotifyOnNew,
 		&i.NotifyOnRegression,
+		&i.AllowedOrigins,
 		&i.EventsToday,
 		&i.DroppedToday,
 		&i.QuotaDate,
@@ -1362,8 +1370,9 @@ const upsertSource = `-- name: UpsertSource :one
 WITH saved AS (
     INSERT INTO errtrack.sources (
         id, workspace_id, project_id, enabled, ingest_key_hash, ingest_key_prefix,
-        daily_limit, retention_days, sample_rate, notify_on_new, notify_on_regression
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        daily_limit, retention_days, sample_rate, notify_on_new, notify_on_regression,
+        allowed_origins
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
     ON CONFLICT (workspace_id, project_id) DO UPDATE
     SET
         enabled = EXCLUDED.enabled,
@@ -1372,16 +1381,17 @@ WITH saved AS (
         sample_rate = EXCLUDED.sample_rate,
         notify_on_new = EXCLUDED.notify_on_new,
         notify_on_regression = EXCLUDED.notify_on_regression,
+        allowed_origins = EXCLUDED.allowed_origins,
         updated_at = NOW()
     RETURNING
         id, workspace_id, project_id, enabled, ingest_key_prefix, daily_limit, retention_days,
-        sample_rate, notify_on_new, notify_on_regression, events_today, dropped_today, quota_date,
+        sample_rate, notify_on_new, notify_on_regression, allowed_origins, events_today, dropped_today, quota_date,
         created_at, updated_at, (xmax = 0) AS inserted
 )
 SELECT
     s.id, s.workspace_id, s.project_id, p.name AS project_name, p.slug AS project_slug,
     s.enabled, s.ingest_key_prefix, s.daily_limit, s.retention_days, s.sample_rate,
-    s.notify_on_new, s.notify_on_regression,
+    s.notify_on_new, s.notify_on_regression, s.allowed_origins,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.events_today ELSE 0 END::integer AS events_today,
     CASE WHEN s.quota_date = CURRENT_DATE THEN s.dropped_today ELSE 0 END::integer AS dropped_today,
     s.quota_date, s.created_at, s.updated_at, s.inserted
@@ -1401,6 +1411,7 @@ type UpsertSourceParams struct {
 	SampleRate         float64
 	NotifyOnNew        bool
 	NotifyOnRegression bool
+	AllowedOrigins     []string
 }
 
 type UpsertSourceRow struct {
@@ -1416,6 +1427,7 @@ type UpsertSourceRow struct {
 	SampleRate         float64
 	NotifyOnNew        bool
 	NotifyOnRegression bool
+	AllowedOrigins     []string
 	EventsToday        int32
 	DroppedToday       int32
 	QuotaDate          pgtype.Date
@@ -1437,6 +1449,7 @@ func (q *Queries) UpsertSource(ctx context.Context, arg UpsertSourceParams) (Ups
 		arg.SampleRate,
 		arg.NotifyOnNew,
 		arg.NotifyOnRegression,
+		arg.AllowedOrigins,
 	)
 	var i UpsertSourceRow
 	err := row.Scan(
@@ -1452,6 +1465,7 @@ func (q *Queries) UpsertSource(ctx context.Context, arg UpsertSourceParams) (Ups
 		&i.SampleRate,
 		&i.NotifyOnNew,
 		&i.NotifyOnRegression,
+		&i.AllowedOrigins,
 		&i.EventsToday,
 		&i.DroppedToday,
 		&i.QuotaDate,

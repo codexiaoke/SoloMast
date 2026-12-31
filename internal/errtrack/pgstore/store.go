@@ -110,6 +110,7 @@ func (s *Store) UpsertSource(ctx context.Context, src errtrack.Source, keyHash s
 			SampleRate:         src.SampleRate,
 			NotifyOnNew:        src.NotifyOnNew,
 			NotifyOnRegression: src.NotifyOnRegression,
+			AllowedOrigins:     nonNilStrings(src.AllowedOrigins),
 		})
 		if err != nil {
 			if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23503" {
@@ -598,12 +599,20 @@ func ptrWorkItem(v *string) *id.WorkItemID {
 	return &w
 }
 
+func nonNilStrings(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+	return in
+}
+
 func sourceFromListRow(r dbgen.ListSourcesRow) errtrack.Source {
 	return errtrack.Source{
 		ID: r.ID, WorkspaceID: id.WorkspaceID(r.WorkspaceID), ProjectID: id.ProjectID(r.ProjectID),
 		ProjectName: r.ProjectName, ProjectSlug: r.ProjectSlug, Enabled: r.Enabled,
 		IngestKeyPrefix: r.IngestKeyPrefix, DailyLimit: r.DailyLimit, RetentionDays: r.RetentionDays,
 		SampleRate: r.SampleRate, NotifyOnNew: r.NotifyOnNew, NotifyOnRegression: r.NotifyOnRegression,
+		AllowedOrigins: nonNilStrings(r.AllowedOrigins),
 		EventsToday: r.EventsToday, DroppedToday: r.DroppedToday, QuotaDate: dateToTime(r.QuotaDate),
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
@@ -615,6 +624,7 @@ func sourceFromProjectRow(r dbgen.GetSourceByProjectRow) errtrack.Source {
 		ProjectName: r.ProjectName, ProjectSlug: r.ProjectSlug, Enabled: r.Enabled,
 		IngestKeyPrefix: r.IngestKeyPrefix, DailyLimit: r.DailyLimit, RetentionDays: r.RetentionDays,
 		SampleRate: r.SampleRate, NotifyOnNew: r.NotifyOnNew, NotifyOnRegression: r.NotifyOnRegression,
+		AllowedOrigins: nonNilStrings(r.AllowedOrigins),
 		EventsToday: r.EventsToday, DroppedToday: r.DroppedToday, QuotaDate: dateToTime(r.QuotaDate),
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
@@ -626,6 +636,7 @@ func sourceFromKeyHashRow(r dbgen.GetSourceByKeyHashRow) errtrack.Source {
 		ProjectName: r.ProjectName, ProjectSlug: r.ProjectSlug, Enabled: r.Enabled,
 		IngestKeyPrefix: r.IngestKeyPrefix, DailyLimit: r.DailyLimit, RetentionDays: r.RetentionDays,
 		SampleRate: r.SampleRate, NotifyOnNew: r.NotifyOnNew, NotifyOnRegression: r.NotifyOnRegression,
+		AllowedOrigins: nonNilStrings(r.AllowedOrigins),
 		EventsToday: r.EventsToday, DroppedToday: r.DroppedToday, QuotaDate: dateToTime(r.QuotaDate),
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
@@ -637,6 +648,7 @@ func sourceFromUpsertRow(r dbgen.UpsertSourceRow) errtrack.Source {
 		ProjectName: r.ProjectName, ProjectSlug: r.ProjectSlug, Enabled: r.Enabled,
 		IngestKeyPrefix: r.IngestKeyPrefix, DailyLimit: r.DailyLimit, RetentionDays: r.RetentionDays,
 		SampleRate: r.SampleRate, NotifyOnNew: r.NotifyOnNew, NotifyOnRegression: r.NotifyOnRegression,
+		AllowedOrigins: nonNilStrings(r.AllowedOrigins),
 		EventsToday: r.EventsToday, DroppedToday: r.DroppedToday, QuotaDate: dateToTime(r.QuotaDate),
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
@@ -648,6 +660,7 @@ func sourceFromRotateRow(r dbgen.RotateSourceKeyRow) errtrack.Source {
 		ProjectName: r.ProjectName, ProjectSlug: r.ProjectSlug, Enabled: r.Enabled,
 		IngestKeyPrefix: r.IngestKeyPrefix, DailyLimit: r.DailyLimit, RetentionDays: r.RetentionDays,
 		SampleRate: r.SampleRate, NotifyOnNew: r.NotifyOnNew, NotifyOnRegression: r.NotifyOnRegression,
+		AllowedOrigins: nonNilStrings(r.AllowedOrigins),
 		EventsToday: r.EventsToday, DroppedToday: r.DroppedToday, QuotaDate: dateToTime(r.QuotaDate),
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}

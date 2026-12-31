@@ -6,13 +6,8 @@ import { Button } from '../../../../../shared/components/ui/button';
 import { Modal } from '../../../../../shared/components/ui/dialog-shells';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
 import { useToastStore } from '../../../../../shared/hooks/use-toast';
-import { cn } from '../../../../../shared/lib/cn';
-import {
-  buildIngestSnippet,
-  ERROR_INPUT_CLS,
-  ErrorSwitch,
-  type SnippetStack,
-} from '../../../components/error-controls';
+import { ERROR_INPUT_CLS, ErrorSwitch } from '../../../components/error-controls';
+import { SdkSnippetBox } from './sdk-snippet-box';
 
 export interface ErrorSourceDialogProps {
   open: boolean;
@@ -29,14 +24,7 @@ export interface ErrorSourceDialogProps {
   onSendTest: (projectId: string) => void;
 }
 
-const STACK_TABS: readonly { id: SnippetStack; label: string }[] = [
-  { id: 'js', label: 'Web JS' },
-  { id: 'go', label: 'Go' },
-  { id: 'python', label: 'Python' },
-  { id: 'curl', label: 'cURL' },
-];
-
-/** Per-project error collection setup modal with quota, one-time ingest key, and SDK snippets. */
+/** Per-project error collection setup modal with quota, allowed origins, key rotation, and SDK snippets. */
 export function ErrorSourceDialog({
   open,
   projects,
@@ -62,7 +50,9 @@ export function ErrorSourceDialog({
   const [notifyOnRegression, setNotifyOnRegression] = useState(
     currentSource?.notifyOnRegression ?? true,
   );
-  const [stack, setStack] = useState<SnippetStack>('js');
+  const [allowedOriginsText, setAllowedOriginsText] = useState(
+    (currentSource?.allowedOrigins ?? []).join(', '),
+  );
 
   // Re-sync form inputs whenever the user switches the selected project.
   useEffect(() => {
@@ -71,16 +61,16 @@ export function ErrorSourceDialog({
     setRetentionDays(String(currentSource?.retentionDays ?? 30));
     setNotifyOnNew(currentSource?.notifyOnNew ?? true);
     setNotifyOnRegression(currentSource?.notifyOnRegression ?? true);
+    setAllowedOriginsText((currentSource?.allowedOrigins ?? []).join(', '));
   }, [currentSource]);
 
   const projectOptions = projects.map((p) => ({ id: p.id, label: p.name }));
   const origin = typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:8080';
-  const snippet = buildIngestSnippet(stack, origin, revealedKey);
 
-  const copyText = async (text: string, label: string) => {
+  const copyKey = async () => {
     try {
-      await navigator.clipboard.writeText(text);
-      toast(`已复制${label}`);
+      await navigator.clipboard.writeText(revealedKey);
+      toast('已复制上报密钥');
     } catch {
       toast('复制失败，请手动选中复制');
     }
@@ -89,6 +79,10 @@ export function ErrorSourceDialog({
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectId) return;
+    const allowedOrigins = allowedOriginsText
+      .split(/[\n,]/)
+      .map((item) => item.trim())
+      .filter(Boolean);
     onSave(projectId, {
       enabled,
       dailyLimit: Number.parseInt(dailyLimit, 10) || 5000,
@@ -96,6 +90,7 @@ export function ErrorSourceDialog({
       sampleRate: 1,
       notifyOnNew,
       notifyOnRegression,
+      allowedOrigins,
     });
   };
 
@@ -104,7 +99,7 @@ export function ErrorSourceDialog({
       open={open}
       onClose={onClose}
       title="项目异常采集与 SDK 接入"
-      subtitle="按项目独立签发上报密钥，接收端自动过滤敏感凭证与个人联系方式。"
+      subtitle="按项目独立签发上报密钥，接收端自动过滤敏感凭证、限制频率并支持来源域名白名单。"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -173,11 +168,7 @@ export function ErrorSourceDialog({
               <span className="font-semibold text-[var(--sm-tint-emerald-fg)]">
                 一次性上报密钥（关闭弹窗后不再显示明文）
               </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void copyText(revealedKey, '上报密钥')}
-              >
+              <Button variant="secondary" size="sm" onClick={() => void copyKey()}>
                 复制密钥
               </Button>
             </div>
@@ -224,6 +215,22 @@ export function ErrorSourceDialog({
           </div>
         </div>
 
+        <div className="space-y-1.5">
+          <label
+            htmlFor="esrc-origins"
+            className="block text-[12px] font-medium text-[var(--sm-text)]"
+          >
+            允许来源域名（可选，防 Web 端 Key 被第三方盗用）
+          </label>
+          <input
+            id="esrc-origins"
+            value={allowedOriginsText}
+            onChange={(e) => setAllowedOriginsText(e.target.value)}
+            placeholder="例如 https://clipnote.app, https://beta.clipnote.app（留空则不限制来源）"
+            className={ERROR_INPUT_CLS}
+          />
+        </div>
+
         <div className="space-y-2">
           <ErrorSwitch
             checked={enabled}
@@ -235,7 +242,7 @@ export function ErrorSourceDialog({
             checked={notifyOnNew}
             onChange={setNotifyOnNew}
             label="新异常自动通知"
-            description="首次出现新问题时推送到统一消息中心与已配置的外部通知渠道。"
+            description="首次出现新问题时推送到统一消息中心与外部渠道（每项目 10 分钟最多 5 条防轰炸）。"
           />
           <ErrorSwitch
             checked={notifyOnRegression}
@@ -245,37 +252,7 @@ export function ErrorSourceDialog({
           />
         </div>
 
-        <div className="space-y-2 border-t border-[var(--sm-hairline)] pt-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-well)] p-0.5">
-              {STACK_TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setStack(t.id)}
-                  className={cn(
-                    'cursor-pointer rounded-[var(--sm-radius-sm)] px-2.5 py-1 text-[11.5px] font-medium transition-colors',
-                    stack === t.id
-                      ? 'bg-[var(--sm-bg-selected)] text-[var(--sm-text)]'
-                      : 'text-[var(--sm-text-muted)] hover:text-[var(--sm-text)]',
-                  )}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void copyText(snippet, '接入代码')}
-            >
-              复制接入代码
-            </Button>
-          </div>
-          <pre className="sm-mono max-h-[190px] overflow-auto rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline)] bg-[var(--sm-bg-shell)] p-3 text-[11.5px] leading-[1.55] text-[var(--sm-text)]">
-            {snippet}
-          </pre>
-        </div>
+        <SdkSnippetBox origin={origin} ingestKey={revealedKey} />
       </form>
     </Modal>
   );

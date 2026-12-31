@@ -313,3 +313,172 @@ func TestErrTrackIngestGroupingScrubbingRegressionAndTaskE2E(t *testing.T) {
 		t.Fatalf("expected 201 for new key, got %d: %s", newKeyRec.Code, newKeyRec.Body.String())
 	}
 }
+
+func TestErrTrackSecurityHardeningE2E(t *testing.T) {
+	pool := pgdb.OpenTestPool(t)
+	clk := clock.Real()
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	cipher, err := crypto.DeriveEnvelopeCipher("solomast-errtrack-sec-master-key-1234567890")
+	if err != nil {
+		t.Fatalf("derive cipher: %v", err)
+	}
+
+	accessStore := accesspg.New(pool)
+	accessSvc, err := access.New(accessStore, access.Config{Cipher: cipher, Clock: clk})
+	if err != nil {
+		t.Fatalf("init access: %v", err)
+	}
+	projectsSvc, err := projects.New(projectspg.New(pool, projectspg.TxHooks{}), accessSvc, clk)
+	if err != nil {
+		t.Fatalf("init projects: %v", err)
+	}
+	notifySvc, err := notify.New(notifypg.New(pool, accessStore.InsertAuditLogTx, nil), accessSvc, cipher, clk)
+	if err != nil {
+		t.Fatalf("init notify: %v", err)
+	}
+	errtrackSvc, err := errtrack.New(errtrackpg.New(pool, accessStore.InsertAuditLogTx), accessSvc, nil, clk)
+	if err != nil {
+		t.Fatalf("init errtrack: %v", err)
+	}
+	errtrackSvc.SetAlertHook(func(hookCtx context.Context, ev errtrack.AlertEvent) {
+		_, _ = notifySvc.Dispatch(hookCtx, notify.DispatchInput{
+			WorkspaceID: ev.WorkspaceID,
+			Category:    notify.CategorySystem,
+			EventType:   "error.new",
+			Severity:    notify.SeverityWarn,
+			Title:       ev.Issue.ShortCode + ": " + ev.Issue.Title,
+		})
+	})
+
+	handler := httpapi.NewServer(httpapi.Deps{
+		Logger:   logger,
+		DB:       pool,
+		Clock:    clk,
+		Access:   accessSvc,
+		Projects: projectsSvc,
+		Notify:   notifySvc,
+		ErrTrack: errtrackSvc,
+	})
+
+	bootRec := doJSON(t, handler, http.MethodPost, "/api/v1/auth/bootstrap", map[string]any{
+		"username":      "secadmin",
+		"password":      "StrongPass!234",
+		"workspaceName": "Personal",
+	}, nil)
+	cookies := bootRec.Result().Cookies()
+	var boot struct {
+		DefaultWorkspace struct {
+			ID string `json:"id"`
+		} `json:"defaultWorkspace"`
+	}
+	decodeJSON(t, bootRec.Body.Bytes(), &boot)
+	wsID := boot.DefaultWorkspace.ID
+
+	prjRec := doJSON(t, handler, http.MethodPost, "/api/v1/workspaces/"+wsID+"/projects", map[string]any{"name": "WebApp"}, cookies)
+	var prj struct {
+		ID string `json:"id"`
+	}
+	decodeJSON(t, prjRec.Body.Bytes(), &prj)
+
+	srcRec := doJSON(t, handler, http.MethodPut, "/api/v1/workspaces/"+wsID+"/projects/"+prj.ID+"/error-source", map[string]any{
+		"enabled":            true,
+		"dailyLimit":         100,
+		"retentionDays":      30,
+		"sampleRate":         1.0,
+		"notifyOnNew":        true,
+		"notifyOnRegression": true,
+		"allowedOrigins":     []string{"https://clipnote.app"},
+	}, cookies)
+	if srcRec.Code != http.StatusOK {
+		t.Fatalf("upsert source with origins: %d %s", srcRec.Code, srcRec.Body.String())
+	}
+	var srcResp struct {
+		IngestKey string `json:"ingestKey"`
+	}
+	decodeJSON(t, srcRec.Body.Bytes(), &srcResp)
+
+	sendWithOrigin := func(key, origin string, body any) *httptest.ResponseRecorder {
+		raw, _ := json.Marshal(body)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/ingest/errors", bytes.NewReader(raw))
+		req.Header.Set("Content-Type", "application/json")
+		if key != "" {
+			req.Header.Set("X-SoloMast-Error-Key", key)
+		}
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		req.RemoteAddr = "198.51.100.10:12345"
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// 1. CORS preflight OPTIONS returns 204 with matching origin header.
+	optReq := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/api/v1/ingest/errors", nil)
+	optReq.Header.Set("Origin", "https://clipnote.app")
+	optRec := httptest.NewRecorder()
+	handler.ServeHTTP(optRec, optReq)
+	if optRec.Code != http.StatusNoContent || optRec.Header().Get("Access-Control-Allow-Origin") != "https://clipnote.app" {
+		t.Fatalf("unexpected preflight response: %d %v", optRec.Code, optRec.Header())
+	}
+
+	// 2. Evil or missing Origin rejected with 403 ORIGIN_NOT_ALLOWED.
+	if rec := sendWithOrigin(srcResp.IngestKey, "https://evil.attacker", map[string]any{"message": "forged"}); rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for evil origin, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if rec := sendWithOrigin(srcResp.IngestKey, "", map[string]any{"message": "no origin"}); rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for missing origin, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 3. Oversized > 64 KiB payload rejected with 413 REQUEST_BODY_TOO_LARGE.
+	giant := strings.Repeat("A", 70*1024)
+	if rec := sendWithOrigin(srcResp.IngestKey, "https://clipnote.app", map[string]any{"message": "big", "stackTrace": giant}); rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 for >64 KiB payload, got %d", rec.Code)
+	}
+
+	// 4. External isTest:true is ignored (counted as real production event) and alert storm is throttled at 5.
+	for i := range 8 {
+		rec := sendWithOrigin(srcResp.IngestKey, "https://clipnote.app", map[string]any{
+			"exceptionType": "FloodErr" + string(rune('A'+i)),
+			"message":       "randomized flood message " + string(rune('A'+i)),
+			"isTest":        true,
+		})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("flood %d failed: %d %s", i, rec.Code, rec.Body.String())
+		}
+	}
+	listRec := doJSON(t, handler, http.MethodGet, "/api/v1/workspaces/"+wsID+"/errors", nil, cookies)
+	var errPage struct {
+		Total int64 `json:"total"`
+	}
+	decodeJSON(t, listRec.Body.Bytes(), &errPage)
+	if errPage.Total != 8 {
+		t.Fatalf("expected external isTest:true to be forced false (8 prod issues), got %d", errPage.Total)
+	}
+	notifRec := doJSON(t, handler, http.MethodGet, "/api/v1/notifications", nil, cookies)
+	var notifPage struct {
+		Total int64 `json:"total"`
+	}
+	decodeJSON(t, notifRec.Body.Bytes(), &notifPage)
+	if notifPage.Total != 5 {
+		t.Fatalf("expected alert throttle cap of 5 notifications, got %d", notifPage.Total)
+	}
+
+	// 5. Per-IP burst limit blocks 61st request from a single attacker IP in memory with 429.
+	var hit429 bool
+	for range 65 {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/ingest/errors", bytes.NewReader([]byte(`{"message":"probe"}`)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-SoloMast-Error-Key", "sm_err_invalid_key_brute_force_probe")
+		req.RemoteAddr = "203.0.113.77:55555"
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code == http.StatusTooManyRequests {
+			hit429 = true
+			break
+		}
+	}
+	if !hit429 {
+		t.Fatalf("expected per-IP rate limiter to return 429 during burst flood")
+	}
+}

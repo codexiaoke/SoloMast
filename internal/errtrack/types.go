@@ -86,6 +86,7 @@ type Source struct {
 	SampleRate         float64
 	NotifyOnNew        bool
 	NotifyOnRegression bool
+	AllowedOrigins     []string
 	EventsToday        int32
 	DroppedToday       int32
 	QuotaDate          time.Time
@@ -104,6 +105,7 @@ type UpsertSourceInput struct {
 	SampleRate         float64
 	NotifyOnNew        bool
 	NotifyOnRegression bool
+	AllowedOrigins     []string
 }
 
 // UpsertSourceResult returns the saved source and, on initial creation, the one-time raw ingest key.
@@ -208,6 +210,7 @@ type ListIssuesFilter struct {
 // IngestInput carries a raw error report submitted via HTTP API or SDK.
 type IngestInput struct {
 	IngestKey      string
+	RequestOrigin  string
 	ClientEventID  string
 	ExceptionType  string
 	Message        string

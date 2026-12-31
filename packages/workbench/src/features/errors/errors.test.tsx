@@ -229,9 +229,7 @@ describe('Application Error Center feature', () => {
 
     await waitForCondition(() => (container.textContent ?? '').includes('ERR-2026-AA11BB'));
     expect(container.textContent).toContain('影响 未知');
-    await waitForCondition(() =>
-      (container.textContent ?? '').includes('脱敏堆栈与发生现场'),
-    );
+    await waitForCondition(() => (container.textContent ?? '').includes('脱敏堆栈与发生现场'));
     expect(container.textContent).toContain('Safari 18');
 
     const convBtn = Array.from(container.querySelectorAll('button')).find(
