@@ -18,11 +18,12 @@
       .sm-desktop-drag input,
       .sm-desktop-drag select,
       .sm-desktop-drag [role="button"] { -webkit-app-region: no-drag; }
-      /* Plan B: keep macOS traffic lights clear when L2 sidebar is collapsed, and clear Windows overlay buttons. */
-      html[data-desktop-platform="darwin"] header[data-desktop-topbar="true"][data-sidebar-collapsed="true"] {
-        padding-left: 36px;
+      /* Keep Windows titleBarOverlay controls clear of right-aligned topbar buttons; non-macOS collapsed view needs no traffic-light inset. */
+      html[data-desktop-platform="win32"] div[data-desktop-title-row="true"],
+      html[data-desktop-platform="linux"] div[data-desktop-title-row="true"] {
+        padding-left: 16px;
       }
-      html[data-desktop-platform="win32"] header[data-desktop-topbar="true"] {
+      html[data-desktop-platform="win32"] div[data-desktop-title-row="true"] {
         padding-right: 144px;
       }
     </style>

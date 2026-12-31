@@ -18,6 +18,7 @@ import { Drawer, ToastViewport } from '../ui/dialog-shells';
 import { PopoverSelect } from '../ui/popover-select';
 import { TopProgressBar } from '../ui/skeleton';
 import { type CommandItem, CommandPalette } from './command-palette';
+import { DesktopAppShell } from './desktop-app-shell';
 import { ActivityRail, MobileBottomDock, type PrimaryDomainId } from './navigation-rails';
 import { SidebarPanel } from './sidebar-panel';
 
@@ -100,70 +101,91 @@ export function AppShell({
     onSelectDomain(domain);
   };
 
+  if (desktop) {
+    return (
+      <DesktopAppShell
+        workspaceName={workspaceName}
+        workspaceVersion={workspaceVersion}
+        activeDomain={activeDomain}
+        activeKey={activeKey}
+        activeRepoId={activeRepoId}
+        activeRepoTab={activeRepoTab}
+        repos={repos}
+        gitHost={gitHost}
+        activeProjectId={activeProjectId}
+        activeProjectTab={activeProjectTab}
+        topbarTitle={topbarTitle}
+        topbarSubtitle={topbarSubtitle}
+        topbarExtra={topbarExtra}
+        pausedTaskCount={pausedTaskCount}
+        projects={projects}
+        devices={devices}
+        commandItems={commandItems}
+        alertTotal={alertTotal}
+        theme={theme}
+        mode={mode}
+        fetchingCount={fetchingCount}
+        sidebarCollapsed={sidebarCollapsed}
+        mobileNavOpen={mobileNavOpen}
+        paletteOpen={paletteOpen}
+        onSetMode={setMode}
+        onToggleTheme={toggleTheme}
+        onSetSidebarCollapsed={setSidebarCollapsed}
+        onSetMobileNavOpen={setMobileNavOpen}
+        onSetPaletteOpen={setPaletteOpen}
+        onSelectDomain={handleDomainSelect}
+        onNavigate={navigateAndClose}
+        onOpenSecurityLogin={onOpenSecurityLogin}
+      >
+        {children}
+      </DesktopAppShell>
+    );
+  }
+
   return (
     <div
       className={cn(
         'grid h-full w-full grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-[var(--sm-bg-shell)] md:grid-cols-[52px_minmax(0,1fr)]',
         sidebarCollapsed
           ? 'lg:grid-cols-[52px_minmax(0,1fr)]'
-          : 'lg:grid-cols-[268px_minmax(0,1fr)]',
+          : 'lg:grid-cols-[52px_216px_minmax(0,1fr)]',
       )}
     >
-      <div className="hidden min-h-0 flex-col overflow-hidden border-r border-[var(--sm-hairline)] bg-[var(--sm-bg-rail)] md:flex">
-        {desktop ? (
-          <div
-            data-desktop-left-cap="true"
-            className="sm-desktop-drag flex h-[44px] shrink-0 items-center justify-end border-b border-[var(--sm-hairline)] px-2"
-          />
-        ) : null}
+      <ActivityRail
+        activeDomain={activeDomain}
+        alertTotal={alertTotal}
+        theme={theme}
+        onSelectDomain={handleDomainSelect}
+        onToggleTheme={toggleTheme}
+        onOpenSecurityLogin={onOpenSecurityLogin}
+      />
 
-        <div
-          className={cn(
-            'grid min-h-0 flex-1 grid-cols-[52px]',
-            !sidebarCollapsed && 'lg:grid-cols-[52px_216px]',
-          )}
-        >
-          <ActivityRail
+      {!sidebarCollapsed ? (
+        <aside className="hidden min-h-0 overflow-hidden border-r border-[var(--sm-hairline)] lg:block">
+          <SidebarPanel
+            workspaceName={workspaceName}
             activeDomain={activeDomain}
-            alertTotal={alertTotal}
-            theme={theme}
+            activeKey={activeKey}
+            activeRepoId={activeRepoId}
+            activeRepoTab={activeRepoTab}
+            repos={repos}
+            gitHost={gitHost}
+            activeProjectId={activeProjectId}
+            activeProjectTab={activeProjectTab}
+            pausedTaskCount={pausedTaskCount}
+            projects={projects}
+            devices={devices}
             onSelectDomain={handleDomainSelect}
-            onToggleTheme={toggleTheme}
-            onOpenSecurityLogin={onOpenSecurityLogin}
+            onNavigate={navigateAndClose}
+            onCollapse={() => setSidebarCollapsed(true)}
           />
-
-          {!sidebarCollapsed ? (
-            <aside className="hidden min-h-0 overflow-hidden lg:block">
-              <SidebarPanel
-                workspaceName={workspaceName}
-                activeDomain={activeDomain}
-                activeKey={activeKey}
-                activeRepoId={activeRepoId}
-                activeRepoTab={activeRepoTab}
-                repos={repos}
-                gitHost={gitHost}
-                activeProjectId={activeProjectId}
-                activeProjectTab={activeProjectTab}
-                pausedTaskCount={pausedTaskCount}
-                projects={projects}
-                devices={devices}
-                onSelectDomain={handleDomainSelect}
-                onNavigate={navigateAndClose}
-                onCollapse={() => setSidebarCollapsed(true)}
-              />
-            </aside>
-          ) : null}
-        </div>
-      </div>
+        </aside>
+      ) : null}
 
       <div className="flex min-h-0 flex-col pb-[var(--sm-mobile-dock-h)] md:p-2 md:pb-2">
         <div className="sm-stage-surface relative flex min-h-0 flex-1 flex-col overflow-hidden border-[var(--sm-stage-rim)] md:rounded-[10px] md:border">
           <TopProgressBar active={fetchingCount > 0} />
-          <header
-            data-desktop-topbar="true"
-            data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}
-            className="sm-desktop-drag flex h-[var(--sm-topbar-h)] shrink-0 items-center justify-between gap-2 border-b border-[var(--sm-hairline)] px-3 sm:px-4"
-          >
+          <header className="flex h-[var(--sm-topbar-h)] shrink-0 items-center justify-between gap-2 border-b border-[var(--sm-hairline)] px-3 sm:px-4">
             <div className="flex min-w-0 items-center gap-2">
               <IconButton
                 label="打开当前域导航"
