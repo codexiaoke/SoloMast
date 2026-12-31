@@ -71,6 +71,8 @@ export function problem(error: unknown) {
     HOSTING_CHANGED: '名称、域名或端口已占用，或另有修改。请刷新后重试。',
     HOSTING_LINK: '请检查关联资源。发布前先启用依赖，停用或移除前先解除网站引用。',
     HOSTING_CAPABILITY: '请检查网关能力、证书有效期和域名覆盖范围。',
+    HOSTING_DNS: '请核对区域、服务连接和写入权限。若请求超时，请先检查服务商处的记录。',
+    HOSTING_DNS_CONFLICT: '已有同名冲突记录，未执行修改。请先在服务商处核对。',
     HOSTING_PORT: '监听端口已被服务器或其他配置占用，请更换端口或检查现有服务。',
     HOSTING_HOST: '请检查服务器是否在线，且已开启完全托管和应用管理。',
     HOSTING_GATEWAY: '请先在「网关设置」中为这台服务器配置网关。',

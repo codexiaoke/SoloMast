@@ -3312,10 +3312,11 @@ export type HostingIndex = {
 };
 
 export type HostingChange = {
-    action: 'save' | 'preview' | 'apply' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'logs' | 'detail' | 'restore' | 'lookup';
+    action: 'save' | 'preview' | 'apply' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'dnsCreate' | 'logs' | 'detail' | 'restore' | 'lookup';
     id?: string;
     revision?: number;
     version?: number;
+    connectionRevision?: number;
     spec?: HostingSpec;
 };
 
@@ -3332,10 +3333,11 @@ export type ConfigIssuedWritable = {
 };
 
 export type HostingChangeWritable = {
-    action: 'save' | 'preview' | 'apply' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'logs' | 'detail' | 'restore' | 'lookup';
+    action: 'save' | 'preview' | 'apply' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'dnsCreate' | 'logs' | 'detail' | 'restore' | 'lookup';
     id?: string;
     revision?: number;
     version?: number;
+    connectionRevision?: number;
     spec?: HostingSpec;
     privateKey?: string;
     password?: string;

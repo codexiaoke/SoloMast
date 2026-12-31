@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"solomast/internal/connections"
 	api "solomast/internal/httpapi/generated"
 	"solomast/internal/ingress"
 	"solomast/internal/platform/apperr"
@@ -86,6 +87,27 @@ func (h *apiHandler) ChangeHosting(ctx context.Context, req api.ChangeHostingReq
 				return nil, err
 			}
 		}
+	}
+	if c.Action == "dnsCreate" && c.Spec.Kind == "domain" {
+		actor, err := h.vaultActor(ctx, req.WorkspaceId, true)
+		if err != nil {
+			return nil, err
+		}
+		records, err := h.hosting.Store.List(ctx, a)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range records {
+			if r.ID != c.ID || r.Spec.Kind != "domain" || c.Revision != r.Revision || r.Spec.Name != c.Spec.Name || len(c.Spec.Hosts) != 1 {
+				continue
+			}
+			state, err := h.connections.AddDNS(ctx, actor, c.Spec.ConnectionID, b.ConnectionRevision, connections.DNSRecord{Zone: r.Spec.Name, Host: c.Spec.Hosts[0], Type: c.Spec.Type, Target: c.Spec.Target})
+			if err != nil {
+				return nil, err
+			}
+			return api.ChangeHosting200JSONResponse{Id: c.ID, State: state, History: []api.HostingRecord{}}, nil
+		}
+		return nil, ingress.Conflict()
 	}
 	v, e := h.hosting.Change(ctx, a, c)
 	if e != nil {

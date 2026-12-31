@@ -161,6 +161,13 @@ func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Resul
 		hosts := item.Spec.Hosts
 		if item.Spec.Kind == "domain" {
 			hosts = []string{item.Spec.Name}
+			if len(c.Spec.Hosts) == 1 {
+				h := c.Spec.Hosts[0]
+				if h != item.Spec.Name && !strings.HasSuffix(h, "."+item.Spec.Name) {
+					return Result{}, invalid()
+				}
+				hosts = []string{h}
+			}
 		}
 		if len(hosts) == 0 || len(hosts) > 48 {
 			return Result{}, invalid()

@@ -6,6 +6,7 @@ import { PopoverSelect } from '../../../../../shared/components/ui/popover-selec
 import { useToastStore } from '../../../../../shared/hooks/use-toast';
 import { muted } from '../apps/store';
 import { TemplateCode } from '../apps/template-code';
+import { DNSDialog } from './dns-dialog';
 import { warn } from './fields';
 import { type Item, kinds, problem, states, useChange, useRead } from './hosting';
 
@@ -59,18 +60,22 @@ export function Operations({ item, host, edit }: { item: Item; host?: string; ed
       )}
       {kind === 'domain' && (
         <Button size="sm" variant="secondary" onClick={() => setMode('dns')}>
-          检查解析
+          解析设置
         </Button>
       )}
       <More item={item} active={active} deploy={deploy} choose={setMode} />
-      {mode && (
-        <Operation
-          key={mode}
-          mode={mode}
-          item={item}
-          host={host}
-          close={() => setMode(undefined)}
-        />
+      {mode === 'dns' && kind === 'domain' ? (
+        <DNSDialog item={item} close={() => setMode(undefined)} />
+      ) : (
+        mode && (
+          <Operation
+            key={mode}
+            mode={mode}
+            item={item}
+            host={host}
+            close={() => setMode(undefined)}
+          />
+        )
       )}
     </div>
   );

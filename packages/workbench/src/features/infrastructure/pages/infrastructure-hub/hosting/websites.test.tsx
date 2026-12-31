@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { ApiClientProvider } from '../../../../../core/api-context';
+import { recordHost } from './dns-dialog';
 import {
   addresses,
   fillTemplate,
@@ -121,4 +122,11 @@ it('opens the real site drawer, switches source, adds a route and saves without 
     cache.clear();
     node.remove();
   }
+});
+
+it('keeps relative and fully qualified DNS records in the registered zone', () => {
+  expect(recordHost('@', 'demo.test')).toBe('demo.test');
+  expect(recordHost('api.svc', 'demo.test')).toBe('api.svc.demo.test');
+  expect(recordHost('API.demo.test.', 'demo.test')).toBe('api.demo.test');
+  expect(recordHost('otherdemo.test', 'demo.test')).toBe('otherdemo.test.demo.test');
 });

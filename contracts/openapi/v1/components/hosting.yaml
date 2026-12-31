@@ -78,6 +78,8 @@ schemas:
     required: [records]
     properties:
       records: { type: array, items: { $ref: "#/schemas/HostingRecord" } }
+  # dnsCreate requires the saved zone ID and revision, connection version,
+  # and an explicit spec with one fully qualified host, type, target and connectionId.
   HostingChange:
     type: object
     required: [action]
@@ -95,6 +97,7 @@ schemas:
               remove,
               history,
               dns,
+              dnsCreate,
               logs,
               detail,
               restore,
@@ -104,6 +107,7 @@ schemas:
       id: { type: string, x-go-type-skip-optional-pointer: true }
       revision: { type: integer, x-go-type-skip-optional-pointer: true }
       version: { type: integer, x-go-type-skip-optional-pointer: true }
+      connectionRevision: { type: integer, x-go-type-skip-optional-pointer: true }
       spec: { $ref: "#/schemas/HostingSpec" }
       privateKey: { type: string, writeOnly: true, x-go-type-skip-optional-pointer: true }
       password: { type: string, writeOnly: true, x-go-type-skip-optional-pointer: true }

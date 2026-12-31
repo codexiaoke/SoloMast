@@ -16030,6 +16030,7 @@ components:
             - remove
             - history
             - dns
+            - dnsCreate
             - logs
             - detail
             - restore
@@ -16041,6 +16042,9 @@ components:
           type: integer
           x-go-type-skip-optional-pointer: true
         version:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        connectionRevision:
           type: integer
           x-go-type-skip-optional-pointer: true
         spec:
