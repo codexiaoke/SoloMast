@@ -421,6 +421,55 @@
         }
       ],
       "compose": "services:\n  wordpress:\n    image: wordpress:6-apache\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:80\"\n    depends_on: [db]\n    environment:\n      WORDPRESS_DB_HOST: db\n      WORDPRESS_DB_USER: wordpress\n      WORDPRESS_DB_NAME: wordpress\n      WORDPRESS_DB_PASSWORD: \"${PASSWORD}\"\n    volumes:\n      - data:/var/www/html\n  db:\n    image: mysql:8.4\n    restart: unless-stopped\n    environment:\n      MYSQL_DATABASE: wordpress\n      MYSQL_USER: wordpress\n      MYSQL_PASSWORD: \"${PASSWORD}\"\n      MYSQL_ROOT_PASSWORD: \"${ROOT_PASSWORD}\"\n    volumes: [mysql:/var/lib/mysql]\nvolumes:\n  mysql: {}\n  data: {}\n"
+    },
+    {
+      "app": "frp",
+      "name": "frp 服务端",
+      "category": "网络服务",
+      "description": "为 frp 客户端提供连接入口和 HTTP 中转服务。",
+      "version": "0.61.1",
+      "website": "https://gofrp.org/",
+      "memoryMB": 64,
+      "diskMB": 128,
+      "notes": "默认仅在本机监听。外部客户端连接前请核对监听地址和防火墙。",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "控制端口",
+          "type": "port",
+          "default": "7000",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "HTTP_PORT",
+          "label": "HTTP 中转端口",
+          "type": "port",
+          "default": "7080",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "TOKEN",
+          "label": "连接令牌",
+          "type": "secret",
+          "default": "",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "BIND",
+          "label": "监听地址",
+          "type": "select",
+          "default": "127.0.0.1",
+          "advanced": true,
+          "options": [
+            "127.0.0.1",
+            "0.0.0.0"
+          ]
+        }
+      ],
+      "compose": "services:\n  frps:\n    image: ghcr.io/fatedier/frps:v0.61.1\n    restart: unless-stopped\n    command: [\"--bind_port\", \"7000\", \"--vhost_http_port\", \"7080\", \"--token\", \"${TOKEN}\"]\n    ports:\n      - \"${BIND}:${PORT}:7000\"\n      - \"${BIND}:${HTTP_PORT}:7080\"\n"
     }
   ]
 }

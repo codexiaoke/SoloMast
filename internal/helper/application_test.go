@@ -2,8 +2,10 @@ package helper
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 
 	proto "solomast/internal/platform/deviceproto"
@@ -52,5 +54,45 @@ volumes:
 		if err != nil || out.Content != step[1] {
 			t.Fatalf("%s: got %q, %v", step[0], out.Content, err)
 		}
+	}
+}
+
+func TestBundledComposeConfig(t *testing.T) {
+	if os.Getenv("SOLOMAST_TEST_DOCKER") != "1" {
+		t.Skip("requires Docker Compose")
+	}
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("../appstore/catalog/index.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalog struct {
+		Releases []struct {
+			App, Version, Compose string
+			Parameters            []struct{ Key, Type, Default string }
+		}
+	}
+	if err = json.Unmarshal(raw, &catalog); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range catalog.Releases {
+		t.Run(r.App+"-"+r.Version, func(t *testing.T) {
+			input := r.Compose
+			for _, p := range r.Parameters {
+				value := p.Default
+				if p.Type == "secret" {
+					value = "syntheticCredential"
+				}
+				input = strings.ReplaceAll(input, "${"+p.Key+"}", value)
+			}
+			f := proto.Frame{Target: id.NewAppInstance(), Content: input, Destination: "check"}
+			var out proto.Frame
+			if err := runApplication(t.Context(), f, &out, docker, os.Environ()); err != nil || out.Content != "ready" {
+				t.Fatal("invalid Compose project", err)
+			}
+		})
 	}
 }
