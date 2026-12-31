@@ -43,7 +43,7 @@ export const SetRemotePausedInputSchema = z.object({
 export const CreateLocalPreviewInputSchema = z.object({
   port: z.number().int().min(1).max(65535),
   label: z.string().trim().min(1).max(80).optional(),
-  ttlMinutes: z.number().int().min(5).max(1440).default(120),
+  ttlMinutes: z.number().int().min(1).max(10080).default(120),
 });
 
 /** Input for stopping a single active local tunnel or preview share. */

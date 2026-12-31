@@ -51,6 +51,12 @@ describe('desktop-bridge domain schemas', () => {
 
   it('enforces safe bounds for local preview ports, MCP endpoints, and notification routes', () => {
     expect(CreateLocalPreviewInputSchema.safeParse({ port: 5173 }).success).toBe(true);
+    expect(CreateLocalPreviewInputSchema.safeParse({ port: 5173, ttlMinutes: 10080 }).success).toBe(
+      true,
+    );
+    expect(CreateLocalPreviewInputSchema.safeParse({ port: 5173, ttlMinutes: 10081 }).success).toBe(
+      false,
+    );
     expect(CreateLocalPreviewInputSchema.safeParse({ port: 70000 }).success).toBe(false);
 
     expect(

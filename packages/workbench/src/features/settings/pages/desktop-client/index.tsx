@@ -100,7 +100,7 @@ export function DesktopClientSettingsPage() {
     setBusy(true);
     try {
       const share = await desktop.daemon.createLocalPreview({ port, ttlMinutes: 120 });
-      showToast(`已开启本地预览：${share.localTarget}`);
+      showToast(`已登记本机预览 ${share.localTarget}`);
       await refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : '开启本地预览失败');
@@ -198,7 +198,7 @@ export function DesktopClientSettingsPage() {
         <SurfaceCard className="space-y-3">
           <SectionHeader
             title="本机端口临时预览"
-            subtitle="将本机开发端口暴露为默认 2 小时自动过期的临时链接，也可由 Agent 通过 MCP 触发"
+            subtitle="记录本机开发端口，2 小时后自动移除。不会发布到公网。"
           />
           <div className="flex items-center gap-2">
             <input
@@ -215,7 +215,7 @@ export function DesktopClientSettingsPage() {
               disabled={busy}
               onClick={() => void handleCreatePreview()}
             >
-              开启临时预览
+              登记本机预览
             </Button>
           </div>
           {(daemon?.shares ?? []).length > 0 ? (

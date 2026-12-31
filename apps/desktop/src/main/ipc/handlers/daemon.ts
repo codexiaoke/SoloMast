@@ -36,8 +36,8 @@ export function registerDaemonHandlers({ daemon, notifier }: DaemonHandlerDeps):
     async (input) => {
       const share = await daemon.createLocalPreview(input);
       notifier.show(
-        '已开启本地临时预览',
-        `${share.label}（${share.localTarget}）已生效，可随时从菜单栏托盘一键停止。`,
+        '已登记本机预览',
+        `${share.label}（${share.localTarget}）仅保存在本机，可随时从托盘移除。`,
         '/settings?tab=desktop',
       );
       return share;

@@ -307,7 +307,10 @@ func runPreview(ctx context.Context, args []string, out io.Writer) error {
 		if err := flags.Parse(subArgs(args)); err != nil {
 			return err
 		}
-		ttlMin := max(int(ttl.Minutes()), 5)
+		if flags.NArg() != 0 || *ttl < time.Minute || *ttl > 7*24*time.Hour || *ttl%time.Minute != 0 {
+			return errors.New("preview lifetime must be a whole number of minutes between 1m and 168h")
+		}
+		ttlMin := int(*ttl / time.Minute)
 		var share hostagent.LocalShare
 		code, err := callLocalDaemon(ctx, http.MethodPost, "/v1/previews", map[string]any{
 			"port":       port,
@@ -321,6 +324,8 @@ func runPreview(ctx context.Context, args []string, out io.Writer) error {
 		_, _ = fmt.Fprintf(out, "Preview ID: %s\nTarget:     %s\n", share.ID, share.LocalTarget)
 		if share.PublicURL != nil {
 			_, _ = fmt.Fprintf(out, "Preview URL: %s\n", *share.PublicURL)
+		} else {
+			_, _ = fmt.Fprintln(out, "Local only. No public URL was published.")
 		}
 		if share.ExpiresAt != nil {
 			_, _ = fmt.Fprintf(out, "Expires At: %s\n", *share.ExpiresAt)

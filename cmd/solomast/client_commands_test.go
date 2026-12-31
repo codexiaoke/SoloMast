@@ -52,3 +52,14 @@ func TestClientLoginLinkAndStatus(t *testing.T) {
 		t.Fatalf("expected panel URL in status output: %s", out.String())
 	}
 }
+
+func TestPreviewRejectsInvalidLifetimesBeforeCallingDaemon(t *testing.T) {
+	t.Setenv("SOLOMAST_DEVICE_SOCKET", filepath.Join(t.TempDir(), "unused.sock"))
+	for _, ttl := range []string{"-1h", "0s", "59s", "1m1s", "169h"} {
+		var out bytes.Buffer
+		err := runPreview(t.Context(), []string{"5173", "--ttl", ttl}, &out)
+		if err == nil || !strings.Contains(err.Error(), "lifetime") {
+			t.Errorf("ttl %s: %v", ttl, err)
+		}
+	}
+}

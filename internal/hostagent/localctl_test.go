@@ -49,7 +49,7 @@ func TestLocalControlServerLifecycle(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &share); err != nil {
 		t.Fatalf("decode share: %v", err)
 	}
-	if share.LocalTarget != "127.0.0.1:5173" || share.PublicURL == nil {
+	if share.LocalTarget != "127.0.0.1:5173" || share.PublicURL != nil {
 		t.Fatalf("unexpected created share: %+v", share)
 	}
 
