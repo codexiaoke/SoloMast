@@ -56,7 +56,12 @@ schemas:
       hosts: { type: array, items: { type: string }, x-go-type-skip-optional-pointer: true }
       backends: { type: array, items: { type: string }, x-go-type-skip-optional-pointer: true }
       args: { type: array, items: { type: string }, x-go-type-skip-optional-pointer: true }
-      routes: { type: array, items: { $ref: "#/schemas/HostingRoute" }, x-go-type-skip-optional-pointer: true }
+      routes:
+        {
+          type: array,
+          items: { $ref: "#/schemas/HostingRoute" },
+          x-go-type-skip-optional-pointer: true,
+        }
   HostingRecord:
     type: object
     required: [id, revision, applied, state, author, updatedAt, spec]
@@ -77,7 +82,25 @@ schemas:
     type: object
     required: [action]
     properties:
-      action: { type: string, enum: [save, preview, apply, stop, inspect, remove, history, dns, logs, detail, restore, lookup] }
+      action:
+        {
+          type: string,
+          enum:
+            [
+              save,
+              preview,
+              apply,
+              stop,
+              inspect,
+              remove,
+              history,
+              dns,
+              logs,
+              detail,
+              restore,
+              lookup,
+            ],
+        }
       id: { type: string, x-go-type-skip-optional-pointer: true }
       revision: { type: integer, x-go-type-skip-optional-pointer: true }
       version: { type: integer, x-go-type-skip-optional-pointer: true }
