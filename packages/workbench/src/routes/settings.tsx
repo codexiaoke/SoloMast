@@ -6,6 +6,7 @@ import {
   AccountSecurityPage,
   AgentCredentialsPage,
   ConfigurationPage,
+  DesktopClientSettingsPage,
   SettingsHubPage,
   TeamManagementPage,
 } from '../features/settings';
@@ -19,6 +20,7 @@ const settingsSearchSchema = z.object({
       'agent-credentials',
       'configs',
       'notifications',
+      'desktop',
       'team',
       'security',
     ])
@@ -39,6 +41,7 @@ export const settingsRoute = createRoute({
     if (tab === 'configs')
       return <ConfigurationPage projectId={projectId ?? ''} selected={configScope ?? 'project'} />;
     if (tab === 'notifications') return <NotificationSettingsPage />;
+    if (tab === 'desktop') return <DesktopClientSettingsPage />;
     if (tab === 'team') return <TeamManagementPage />;
     if (tab === 'security') return <AccountSecurityPage />;
     return <SettingsHubPage initialTab={tab} />;

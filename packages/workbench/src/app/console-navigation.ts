@@ -152,6 +152,7 @@ export function resolveRouteContext(
       connections: { key: 'settings-connections', title: '服务连接' },
       configs: { key: 'settings-configs', title: '配置中心' },
       notifications: { key: 'settings-notifications', title: '通知渠道' },
+      desktop: { key: 'settings-desktop', title: '客户端' },
       team: { key: 'settings-team', title: '团队与成员' },
       security: { key: 'settings-security', title: '账户与安全' },
     };

@@ -4,8 +4,7 @@ const ALLOWED_EXTERNAL_PROTOCOLS = new Set(['https:', 'http:']);
 
 /**
  * Verifies that an inbound IPC call originates exclusively from the bundled
- * SoloMast renderer window (local file:// bundle or local dev server), never
- * from an external origin or sandboxed third-party plugin iframe.
+ * SoloMast top-level renderer window, never from a remote site or sandboxed plugin iframe.
  */
 export function assertTrustedSender(frame: WebFrameMain | null): void {
   if (!frame) {
@@ -27,10 +26,7 @@ export function assertTrustedSender(frame: WebFrameMain | null): void {
   throw new Error('Rejected IPC from untrusted origin.');
 }
 
-/**
- * Opens an external URL in the OS browser only after enforcing http(s) protocol
- * allowlisting to prevent file://, smb://, or custom scheme execution.
- */
+/** Opens an external URL in the OS browser only after enforcing http(s) allowlisting. */
 export async function openSafeExternalUrl(rawUrl: string): Promise<void> {
   const parsed = new URL(rawUrl);
   if (!ALLOWED_EXTERNAL_PROTOCOLS.has(parsed.protocol)) {

@@ -1,42 +1,65 @@
-import type { DesktopChannel } from '@solomast/desktop-bridge';
-import { ipcMain } from 'electron';
-import type { z } from 'zod';
+import type { WindowManager } from '../app/window-manager';
+import type { SecureClipboard } from '../core/clipboard';
+import type { SharedConfigStore } from '../core/config-store';
+import type { DesktopLogger } from '../core/logger';
+import type { DesktopNotifier } from '../core/notifications';
+import type { AgentAdapterRegistry } from '../modules/agents/registry';
+import type { AgentSkillManager } from '../modules/agents/skills';
+import type { CliInstallerService } from '../modules/cli/installer';
+import type { LocalDaemonService } from '../modules/daemon/service';
+import type { DesktopUpdateChecker } from '../modules/updater/checker';
+import type { ProjectBindingManager } from '../modules/workspace/bindings';
+import type { WorkspaceOpenerService } from '../modules/workspace/openers';
+import type { PanelLocalProxy } from '../network/panel-proxy';
+import type { PlatformAdapter } from '../platform';
+import { registerAgentHandlers } from './handlers/agents';
+import { registerConnectionHandlers } from './handlers/connection';
+import { registerDaemonHandlers } from './handlers/daemon';
+import { registerSystemHandlers } from './handlers/system';
+import { registerWorkspaceHandlers } from './handlers/workspace';
 
-import type { LocalDaemonClient } from '../daemon-client';
-import { assertTrustedSender } from '../security';
-import type { WindowManager } from '../window-manager';
-import { registerDaemonBridgeIpc } from './daemon-bridge';
-import { registerProjectImportIpc } from './project-import';
-import { registerSystemIpc } from './system';
-
-export interface IpcDeps {
+export interface DesktopIpcDeps {
+  platform: PlatformAdapter;
+  configStore: SharedConfigStore;
+  logger: DesktopLogger;
+  clipboard: SecureClipboard;
+  notifier: DesktopNotifier;
+  panelProxy: PanelLocalProxy;
   windows: WindowManager;
-  daemon: LocalDaemonClient;
+  daemon: LocalDaemonService;
+  agents: AgentAdapterRegistry;
+  skills: AgentSkillManager;
+  bindings: ProjectBindingManager;
+  openers: WorkspaceOpenerService;
+  cliInstaller: CliInstallerService;
+  updater: DesktopUpdateChecker;
 }
 
-/**
- * Single registration wrapper enforced for every Electron IPC channel: verifies
- * sender frame trust, validates payloads at runtime with Zod, and strips
- * internal errors before returning to the renderer.
- */
-export function registerVerifiedIpc<TInput, TResult>(
-  channel: DesktopChannel,
-  schema: z.ZodType<TInput>,
-  handler: (input: TInput) => Promise<TResult>,
-): void {
-  ipcMain.handle(channel, async (event, rawInput) => {
-    assertTrustedSender(event.senderFrame);
-    const parsed = schema.safeParse(rawInput);
-    if (!parsed.success) {
-      throw new Error(`Invalid IPC payload for ${channel}.`);
-    }
-    return handler(parsed.data);
+/** Registers every domain-scoped desktop IPC handler through the verified gateway. */
+export function registerAllIpcHandlers(deps: DesktopIpcDeps): void {
+  registerConnectionHandlers({
+    configStore: deps.configStore,
+    panelProxy: deps.panelProxy,
   });
-}
-
-/** Registers all allowlisted desktop IPC handlers grouped by domain. */
-export function registerAllIpcHandlers(deps: IpcDeps): void {
-  registerProjectImportIpc(deps.windows);
-  registerDaemonBridgeIpc(deps.daemon);
-  registerSystemIpc();
+  registerDaemonHandlers({
+    daemon: deps.daemon,
+    notifier: deps.notifier,
+  });
+  registerAgentHandlers(deps.agents, deps.skills);
+  registerWorkspaceHandlers({
+    windows: deps.windows,
+    bindings: deps.bindings,
+    openers: deps.openers,
+  });
+  registerSystemHandlers({
+    platform: deps.platform,
+    windows: deps.windows,
+    clipboard: deps.clipboard,
+    notifier: deps.notifier,
+    cliInstaller: deps.cliInstaller,
+    updater: deps.updater,
+    configStore: deps.configStore,
+    daemon: deps.daemon,
+    logger: deps.logger,
+  });
 }

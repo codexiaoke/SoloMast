@@ -1,18 +1,58 @@
 appId: dev.solomast.desktop
 productName: SoloMast
+artifactName: SoloMast-${version}-${os}-${arch}.${ext}
 directories:
   output: release
 files:
   - out/**/*
+protocols:
+  - name: SoloMast Deep Link
+    schemes:
+      - solomast
+extraResources:
+  - from: resources/bin/${os}-${arch}
+    to: bin
+    filter:
+      - "**/*"
+      - "!.gitignore"
+  - from: resources/icons
+    to: icons
+    filter:
+      - "*.png"
 mac:
+  icon: resources/icons/icon.png
   category: public.app-category.developer-tools
+  hardenedRuntime: true
+  gatekeeperAssess: false
   target:
-    - dmg
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
 win:
+  icon: resources/icons/icon.png
   target:
-    - nsis
+    - target: nsis
+      arch:
+        - x64
+        - arm64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
 linux:
+  icon: resources/icons/icon.png
   category: Development
   target:
-    - AppImage
-    - deb
+    - target: AppImage
+      arch:
+        - x64
+        - arm64
+    - target: deb
+      arch:
+        - x64
+        - arm64

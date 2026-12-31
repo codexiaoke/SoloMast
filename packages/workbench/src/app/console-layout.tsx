@@ -1,6 +1,7 @@
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
+import { useDesktopBridge } from '../core/desktop-context';
 import { buildProjectModulePath, normalizeProjectTab } from '../core/project-space-types';
 import { useWorkspaceEvents } from '../core/use-workspace-events';
 import { useWorkspaceSummary } from '../core/use-workspace-summary';
@@ -20,6 +21,7 @@ import { buildCommandItems, resolveRouteContext } from './console-navigation';
 
 /** Root layout synchronizing real auth gating, SSE updates, L1 pillars, and L2 sidebar. */
 export function ConsoleLayout() {
+  const desktop = useDesktopBridge();
   const { authStatus, workspace, workspaces, user, signOut, switchWorkspace } = useWorkspace();
   const location = useLocation();
   const navigate = useNavigate();
@@ -155,6 +157,7 @@ export function ConsoleLayout() {
           tab === 'configs' ||
           tab === 'agent-credentials' ||
           tab === 'notifications' ||
+          tab === 'desktop' ||
           tab === 'team' ||
           tab === 'security'
             ? tab
@@ -207,6 +210,14 @@ export function ConsoleLayout() {
     },
     [navigate, signOut],
   );
+
+  // Follow deep links and native OS notification clicks emitted by Electron main.
+  useEffect(() => {
+    if (!desktop) return;
+    return desktop.events.onNavigateRoute((route) => {
+      navigateTarget(route);
+    });
+  }, [desktop, navigateTarget]);
 
   const selectDomain = (domain: PrimaryDomainId) => {
     const { top, settings } = buildPrimaryPillars(0);

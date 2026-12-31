@@ -1,5 +1,7 @@
 import type { VaultItem } from '@solomast/api-client';
+import type { DesktopBridge } from '@solomast/desktop-bridge';
 import { useEffect, useState } from 'react';
+import { useDesktopBridge } from '../../../../../core/desktop-context';
 import { Button } from '../../../../../shared/components/ui/button';
 import { fieldLabels } from '../catalog';
 import { muted } from '../controls';
@@ -27,7 +29,16 @@ async function clearIfUnchanged(expected: string) {
     // Background tabs and some browsers cannot read the clipboard.
   }
 }
-async function copy(value: string, toast: Vault['toast']) {
+async function copy(value: string, toast: Vault['toast'], desktop: DesktopBridge | null) {
+  if (desktop) {
+    try {
+      await desktop.system.copySecret({ value, clearAfterMs: 30000 });
+      toast('已复制。桌面端将在 30 秒后可靠清空剪贴板（切窗口也生效）。');
+      return;
+    } catch {
+      // Fall back to standard browser clipboard API.
+    }
+  }
   try {
     await navigator.clipboard.writeText(value);
   } catch {
@@ -51,6 +62,7 @@ async function copy(value: string, toast: Vault['toast']) {
 }
 
 export function EntryContents({ item, vault }: { item: VaultItem; vault: Vault }) {
+  const desktop = useDesktopBridge();
   const [fields, setFields] = useState<Record<string, string>>();
   // Plaintext stays in this keyed detail pane and disappears on backgrounding or timeout.
   useEffect(() => {
@@ -79,7 +91,7 @@ export function EntryContents({ item, vault }: { item: VaultItem; vault: Vault }
                 onClick={() => {
                   void vault
                     .reveal(item, (f) => {
-                      if (!document.hidden && f[key]) void copy(f[key], vault.toast);
+                      if (!document.hidden && f[key]) void copy(f[key], vault.toast, desktop);
                     })
                     .catch(vault.report);
                 }}
@@ -128,7 +140,11 @@ export function EntryContents({ item, vault }: { item: VaultItem; vault: Vault }
                       打开网站
                     </a>
                   )}
-                  <Button variant="ghost" size="sm" onClick={() => void copy(value, vault.toast)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void copy(value, vault.toast, desktop)}
+                  >
                     复制
                   </Button>
                 </div>
