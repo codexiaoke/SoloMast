@@ -187,6 +187,29 @@ func TestTopology(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM access.audit_logs WHERE workspace_id=$1 AND target_type='topology'`, ws).Scan(&events); err != nil || events != 10 {
 		t.Fatalf("audit %d %v", events, err)
 	}
+	domain, template, landing, unrelated := id.NewHosting(), id.NewHosting(), id.NewHosting(), id.NewHosting()
+	exec(`INSERT INTO ingress.resources(workspace_id,id,kind,device_id,name,state,revision,applied)
+ VALUES ($1,$2,'domain','','example.org','saved',1,0),($1,$3,'template','','Landing','saved',1,0),
+ ($1,$4,'site',$5,'Landing','running',1,1),($1,$6,'domain','','ample.org','saved',1,0)`, ws, domain, template, landing, dev, unrelated)
+	exec(`INSERT INTO ingress.versions(workspace_id,id,revision,spec,encrypted_key,author)
+ VALUES ($1,$2,1,$3,'','owner')`, ws, landing, m{"name": "Landing", "type": "static", "deviceId": dev, "hosts": []string{"example.org", "www.example.org"}, "templateId": template})
+	g = read(domain)
+	var domainEdges, templateEdges int
+	for _, e := range g.Edges {
+		if e.ConsumerId != landing {
+			continue
+		}
+		switch e.Relation {
+		case "usesDomain":
+			domainEdges++
+		case "usesTemplate":
+			templateEdges++
+		}
+	}
+	if domainEdges != 1 || templateEdges != 1 || !slices.Equal(g.Dependents, []string{landing}) || len(read(template).Dependents) != 0 || len(read(unrelated).Dependents) != 0 {
+		t.Fatal("domain matching or template provenance", g)
+	}
+	exec(`UPDATE ingress.resources SET state='removed' WHERE workspace_id=$1 AND id IN ($2,$3,$4,$5)`, ws, domain, template, landing, unrelated)
 	exec(`INSERT INTO access.project_permission_overrides(id,workspace_id,project_id,user_id,permission,effect,granted_by)
  VALUES($1,$2,$3,$4,'project.read','deny',$4)`, id.NewOperation().String(), ws, project, b.User.Id)
 	if g = read(dev); slices.Contains(g.Dependents, project) || !g.Incomplete || len(g.Nodes) != 5 {

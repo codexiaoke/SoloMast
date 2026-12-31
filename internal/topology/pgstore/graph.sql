@@ -16,9 +16,17 @@ bindings (consumer, provider, relation, source, version, verified_at, manual_id)
             (CASE WHEN h.site_type = 'app' THEN h.app_id END, 'usesApp'),
             (CASE WHEN h.site_type = 'runtime' THEN h.runtime_id END, 'usesRuntime'),
             (CASE WHEN h.site_type = 'child' THEN h.parent_id END, 'usesParent'),
-            (h.certificate_id, 'usesCertificate')
+            (h.certificate_id, 'usesCertificate'),
+            (h.template_id, 'usesTemplate')
         ) b(provider, relation)
         WHERE h.applied > 0 AND b.provider IS NOT NULL
+    -- Match the hosting domain inventory at label boundaries, once per site and domain.
+    UNION ALL SELECT s.id, d.id, 'usesDomain', 'ingress', s.applied, now(), ''
+        FROM hosting s JOIN hosting d ON d.kind = 'domain' AND EXISTS (
+            SELECT FROM jsonb_array_elements_text(s.hosts) h(name)
+            WHERE lower(h.name) = d.label OR right(lower(h.name), length(d.label) + 1) = '.' || d.label
+        )
+        WHERE s.kind = 'site' AND s.applied > 0
     UNION ALL SELECT consumer_id, provider_id, relation, 'manual', 1, created_at, id
         FROM topology.links WHERE workspace_id = $1
 ),
@@ -32,7 +40,7 @@ arcs AS (
     SELECT d.* FROM edges e CROSS JOIN LATERAL (VALUES
         (true, e.consumer, e.provider), (false, e.provider, e.consumer)
     ) d(forward, src, dst)
-    WHERE e.relation NOT IN ('optional', 'related')
+    WHERE e.relation NOT IN ('optional', 'related', 'usesTemplate')
 ),
 reach (forward, id) AS (
     SELECT forward, dst FROM arcs WHERE src = $3

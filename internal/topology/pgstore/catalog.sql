@@ -30,7 +30,8 @@ hosting AS (
         v.spec->>'environment' AS environment, v.spec->>'projectId' AS project_id,
         v.spec->>'deviceId' AS device_id, v.spec->>'type' AS site_type,
         v.spec->>'appId' AS app_id, v.spec->>'runtimeId' AS runtime_id,
-        v.spec->>'parentId' AS parent_id,
+        v.spec->>'parentId' AS parent_id, v.spec->>'templateId' AS template_id,
+        CASE WHEN r.kind = 'site' AND jsonb_typeof(v.spec->'hosts') = 'array' THEN v.spec->'hosts' END AS hosts,
         CASE WHEN v.spec->>'tls' = 'certificate' THEN v.spec->>'certificateId' END AS certificate_id
     FROM ingress.resources r
     LEFT JOIN ingress.versions v ON v.workspace_id = $1 AND v.id = r.id AND v.revision = r.applied
