@@ -1,8 +1,11 @@
 import {
+  changeServiceLink,
   changeVaultEntry,
   getVault,
   isApiClientError,
+  listServiceLinks,
   revealVaultEntry,
+  type ServiceLinkChange,
   updateVaultSession,
   type VaultChange,
   type VaultInventory,
@@ -40,7 +43,7 @@ export function vaultError(e: unknown) {
     : '操作未完成，请稍后重试。';
 }
 
-export function useVault() {
+export function useVault(showLinks: boolean) {
   const client = useApiClient();
   const { workspace, user } = useWorkspace();
   const qc = useQueryClient();
@@ -59,6 +62,15 @@ export function useVault() {
   });
   const [sealed, setSealed] = useState(false);
   const unlocked = !!inventory.data?.session.unlocked && !sealed && !inventory.error;
+  const links = useQuery({
+    queryKey: [...queryKey, 'connections'],
+    queryFn: ({ signal }) => listServiceLinks({ client, path, signal }),
+    enabled: unlocked && showLinks,
+    refetchInterval: 30000,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: true,
+  });
   // Keep plaintext inputs and reveal results out of mutation keys, variables and cached responses.
   const work = useRef<null | (() => Promise<void>)>(null);
   const mutation = useMutation({
@@ -114,6 +126,7 @@ export function useVault() {
     channel.current?.postMessage('lock');
     setSealed(true);
     await qc.cancelQueries({ queryKey });
+    qc.removeQueries({ queryKey: [...queryKey, 'connections'] });
     qc.setQueryData<VaultInventory>(queryKey, {
       session: { configured: true, unlocked: false },
       entries: [],
@@ -188,8 +201,16 @@ export function useVault() {
       void inventory.refetch();
     });
   }
+  function link(body: ServiceLinkChange, done?: (id: string) => void) {
+    return run(async () => {
+      const result = await changeServiceLink({ client, path, body });
+      await refresh();
+      done?.(result.id);
+    });
+  }
   return {
     inventory,
+    links,
     unlocked,
     busy: mutation.isPending,
     userId: user?.id,
@@ -197,6 +218,7 @@ export function useVault() {
     session,
     lock,
     reveal,
+    link,
     toast,
     report: (e: unknown) => toast(vaultError(e)),
   };

@@ -90,6 +90,8 @@ paths:
     $ref: "./paths/vault.yaml#/changeVaultEntry"
   /api/v1/workspaces/{workspaceId}/vault/reveal:
     $ref: "./paths/vault.yaml#/revealVaultEntry"
+  /api/v1/workspaces/{workspaceId}/connections:
+    $ref: "./paths/vault.yaml#/listServiceLinks"
   /api/v1/workspaces/{workspaceId}/secrets:
     $ref: "./paths/secrets.yaml#/secrets"
   /api/v1/workspaces/{workspaceId}/secrets/{secretId}:

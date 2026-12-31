@@ -1239,6 +1239,61 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/connections:
+    get:
+      operationId: listServiceLinks
+      summary: List authorized service connections
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: List authorized service connections
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceInventory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    post:
+      operationId: changeServiceLink
+      summary: Manage or check one service connection
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceLinkChange'
+      responses:
+        '200':
+          description: Manage or check one service connection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/workspaces/{workspaceId}/secrets:
     get:
       operationId: listSecrets
@@ -8667,6 +8722,108 @@ components:
           type: object
           additionalProperties:
             type: string
+    ServiceCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - capability
+        - state
+      properties:
+        capability:
+          type: string
+        state:
+          type: string
+    ServiceLink:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - secretId
+        - ownerId
+        - provider
+        - service
+        - target
+        - projectId
+        - environment
+        - disabled
+        - revision
+        - checked
+        - checks
+        - history
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        secretId:
+          type: string
+        ownerId:
+          type: string
+        provider:
+          type: string
+        service:
+          type: string
+        target:
+          type: string
+        projectId:
+          type: string
+        environment:
+          type: string
+        disabled:
+          type: boolean
+        revision:
+          type: integer
+        checked:
+          type: string
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceCheck'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultEvent'
+    ServiceInventory:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceLink'
+    ServiceLinkChange:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - save
+            - check
+            - enable
+            - disable
+            - remove
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        secretId:
+          type: string
+        service:
+          type: string
+        target:
+          type: string
+        projectId:
+          type: string
+        environment:
+          type: string
     SecretKind:
       type: string
       enum:

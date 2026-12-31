@@ -5,6 +5,7 @@ import (
 
 	"solomast/internal/access"
 	"solomast/internal/agents"
+	"solomast/internal/connections"
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitlocal"
 	"solomast/internal/devices"
@@ -24,7 +25,7 @@ type DatabasePinger interface {
 // apiHandler implements generated.StrictServerInterface by delegating each
 // OpenAPI operation to domain services.
 type apiHandler struct {
-	vault       *access.Vault
+	connections *connections.Service
 	git         *delivery.Service
 	gitWebhooks *delivery.WebhookService
 	gitMirrors  *delivery.MirrorService

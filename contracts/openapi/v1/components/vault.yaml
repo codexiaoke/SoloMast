@@ -150,3 +150,65 @@ schemas:
     required: [id]
     properties:
       id: { type: string }
+  ServiceCheck:
+    type: object
+    additionalProperties: false
+    required: [capability, state]
+    properties:
+      capability: { type: string }
+      state: { type: string }
+  ServiceLink:
+    type: object
+    additionalProperties: false
+    required:
+      [
+        id,
+        name,
+        secretId,
+        ownerId,
+        provider,
+        service,
+        target,
+        projectId,
+        environment,
+        disabled,
+        revision,
+        checked,
+        checks,
+        history,
+      ]
+    properties:
+      id: { type: string }
+      name: { type: string }
+      secretId: { type: string }
+      ownerId: { type: string }
+      provider: { type: string }
+      service: { type: string }
+      target: { type: string }
+      projectId: { type: string }
+      environment: { type: string }
+      disabled: { type: boolean }
+      revision: { type: integer }
+      checked: { type: string }
+      checks: { type: array, items: { $ref: "#/schemas/ServiceCheck" } }
+      history: { type: array, items: { $ref: "#/schemas/VaultEvent" } }
+  ServiceInventory:
+    type: object
+    additionalProperties: false
+    required: [items]
+    properties:
+      items: { type: array, items: { $ref: "#/schemas/ServiceLink" } }
+  ServiceLinkChange:
+    type: object
+    additionalProperties: false
+    required: [action]
+    properties:
+      action: { type: string, enum: [save, check, enable, disable, remove] }
+      id: { type: string }
+      revision: { type: integer }
+      name: { type: string }
+      secretId: { type: string }
+      service: { type: string }
+      target: { type: string }
+      projectId: { type: string }
+      environment: { type: string }

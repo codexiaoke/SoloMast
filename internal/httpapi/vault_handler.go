@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"solomast/internal/access"
+	"solomast/internal/connections"
 	api "solomast/internal/httpapi/generated"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/id"
@@ -11,7 +12,7 @@ import (
 
 func (h *apiHandler) vaultActor(ctx context.Context, workspace string, body bool) (access.VaultActor, error) {
 	var a access.VaultActor
-	if h.vault == nil {
+	if h.connections == nil {
 		return a, apperr.Unavailable("VAULT_NOT_CONFIGURED", "Configure a persistent master key.", nil)
 	}
 	if ctx.Value(secureDeviceRequest{}) != true {
@@ -49,7 +50,7 @@ func (h *apiHandler) GetVault(ctx context.Context, req api.GetVaultRequestObject
 	if err != nil {
 		return nil, err
 	}
-	data, err := h.vault.Inventory(ctx, a)
+	data, err := h.connections.Vault.Inventory(ctx, a)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +81,7 @@ func (h *apiHandler) UpdateVaultSession(ctx context.Context, req api.UpdateVault
 	if err != nil {
 		return nil, err
 	}
-	state, err := h.vault.Session(ctx, a, string(b.Action), derefString(b.Password), derefString(b.CurrentPassword), derefString(b.LoginPassword))
+	state, err := h.connections.Vault.Session(ctx, a, string(b.Action), derefString(b.Password), derefString(b.CurrentPassword), derefString(b.LoginPassword))
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +106,7 @@ func (h *apiHandler) ChangeVaultEntry(ctx context.Context, req api.ChangeVaultEn
 			change.Grants = append(change.Grants, access.Grant{UserID: g.UserId, View: g.View, Use: g.Use, Manage: g.Manage})
 		}
 	}
-	key, err := h.vault.Change(ctx, a, change)
+	key, err := h.connections.Vault.Change(ctx, a, change, h.connections.VerifyRotation)
 	if err != nil {
 		return nil, err
 	}
@@ -119,9 +120,46 @@ func (h *apiHandler) RevealVaultEntry(ctx context.Context, req api.RevealVaultEn
 	if err != nil {
 		return nil, err
 	}
-	fields, err := h.vault.Reveal(ctx, a, b.Id, b.Revision)
+	fields, err := h.connections.Vault.Reveal(ctx, a, b.Id, b.Revision)
 	if err != nil {
 		return nil, err
 	}
 	return api.RevealVaultEntry200JSONResponse{Fields: fields}, nil
+}
+
+// ListServiceLinks lists the caller's configured connections.
+func (h *apiHandler) ListServiceLinks(ctx context.Context, req api.ListServiceLinksRequestObject) (api.ListServiceLinksResponseObject, error) {
+	a, err := h.vaultActor(ctx, req.WorkspaceId, true)
+	if err != nil {
+		return nil, err
+	}
+	links, err := h.connections.List(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	out := api.ListServiceLinks200JSONResponse{Items: []api.ServiceLink{}}
+	for _, l := range links {
+		item := api.ServiceLink{Id: l.ID, Name: l.Name, OwnerId: l.OwnerID, Provider: l.Provider, SecretId: l.SecretID, Service: l.Service, ProjectId: l.ProjectID,
+			Environment: l.Environment, Target: l.Target, Checked: l.Checked, Checks: []api.ServiceCheck{}, Disabled: l.Disabled, Revision: l.Revision, History: historyDTO(l.History)}
+		for _, c := range l.Checks {
+			item.Checks = append(item.Checks, api.ServiceCheck(c))
+		}
+		out.Items = append(out.Items, item)
+	}
+	return out, nil
+}
+
+// ChangeServiceLink delegates a bounded operation to the selected adapter.
+func (h *apiHandler) ChangeServiceLink(ctx context.Context, req api.ChangeServiceLinkRequestObject) (api.ChangeServiceLinkResponseObject, error) {
+	b := req.Body
+	a, err := h.vaultActor(ctx, req.WorkspaceId, b != nil)
+	if err != nil {
+		return nil, err
+	}
+	key, err := h.connections.Apply(ctx, a, connections.Change{ID: derefString(b.Id), Action: string(b.Action), Revision: derefInt(b.Revision), Name: derefString(b.Name),
+		SecretID: derefString(b.SecretId), Service: derefString(b.Service), Target: derefString(b.Target), ProjectID: derefString(b.ProjectId), Environment: derefString(b.Environment)})
+	if err != nil {
+		return nil, err
+	}
+	return api.ChangeServiceLink200JSONResponse{Id: key}, nil
 }

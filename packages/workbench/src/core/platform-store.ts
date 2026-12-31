@@ -134,16 +134,6 @@ export interface SecretRefRecord {
   lastUsedAt: string;
 }
 
-export interface ServiceConnectionRecord {
-  id: string;
-  name: string;
-  provider: 'Cloudflare' | '阿里云 DNS' | 'S3 兼容存储' | '飞书' | 'SMTP / Resend' | 'Webhook';
-  accountLabel: string;
-  status: 'healthy' | 'warn' | 'disabled';
-  dependentResources: string[];
-  lastCallAt: string;
-}
-
 export interface LayeredConfigRecord {
   id: string;
   key: string;
@@ -179,7 +169,6 @@ export interface PlatformV1Dataset {
   adaptiveGuardPct: number;
   feedbacks: FeedbackItemRecord[];
   secrets: SecretRefRecord[];
-  connections: ServiceConnectionRecord[];
   layeredConfigs: LayeredConfigRecord[];
   importCandidates: ImportCandidateRecord[];
 }
@@ -677,53 +666,6 @@ const INITIAL_PLATFORM_DATA: PlatformV1Dataset = {
       scopeProjects: ['全局审批与告警'],
       updatedAt: '12-01',
       lastUsedAt: '3 分钟前',
-    },
-  ],
-  connections: [
-    {
-      id: 'conn_cf',
-      name: 'Cloudflare DNS（主账户）',
-      provider: 'Cloudflare',
-      accountLabel: 'xiaoke.dev 域托管',
-      status: 'healthy',
-      dependentResources: ['mailpulse.xiaoke.dev', 'docusnap.xiaoke.dev', 'dev-billing.xiaoke.dev'],
-      lastCallAt: '14 分钟前',
-    },
-    {
-      id: 'conn_ali',
-      name: '阿里云 DNS（国内备用域）',
-      provider: '阿里云 DNS',
-      accountLabel: 'RAM 受限仅 DNS 解析权限',
-      status: 'healthy',
-      dependentResources: ['status.xiaoke.dev'],
-      lastCallAt: '3 天前',
-    },
-    {
-      id: 'conn_s3',
-      name: 'Cloudflare R2 / S3 备份桶',
-      provider: 'S3 兼容存储',
-      accountLabel: 's3://solomast-backups',
-      status: 'healthy',
-      dependentResources: ['PG 17 每日全量备份', 'MailPulse 增量归档'],
-      lastCallAt: '刚刚',
-    },
-    {
-      id: 'conn_feishu',
-      name: '飞书审批与告警机器人',
-      provider: '飞书',
-      accountLabel: '独立开发者运维群',
-      status: 'healthy',
-      dependentResources: ['高危审批提醒', '节点离线告警', '备份失败通知'],
-      lastCallAt: '3 分钟前',
-    },
-    {
-      id: 'conn_resend',
-      name: 'Resend / SMTP 邮件通知',
-      provider: 'SMTP / Resend',
-      accountLabel: 'alerts@xiaoke.dev',
-      status: 'warn',
-      dependentResources: ['每周系统巡检汇总'],
-      lastCallAt: '昨天 08:00',
     },
   ],
   layeredConfigs: [

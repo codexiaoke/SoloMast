@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/id"
 )
 
@@ -17,6 +18,9 @@ type EntryChange struct {
 	Revision              int
 	Fields                map[string]string
 }
+
+// RotationCheck verifies all existing connection targets before publishing a new version.
+type RotationCheck func(context.Context, VaultActor, *Record, map[string]string) error
 
 func validFields(i ItemMetadata, f map[string]string) bool {
 	required := map[string][]string{
@@ -68,8 +72,12 @@ func validMetadata(i ItemMetadata) bool {
 	return true
 }
 
-// Change commits metadata, encrypted contents and audit together.
-func (v *Vault) Change(ctx context.Context, a VaultActor, in EntryChange) (string, error) {
+func (r Record) available(now time.Time) bool {
+	return !r.Disabled && !r.Trashed && (r.Expires == "" || r.Expires >= now.UTC().Format(time.DateOnly))
+}
+
+// Change commits metadata, encrypted contents and audit together, with a revision fence after remote checks.
+func (v *Vault) Change(ctx context.Context, a VaultActor, in EntryChange, verify RotationCheck) (string, error) {
 	if err := v.RequireUnlocked(ctx, a); err != nil {
 		return "", err
 	}
@@ -150,6 +158,14 @@ func (v *Vault) Change(ctx context.Context, a VaultActor, in EntryChange) (strin
 		if err != nil || len(raw) > 128<<10 {
 			return "", invalidVault()
 		}
+		if in.Action == "rotate" && r.Provider != "" {
+			if verify == nil {
+				return "", deniedVault()
+			}
+			if err := verify(ctx, a, &r, in.Fields); err != nil {
+				return "", err
+			}
+		}
 		r.Ciphertext, err = v.access.cipher.Encrypt(string(raw), vaultAAD(a, r.ID))
 		if err != nil {
 			return "", err
@@ -191,4 +207,41 @@ func (v *Vault) Reveal(ctx context.Context, a VaultActor, key string, revision i
 		return nil, VaultConflict()
 	}
 	return v.open(ctx, a, r, "reveal")
+}
+
+// ConnectionCredential resolves only service-bound credentials within the granted project and environment.
+func (v *Vault) ConnectionCredential(ctx context.Context, a VaultActor, key, project, environment string, read bool) (VaultEntry, map[string]string, error) {
+	if err := v.access.CanReadWorkspace(ctx, a.UserID, a.Workspace); err != nil {
+		return VaultEntry{}, nil, err
+	}
+	r, err := v.get(ctx, a, key)
+	if err != nil {
+		return VaultEntry{}, nil, err
+	}
+	if !r.CanUse || !r.available(v.access.clock.Now()) || r.ProjectID != "" && r.ProjectID != project || r.Environment != "" && r.Environment != environment {
+		return VaultEntry{}, nil, apperr.Forbidden("CONNECTION_SCOPE", "Credential is unavailable for this scope.")
+	}
+	if err := v.CheckTarget(ctx, a, project, environment); err != nil {
+		return VaultEntry{}, nil, err
+	}
+	if !read {
+		return r.VaultEntry, nil, nil
+	}
+	fields, err := v.open(ctx, a, r, "use")
+	return r.VaultEntry, fields, err
+}
+
+// CheckTarget revalidates the selected scope before probing a connection or its replacement.
+func (v *Vault) CheckTarget(ctx context.Context, a VaultActor, project, environment string) error {
+	if project == "" && environment == "" {
+		return nil
+	}
+	ok, err := v.store.ValidVaultTarget(ctx, a, project, environment)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return apperr.InvalidArgument("VAULT_TARGET", "Invalid project or environment.")
+	}
+	return nil
 }

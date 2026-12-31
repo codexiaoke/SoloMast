@@ -8,6 +8,7 @@ import { Modal } from '../../../../shared/components/ui/dialog-shells';
 import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
 import { ListRowsSkeleton } from '../../../../shared/components/ui/skeleton';
 import { PasswordForm } from './dialogs/password-form';
+import { ConnectionPanel } from './sections/connection-panel';
 import { VaultPanel } from './sections/vault-panel';
 import { useVault, vaultError } from './use-vault';
 
@@ -19,17 +20,6 @@ export interface SettingsHubPageProps {
 export function SettingsHubPage({ initialTab = 'secrets' }: SettingsHubPageProps) {
   const { workspace, user } = useWorkspace();
   const navigate = useNavigate();
-  if (initialTab === 'connections')
-    return (
-      <PageShell title="服务连接">
-        <NotConnectedState
-          title="服务连接暂未接入"
-          description="外部 DNS、对象存储与通知渠道连接配置尚未接入后端。"
-          actionLabel="前往密钥管理"
-          onAction={() => void navigate({ to: '/settings', search: { tab: 'secrets' } })}
-        />
-      </PageShell>
-    );
   if (initialTab === 'configs')
     return (
       <PageShell title="配置中心">
@@ -41,11 +31,16 @@ export function SettingsHubPage({ initialTab = 'secrets' }: SettingsHubPageProps
         />
       </PageShell>
     );
-  return <Hub key={[workspace.id, user?.id, initialTab].join('/')} />;
+  return (
+    <Hub
+      key={[workspace.id, user?.id, initialTab].join('/')}
+      connections={initialTab === 'connections'}
+    />
+  );
 }
 
-function Hub() {
-  const vault = useVault();
+function Hub({ connections }: { connections: boolean }) {
+  const vault = useVault(connections);
   const [changing, setChanging] = useState(false);
   const [adding, setAdding] = useState(false);
   const { unlocked, inventory: q } = vault;
@@ -59,7 +54,7 @@ function Hub() {
   }, [unlocked]);
   return (
     <PageShell
-      title="密钥管理"
+      title={connections ? '服务连接' : '密钥管理'}
       actions={
         unlocked && (
           <>
@@ -72,7 +67,7 @@ function Hub() {
             </Button>
             <Button onClick={() => setAdding(true)}>
               <PlusIcon size={14} />
-              新建条目
+              {connections ? '添加连接' : '新建条目'}
             </Button>
           </>
         )
@@ -97,14 +92,23 @@ function Hub() {
           </h2>
           <p className="mb-6 text-[13px] leading-5 text-[var(--sm-text-muted)]">
             {data.session.configured
-              ? '解锁后可管理密码和凭证。空闲 5 分钟后自动锁定。'
+              ? '解锁后可管理密码和服务连接。空闲 5 分钟后自动锁定。'
               : '为当前空间设置独立密码。请妥善保管，忘记后无法通过登录密码重置。'}
           </p>
           <PasswordForm vault={vault} mode={data.session.configured ? 'unlock' : 'setup'} />
         </section>
       ) : (
         <>
-          <VaultPanel vault={vault} data={data} adding={adding} close={() => setAdding(false)} />
+          {connections ? (
+            <ConnectionPanel
+              vault={vault}
+              data={data}
+              adding={adding}
+              close={() => setAdding(false)}
+            />
+          ) : (
+            <VaultPanel vault={vault} data={data} adding={adding} close={() => setAdding(false)} />
+          )}
           {changing && (
             <Modal
               open

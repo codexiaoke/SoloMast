@@ -858,6 +858,44 @@ export type VaultContents = {
     };
 };
 
+export type ServiceCheck = {
+    capability: string;
+    state: string;
+};
+
+export type ServiceLink = {
+    id: string;
+    name: string;
+    secretId: string;
+    ownerId: string;
+    provider: string;
+    service: string;
+    target: string;
+    projectId: string;
+    environment: string;
+    disabled: boolean;
+    revision: number;
+    checked: string;
+    checks: Array<ServiceCheck>;
+    history: Array<VaultEvent>;
+};
+
+export type ServiceInventory = {
+    items: Array<ServiceLink>;
+};
+
+export type ServiceLinkChange = {
+    action: 'save' | 'check' | 'enable' | 'disable' | 'remove';
+    id?: string;
+    revision?: number;
+    name?: string;
+    secretId?: string;
+    service?: string;
+    target?: string;
+    projectId?: string;
+    environment?: string;
+};
+
 export type SecretKind = 'llm_api_key' | 'generic';
 
 export type SecretScope = 'personal' | 'workspace' | 'project' | 'environment';
@@ -4694,6 +4732,98 @@ export type RevealVaultEntryResponses = {
 };
 
 export type RevealVaultEntryResponse = RevealVaultEntryResponses[keyof RevealVaultEntryResponses];
+
+export type ListServiceLinksData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/connections';
+};
+
+export type ListServiceLinksErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ListServiceLinksError = ListServiceLinksErrors[keyof ListServiceLinksErrors];
+
+export type ListServiceLinksResponses = {
+    /**
+     * List authorized service connections
+     */
+    200: ServiceInventory;
+};
+
+export type ListServiceLinksResponse = ListServiceLinksResponses[keyof ListServiceLinksResponses];
+
+export type ChangeServiceLinkData = {
+    body: ServiceLinkChange;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/connections';
+};
+
+export type ChangeServiceLinkErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ChangeServiceLinkError = ChangeServiceLinkErrors[keyof ChangeServiceLinkErrors];
+
+export type ChangeServiceLinkResponses = {
+    /**
+     * Manage or check one service connection
+     */
+    200: VaultReceipt;
+};
+
+export type ChangeServiceLinkResponse = ChangeServiceLinkResponses[keyof ChangeServiceLinkResponses];
 
 export type ListSecretsData = {
     body?: never;

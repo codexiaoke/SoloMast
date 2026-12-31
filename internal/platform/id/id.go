@@ -606,3 +606,6 @@ func ParseDocumentReview(value string) (DocumentReviewID, error) {
 	}
 	return DocumentReviewID(value), nil
 }
+
+// NewConnection generates a service connection identifier.
+func NewConnection() string { return mustGenerate("con") }

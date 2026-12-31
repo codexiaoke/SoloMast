@@ -208,8 +208,15 @@ export function buildCommandItems({
       id: 'nav-settings',
       group: '设置',
       title: '密钥管理',
-      subtitle: '安全存储 API Key 与敏感凭据引用',
+      subtitle: '保险库、登录账号与自动化凭证',
       onSelect: () => onNavigateTarget('/settings?tab=secrets'),
+    },
+    {
+      id: 'nav-service-connections',
+      group: '设置',
+      title: '服务连接',
+      subtitle: '接入云账户、DNS、对象存储与代码托管',
+      onSelect: () => onNavigateTarget('/settings?tab=connections'),
     },
     {
       id: 'nav-agent-credentials',

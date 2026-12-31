@@ -150,7 +150,6 @@ export function getDomainSidebarItems(
       label: '服务连接',
       to: '/settings?tab=connections',
       icon: GlobeIcon,
-      unconnected: true,
     },
     {
       key: 'settings-configs',

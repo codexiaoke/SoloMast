@@ -21,6 +21,8 @@ import (
 	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/agents"
 	agentspg "solomast/internal/agents/pgstore"
+	"solomast/internal/connections"
+	connectionspg "solomast/internal/connections/pgstore"
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitlocal"
 	deliverypg "solomast/internal/delivery/pgstore"
@@ -86,7 +88,7 @@ func run(parent context.Context) error {
 	}
 
 	var (
-		vault       *access.Vault
+		links       *connections.Service
 		deviceSvc   *devices.Service
 		gateway     *http.Server
 		pinger      httpapi.DatabasePinger
@@ -135,7 +137,11 @@ func run(parent context.Context) error {
 		}
 		// Refuse to put reusable credentials behind a key that disappears on restart.
 		if strings.TrimSpace(os.Getenv("SOLOMAST_MASTER_KEY")) != "" || strings.TrimSpace(os.Getenv("SOLOMAST_MASTER_KEY_FILE")) != "" {
-			vault = access.NewVault(accessSvc, accessStore)
+			links = &connections.Service{
+				Vault: access.NewVault(accessSvc, accessStore),
+				Store: &connectionspg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx, Check: accesspg.RequireVaultSession},
+				Probe: connections.ReadProbe,
+			}
 		}
 
 		gitStore := deliverypg.New(pool, accessStore.InsertAuditLogTx)
@@ -313,7 +319,7 @@ func run(parent context.Context) error {
 	}
 	handler := httpapi.NewServer(httpapi.Deps{
 		Web:               bundle,
-		Vault:             vault,
+		Connections:       links,
 		Devices:           deviceSvc,
 		SetupEntry:        setupEntry,
 		Version:           panelVersion,

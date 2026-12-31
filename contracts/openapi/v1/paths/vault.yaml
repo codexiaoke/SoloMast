@@ -105,3 +105,53 @@ revealVaultEntry:
         $ref: "../components/common.yaml#/responses/NotFound"
       "409":
         $ref: "../components/common.yaml#/responses/Conflict"
+listServiceLinks:
+  get:
+    operationId: listServiceLinks
+    summary: List authorized service connections
+    tags: [secrets]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: List authorized service connections
+        content:
+          application/json:
+            schema: { $ref: "../components/vault.yaml#/schemas/ServiceInventory" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+  post:
+    operationId: changeServiceLink
+    summary: Manage or check one service connection
+    tags: [secrets]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/vault.yaml#/schemas/ServiceLinkChange" }
+    responses:
+      "200":
+        description: Manage or check one service connection
+        content:
+          application/json:
+            schema: { $ref: "../components/vault.yaml#/schemas/VaultReceipt" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
