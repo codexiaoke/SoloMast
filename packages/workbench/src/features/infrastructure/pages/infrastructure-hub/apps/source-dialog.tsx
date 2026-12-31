@@ -108,7 +108,7 @@ export function SourceDialog({
             </p>
             <textarea
               aria-label="导出内容"
-              className={`\${field} sm-mono min-h-72`}
+              className={`${field} sm-mono min-h-72`}
               readOnly
               value={content}
             />
@@ -194,7 +194,7 @@ export function SourceDialog({
             <textarea
               aria-label="模板内容"
               spellCheck={false}
-              className={`\${field} sm-mono min-h-56 leading-5`}
+              className={`${field} sm-mono min-h-56 leading-5`}
               value={text}
               onChange={(e) => {
                 update(e.target.value);
