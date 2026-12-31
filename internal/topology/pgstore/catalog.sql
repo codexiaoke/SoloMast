@@ -19,7 +19,7 @@ services AS (
     WHERE s.workspace_id = $1
 ),
 apps AS (
-    SELECT id, name, state, device_id, revision, updated_at
+    SELECT id, name, state, device_id, revision, updated_at, placement_confirmed_at
     FROM appstore.instances WHERE workspace_id = $1 AND state <> 'removed'
 ),
 hosting AS (

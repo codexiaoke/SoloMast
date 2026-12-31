@@ -10,6 +10,8 @@ import (
 
 	"solomast/internal/access"
 	accesspg "solomast/internal/access/pgstore"
+	"solomast/internal/appstore"
+	apppg "solomast/internal/appstore/pgstore"
 	"solomast/internal/devices"
 	"solomast/internal/httpapi"
 	api "solomast/internal/httpapi/generated"
@@ -90,8 +92,43 @@ func TestTopology(t *testing.T) {
 	exec(`INSERT INTO devices.hosts(workspace_id,id,local_host,public_key,snapshot,last_seen)
  VALUES ($1,$2,false,'a','{"host":"edge","note":"HIDDEN"}',now()), ($3,$4,false,'b','{"host":"HIDDEN"}',now())`, ws, dev, other, foreign)
 	exec(`INSERT INTO projects.projects(id,workspace_id,name,slug,created_by) VALUES($1,$2,'Blog','blog',$3)`, project, ws, b.User.Id)
-	exec(`INSERT INTO appstore.instances(workspace_id,id,device_id,name,source_id,source_name,app,state,generation,revision)
- VALUES($1,$2,$3,'api','source','HIDDEN','app','running',2,1)`, ws, app, dev)
+	apps := &apppg.Store{Pool: pool, Audit: store.InsertAuditLogTx}
+	operator := appstore.Actor{Workspace: id.WorkspaceID(ws), User: id.UserID(b.User.Id), Name: "admin"}
+	instance := appstore.Instance{ID: app, Name: "api", DeviceID: dev, SourceID: "source", SourceName: "HIDDEN", App: "app", Current: appstore.Revision{Params: map[string]string{}}}
+	reserve := func(action string) {
+		t.Helper()
+		if err := apps.Reserve(ctx, operator, action, instance); err != nil {
+			t.Fatal(err)
+		}
+	}
+	finish := func(state string) {
+		t.Helper()
+		instance.State = state
+		if err := apps.Finish(ctx, operator, instance, false); err != nil {
+			t.Fatal(err)
+		}
+		instance.Generation += 2
+	}
+	reserve("deploy")
+	if snap := read(dev); len(snap.Dependents) != 0 || !snap.Incomplete {
+		t.Fatal("unconfirmed installation", snap)
+	}
+	finish("running")
+	reserve("inspect")
+	if snap := read(dev); !slices.Contains(snap.Dependents, app) || !snap.Incomplete {
+		t.Fatal("in-flight check lost placement", snap)
+	}
+	finish("unknown")
+	if snap := read(dev); !slices.Contains(snap.Dependents, app) || !snap.Incomplete {
+		t.Fatal("lost placement after timeout", snap)
+	}
+	reserve("inspect")
+	finish("missing")
+	if snap := read(dev); slices.Contains(snap.Dependents, app) {
+		t.Fatal("missing application retained placement", snap)
+	}
+	reserve("inspect")
+	finish("running")
 	exec(`INSERT INTO ingress.resources(workspace_id,id,kind,device_id,name,state,revision,applied)
  VALUES ($1,$2,'site',$3,'HIDDEN draft','failed',2,1),($1,$4,'gateway',$3,'edge gateway','running',1,1),($1,$5,'certificate','','TLS','saved',1,0)`, ws, site, dev, gateway, cert)
 	exec(`INSERT INTO ingress.versions(workspace_id,id,revision,spec,encrypted_key,author)

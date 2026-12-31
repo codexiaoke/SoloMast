@@ -8,8 +8,10 @@ schemas:
       label: { type: string }
       state: { type: string }
       environment: { type: string }
-      updatedAt: { type: string, description: "Source observation or update time, empty if never seen." }
-      pending: { type: boolean, description: The editable revision differs from the applied revision. }
+      updatedAt:
+        { type: string, description: "Source observation or update time, empty if never seen." }
+      pending:
+        { type: boolean, description: The editable revision differs from the applied revision. }
       manual: { type: boolean }
   TopologyEdge:
     type: object
@@ -28,17 +30,21 @@ schemas:
     properties:
       nodes:
         type: array
-        items: { $ref: '#/schemas/TopologyNode' }
+        items: { $ref: "#/schemas/TopologyNode" }
       edges:
         type: array
-        items: { $ref: '#/schemas/TopologyEdge' }
+        items: { $ref: "#/schemas/TopologyEdge" }
       dependencies:
         type: array
         items: { type: string }
       dependents:
         type: array
         items: { type: string }
-      incomplete: { type: boolean, description: Some references could not be verified or the graph exceeded the response limit. }
+      incomplete:
+        {
+          type: boolean,
+          description: Some references could not be verified or the graph exceeded the response limit.,
+        }
   TopologyChange:
     type: object
     required: [action]

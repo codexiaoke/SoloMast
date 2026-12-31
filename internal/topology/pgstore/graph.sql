@@ -3,8 +3,8 @@
 ),
 bindings (consumer, provider, relation, source, version, verified_at, manual_id) AS (
     SELECT project_id, id, 'usesService', 'projects', revision, updated_at, '' FROM services
-    UNION ALL SELECT id, device_id, 'runsOn', 'appstore', revision, updated_at, '' FROM apps
-        WHERE state IN ('running','stopped','degraded','backup_failed')
+    UNION ALL SELECT id, device_id, 'runsOn', 'appstore', revision, placement_confirmed_at, '' FROM apps
+        WHERE placement_confirmed_at IS NOT NULL
     UNION ALL SELECT project_id, id, 'usesResource', 'ingress', applied, now(), ''
         FROM hosting WHERE applied > 0 AND project_id <> ''
     UNION ALL SELECT h.id, b.provider, b.relation, 'ingress', h.applied, now(), ''
