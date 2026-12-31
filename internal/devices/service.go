@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -42,19 +43,21 @@ type Store interface {
 
 // Service maps device certificate subjects to live outbound connections.
 type Service struct {
-	Store   Store
-	Address string
-	Root    []byte
-	live    sync.Map
+	CheckInventory func(Key)
+	Store          Store
+	Address        string
+	Root           []byte
+	live           sync.Map
 }
 
 type link struct {
-	ctx       context.Context
-	mu        sync.Mutex
-	terminals map[string]*console
-	conn      *websocket.Conn
-	done      chan struct{}
-	requests  sync.Map
+	inventoryDue atomic.Bool
+	ctx          context.Context
+	mu           sync.Mutex
+	terminals    map[string]*console
+	conn         *websocket.Conn
+	done         chan struct{}
+	requests     sync.Map
 }
 
 // Online checks the current panel connection without treating an old snapshot as a heartbeat.
@@ -109,6 +112,7 @@ func (s *Service) Serve(ctx context.Context, k Key, pub []byte, c *websocket.Con
 		return
 	}
 	c.SetReadLimit(2 << 20)
+	var nextCheck time.Time
 	last := time.Now()
 	for {
 		var f proto.Frame
@@ -127,6 +131,11 @@ func (s *Service) Serve(ctx context.Context, k Key, pub []byte, c *websocket.Con
 				return
 			}
 			last = time.Now()
+			// Schedule after the snapshot commits so a fresh local pause takes precedence.
+			if s.CheckInventory != nil && f.Snapshot.Apps && !f.Snapshot.Paused && (l.inventoryDue.Swap(false) || !last.Before(nextCheck)) {
+				nextCheck = last.Add(5 * time.Minute)
+				s.CheckInventory(k)
+			}
 		case "output", "result", "close":
 			if ch, ok := l.requests.Load(f.ID); ok {
 				replies, _ := ch.(chan proto.Frame)
@@ -233,7 +242,11 @@ func (s *Service) Operate(ctx context.Context, k Key, f proto.Frame) (proto.Fram
 	if err := st.Send(ctx, f); err != nil {
 		return proto.Frame{}, offline()
 	}
-	return operationResult(st.Next(ctx))
+	out, err := operationResult(st.Next(ctx))
+	if err == nil && (f.Action == "application" && f.Destination == "deploy" || f.Action == "hosting" && f.Destination == "apply") {
+		st.l.inventoryDue.Store(true)
+	}
+	return out, err
 }
 
 func operationResult(out proto.Frame, err error) (proto.Frame, error) {

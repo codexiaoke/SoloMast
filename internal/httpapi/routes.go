@@ -41,6 +41,7 @@ import (
 type Deps struct {
 	Mesh              *mesh.Service
 	Topology          *topology.Service
+	Drift             *configs.DriftService
 	Hosting           *ingress.Service
 	Apps              *appstore.Service
 	Configs           configs.Service
@@ -115,6 +116,7 @@ func NewServer(deps Deps) http.Handler {
 	strictImpl := &apiHandler{
 		mesh:             deps.Mesh,
 		topology:         deps.Topology,
+		drift:            deps.Drift,
 		hosting:          deps.Hosting,
 		apps:             deps.Apps,
 		configs:          deps.Configs,

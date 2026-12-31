@@ -9221,6 +9221,61 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/drift:
+    get:
+      operationId: listDrift
+      summary: Read authorized discovery results and configuration decisions
+      tags:
+        - drift
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Read authorized discovery results and configuration decisions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriftSnapshot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    post:
+      operationId: changeDrift
+      summary: Review a fresh observation or change device discovery
+      tags:
+        - drift
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriftChange'
+      responses:
+        '200':
+          description: Review a fresh observation or change device discovery
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriftSnapshot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/workspaces/{workspaceId}/topology:
     get:
       operationId: listTopology
@@ -20823,6 +20878,177 @@ components:
         credential:
           type: string
           description: Returned only to the authorized device daemon during a claim.
+          x-go-type-skip-optional-pointer: true
+    DriftEvent:
+      type: object
+      required:
+        - action
+        - actor
+        - at
+        - actual
+        - expected
+        - version
+      properties:
+        action:
+          type: string
+        actor:
+          type: string
+        at:
+          type: string
+        actual:
+          type: string
+        expected:
+          type: string
+        version:
+          type: integer
+    DriftItem:
+      type: object
+      required:
+        - id
+        - name
+        - kind
+        - actual
+        - expected
+        - expectedPorts
+        - actualPorts
+        - confirmed
+        - focus
+        - environment
+        - project
+        - state
+        - policy
+        - startHour
+        - endHour
+        - failures
+        - revision
+        - version
+        - foundAt
+        - checkedAt
+        - writable
+        - protected
+        - history
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        actual:
+          type: string
+        expected:
+          type: string
+        expectedPorts:
+          type: string
+        actualPorts:
+          type: string
+        confirmed:
+          type: string
+        focus:
+          type: string
+        environment:
+          type: string
+        project:
+          type: string
+        state:
+          type: string
+        policy:
+          type: string
+        startHour:
+          type: integer
+        endHour:
+          type: integer
+        failures:
+          type: integer
+        revision:
+          type: integer
+        version:
+          type: integer
+        foundAt:
+          type: string
+        checkedAt:
+          type: string
+        protected:
+          type: boolean
+        writable:
+          type: boolean
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriftEvent'
+    DriftHost:
+      type: object
+      required:
+        - deviceId
+        - name
+        - online
+        - allowed
+        - enabled
+        - checkedAt
+        - issue
+        - items
+      properties:
+        deviceId:
+          type: string
+        name:
+          type: string
+        online:
+          type: boolean
+        allowed:
+          type: boolean
+        enabled:
+          type: boolean
+        checkedAt:
+          type: string
+        issue:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriftItem'
+    DriftSnapshot:
+      type: object
+      required:
+        - hosts
+      properties:
+        hosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriftHost'
+    DriftChange:
+      type: object
+      required:
+        - deviceId
+        - action
+      properties:
+        deviceId:
+          type: string
+        action:
+          type: string
+          enum:
+            - enable
+            - disable
+            - scan
+            - enroll
+            - ignore
+            - adopt
+            - defer
+            - restore
+            - policy
+        id:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        revision:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        policy:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        startHour:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        endHour:
+          type: integer
           x-go-type-skip-optional-pointer: true
     TopologyNode:
       type: object

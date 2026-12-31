@@ -1,9 +1,7 @@
 /**
- * Extended v1.0 workspace repository datasets for Agents/Models, Infrastructure/Drift,
+ * Extended v1.0 workspace repository datasets for Agents/Models, Infrastructure,
  * Observability/Logs/Backups, Feedback/Public Portal, and Secrets/Connections/Config.
  */
-
-import type { DiffLine } from './workbench-store';
 
 export interface ModelProviderRecord {
   id: string;
@@ -43,18 +41,6 @@ export interface DomainCertRecord {
   httpsStatus: 'valid' | 'pending_dns' | 'expiring';
   daysLeft: number;
   artifactVersion: string;
-}
-
-export interface ConfigDriftRecord {
-  id: string;
-  resourceName: string;
-  host: string;
-  detectedAt: string;
-  source: string;
-  autoMaintain: boolean;
-  status: 'pending' | 'adopted' | 'restored';
-  summary: string;
-  diff: DiffLine[];
 }
 
 export interface LogEntryRecord {
@@ -120,7 +106,6 @@ export interface PlatformV1Dataset {
   modelProviders: ModelProviderRecord[];
   frpTunnels: FrpTunnelRecord[];
   domains: DomainCertRecord[];
-  configDrifts: ConfigDriftRecord[];
   logs: LogEntryRecord[];
   backups: BackupSnapshotRecord[];
   collectionMode: 'compact' | 'standard';
@@ -268,24 +253,6 @@ const INITIAL_PLATFORM_DATA: PlatformV1Dataset = {
       httpsStatus: 'valid',
       daysLeft: 54,
       artifactVersion: 'snapbilling:v0.8.4',
-    },
-  ],
-  configDrifts: [
-    {
-      id: 'drf_01j8c1a',
-      resourceName: 'Caddy 反向代理 · mailpulse.xiaoke.dev',
-      host: 'hk-vps-01',
-      detectedAt: '今天 21:42',
-      source: '检测到通过 SSH 手动修改 /etc/caddy/sites/mailpulse.caddy',
-      autoMaintain: false,
-      status: 'pending',
-      summary: '默认仅提醒不自动覆盖。请核对实际超时配置，选择采纳实际配置或恢复面板预期配置。',
-      diff: [
-        { kind: 'ctx', text: '  reverse_proxy 127.0.0.1:8401 {' },
-        { kind: 'del', text: '-   transport http { read_timeout 30s }' },
-        { kind: 'add', text: '+   transport http { read_timeout 60s }  # SSH manual edit' },
-        { kind: 'ctx', text: '  }' },
-      ],
     },
   ],
   logs: [

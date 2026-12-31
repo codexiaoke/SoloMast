@@ -1,27 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
-  type ConfigDriftRecord,
   type DomainCertRecord,
   type FrpTunnelRecord,
   readPlatformV1Dataset,
   updatePlatformV1Dataset,
 } from '../../../core/platform-store';
-import {
-  type DeviceNode,
-  readWorkbenchDataset,
-  updateWorkbenchDataset,
-} from '../../../core/workbench-store';
+import { type DeviceNode, readWorkbenchDataset } from '../../../core/workbench-store';
 import { infrastructureKeys } from './query-keys';
 
 export interface InfrastructureHubPayload {
   devices: DeviceNode[];
   tunnels: FrpTunnelRecord[];
   domains: DomainCertRecord[];
-  drifts: ConfigDriftRecord[];
 }
 
-/** Fetches workspace devices, frp tunnels, HTTPS domains, app store, and drift alerts. */
+/** Fetches workspace devices, frp tunnels and HTTPS domains. */
 export function useInfrastructureHub(workspaceId: string) {
   return useQuery<InfrastructureHubPayload>({
     queryKey: infrastructureKeys.hub(workspaceId),
@@ -32,7 +26,6 @@ export function useInfrastructureHub(workspaceId: string) {
         devices: wb.devices,
         tunnels: plat.frpTunnels,
         domains: plat.domains,
-        drifts: plat.configDrifts,
       };
     },
   });
@@ -66,65 +59,6 @@ export function useUpdateFrpTunnel(workspaceId: string) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: infrastructureKeys.hub(workspaceId) });
-    },
-  });
-}
-
-/** Resolves an SSH-originated configuration drift by adopting actual state or restoring expected state. */
-export function useResolveConfigDrift(workspaceId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      driftId,
-      action,
-    }: {
-      driftId: string;
-      action: 'adopted' | 'restored';
-    }) => {
-      let resourceName = '';
-      let host = '';
-      updatePlatformV1Dataset((draft) => {
-        const drift = draft.configDrifts.find((d) => d.id === driftId);
-        if (!drift) return;
-        drift.status = action;
-        resourceName = drift.resourceName;
-        host = drift.host;
-      });
-      if (resourceName) {
-        updateWorkbenchDataset((wb) => {
-          wb.timeline.unshift({
-            id: `evt_01j8${Math.random().toString(36).slice(2, 6)}`,
-            dateGroup: '今天 · 2026-12-29',
-            time: '刚刚',
-            opId: driftId,
-            title:
-              action === 'adopted'
-                ? `采纳实际 SSH 配置变更：${resourceName}`
-                : `恢复面板预期配置：${resourceName}`,
-            type: 'device',
-            result: 'ok',
-            resultLabel: action === 'adopted' ? '已采纳' : '已恢复',
-            projectId: 'prj_01j8m2p',
-            projectName: 'MailPulse',
-            device: host,
-            actor: '小克',
-            member: '小克',
-            redactedPayload: `DRIFT id=${driftId} action=${action} host=${host}`,
-            chain: [
-              {
-                step: '人工差异核对',
-                status: 'ok',
-                time: '刚刚',
-                detail: action === 'adopted' ? '同步实际值至面板基线' : '已安全恢复至面板预期配置',
-              },
-            ],
-          });
-        });
-      }
-    },
-    onSuccess: () => {
-      // Cross-module invalidation updates Operation Timeline audit records.
-      void queryClient.invalidateQueries({ queryKey: [workspaceId] });
     },
   });
 }

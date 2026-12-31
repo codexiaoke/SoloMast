@@ -258,3 +258,12 @@ func BuildIndex(releases []Release) ([]byte, error) {
 	}
 	return data, err
 }
+
+// RestartPolicies projects the confirmed template without requesting application credentials.
+func (r Revision) RestartPolicies() map[string]string {
+	plan, _, err := render(r.Release, r.Compose, r.Params, nil)
+	if err != nil {
+		return nil
+	}
+	return plan.Restart
+}

@@ -24,7 +24,7 @@ const infraSearchSchema = z.object({
     .default('apps'),
 });
 
-/** Thin route for App Store, websites/frp, topology, and SSH config drift views. */
+/** Thin route for App Store, websites/frp, topology, and configuration drift views. */
 export const infrastructureRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/infrastructure',

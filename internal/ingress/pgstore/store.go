@@ -26,7 +26,7 @@ type Store struct {
 
 // List excludes file bodies and secrets even when checking publication dependencies.
 func (s *Store) List(ctx context.Context, a appstore.Actor) ([]ingress.Record, error) {
-	rows, e := s.Pool.Query(ctx, `SELECT r.id,r.state,r.revision,r.applied,r.operation,r.updated_at,v.author,v.spec-'content'-'pem',coalesce(p.spec-'content'-'pem','{}'::jsonb),r.tls_expires,r.tls_state,r.tls_owner,r.tls_retry,r.certificate_info
+	rows, e := s.Pool.Query(ctx, `SELECT r.id,r.state,r.revision,r.applied,r.operation,r.updated_at,v.author,v.spec-'content'-'pem',coalesce(p.spec-'content'-'pem','{}'::jsonb),r.tls_expires,r.tls_state,r.tls_owner,r.tls_retry,r.certificate_info,r.applied_digest,r.applied_ports
  FROM ingress.resources r JOIN ingress.versions v ON (v.workspace_id,v.id,v.revision)=(r.workspace_id,r.id,r.revision)
  LEFT JOIN ingress.versions p ON (p.workspace_id,p.id,p.revision)=(r.workspace_id,r.id,r.applied)
  WHERE r.workspace_id=$1 AND r.state<>'removed' ORDER BY r.updated_at DESC,r.id`, a.Workspace)
@@ -35,7 +35,7 @@ func (s *Store) List(ctx context.Context, a appstore.Actor) ([]ingress.Record, e
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ingress.Record, error) {
 		var r ingress.Record
-		e := row.Scan(&r.ID, &r.State, &r.Revision, &r.Applied, &r.Operation, &r.Updated, &r.Author, &r.Spec, &r.Active, &r.TLSExpires, &r.TLSState, &r.TLSOwner, &r.TLSRetry, &r.Info)
+		e := row.Scan(&r.ID, &r.State, &r.Revision, &r.Applied, &r.Operation, &r.Updated, &r.Author, &r.Spec, &r.Active, &r.TLSExpires, &r.TLSState, &r.TLSOwner, &r.TLSRetry, &r.Info, &r.AppliedDigest, &r.AppliedPorts)
 		return r, e
 	})
 }
@@ -67,7 +67,7 @@ func (s *Store) Write(ctx context.Context, a appstore.Actor, before []ingress.Re
 			return apperr.Forbidden("HOSTING_OWNER", "Workspace owner required.")
 		}
 		if finishing {
-			res, err := tx.Exec(ctx, `UPDATE ingress.resources SET state=$4,applied=$5,operation='',updated_at=clock_timestamp(),tls_expires=$6,tls_state=$7,tls_owner=$8,tls_retry=$9,certificate_info=$10,revision=$11 WHERE workspace_id=$1 AND id=$2 AND operation=$3 AND operation<>''`, a.Workspace, r.ID, r.Operation, r.State, r.Applied, r.TLSExpires, r.TLSState, r.TLSOwner, r.TLSRetry, r.Info, r.Revision)
+			res, err := tx.Exec(ctx, `UPDATE ingress.resources SET state=$4,applied=$5,operation='',updated_at=clock_timestamp(),tls_expires=$6,tls_state=$7,tls_owner=$8,tls_retry=$9,certificate_info=$10,revision=$11,applied_digest=$12,applied_ports=$13 WHERE workspace_id=$1 AND id=$2 AND operation=$3 AND operation<>''`, a.Workspace, r.ID, r.Operation, r.State, r.Applied, r.TLSExpires, r.TLSState, r.TLSOwner, r.TLSRetry, r.Info, r.Revision, r.AppliedDigest, r.AppliedPorts)
 			if err != nil {
 				return err
 			}

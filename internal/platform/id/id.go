@@ -759,3 +759,6 @@ func NewNetworkMember() string { return mustGenerate("vnm") }
 
 // ValidNetworkMember checks a member ID before it crosses the local control boundary.
 func ValidNetworkMember(value string) bool { return validate(value, "vnm") == nil }
+
+// NewDriftItem identifies an observation independently of the resource's display name.
+func NewDriftItem() string { return mustGenerate("drf") }

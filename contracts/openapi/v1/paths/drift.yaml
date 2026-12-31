@@ -1,0 +1,50 @@
+drift:
+  get:
+    operationId: listDrift
+    summary: Read authorized discovery results and configuration decisions
+    tags: [drift]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Read authorized discovery results and configuration decisions
+        content:
+          application/json:
+            schema: { $ref: "../components/drift.yaml#/schemas/DriftSnapshot" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+  post:
+    operationId: changeDrift
+    summary: Review a fresh observation or change device discovery
+    tags: [drift]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/drift.yaml#/schemas/DriftChange" }
+    responses:
+      "200":
+        description: Review a fresh observation or change device discovery
+        content:
+          application/json:
+            schema: { $ref: "../components/drift.yaml#/schemas/DriftSnapshot" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"

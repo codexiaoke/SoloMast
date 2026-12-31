@@ -350,7 +350,7 @@ func (d *Daemon) connect(ctx context.Context, i identity) error {
 			}
 			if f.Kind == "action" {
 				queue := jobs
-				if f.Action == "application" || f.Action == "hosting" {
+				if f.Action == "application" || f.Action == "hosting" || f.Action == "drift" {
 					queue = apps
 				}
 				select {

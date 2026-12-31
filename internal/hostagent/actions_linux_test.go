@@ -48,8 +48,10 @@ func TestStalePrivileges(t *testing.T) {
 
 func TestHostingLocalPolicy(t *testing.T) {
 	for _, policy := range []PolicySnapshot{{HostingMode: HostingModeRestricted, AllowApps: true}, {HostingMode: HostingModeFull, PrivilegeMode: PrivilegePersistent, RootAccess: true}} {
-		if e := perform(t.Context(), proto.Frame{Action: "hosting", RootAccess: true}, &proto.Frame{}, policy); e != errDenied {
-			t.Fatal("expected a local application grant")
+		for _, action := range []string{"hosting", "drift"} {
+			if e := perform(t.Context(), proto.Frame{Action: action, RootAccess: true}, &proto.Frame{}, policy); e != errDenied {
+				t.Fatalf("%s requires a local application grant", action)
+			}
 		}
 	}
 }
@@ -74,11 +76,11 @@ func TestPortInventory(t *testing.T) {
 	}
 	// Device services can have a restricted PATH even when ss is installed under sbin.
 	t.Setenv("PATH", t.TempDir())
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	var out proto.Frame
 	if err := perform(t.Context(), proto.Frame{Action: "ports"}, &out, PolicySnapshot{}); err != nil {
 		t.Fatal(err)
