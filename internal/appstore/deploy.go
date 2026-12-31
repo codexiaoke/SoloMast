@@ -257,21 +257,35 @@ func (s *Service) checkPorts(ctx context.Context, key devices.Key, old, next []s
 	if err != nil {
 		return err
 	}
+	// Rebinding a service will release its previous listener, but not a different interface's.
+	owned := map[string]bool{}
+	for _, v := range old {
+		address, port, protocol := publishedPort(v)
+		owned[address+":"+port+"/"+protocol] = true
+	}
 	for _, v := range next {
-		binding, protocol, ok := strings.Cut(v, "/")
-		if !ok {
-			protocol = "tcp"
-		}
-		parts := strings.Split(binding, ":")
-		port := parts[len(parts)-2]
+		_, port, protocol := publishedPort(v)
 		if slices.Contains(old, v) {
 			continue
 		}
 		for _, row := range rows.Rows {
-			if strings.HasSuffix(row.Name, ":"+port) && strings.EqualFold(row.Value, protocol) {
+			if strings.HasSuffix(row.Name, ":"+port) && strings.EqualFold(row.Value, protocol) && !owned[row.Name+"/"+protocol] {
 				return apperr.Conflict("APP_PORT", "The host port is in use.")
 			}
 		}
 	}
 	return nil
+}
+
+func publishedPort(v string) (address, port, protocol string) {
+	binding, protocol, ok := strings.Cut(v, "/")
+	if !ok {
+		protocol = "tcp"
+	}
+	parts := strings.Split(binding, ":")
+	address = "0.0.0.0"
+	if len(parts) == 3 {
+		address = parts[0]
+	}
+	return address, parts[len(parts)-2], protocol
 }
