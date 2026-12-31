@@ -93,6 +93,9 @@ func (s Spec) Validate() error {
 	} else if s.DeviceID != "" {
 		return errInvalid
 	}
+	if s.Kind != "certificate" && (s.AccountID != "" || s.AuthorityID != "" || s.Validation != "" || s.ValidationDeviceID != "") {
+		return errInvalid
+	}
 	if s.Kind != "certificate" && s.Kind != "authority" && s.Pem != "" || s.Kind != "template" && s.Kind != "site" && s.Content != "" {
 		return errInvalid
 	}
@@ -139,6 +142,9 @@ func (s Spec) Validate() error {
 }
 
 func (s Spec) checkSite() error {
+	if !slices.Contains([]string{"", "compatible", "modern"}, s.TLSPolicy) || s.HSTSSubdomains && !s.HSTS || (s.HSTS || s.HTTP3 || s.TLSPolicy != "") && (s.TLS == "" || s.TLS == "off") {
+		return errInvalid
+	}
 	if s.Username != "" && (!s.ForceHTTPS || s.TLS != "certificate" && s.TLS != "auto" && s.TLS != "acme" || s.Type == "redirect") {
 		return errInvalid
 	}
@@ -239,7 +245,13 @@ func (s Spec) checkCertificate() error {
 			return errInvalid
 		}
 	}
+	if s.Validation != "http" && s.ValidationDeviceID != "" || s.Validation != "dns" && (s.ConnectionID != "" || s.DNSZone != "" || s.ConnectionRevision != 0) {
+		return errInvalid
+	}
 	if s.Type != "acme" {
+		if s.Validation != "" || s.AutoRenew {
+			return errInvalid
+		}
 		return nil
 	}
 	switch s.Validation {
