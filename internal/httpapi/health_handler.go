@@ -25,6 +25,7 @@ import (
 	"solomast/internal/platform/clock"
 	"solomast/internal/projects"
 	"solomast/internal/system"
+	"solomast/internal/topology"
 )
 
 // DatabasePinger verifies connectivity to the dedicated panel PostgreSQL database.
@@ -35,6 +36,7 @@ type DatabasePinger interface {
 // apiHandler implements generated.StrictServerInterface by delegating each
 // OpenAPI operation to domain services.
 type apiHandler struct {
+	topology        *topology.Service
 	hosting         *ingress.Service
 	apps            *appstore.Service
 	configs         configs.Service

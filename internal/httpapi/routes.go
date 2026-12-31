@@ -33,10 +33,12 @@ import (
 	"solomast/internal/platform/id"
 	"solomast/internal/projects"
 	"solomast/internal/system"
+	"solomast/internal/topology"
 )
 
 // Deps bundles explicit HTTP transport dependencies constructed in cmd/panel.
 type Deps struct {
+	Topology          *topology.Service
 	Hosting           *ingress.Service
 	Apps              *appstore.Service
 	Configs           configs.Service
@@ -109,6 +111,7 @@ func NewServer(deps Deps) http.Handler {
 
 	// OpenAPI v1 contract-driven routes.
 	strictImpl := &apiHandler{
+		topology:        deps.Topology,
 		hosting:         deps.Hosting,
 		apps:            deps.Apps,
 		configs:         deps.Configs,

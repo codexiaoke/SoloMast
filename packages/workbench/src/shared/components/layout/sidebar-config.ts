@@ -116,8 +116,7 @@ export function getDomainSidebarItems(
         key: 'ops-topology',
         label: '资源拓扑',
         to: '/infrastructure?tab=topology',
-        icon: ServerIcon,
-        unconnected: true,
+        icon: BranchIcon,
       },
       {
         key: 'ops-metrics',

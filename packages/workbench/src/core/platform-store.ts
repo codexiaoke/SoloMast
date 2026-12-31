@@ -1,5 +1,5 @@
 /**
- * Extended v1.0 workspace repository datasets for Agents/Models, Infrastructure/Topology/Drift,
+ * Extended v1.0 workspace repository datasets for Agents/Models, Infrastructure/Drift,
  * Observability/Logs/Backups, Feedback/Public Portal, and Secrets/Connections/Config.
  */
 
@@ -43,23 +43,6 @@ export interface DomainCertRecord {
   httpsStatus: 'valid' | 'pending_dns' | 'expiring';
   daysLeft: number;
   artifactVersion: string;
-}
-
-export interface TopologyNode {
-  id: string;
-  label: string;
-  sublabel: string;
-  kind: 'host' | 'tunnel' | 'service' | 'project';
-  status: 'ok' | 'warn' | 'error';
-  x: number;
-  y: number;
-}
-
-export interface TopologyEdge {
-  from: string;
-  to: string;
-  label?: string;
-  degraded?: boolean;
 }
 
 export interface ConfigDriftRecord {
@@ -137,8 +120,6 @@ export interface PlatformV1Dataset {
   modelProviders: ModelProviderRecord[];
   frpTunnels: FrpTunnelRecord[];
   domains: DomainCertRecord[];
-  topologyNodes: TopologyNode[];
-  topologyEdges: TopologyEdge[];
   configDrifts: ConfigDriftRecord[];
   logs: LogEntryRecord[];
   backups: BackupSnapshotRecord[];
@@ -288,103 +269,6 @@ const INITIAL_PLATFORM_DATA: PlatformV1Dataset = {
       daysLeft: 54,
       artifactVersion: 'snapbilling:v0.8.4',
     },
-  ],
-  topologyNodes: [
-    {
-      id: 'n_vps',
-      label: 'hk-vps-01',
-      sublabel: '2C2G 云端主节点',
-      kind: 'host',
-      status: 'ok',
-      x: 110,
-      y: 120,
-    },
-    {
-      id: 'n_home',
-      label: 'home-mac-mini',
-      sublabel: '家庭中转主机',
-      kind: 'host',
-      status: 'warn',
-      x: 110,
-      y: 245,
-    },
-    {
-      id: 'n_caddy',
-      label: 'Caddy HTTPS',
-      sublabel: '独立公网入口',
-      kind: 'service',
-      status: 'ok',
-      x: 380,
-      y: 78,
-    },
-    {
-      id: 'n_pg',
-      label: 'PostgreSQL 17',
-      sublabel: '主库 + 业务库',
-      kind: 'service',
-      status: 'ok',
-      x: 380,
-      y: 165,
-    },
-    {
-      id: 'n_frp',
-      label: 'frp 长期隧道',
-      sublabel: '重连 2 次 · 离线页就绪',
-      kind: 'tunnel',
-      status: 'warn',
-      x: 380,
-      y: 250,
-    },
-    {
-      id: 'n_mailpulse',
-      label: 'MailPulse',
-      sublabel: 'v1.4.1 生产运行',
-      kind: 'project',
-      status: 'ok',
-      x: 670,
-      y: 65,
-    },
-    {
-      id: 'n_docusnap',
-      label: 'DocuSnap',
-      sublabel: 'DNS 待生效 / 家庭预览',
-      kind: 'project',
-      status: 'warn',
-      x: 670,
-      y: 155,
-    },
-    {
-      id: 'n_snapbilling',
-      label: 'SnapBilling',
-      sublabel: 'Dev 测试验收',
-      kind: 'project',
-      status: 'ok',
-      x: 670,
-      y: 240,
-    },
-    {
-      id: 'n_pingwatch',
-      label: 'PingWatch',
-      sublabel: '静态状态页',
-      kind: 'project',
-      status: 'ok',
-      x: 670,
-      y: 315,
-    },
-  ],
-  topologyEdges: [
-    { from: 'n_vps', to: 'n_caddy' },
-    { from: 'n_vps', to: 'n_pg' },
-    { from: 'n_vps', to: 'n_frp' },
-    { from: 'n_home', to: 'n_frp', degraded: true },
-    { from: 'n_caddy', to: 'n_mailpulse' },
-    { from: 'n_pg', to: 'n_mailpulse' },
-    { from: 'n_caddy', to: 'n_docusnap', degraded: true },
-    { from: 'n_frp', to: 'n_docusnap', degraded: true },
-    { from: 'n_pg', to: 'n_docusnap' },
-    { from: 'n_caddy', to: 'n_snapbilling' },
-    { from: 'n_pg', to: 'n_snapbilling' },
-    { from: 'n_caddy', to: 'n_pingwatch' },
   ],
   configDrifts: [
     {

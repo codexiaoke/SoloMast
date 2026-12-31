@@ -4209,6 +4209,61 @@ export type AppResult = {
     secret?: string;
 };
 
+export type TopologyNode = {
+    id: string;
+    kind: string;
+    label: string;
+    state: string;
+    environment: string;
+    /**
+     * Source observation or update time, empty if never seen.
+     */
+    updatedAt: string;
+    /**
+     * The editable revision differs from the applied revision.
+     */
+    pending: boolean;
+    manual: boolean;
+};
+
+export type TopologyEdge = {
+    consumerId: string;
+    providerId: string;
+    relation: string;
+    source: string;
+    version: number;
+    verifiedAt: string;
+    /**
+     * Only manual links have a removable identifier.
+     */
+    manualId: string;
+};
+
+export type TopologySnapshot = {
+    nodes: Array<TopologyNode>;
+    edges: Array<TopologyEdge>;
+    dependencies: Array<string>;
+    dependents: Array<string>;
+    /**
+     * Some references could not be verified or the graph exceeded the response limit.
+     */
+    incomplete: boolean;
+};
+
+export type TopologyChange = {
+    action: 'register' | 'forget' | 'link' | 'unlink';
+    id?: string;
+    kind?: string;
+    label?: string;
+    consumerId?: string;
+    providerId?: string;
+    relation?: string;
+};
+
+export type TopologyResult = {
+    id: string;
+};
+
 export type HostingRoute = {
     path: string;
     target: string;
@@ -18464,6 +18519,103 @@ export type ChangeAppStoreResponses = {
 };
 
 export type ChangeAppStoreResponse = ChangeAppStoreResponses[keyof ChangeAppStoreResponses];
+
+export type ListTopologyData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: {
+        /**
+         * Resource ID to trace. Omit for the workspace overview.
+         */
+        focus?: string;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/topology';
+};
+
+export type ListTopologyErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ListTopologyError = ListTopologyErrors[keyof ListTopologyErrors];
+
+export type ListTopologyResponses = {
+    /**
+     * Read workspace resources and trace confirmed dependencies in both directions
+     */
+    200: TopologySnapshot;
+};
+
+export type ListTopologyResponse = ListTopologyResponses[keyof ListTopologyResponses];
+
+export type ChangeTopologyData = {
+    body: TopologyChange;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/topology';
+};
+
+export type ChangeTopologyErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ChangeTopologyError = ChangeTopologyErrors[keyof ChangeTopologyErrors];
+
+export type ChangeTopologyResponses = {
+    /**
+     * Maintain topology annotations without modifying the underlying resources
+     */
+    200: TopologyResult;
+};
+
+export type ChangeTopologyResponse = ChangeTopologyResponses[keyof ChangeTopologyResponses];
 
 export type ListHostingData = {
     body?: never;

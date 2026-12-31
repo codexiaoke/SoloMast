@@ -744,3 +744,9 @@ func NewBackupSchedule() string { return mustGenerate("bsch") }
 
 // ValidBackupSchedule validates a workspace backup schedule identifier.
 func ValidBackupSchedule(value string) bool { return validate(value, "bsch") == nil }
+
+// NewTopologyResource identifies a manually recorded external resource.
+func NewTopologyResource() string { return mustGenerate("res") }
+
+// NewTopologyLink identifies a manual dependency independently of its endpoints.
+func NewTopologyLink() string { return mustGenerate("lnk") }

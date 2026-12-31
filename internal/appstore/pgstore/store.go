@@ -152,7 +152,12 @@ func (s *Store) Finish(ctx context.Context, a appstore.Actor, i appstore.Instanc
 				return err
 			}
 		}
-		return changed(tx.Exec(ctx, `UPDATE appstore.instances SET state=$4,updated_at=now(),revision=revision+CASE WHEN $5 THEN 1 ELSE 0 END,generation=generation+1
+		return changed(tx.Exec(ctx, `UPDATE appstore.instances SET state=$4,updated_at=now(),
+ placement_confirmed_at=CASE
+   WHEN $4 IN ('running','stopped','degraded','backup_failed') THEN now()
+   WHEN $4 IN ('missing','removed') THEN NULL
+   ELSE placement_confirmed_at END,
+ revision=revision+CASE WHEN $5 THEN 1 ELSE 0 END,generation=generation+1
  WHERE workspace_id=$1 AND id=$2 AND generation=$3 AND state='busy'`, a.Workspace, i.ID, i.Generation+1, i.State, advance))
 	})
 }

@@ -57,11 +57,17 @@ type link struct {
 	requests  sync.Map
 }
 
+// Online checks the current panel connection without treating an old snapshot as a heartbeat.
+func (s *Service) Online(workspace, device string) bool {
+	_, ok := s.live.Load(Key{workspace, device})
+	return ok
+}
+
 // List only reports online when the current panel owns a live session.
 func (s *Service) List(ctx context.Context, ws string) ([]Host, error) {
 	hosts, err := s.Store.List(ctx, ws)
 	for i, h := range hosts {
-		_, hosts[i].Online = s.live.Load(Key{ws, h.ID})
+		hosts[i].Online = s.Online(ws, h.ID)
 	}
 	return hosts, err
 }

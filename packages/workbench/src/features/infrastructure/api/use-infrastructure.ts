@@ -5,8 +5,6 @@ import {
   type DomainCertRecord,
   type FrpTunnelRecord,
   readPlatformV1Dataset,
-  type TopologyEdge,
-  type TopologyNode,
   updatePlatformV1Dataset,
 } from '../../../core/platform-store';
 import {
@@ -20,12 +18,10 @@ export interface InfrastructureHubPayload {
   devices: DeviceNode[];
   tunnels: FrpTunnelRecord[];
   domains: DomainCertRecord[];
-  topologyNodes: TopologyNode[];
-  topologyEdges: TopologyEdge[];
   drifts: ConfigDriftRecord[];
 }
 
-/** Fetches workspace devices, frp tunnels, HTTPS domains, app store, topology, and drift alerts. */
+/** Fetches workspace devices, frp tunnels, HTTPS domains, app store, and drift alerts. */
 export function useInfrastructureHub(workspaceId: string) {
   return useQuery<InfrastructureHubPayload>({
     queryKey: infrastructureKeys.hub(workspaceId),
@@ -36,8 +32,6 @@ export function useInfrastructureHub(workspaceId: string) {
         devices: wb.devices,
         tunnels: plat.frpTunnels,
         domains: plat.domains,
-        topologyNodes: plat.topologyNodes,
-        topologyEdges: plat.topologyEdges,
         drifts: plat.configDrifts,
       };
     },
