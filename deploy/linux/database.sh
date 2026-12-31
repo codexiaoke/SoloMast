@@ -41,7 +41,11 @@ check_database_paths() {
 # Keep the data directory separate from the immutable, root-owned release files.
 stage_postgres() {
   pg_stage=$(mktemp -d "$bin/.postgres-XXXXXXXX")
-  tar --no-same-owner -xpf postgres.tar -C "$pg_stage"
+  if command -v tar >/dev/null; then
+    tar --no-same-owner -xpf postgres.tar -C "$pg_stage"
+  else
+    python3 -I -m tarfile -e postgres.tar "$pg_stage"
+  fi
   chmod 0755 "$pg_stage"
   "$pg_stage/bin/postgres" --version | grep -Eq '^postgres \(PostgreSQL\) 17\.[0-9]+$' ||
     fail '无法运行安装包内的 PostgreSQL 17。'
@@ -71,12 +75,12 @@ CONF
 upgrade_database() {
   [[ $(cat "$data/PG_VERSION") == 17 ]] || fail "Expected PostgreSQL 17."
   if [[ $pg_user == solomast-pg ]]; then
-    cmp -s "/etc/systemd/system/$pg_unit" "$pg_unit" || fail "Inspect modified database unit."
+    same_content "/etc/systemd/system/$pg_unit" "$pg_unit" || fail "Inspect modified database unit."
   fi
   systemctl start "$pg_unit"
   verify_cluster
   [[ $pg_user == solomast-pg && $upgrade == 1 ]] || return 0
-  if grep '  postgres.tar$' "$config/installed" | cmp -s - <(grep '  postgres.tar$' SHA256SUMS); then return 0; fi
+  if grep '  postgres.tar$' "$config/installed" | sha256sum --status -c -; then return 0; fi
   stage_postgres
   # A minor update needs a clean stop. Never initialize or move PGDATA during an upgrade.
   [[ ! -e $bin/pgsql.previous && ! -L $bin/pgsql.previous ]] || fail 'Inspect previous database upgrade.'

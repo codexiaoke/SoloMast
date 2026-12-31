@@ -19,25 +19,29 @@ for test_libc in "glibc 2.30" "musl 1.2" "unknown"; do
 done
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
+config=$tmp
+unit=$tmp/panel.service
 for backend in apt-get dnf zypper pacman; do
   (
     mkdir "$tmp/$backend"
-    for cmd in "$backend" cmp diff; do ln -s /bin/sh "$tmp/$backend/$cmd"; done
+    ln -s /bin/sh "$tmp/$backend/$backend"
     PATH=$tmp/$backend
-    mode=device
-    plan_dependencies
-    (( ${#packages[@]} == 0 ))
-    for mode in panel both; do
+    ip=iproute2
+    ps=procps
+    if [[ $backend == dnf ]]; then ip=iproute; fi
+    if [[ $backend == dnf || $backend == pacman ]]; then ps=procps-ng; fi
+    for mode in panel device both; do
       plan_dependencies >/dev/null
       [[ $manager == "$backend" ]]
-      ip=iproute2
-      if [[ $backend == dnf ]]; then ip=iproute; fi
-      [[ ${packages[*]} == "curl openssl $ip" ]]
+      case $mode in
+        panel) [[ ${packages[*]} == "curl openssl $ip" ]] ;;
+        device) [[ ${packages[*]} == "$ip $ps" ]] ;;
+        both) [[ ${packages[*]} == "curl openssl $ip $ps" ]] ;;
+      esac
     done
   )
 done
 echo "PASS systemd, architecture, glibc and role-specific package discovery"
-config=$tmp
 database_defaults
 [[ $pg_unit == solomast-postgres.service && $pg_user == solomast-pg ]]
 [[ $panel_database == *"host=/run/solomast-postgres "* ]]

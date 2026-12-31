@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $EUID == 0 ]] || { echo '请使用 root 执行安装命令'; exit 1; }
-for tool in tar gzip sha256sum; do
-  command -v "$tool" >/dev/null || { echo "请先安装基础命令 $tool，再运行安装器。" >&2; exit 1; }
-done
+command -v sha256sum >/dev/null || { echo '请先安装 sha256sum，再运行安装器。' >&2; exit 1; }
 base='@RELEASE_BASE@'
 case $(uname -m) in
   x86_64) arch=amd64; digest='@AMD64@' ;;
@@ -24,5 +22,13 @@ else
 fi
 cd "$temp"
 echo "$digest  $file" | sha256sum -c -
-tar -xzf "$file"
+if command -v tar >/dev/null && command -v gzip >/dev/null; then
+  tar -xzf "$file"
+elif command -v python3 >/dev/null; then
+  # Minimal RPM images ship Python for dnf but may omit tar. Ignore local Python imports as root.
+  python3 -I -m tarfile -e "$file" .
+else
+  echo '解压需要 tar 和 gzip，或已安装的 Python 3。' >&2
+  exit 1
+fi
 bash "solomast-linux-$arch/install.sh" "$@"

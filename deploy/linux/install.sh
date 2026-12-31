@@ -33,10 +33,12 @@ start_panel() (
   local action=$1 state=/var/lib/solomast pid= src kind
   if [[ $action == restart ]] && systemctl is-active --quiet solomast-panel.service; then
     pid=$(systemctl show solomast-panel.service --property=MainPID --value)
-    [[ $pid =~ ^[1-9][0-9]*$ && -d /proc/$pid/root/tmp ]] || fail "Cannot inspect running panel storage."
+    # The service account can inspect its own PrivateTmp even on hosts without CAP_SYS_PTRACE.
+    [[ $pid =~ ^[1-9][0-9]*$ ]] && runuser -u solomast -- test -d "/proc/$pid/root/tmp" ||
+      fail "Cannot inspect running panel storage."
   fi
   # Also handle a retry after writing the drop-in but before restarting the old process.
-  if [[ ! -f $unit.d/storage.conf ]] || { [[ -n $pid ]] && ! grep -zFxq \
+  if [[ ! -f $unit.d/storage.conf ]] || { [[ -n $pid ]] && ! runuser -u solomast -- grep -zFxq \
       "SOLOMAST_ARTIFACTS_DIR=$state/artifacts" "/proc/$pid/environ"; }; then
     if [[ -n $pid ]]; then
       if [[ -e $state || -L $state ]]; then
@@ -49,8 +51,9 @@ start_panel() (
       kill -STOP "$pid"
       for kind in artifacts backups; do
         src=/proc/$pid/root/tmp/solomast-$kind
-        [[ -d $src ]] || continue
-        [[ ! -L $src && ! -L $state/$kind ]] || fail "Unexpected panel storage link."
+        runuser -u solomast -- test -d "$src" || continue
+        runuser -u solomast -- test ! -L "$src" && [[ ! -L $state/$kind ]] || fail "Unexpected panel storage link."
+        require_tools diff
         runuser -u solomast -- cp -anT "$src" "$state/$kind"
         runuser -u solomast -- diff -qr --no-dereference "$src" "$state/$kind" ||
           fail "Check existing $kind before upgrading."
@@ -67,7 +70,7 @@ EOF
     systemctl daemon-reload
   fi
   if [[ $action == restart ]]; then
-    if ! cmp -s SHA256SUMS "$config/installed"; then
+    if ! same_content SHA256SUMS "$config/installed"; then
       replace_binary solomast
       replace_binary panel
     fi
@@ -108,7 +111,7 @@ fi
 check_credentials
 install_dependencies
 if [[ $mode == device ]]; then
-  if [[ -e $device_config/installed ]] && ! cmp -s SHA256SUMS "$device_config/installed" && [[ $upgrade != 1 ]]; then fail "Use --upgrade."; fi
+  if [[ -e $device_config/installed ]] && ! same_content SHA256SUMS "$device_config/installed" && [[ $upgrade != 1 ]]; then fail "Use --upgrade."; fi
   install_host
   for i in {1..15}; do
     if [[ -s /var/lib/solomast-device/identity.json ]] && systemctl is-active --quiet solomast-device.service; then
@@ -121,7 +124,7 @@ if [[ $mode == device ]]; then
 fi
 check_web
 if [[ -e "$config/installed" ]]; then
-  if ! cmp -s SHA256SUMS "$config/installed" && [[ $upgrade != 1 ]]; then fail "Use --upgrade to replace a verified installation."; fi
+  if ! same_content SHA256SUMS "$config/installed" && [[ $upgrade != 1 ]]; then fail "Use --upgrade to replace a verified installation."; fi
   [[ -s "$config/master.key" && -f "$data/PG_VERSION" ]] || fail "Missing key or database. Restore the installation."
   for binary in panel solomast; do
     # A previous upgrade may have installed a verified binary before its restart failed.
@@ -129,7 +132,7 @@ if [[ -e "$config/installed" ]]; then
       [[ $upgrade == 1 ]] && grep "  $binary$" SHA256SUMS | (cd "$bin"; sha256sum -c -) || fail "Unexpected binary."
     fi
   done
-  cmp -s "$unit" <(panel_unit solomast-panel.service) || fail "Inspect modified systemd unit."
+  same_content "$unit" <(panel_unit solomast-panel.service) || fail "Inspect modified systemd unit."
   if [[ -f $config/mode && $(cat "$config/mode") == both && $mode == panel ]]; then fail "Disconnect the local device before switching to panel only."; fi
   upgrade_database
   configure_web
