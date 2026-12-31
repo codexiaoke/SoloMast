@@ -5,6 +5,7 @@ import (
 
 	"solomast/internal/access"
 	"solomast/internal/agents"
+	"solomast/internal/analytics"
 	"solomast/internal/appstore"
 	"solomast/internal/artifacts"
 	"solomast/internal/configs"
@@ -45,9 +46,11 @@ type apiHandler struct {
 	feedback        *feedback.Service
 	feedbackLimiter *feedbackRateLimiter
 	notify          *notify.Service
-	errtrack        *errtrack.Service
-	errtrackLimiter *feedbackRateLimiter
-	artifacts       *artifacts.Service
+	errtrack         *errtrack.Service
+	errtrackLimiter  *feedbackRateLimiter
+	artifacts        *artifacts.Service
+	analytics        *analytics.Service
+	analyticsLimiter *feedbackRateLimiter
 	version         string
 	db              DatabasePinger
 	clock           clock.Clock

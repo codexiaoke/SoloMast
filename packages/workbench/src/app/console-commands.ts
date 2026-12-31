@@ -79,6 +79,13 @@ export function buildCommandItems({
       onSelect: () => onNavigateTarget('/releases'),
     },
     {
+      id: 'nav-analytics',
+      group: '项目',
+      title: '运营数据',
+      subtitle: '跨项目无 Cookie 活跃趋势、版本采用率与健康指标',
+      onSelect: () => onNavigateTarget('/analytics'),
+    },
+    {
       id: 'nav-feedback',
       group: '项目',
       title: '用户反馈',

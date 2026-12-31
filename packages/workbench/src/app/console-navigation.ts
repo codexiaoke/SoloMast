@@ -111,6 +111,9 @@ export function resolveRouteContext(
   if (pathname.startsWith('/releases')) {
     return { domain: 'projects', activeKey: 'releases', title: '制品与分发', subtitle: '项目' };
   }
+  if (pathname.startsWith('/analytics')) {
+    return { domain: 'projects', activeKey: 'analytics', title: '运营数据', subtitle: '项目' };
+  }
   if (pathname.startsWith('/errors')) {
     return { domain: 'projects', activeKey: 'errors', title: '应用异常', subtitle: '项目' };
   }

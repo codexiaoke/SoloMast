@@ -1758,6 +1758,125 @@ export type PublicDistributionPortalResponse = {
     releases: Array<DistributionReleaseItem>;
 };
 
+export type TelemetryPlatform = 'web' | 'macos' | 'windows' | 'linux' | 'ios' | 'android' | 'cli' | 'other';
+
+export type IngestTelemetryRequest = {
+    eventName: string;
+    distinctId?: string;
+    sessionId?: string;
+    releaseVersion?: string;
+    channel?: string;
+    platform?: TelemetryPlatform;
+    osVersion?: string;
+    path?: string;
+    props?: {
+        [key: string]: unknown;
+    };
+    occurredAt?: string;
+};
+
+export type IngestTelemetryResponse = {
+    accepted: boolean;
+    eventId?: string;
+    reason?: string;
+};
+
+export type AnalyticsProjectOverviewRow = {
+    projectId: string;
+    projectName: string;
+    projectSlug: string;
+    connected: boolean;
+    enabled: boolean;
+    dau: number;
+    wau: number;
+    eventsInPeriod: number;
+    eventsToday: number;
+    droppedToday: number;
+    latestVersion: string;
+    openErrors: number;
+    openFeedback: number;
+};
+
+export type AnalyticsOverviewResponse = {
+    days: number;
+    totalProjects: number;
+    connectedProjects: number;
+    totalDau: number;
+    totalWau: number;
+    totalEvents: number;
+    projects: Array<AnalyticsProjectOverviewRow>;
+};
+
+export type AnalyticsSource = {
+    id: string;
+    workspaceId: string;
+    projectId: string;
+    projectName: string;
+    projectSlug: string;
+    enabled: boolean;
+    ingestKeyPrefix: string;
+    dailyLimit: number;
+    retentionDays: number;
+    allowedOrigins: Array<string>;
+    eventsToday: number;
+    droppedToday: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type AnalyticsSourceResponse = {
+    source: AnalyticsSource;
+    /**
+     * Returned only once when first provisioned or rotated.
+     */
+    ingestKey?: string;
+};
+
+export type UpdateAnalyticsSourceRequest = {
+    enabled?: boolean;
+    dailyLimit?: number;
+    retentionDays?: number;
+    allowedOrigins?: Array<string>;
+};
+
+export type AnalyticsDailyPoint = {
+    day: string;
+    activeUsers: number;
+    events: number;
+};
+
+export type AnalyticsVersionRow = {
+    version: string;
+    channel: string;
+    activeUsers: number;
+    events: number;
+    sharePercent: number;
+    lastSeenAt: string;
+};
+
+export type AnalyticsBreakdownItem = {
+    key: string;
+    events: number;
+    users: number;
+};
+
+export type AnalyticsProjectSummaryResponse = {
+    projectId: string;
+    projectName: string;
+    connected: boolean;
+    days: number;
+    dau: number;
+    wau: number;
+    totalEvents: number;
+    openErrors: number;
+    openFeedback: number;
+    daily: Array<AnalyticsDailyPoint>;
+    versions: Array<AnalyticsVersionRow>;
+    platforms: Array<AnalyticsBreakdownItem>;
+    topEvents: Array<AnalyticsBreakdownItem>;
+    topPaths: Array<AnalyticsBreakdownItem>;
+};
+
 export type TimelineEvent = {
     id: string;
     workspaceId: string;
@@ -9040,6 +9159,256 @@ export type CheckPublicDistributionUpdateResponses = {
 };
 
 export type CheckPublicDistributionUpdateResponse = CheckPublicDistributionUpdateResponses[keyof CheckPublicDistributionUpdateResponses];
+
+export type IngestTelemetryEventData = {
+    body: IngestTelemetryRequest;
+    headers: {
+        'X-SoloMast-Telemetry-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingest/telemetry';
+};
+
+export type IngestTelemetryEventErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+};
+
+export type IngestTelemetryEventError = IngestTelemetryEventErrors[keyof IngestTelemetryEventErrors];
+
+export type IngestTelemetryEventResponses = {
+    /**
+     * Telemetry event accepted or cleanly dropped by policy.
+     */
+    202: IngestTelemetryResponse;
+};
+
+export type IngestTelemetryEventResponse = IngestTelemetryEventResponses[keyof IngestTelemetryEventResponses];
+
+export type GetAnalyticsOverviewData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: {
+        days?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/analytics/overview';
+};
+
+export type GetAnalyticsOverviewErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type GetAnalyticsOverviewError = GetAnalyticsOverviewErrors[keyof GetAnalyticsOverviewErrors];
+
+export type GetAnalyticsOverviewResponses = {
+    /**
+     * Cross-project analytics overview.
+     */
+    200: AnalyticsOverviewResponse;
+};
+
+export type GetAnalyticsOverviewResponse = GetAnalyticsOverviewResponses[keyof GetAnalyticsOverviewResponses];
+
+export type GetProjectAnalyticsSourceData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/analytics-source';
+};
+
+export type GetProjectAnalyticsSourceErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetProjectAnalyticsSourceError = GetProjectAnalyticsSourceErrors[keyof GetProjectAnalyticsSourceErrors];
+
+export type GetProjectAnalyticsSourceResponses = {
+    /**
+     * Project telemetry source metadata (and initial ingest key on first creation).
+     */
+    200: AnalyticsSourceResponse;
+};
+
+export type GetProjectAnalyticsSourceResponse = GetProjectAnalyticsSourceResponses[keyof GetProjectAnalyticsSourceResponses];
+
+export type UpdateProjectAnalyticsSourceData = {
+    body: UpdateAnalyticsSourceRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/analytics-source';
+};
+
+export type UpdateProjectAnalyticsSourceErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpdateProjectAnalyticsSourceError = UpdateProjectAnalyticsSourceErrors[keyof UpdateProjectAnalyticsSourceErrors];
+
+export type UpdateProjectAnalyticsSourceResponses = {
+    /**
+     * Updated telemetry source.
+     */
+    200: AnalyticsSourceResponse;
+};
+
+export type UpdateProjectAnalyticsSourceResponse = UpdateProjectAnalyticsSourceResponses[keyof UpdateProjectAnalyticsSourceResponses];
+
+export type RotateProjectAnalyticsKeyData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/analytics-source/rotate-key';
+};
+
+export type RotateProjectAnalyticsKeyErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type RotateProjectAnalyticsKeyError = RotateProjectAnalyticsKeyErrors[keyof RotateProjectAnalyticsKeyErrors];
+
+export type RotateProjectAnalyticsKeyResponses = {
+    /**
+     * Rotated telemetry source with new one-time ingest key.
+     */
+    200: AnalyticsSourceResponse;
+};
+
+export type RotateProjectAnalyticsKeyResponse = RotateProjectAnalyticsKeyResponses[keyof RotateProjectAnalyticsKeyResponses];
+
+export type GetProjectAnalyticsSummaryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: {
+        days?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/analytics/summary';
+};
+
+export type GetProjectAnalyticsSummaryErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetProjectAnalyticsSummaryError = GetProjectAnalyticsSummaryErrors[keyof GetProjectAnalyticsSummaryErrors];
+
+export type GetProjectAnalyticsSummaryResponses = {
+    /**
+     * Single project analytics summary.
+     */
+    200: AnalyticsProjectSummaryResponse;
+};
+
+export type GetProjectAnalyticsSummaryResponse = GetProjectAnalyticsSummaryResponses[keyof GetProjectAnalyticsSummaryResponses];
 
 export type ListTimelineEventsData = {
     body?: never;

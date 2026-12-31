@@ -205,6 +205,17 @@ paths:
   /api/v1/public/distributions/{slug}/update:
     $ref: "./paths/artifacts.yaml#/publicUpdateCheck"
 
+  /api/v1/ingest/telemetry:
+    $ref: "./paths/analytics.yaml#/ingest"
+  /api/v1/workspaces/{workspaceId}/analytics/overview:
+    $ref: "./paths/analytics.yaml#/overview"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/analytics-source:
+    $ref: "./paths/analytics.yaml#/projectSource"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/analytics-source/rotate-key:
+    $ref: "./paths/analytics.yaml#/rotateKey"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/analytics/summary:
+    $ref: "./paths/analytics.yaml#/projectSummary"
+
   /api/v1/workspaces/{workspaceId}/timeline:
     $ref: "./paths/timeline.yaml#/timeline"
 

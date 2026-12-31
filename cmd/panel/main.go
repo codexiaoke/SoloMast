@@ -21,6 +21,8 @@ import (
 	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/agents"
 	agentspg "solomast/internal/agents/pgstore"
+	"solomast/internal/analytics"
+	analyticspg "solomast/internal/analytics/pgstore"
 	"solomast/internal/appstore"
 	apppg "solomast/internal/appstore/pgstore"
 	"solomast/internal/artifacts"
@@ -117,6 +119,7 @@ func run(parent context.Context) error {
 		notifySvc    *notify.Service
 		errtrackSvc  *errtrack.Service
 		artifactsSvc *artifacts.Service
+		analyticsSvc *analytics.Service
 		systemSvc   *system.Service
 		harnessSvc  *harness.Service
 		mcpGateway  *mcp.Gateway
@@ -331,6 +334,46 @@ func run(parent context.Context) error {
 		if err != nil {
 			return fmt.Errorf("init artifacts service: %w", err)
 		}
+
+		analyticsSvc, err = analytics.New(analyticspg.New(pool), accessSvc, clk)
+		if err != nil {
+			return fmt.Errorf("init analytics service: %w", err)
+		}
+		// Wire read-only cross-domain error and feedback counts at the composition root.
+		analyticsSvc.SetHealthLinkProvider(func(hctx context.Context, wsID id.WorkspaceID) (map[id.ProjectID]analytics.ProjectHealthCounts, error) {
+			out := make(map[id.ProjectID]analytics.ProjectHealthCounts)
+			if erows, qerr := pool.Query(hctx,
+				`SELECT project_id, COUNT(*)::bigint FROM errtrack.issues WHERE workspace_id = $1 AND status IN ('open', 'regressed') GROUP BY project_id`,
+				wsID.String(),
+			); qerr == nil {
+				for erows.Next() {
+					var pid string
+					var cnt int64
+					if scanErr := erows.Scan(&pid, &cnt); scanErr == nil {
+						cur := out[id.ProjectID(pid)]
+						cur.OpenErrors = cnt
+						out[id.ProjectID(pid)] = cur
+					}
+				}
+				erows.Close()
+			}
+			if frows, qerr := pool.Query(hctx,
+				`SELECT project_id, COUNT(*)::bigint FROM feedback.items WHERE workspace_id = $1 AND status IN ('new', 'triaged', 'planned', 'in_progress') GROUP BY project_id`,
+				wsID.String(),
+			); qerr == nil {
+				for frows.Next() {
+					var pid string
+					var cnt int64
+					if scanErr := frows.Scan(&pid, &cnt); scanErr == nil {
+						cur := out[id.ProjectID(pid)]
+						cur.OpenFeedback = cnt
+						out[id.ProjectID(pid)] = cur
+					}
+				}
+				frows.Close()
+			}
+			return out, nil
+		})
 		errtrackSvc.SetAlertHook(func(hookCtx context.Context, ev errtrack.AlertEvent) {
 			sev := notify.SeverityWarn
 			if ev.Issue.Level == errtrack.LevelFatal || ev.Regressed {
@@ -460,6 +503,7 @@ func run(parent context.Context) error {
 		Notify:            notifySvc,
 		ErrTrack:          errtrackSvc,
 		Artifacts:         artifactsSvc,
+		Analytics:         analyticsSvc,
 		SetupEntry:        setupEntry,
 		Version:           panelVersion,
 		Git:               gitSvc,

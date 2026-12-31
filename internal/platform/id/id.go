@@ -708,3 +708,15 @@ func NewDistributionFile() string { return mustGenerate("dfil") }
 
 // ValidDistributionFile validates a release artifact file identifier.
 func ValidDistributionFile(value string) bool { return validate(value, "dfil") == nil }
+
+// NewAnalyticsSource allocates a project telemetry source identifier.
+func NewAnalyticsSource() string { return mustGenerate("asrc") }
+
+// ValidAnalyticsSource validates a project telemetry source identifier.
+func ValidAnalyticsSource(value string) bool { return validate(value, "asrc") == nil }
+
+// NewAnalyticsEvent allocates a product telemetry event identifier.
+func NewAnalyticsEvent() string { return mustGenerate("aevt") }
+
+// ValidAnalyticsEvent validates a product telemetry event identifier.
+func ValidAnalyticsEvent(value string) bool { return validate(value, "aevt") == nil }
