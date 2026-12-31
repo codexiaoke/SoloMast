@@ -3467,6 +3467,19 @@ export type HostingSpec = {
     index?: string;
     entry?: string;
     version?: string;
+    accountId?: string;
+    authorityId?: string;
+    validation?: string;
+    validationDeviceId?: string;
+    dnsZone?: string;
+    connectionRevision?: number;
+    algorithm?: string;
+    issuer?: string;
+    fingerprint?: string;
+    hsts?: boolean;
+    hstsSubdomains?: boolean;
+    http3?: boolean;
+    tlsPolicy?: string;
     acmeEmail?: string;
     acmeTerms?: boolean;
     autoRenew?: boolean;
@@ -3503,6 +3516,14 @@ export type HostingRecord = {
     id: string;
     revision: number;
     applied: number;
+    activeCertificateId?: string;
+    installedFingerprint?: string;
+    activeDeviceId?: string;
+    activeTls?: string;
+    renewAt?: string;
+    activeHosts?: Array<string>;
+    events?: Array<string>;
+    challenges?: Array<string>;
     tlsExpires?: string;
     tlsState?: string;
     tlsHosts?: Array<string>;
@@ -3518,7 +3539,7 @@ export type HostingIndex = {
 };
 
 export type HostingChange = {
-    action: 'save' | 'preview' | 'apply' | 'renew' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'dnsCreate' | 'logs' | 'detail' | 'restore' | 'lookup';
+    action: 'save' | 'preview' | 'apply' | 'renew' | 'issue' | 'verify' | 'deployCertificate' | 'editCertificate' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'dnsCreate' | 'logs' | 'detail' | 'restore' | 'lookup';
     id?: string;
     revision?: number;
     version?: number;
@@ -3539,7 +3560,7 @@ export type ConfigIssuedWritable = {
 };
 
 export type HostingChangeWritable = {
-    action: 'save' | 'preview' | 'apply' | 'renew' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'dnsCreate' | 'logs' | 'detail' | 'restore' | 'lookup';
+    action: 'save' | 'preview' | 'apply' | 'renew' | 'issue' | 'verify' | 'deployCertificate' | 'editCertificate' | 'stop' | 'inspect' | 'remove' | 'history' | 'dns' | 'dnsCreate' | 'logs' | 'detail' | 'restore' | 'lookup';
     id?: string;
     revision?: number;
     version?: number;

@@ -110,6 +110,23 @@ func TestHosting(t *testing.T) {
 	run := func(action, key string, revision, status int) api.HostingResult {
 		return request(m{"action": action, "id": key, "revision": revision}, status)
 	}
+	ca := request(m{"action": "save", "spec": m{"name": "Company", "kind": "authority", "algorithm": "ec384"}}, 200)
+	issuedLeaf := request(m{"action": "save", "spec": m{"name": "Wildcard", "kind": "certificate", "type": "ca", "authorityId": ca.Id, "hosts": []string{"*.example.org", "example.org"}}}, 200)
+	detail := run("detail", issuedLeaf.Id, 1, 200).History[0].Spec
+	if detail.Issuer != "Company" || len(detail.Fingerprint) != 64 || strings.Count(detail.Pem, "BEGIN CERTIFICATE") != 2 {
+		t.Fatal("expected a signed chain")
+	}
+	run("remove", ca.Id, 1, 409)
+	run("remove", issuedLeaf.Id, 1, 200)
+	run("remove", ca.Id, 1, 200)
+	account := request(m{"action": "save", "spec": m{"name": "LE", "kind": "acmeAccount", "acmeEmail": "it@example.org", "acmeTerms": true, "provider": "letsencrypt"}}, 200)
+	orderSpec := m{"name": "Pending", "kind": "certificate", "type": "acme", "accountId": account.Id, "validation": "manual", "hosts": []string{"*.example.org"}, "autoRenew": true}
+	request(m{"action": "save", "spec": orderSpec}, 400)
+	orderSpec["autoRenew"] = false
+	order := request(m{"action": "save", "spec": orderSpec}, 200)
+	run("remove", account.Id, 1, 409)
+	run("remove", order.Id, 1, 200)
+	run("remove", account.Id, 1, 200)
 	draft := request(m{"action": "save", "spec": m{"name": "offline", "kind": "site", "type": "static", "hosts": []string{"offline.test"}, "content": "hello"}}, 200)
 	if !strings.Contains(run("preview", draft.Id, 1, 200).Text, "Preview only: OpenResty") {
 		t.Fatal("no draft preview")

@@ -16800,6 +16800,45 @@ components:
         version:
           type: string
           x-go-type-skip-optional-pointer: true
+        accountId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        authorityId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        validation:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        validationDeviceId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        dnsZone:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        connectionRevision:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        algorithm:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        issuer:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        fingerprint:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        hsts:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        hstsSubdomains:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        http3:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        tlsPolicy:
+          type: string
+          x-go-type-skip-optional-pointer: true
         acmeEmail:
           type: string
           x-go-type-skip-optional-pointer: true
@@ -16915,6 +16954,36 @@ components:
           type: integer
         applied:
           type: integer
+        activeCertificateId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        installedFingerprint:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        activeDeviceId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        activeTls:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        renewAt:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        activeHosts:
+          type: array
+          items:
+            type: string
+          x-go-type-skip-optional-pointer: true
+        events:
+          type: array
+          items:
+            type: string
+          x-go-type-skip-optional-pointer: true
+        challenges:
+          type: array
+          items:
+            type: string
+          x-go-type-skip-optional-pointer: true
         tlsExpires:
           type: string
           x-go-type-skip-optional-pointer: true
@@ -16958,6 +17027,10 @@ components:
             - preview
             - apply
             - renew
+            - issue
+            - verify
+            - deployCertificate
+            - editCertificate
             - stop
             - inspect
             - remove

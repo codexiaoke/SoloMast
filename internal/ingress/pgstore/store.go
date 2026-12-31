@@ -26,7 +26,7 @@ type Store struct {
 
 // List excludes file bodies and secrets even when checking publication dependencies.
 func (s *Store) List(ctx context.Context, a appstore.Actor) ([]ingress.Record, error) {
-	rows, e := s.Pool.Query(ctx, `SELECT r.id,r.state,r.revision,r.applied,r.operation,r.updated_at,v.author,v.spec-'content'-'pem',coalesce(p.spec-'content'-'pem','{}'::jsonb),r.tls_expires,r.tls_state,r.tls_owner,r.tls_retry
+	rows, e := s.Pool.Query(ctx, `SELECT r.id,r.state,r.revision,r.applied,r.operation,r.updated_at,v.author,v.spec-'content'-'pem',coalesce(p.spec-'content'-'pem','{}'::jsonb),r.tls_expires,r.tls_state,r.tls_owner,r.tls_retry,r.certificate_info
  FROM ingress.resources r JOIN ingress.versions v ON (v.workspace_id,v.id,v.revision)=(r.workspace_id,r.id,r.revision)
  LEFT JOIN ingress.versions p ON (p.workspace_id,p.id,p.revision)=(r.workspace_id,r.id,r.applied)
  WHERE r.workspace_id=$1 AND r.state<>'removed' ORDER BY r.updated_at DESC,r.id`, a.Workspace)
@@ -35,7 +35,7 @@ func (s *Store) List(ctx context.Context, a appstore.Actor) ([]ingress.Record, e
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ingress.Record, error) {
 		var r ingress.Record
-		e := row.Scan(&r.ID, &r.State, &r.Revision, &r.Applied, &r.Operation, &r.Updated, &r.Author, &r.Spec, &r.Active, &r.TLSExpires, &r.TLSState, &r.TLSOwner, &r.TLSRetry)
+		e := row.Scan(&r.ID, &r.State, &r.Revision, &r.Applied, &r.Operation, &r.Updated, &r.Author, &r.Spec, &r.Active, &r.TLSExpires, &r.TLSState, &r.TLSOwner, &r.TLSRetry, &r.Info)
 		return r, e
 	})
 }
@@ -62,18 +62,14 @@ func (s *Store) Write(ctx context.Context, a appstore.Actor, before []ingress.Re
 		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 			return e
 		}
-		if action != "finish" && !allowed {
+		finishing := action == "finish" || action == "issued"
+		if !finishing && !allowed {
 			return apperr.Forbidden("HOSTING_OWNER", "Workspace owner required.")
 		}
-		if action == "finish" {
-			res, err := tx.Exec(ctx, `UPDATE ingress.resources SET state=$4,applied=$5,operation='',updated_at=now(),tls_expires=$6,tls_state=$7,tls_owner=$8,tls_retry=$9 WHERE workspace_id=$1 AND id=$2 AND operation=$3 AND operation<>''`, a.Workspace, r.ID, r.Operation, r.State, r.Applied, r.TLSExpires, r.TLSState, r.TLSOwner, r.TLSRetry)
+		if finishing {
+			res, err := tx.Exec(ctx, `UPDATE ingress.resources SET state=$4,applied=$5,operation='',updated_at=clock_timestamp(),tls_expires=$6,tls_state=$7,tls_owner=$8,tls_retry=$9,certificate_info=$10,revision=$11 WHERE workspace_id=$1 AND id=$2 AND operation=$3 AND operation<>''`, a.Workspace, r.ID, r.Operation, r.State, r.Applied, r.TLSExpires, r.TLSState, r.TLSOwner, r.TLSRetry, r.Info, r.Revision)
 			if err != nil {
 				return err
-			}
-			if r.Schedule && r.TLSRetry != nil && s.Schedule != nil {
-				if err = s.Schedule(ctx, tx, a.Workspace.String(), r.ID, *r.TLSRetry); err != nil {
-					return err
-				}
 			}
 			if res.RowsAffected() != 1 {
 				return ingress.Conflict()
@@ -102,15 +98,20 @@ func (s *Store) Write(ctx context.Context, a appstore.Actor, before []ingress.Re
 			if i != len(before) {
 				return ingress.Conflict()
 			}
-			_, err = tx.Exec(ctx, `INSERT INTO ingress.resources(workspace_id,id,kind,device_id,name,revision,state,operation) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
-   ON CONFLICT(workspace_id,id) DO UPDATE SET device_id=$4,name=$5,revision=$6,state=$7,operation=$8,updated_at=clock_timestamp()`, a.Workspace, r.ID, r.Spec.Kind, r.Spec.DeviceID, r.Spec.Name, r.Revision, r.State, r.Operation)
+			_, err = tx.Exec(ctx, `INSERT INTO ingress.resources(workspace_id,id,kind,device_id,name,revision,state,operation,certificate_info,tls_expires,tls_state,tls_owner,tls_retry) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+   ON CONFLICT(workspace_id,id) DO UPDATE SET device_id=$4,name=$5,revision=$6,state=$7,operation=$8,certificate_info=$9,tls_expires=$10,tls_state=$11,tls_owner=$12,tls_retry=$13,updated_at=clock_timestamp()`, a.Workspace, r.ID, r.Spec.Kind, r.Spec.DeviceID, r.Spec.Name, r.Revision, r.State, r.Operation, r.Info, r.TLSExpires, r.TLSState, r.TLSOwner, r.TLSRetry)
 			if err != nil {
 				return err
 			}
-			if action == "save" || action == "restore" {
-				if _, err = tx.Exec(ctx, `INSERT INTO ingress.versions(workspace_id,id,revision,spec,encrypted_key,author) VALUES($1,$2,$3,$4,$5,$6)`, a.Workspace, r.ID, r.Revision, r.Spec, r.Secret, a.Name); err != nil {
-					return err
-				}
+		}
+		if r.Schedule && r.TLSRetry != nil && s.Schedule != nil {
+			if err := s.Schedule(ctx, tx, a.Workspace.String(), r.ID, *r.TLSRetry); err != nil {
+				return err
+			}
+		}
+		if action == "save" || action == "restore" || action == "issued" || action == "editCertificate" {
+			if _, err := tx.Exec(ctx, `INSERT INTO ingress.versions(workspace_id,id,revision,spec,encrypted_key,author) VALUES($1,$2,$3,$4,$5,$6)`, a.Workspace, r.ID, r.Revision, r.Spec, r.Secret, a.Name); err != nil {
+				return err
 			}
 		}
 		if action == "remove" {
