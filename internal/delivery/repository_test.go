@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
+
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitlocal"
 	"solomast/internal/platform/apperr"
@@ -55,6 +57,10 @@ func (s repositoryStub) Reserve(_ context.Context, r delivery.Repository) (deliv
 	return r, nil
 }
 
+func (s repositoryStub) RepositorySocial(context.Context, string, string, []string) (map[string]delivery.RepositorySocial, error) {
+	return map[string]delivery.RepositorySocial{}, nil
+}
+
 func (s repositoryStub) CanReadWorkspace(context.Context, id.UserID, id.WorkspaceID) error {
 	return nil
 }
@@ -72,13 +78,13 @@ func (s repositoryStub) Refs(context.Context, delivery.Repository) ([]delivery.R
 func TestOwnerReadScope(t *testing.T) {
 	t.Parallel()
 	a := delivery.Scope{User: id.NewUser(), Workspace: id.NewWorkspace()}
-	r := delivery.Repository{ID: id.NewRepository(), WorkspaceID: a.Workspace.String(), OwnerID: a.User.String(), State: "ready"}
+	r := delivery.Repository{ID: id.NewRepository(), WorkspaceID: a.Workspace.String(), OwnerID: a.User.String(), State: "ready", Topics: []string{}}
 	stub := repositoryStub{repo: r, writeErr: errors.New("read-only")}
 	s := delivery.New(stub, stub, stub)
-	if got, err := s.Get(t.Context(), a, r.ID); err != nil || got != r {
+	if got, err := s.Get(t.Context(), a, r.ID); err != nil || !cmp.Equal(got, r) {
 		t.Fatalf("get: %+v, %v", got, err)
 	}
-	if list, err := s.List(t.Context(), a, 10, 0, delivery.ListFilter{}); err != nil || len(list) != 1 || list[0] != r {
+	if list, err := s.List(t.Context(), a, 10, 0, delivery.ListFilter{}); err != nil || len(list) != 1 || !cmp.Equal(list[0], r) {
 		t.Fatalf("list: %+v, %v", list, err)
 	}
 	if _, err := s.Refs(t.Context(), a, r.ID); err != nil {

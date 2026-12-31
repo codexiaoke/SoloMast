@@ -196,6 +196,8 @@ type DeliveryRepository struct {
 	PolicyVersion          int64
 	AllowPrivateFork       bool
 	RestoreOperationID     string
+	Homepage               string
+	Topics                 []string
 }
 
 type DeliveryRepositoryBackup struct {

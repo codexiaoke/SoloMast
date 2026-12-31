@@ -61,7 +61,7 @@ export function ComparisonForm() {
         suggestions={suggestions}
         className="min-w-36 flex-1"
       />
-      <Button type="submit" disabled={!base.trim() || !head.trim()}>
+      <Button type="submit" size="sm" variant="secondary" disabled={!base.trim() || !head.trim()}>
         对比版本
       </Button>
     </form>

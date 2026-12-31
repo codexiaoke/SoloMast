@@ -401,7 +401,7 @@ func (s *Store) PublishRestore(ctx context.Context, r, target delivery.Repositor
 		}
 		return s.backupAudit(ctx, tx, target, actor, op, action, key, true)
 	})
-	return delivery.Repository(row), err
+	return repoFromRow(row), err
 }
 
 // DisableBackupTimer invalidates only the obsolete owner's timer, leaving concurrent edits intact.

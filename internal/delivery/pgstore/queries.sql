@@ -72,7 +72,8 @@ AND NOT EXISTS (SELECT 1 FROM delivery.repository_imports i WHERE i.workspace_id
 
 -- name: EditRepository :one
 UPDATE delivery.repositories AS r
-SET name = $4, description = $5, visibility = $6, allow_private_fork = sqlc.arg(allow_private_fork), updated_at = clock_timestamp()
+SET name = $4, description = $5, homepage = sqlc.arg(homepage), topics = sqlc.arg(topics),
+    visibility = $6, allow_private_fork = sqlc.arg(allow_private_fork), updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $7
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = sqlc.arg(actor_id)::text)
@@ -775,3 +776,33 @@ WHERE workspace_id = $1 AND dispatched_at IS NULL ORDER BY created_at, id LIMIT 
 -- name: ClaimWebhookOutbox :one
 UPDATE delivery.webhook_outbox SET dispatched_at = clock_timestamp()
 WHERE workspace_id = $1 AND id = $2 AND dispatched_at IS NULL RETURNING *;
+
+-- name: SetRepositoryStar :exec
+INSERT INTO delivery.repository_stars (workspace_id, repository_id, user_id)
+VALUES ($1, $2, $3)
+ON CONFLICT (workspace_id, repository_id, user_id) DO NOTHING;
+
+-- name: DeleteRepositoryStar :exec
+DELETE FROM delivery.repository_stars
+WHERE workspace_id = $1 AND repository_id = $2 AND user_id = $3;
+
+-- name: CountRepositoryStars :one
+SELECT count(*)::bigint FROM delivery.repository_stars
+WHERE workspace_id = $1 AND repository_id = $2;
+
+-- name: RepositorySocialCounts :many
+SELECT
+    r.id AS repository_id,
+    (SELECT count(*)::bigint FROM delivery.repository_stars s WHERE s.workspace_id = r.workspace_id AND s.repository_id = r.id) AS star_count,
+    (CASE WHEN sqlc.arg(actor_id)::text = '' THEN false
+          ELSE EXISTS (SELECT 1 FROM delivery.repository_stars s WHERE s.workspace_id = r.workspace_id AND s.repository_id = r.id AND s.user_id = sqlc.arg(actor_id)::text)
+     END)::boolean AS starred,
+    (SELECT count(*)::bigint FROM delivery.repositories f
+     WHERE f.fork_parent_workspace_id = r.workspace_id AND f.fork_parent_repository_id = r.id
+     AND f.state = 'ready' AND f.deleted_at IS NULL
+     AND (
+         (sqlc.arg(actor_id)::text = '' AND f.visibility = 'public')
+         OR (sqlc.arg(actor_id)::text <> '' AND delivery.can_read_repository(f.workspace_id, f.id, sqlc.arg(actor_id)::text))
+     )) AS fork_count
+FROM delivery.repositories r
+WHERE r.workspace_id = $1 AND r.id = ANY(sqlc.arg(repository_ids)::text[]);

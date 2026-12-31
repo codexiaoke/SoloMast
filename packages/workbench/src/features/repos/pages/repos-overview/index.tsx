@@ -1,9 +1,11 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useWorkspace } from '../../../../core/workspace-context';
-import { PlusIcon } from '../../../../shared/components/icons/glyphs';
+import { PlusIcon, SearchIcon } from '../../../../shared/components/icons/glyphs';
+import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { Button } from '../../../../shared/components/ui/button';
 import { PopoverSelect } from '../../../../shared/components/ui/popover-select';
+import { EmptyState, SegmentedControl } from '../../../../shared/components/ui/surface-card';
 import { useRepositories } from '../../api/workspace';
 import { Pending } from '../../components/common';
 import type { OverviewSearch } from '../../navigation';
@@ -11,22 +13,17 @@ import { CreateRepoDialog } from './create-repo-dialog';
 import { Pulse } from './pulse';
 import { RepoRow } from './repo-row';
 
-const filters = [
-  ['all', '全部'],
-  ['private', '私有'],
-  ['public', '公开'],
-  ['archived', '归档'],
-  ['trash', '回收站'],
-] as const;
+type FilterKey = NonNullable<OverviewSearch['filter']>;
 
 export function ReposOverviewPage({ search }: { search: OverviewSearch }) {
   const { workspace } = useWorkspace();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
-  const [limit, setLimit] = useState(12);
+  const [limit, setLimit] = useState(16);
   const { filter = 'all', q = '', sort = 'updated' } = search;
   const query = useRepositories(workspace.id, filter === 'trash', true);
   const repos = query.data ?? [];
+  const active = repos.filter((r) => !r.deletedAt);
   const rows = repos.filter((r) => {
     if (filter === 'trash' ? !r.deletedAt : !!r.deletedAt) return false;
     if (filter === 'archived' && !r.archivedAt) return false;
@@ -34,82 +31,111 @@ export function ReposOverviewPage({ search }: { search: OverviewSearch }) {
     return `${r.name} ${r.description}`.toLowerCase().includes(q.trim().toLowerCase());
   });
   if (sort === 'name') rows.sort((a, b) => a.name.localeCompare(b.name));
+
   function update(next: OverviewSearch) {
-    setLimit(12);
+    setLimit(16);
     void navigate({ to: '/repos', search: { ...search, ...next }, replace: true });
   }
+
   return (
-    <div className="repo-page repo-stack">
-      <header className="repo-bar">
-        <h1 className="text-[22px] font-semibold">
-          代码仓库{' '}
-          <span className="sm-mono repo-sub">
-            {rows.length} / {repos.length}
-          </span>
-        </h1>
-        <input
-          type="search"
-          className="repo-field min-w-36 flex-1"
-          aria-label="搜索仓库"
-          placeholder="搜索名称或描述"
-          value={q}
-          onChange={(e) => update({ q: e.target.value || undefined })}
-        />
-        <Link
-          className="rounded-md border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-pill)] px-3 py-1"
-          to="/repos/imports"
-        >
-          导入仓库
-        </Link>
-        <Button onClick={() => setCreating(true)}>
-          <PlusIcon size={14} />
-          新建仓库
-        </Button>
-      </header>
-      <div className="repo-bar">
-        {filters.map(([key, label]) => (
+    <PageShell
+      title="代码仓库"
+      maxWidthClass="max-w-[1440px]"
+      actions={
+        <>
           <Button
-            key={key}
+            variant="secondary"
             size="sm"
-            className="rounded-full"
-            variant={filter === key ? 'secondary' : 'ghost'}
-            aria-pressed={filter === key}
-            onClick={() => update({ filter: key })}
+            onClick={() => void navigate({ to: '/repos/imports' })}
           >
-            {label}
+            导入仓库
           </Button>
-        ))}
-        <PopoverSelect
-          className="ml-auto"
-          compact
-          align="right"
-          ariaLabel="仓库排序"
+          <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+            <PlusIcon size={13} />
+            新建仓库
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <SegmentedControl<FilterKey>
+          ariaLabel="按可见性与状态筛选仓库"
+          value={filter}
+          onChange={(next) => update({ filter: next })}
           options={[
-            { id: 'updated', label: '最近更新' },
-            { id: 'name', label: '名称' },
+            { id: 'all', label: '全部', count: active.length },
+            {
+              id: 'private',
+              label: '私有',
+              count: active.filter((r) => r.visibility === 'private').length,
+            },
+            {
+              id: 'public',
+              label: '公开',
+              count: active.filter((r) => r.visibility === 'public').length,
+            },
+            {
+              id: 'archived',
+              label: '归档',
+              count: active.filter((r) => !!r.archivedAt).length,
+            },
+            { id: 'trash', label: '回收站' },
           ]}
-          value={sort}
-          onChange={(sort) => update({ sort })}
         />
+        <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
+          <div className="repo-search-shell w-full sm:w-64">
+            <SearchIcon size={13} className="shrink-0 text-[var(--sm-text-muted)]" />
+            <input
+              type="search"
+              aria-label="搜索仓库"
+              placeholder="搜索名称或描述…"
+              value={q}
+              onChange={(e) => update({ q: e.target.value || undefined })}
+            />
+          </div>
+          <PopoverSelect
+            compact
+            align="right"
+            ariaLabel="仓库排序"
+            options={[
+              { id: 'updated', label: '最近更新' },
+              { id: 'name', label: '名称' },
+            ]}
+            value={sort}
+            onChange={(next) => update({ sort: next })}
+          />
+        </div>
       </div>
-      <div className="repo-split [--repo-aside:280px]">
+
+      <div className="repo-split [--repo-aside:284px]">
         <div className="repo-stack">
           {query.isPending || query.isError ? (
             <Pending error={query.error} />
           ) : !rows.length ? (
-            <div className="repo-card py-10 text-center">
-              {filter === 'trash'
-                ? '回收站为空'
-                : repos.length
-                  ? '未找到匹配的仓库'
-                  : '还没有仓库，请新建或导入仓库。'}
-            </div>
+            <EmptyState
+              title={
+                filter === 'trash'
+                  ? '回收站为空'
+                  : repos.length
+                    ? '未找到匹配的仓库'
+                    : '当前工作区还没有代码仓库'
+              }
+              description={
+                filter === 'trash'
+                  ? '软删除的仓库会保留在这里，可随时恢复。'
+                  : '点击右上角「新建仓库」或「导入仓库」开始托管代码。'
+              }
+            />
           ) : (
-            rows.slice(0, limit).map((r) => <RepoRow key={r.id} repo={r} all={repos} />)
+            <div className="repo-list">
+              {rows.slice(0, limit).map((r) => (
+                <RepoRow key={r.id} repo={r} all={repos} />
+              ))}
+            </div>
           )}
           {rows.length > limit && (
-            <Button variant="secondary" onClick={() => setLimit(limit + 12)}>
-              加载更多
+            <Button variant="secondary" size="sm" onClick={() => setLimit(limit + 16)}>
+              加载更多（剩余 {rows.length - limit} 个）
             </Button>
           )}
         </div>
@@ -118,6 +144,6 @@ export function ReposOverviewPage({ search }: { search: OverviewSearch }) {
       {creating && (
         <CreateRepoDialog workspaceId={workspace.id} onClose={() => setCreating(false)} />
       )}
-    </div>
+    </PageShell>
   );
 }

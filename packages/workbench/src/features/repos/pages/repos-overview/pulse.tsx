@@ -29,18 +29,34 @@ export function Pulse({ workspaceId, repos }: { workspaceId: string; repos: GitR
       return commit && repo ? [{ repo, commit }] : [];
     })
     .sort((a, b) => Date.parse(b.commit.committer.when) - Date.parse(a.commit.committer.when));
+  const usedRatio = host
+    ? Math.min(
+        100,
+        Math.max(
+          2,
+          (100 * (host.storageTotalBytes - host.storageAvailableBytes)) /
+            Math.max(1, host.storageTotalBytes),
+        ),
+      )
+    : 0;
+
   return (
-    <aside className="repo-stack">
-      <section className="repo-card space-y-3">
-        <h2 className="repo-bar">
-          <StatusDot tone="ok" pulse />
-          最近提交动态
-        </h2>
-        {commits.slice(0, 5).map(({ repo, commit }) => (
-          <div className="border-l-2 border-[var(--sm-tint-indigo-border)] pl-3" key={repo.id}>
-            <CommitLink repoName={repo.name} scope={workspaceScope(repo)} commit={commit} />
-          </div>
-        ))}
+    <aside className="repo-aside-panel">
+      <section className="repo-aside-section space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="repo-heading flex items-center gap-2">
+            <StatusDot tone="ok" pulse />
+            最近提交动态
+          </h2>
+          <span className="sm-mono repo-sub">{commits.length}</span>
+        </div>
+        <div className="space-y-2.5">
+          {commits.slice(0, 5).map(({ repo, commit }) => (
+            <div className="border-l-2 border-[var(--sm-tint-indigo-border)] pl-2.5" key={repo.id}>
+              <CommitLink repoName={repo.name} scope={workspaceScope(repo)} commit={commit} />
+            </div>
+          ))}
+        </div>
         {!commits.length && (
           <p className="repo-sub">
             {queries.some((q) => q.isPending)
@@ -51,21 +67,31 @@ export function Pulse({ workspaceId, repos }: { workspaceId: string; repos: GitR
           </p>
         )}
       </section>
-      <section className="repo-card space-y-3">
-        <h2>待处理合并请求</h2>
-        {pulls.rows.slice(0, 5).map(({ repo, pull }) => (
-          <Link
-            className="block truncate hover:underline"
-            key={`${repo.id}:${pull.number}`}
-            to={`/repos/${repo.id}/pulls`}
-            search={{ pr: pull.number }}
-          >
-            {pull.title}
-            <span className="repo-sub block">
-              {repo.name} · #{pull.number}
-            </span>
+
+      <section className="repo-aside-section space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="repo-heading">待处理合并请求</h2>
+          <Link to="/repos/pulls" className="repo-link text-[12px]">
+            全部 →
           </Link>
-        ))}
+        </div>
+        <div className="space-y-1.5">
+          {pulls.rows.slice(0, 5).map(({ repo, pull }) => (
+            <Link
+              className="block rounded-[var(--sm-radius-md)] px-2 py-1.5 transition-colors hover:bg-[var(--sm-bg-hover)]"
+              key={`${repo.id}:${pull.number}`}
+              to={`/repos/${repo.id}/pulls`}
+              search={{ pr: pull.number }}
+            >
+              <span className="block truncate text-[12.5px] font-medium text-[var(--sm-text)]">
+                {pull.title}
+              </span>
+              <span className="repo-sub sm-mono block truncate text-[11.5px]">
+                {repo.name} · #{pull.number}
+              </span>
+            </Link>
+          ))}
+        </div>
         {!pulls.rows.length && (
           <p className="repo-sub">
             {pulls.loading
@@ -75,41 +101,52 @@ export function Pulse({ workspaceId, repos }: { workspaceId: string; repos: GitR
                 : '活跃仓库暂无开放请求'}
           </p>
         )}
-        <Link to="/repos/pulls" className="repo-link">
-          查看全部合并请求 →
-        </Link>
       </section>
-      <section className="repo-card space-y-2">
-        <h2>托管引擎</h2>
-        <div className="repo-bar">
-          <StatusDot tone={service.data?.state === 'running' ? 'ok' : 'neutral'} />
-          {gitHostLabel(service.data?.state ?? host?.state)}
-          <span className="sm-mono repo-sub">{host?.gitVersion}</span>
+
+      <section className="repo-aside-section space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="repo-heading">托管引擎</h2>
+          <Link className="repo-link text-[12px]" to="/infrastructure" search={{ tab: 'apps' }}>
+            诊断 →
+          </Link>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-[12.5px]">
+          <span className="flex items-center gap-1.5 font-medium">
+            <StatusDot tone={service.data?.state === 'running' ? 'ok' : 'neutral'} />
+            {gitHostLabel(service.data?.state ?? host?.state)}
+          </span>
+          {host?.gitVersion && <span className="sm-mono repo-sub">{host.gitVersion}</span>}
         </div>
         {host ? (
           <>
-            <div>钩子检查 · {host.hooksHealthy ? '正常' : '异常'}</div>
-            <div>
-              可用空间{' '}
+            <div className="repo-sub flex items-center justify-between text-[12px]">
+              <span>钩子状态</span>
+              <span
+                className={
+                  host.hooksHealthy
+                    ? 'text-[var(--sm-tint-emerald-fg)]'
+                    : 'text-[var(--sm-tint-coral-fg)]'
+                }
+              >
+                {host.hooksHealthy ? '正常' : '异常'}
+              </span>
+            </div>
+            <div className="repo-sub flex items-center justify-between text-[12px]">
+              <span>可用空间</span>
               <span className="sm-mono">
                 {bytes(host.storageAvailableBytes)} / {bytes(host.storageTotalBytes)}
               </span>
             </div>
-            <div className="h-1 overflow-hidden rounded-full bg-[var(--sm-bg-pill)]">
+            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--sm-bg-pill)]">
               <div
-                className="h-full bg-[var(--sm-tint-cyan-fg)]"
-                style={{
-                  width: `${(100 * host.storageAvailableBytes) / Math.max(1, host.storageTotalBytes)}%`,
-                }}
+                className="h-full rounded-full bg-[var(--sm-tint-cyan-fg)]"
+                style={{ width: `${usedRatio}%` }}
               />
             </div>
           </>
         ) : (
           <p className="repo-sub">{diagnostics.isLoading ? '正在诊断…' : '暂无可见诊断数据'}</p>
         )}
-        <Link className="repo-link" to="/infrastructure" search={{ tab: 'apps' }}>
-          诊断详情 →
-        </Link>
       </section>
     </aside>
   );

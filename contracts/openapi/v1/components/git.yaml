@@ -13,6 +13,11 @@ schemas:
         createdAt,
         updatedAt,
         description,
+        homepage,
+        topics,
+        starCount,
+        starred,
+        forkCount,
         clonePath,
         setupHints,
       ]
@@ -32,6 +37,14 @@ schemas:
       archivedAt: { type: string, format: date-time }
       deletedAt: { type: string, format: date-time }
       description: { type: string, maxLength: 1000 }
+      homepage: { type: string, maxLength: 255 }
+      topics:
+        type: array
+        maxItems: 20
+        items: { type: string, maxLength: 35 }
+      starCount: { type: integer, format: int64 }
+      starred: { type: boolean }
+      forkCount: { type: integer, format: int64 }
       clonePath: { type: string }
       setupHints: { $ref: "#/schemas/GitSetupHints" }
   GitSetupHints:
@@ -87,11 +100,27 @@ schemas:
     properties:
       name: { type: string, minLength: 1, maxLength: 63 }
       description: { type: string, maxLength: 1000 }
+      homepage: { type: string, maxLength: 255 }
+      topics:
+        type: array
+        maxItems: 20
+        items: { type: string, minLength: 1, maxLength: 35 }
       defaultBranch: { type: string, minLength: 1, maxLength: 127 }
       visibility: { type: string, enum: [private, public] }
       allowPrivateFork:
         { type: boolean, description: Administrators can opt private repositories into forking. }
       confirmPublicHistory: { type: boolean }
+  SetGitRepositoryStarRequest:
+    type: object
+    required: [starred]
+    properties:
+      starred: { type: boolean }
+  GitRepositoryStarStatus:
+    type: object
+    required: [starred, starCount]
+    properties:
+      starred: { type: boolean }
+      starCount: { type: integer, format: int64 }
   GitRef:
     type: object
     required: [name, oid]

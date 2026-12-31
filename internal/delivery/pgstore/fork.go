@@ -23,7 +23,7 @@ func (s *Store) ListForks(ctx context.Context, parent delivery.Repository, actor
 	}
 	out := make([]delivery.Repository, len(rows))
 	for i, row := range rows {
-		out[i] = delivery.Repository(row)
+		out[i] = repoFromRow(row)
 	}
 	return out, nil
 }

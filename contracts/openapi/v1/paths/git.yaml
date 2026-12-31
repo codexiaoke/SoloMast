@@ -243,6 +243,42 @@ stats:
         $ref: "../components/common.yaml#/responses/Conflict"
       "503":
         $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+star:
+  put:
+    operationId: setGitRepositoryStar
+    summary: Bookmark or unbookmark a readable repository for the current member
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: repositoryId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/git.yaml#/schemas/SetGitRepositoryStarRequest"
+    responses:
+      "200":
+        description: Updated repository star status
+        content:
+          application/json:
+            schema:
+              $ref: "../components/git.yaml#/schemas/GitRepositoryStarStatus"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
 archive:
   post:
     operationId: archiveGitRepository

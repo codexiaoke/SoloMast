@@ -59,7 +59,7 @@ func TestBrowseAuthorization(t *testing.T) {
 	}
 	public, err := s.PublicRepository(ctx, r.WorkspaceID, r.Name)
 	want := delivery.PublicRepository{
-		ID: r.ID, WorkspaceID: r.WorkspaceID, Name: r.Name, Description: r.Description, DefaultBranch: r.DefaultBranch,
+		ID: r.ID, WorkspaceID: r.WorkspaceID, Name: r.Name, Description: r.Description, Topics: []string{}, DefaultBranch: r.DefaultBranch,
 		Archived: true, ClonePath: "/" + r.WorkspaceID + "/code.git", CreatedAt: now, UpdatedAt: now,
 	}
 	if diff := cmp.Diff(want, public); err != nil || diff != "" {

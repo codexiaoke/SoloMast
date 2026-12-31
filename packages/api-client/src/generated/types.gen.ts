@@ -1651,6 +1651,11 @@ export type GitRepository = {
     archivedAt?: string;
     deletedAt?: string;
     description: string;
+    homepage: string;
+    topics: Array<string>;
+    starCount: number;
+    starred: boolean;
+    forkCount: number;
     clonePath: string;
     setupHints: GitSetupHints;
 };
@@ -1678,6 +1683,8 @@ export type DeleteGitRepositoryRequest = {
 export type SetGitVisibilityRequest = {
     name?: string;
     description?: string;
+    homepage?: string;
+    topics?: Array<string>;
     defaultBranch?: string;
     visibility?: 'private' | 'public';
     /**
@@ -1692,6 +1699,15 @@ export type GitRepositoryStats = {
     objectCount: number;
     branchCount: number;
     tagCount: number;
+};
+
+export type SetGitRepositoryStarRequest = {
+    starred: boolean;
+};
+
+export type GitRepositoryStarStatus = {
+    starred: boolean;
+    starCount: number;
 };
 
 export type GitDeletePreview = {
@@ -2084,6 +2100,37 @@ export type GitBlame = {
     lines: Array<GitBlameLine>;
 };
 
+export type GitLanguageStat = {
+    name: string;
+    color: string;
+    bytes: number;
+    percentage: number;
+};
+
+export type GitContributorStat = {
+    name: string;
+    commits: number;
+};
+
+export type GitCommunityProfile = {
+    readmePath?: string;
+    licensePath?: string;
+    licenseName?: string;
+    contributingPath?: string;
+    securityPath?: string;
+    codeOfConductPath?: string;
+};
+
+export type GitRepositoryInsights = {
+    commitOid: string;
+    commitCount: number;
+    commitCountCapped: boolean;
+    languages: Array<GitLanguageStat>;
+    contributors: Array<GitContributorStat>;
+    contributorCount: number;
+    community: GitCommunityProfile;
+};
+
 export type GitArchiveFormat = 'zip' | 'tar.gz';
 
 export type PublicGitRepository = {
@@ -2091,6 +2138,10 @@ export type PublicGitRepository = {
     workspaceId: string;
     name: string;
     description: string;
+    homepage: string;
+    topics: Array<string>;
+    starCount: number;
+    forkCount: number;
     defaultBranch: string;
     archived: boolean;
     clonePath: string;
@@ -7639,6 +7690,57 @@ export type GetGitRepositoryStatsResponses = {
 
 export type GetGitRepositoryStatsResponse = GetGitRepositoryStatsResponses[keyof GetGitRepositoryStatsResponses];
 
+export type SetGitRepositoryStarData = {
+    body: SetGitRepositoryStarRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/star';
+};
+
+export type SetGitRepositoryStarErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type SetGitRepositoryStarError = SetGitRepositoryStarErrors[keyof SetGitRepositoryStarErrors];
+
+export type SetGitRepositoryStarResponses = {
+    /**
+     * Updated repository star status
+     */
+    200: GitRepositoryStarStatus;
+};
+
+export type SetGitRepositoryStarResponse = SetGitRepositoryStarResponses[keyof SetGitRepositoryStarResponses];
+
 export type ArchiveGitRepositoryData = {
     body?: never;
     path: {
@@ -9239,6 +9341,62 @@ export type GetGitBlameResponses = {
 
 export type GetGitBlameResponse = GetGitBlameResponses[keyof GetGitBlameResponses];
 
+export type GetGitInsightsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        repositoryId: string;
+    };
+    query?: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/insights';
+};
+
+export type GetGitInsightsErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Repository not ready or revisions have no common ancestor (NO_MERGE_BASE).
+     */
+    409: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetGitInsightsError = GetGitInsightsErrors[keyof GetGitInsightsErrors];
+
+export type GetGitInsightsResponses = {
+    /**
+     * Aggregated repository insights
+     */
+    200: GitRepositoryInsights;
+};
+
+export type GetGitInsightsResponse = GetGitInsightsResponses[keyof GetGitInsightsResponses];
+
 export type GetGitArchiveData = {
     body?: never;
     path: {
@@ -9749,6 +9907,50 @@ export type GetPublicGitBlameResponses = {
 };
 
 export type GetPublicGitBlameResponse = GetPublicGitBlameResponses[keyof GetPublicGitBlameResponses];
+
+export type GetPublicGitInsightsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        name: string;
+    };
+    query?: {
+        /**
+         * Branch, tag or reachable commit. Defaults to HEAD.
+         */
+        ref?: string;
+    };
+    url: '/api/v1/public/repositories/{workspaceId}/{name}/insights';
+};
+
+export type GetPublicGitInsightsErrors = {
+    /**
+     * Invalid parameters (INVALID_GIT_REQUEST), wrong path type (NOT_A_FILE or NOT_A_DIRECTORY) or read limit exceeded (FILE_TOO_LARGE).
+     */
+    400: ErrorResponse;
+    /**
+     * Repository not visible (REPOSITORY_NOT_FOUND), EMPTY_REPOSITORY, REF_NOT_FOUND or PATH_NOT_FOUND.
+     */
+    404: ErrorResponse;
+    /**
+     * Panel dependency degraded or temporarily unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type GetPublicGitInsightsError = GetPublicGitInsightsErrors[keyof GetPublicGitInsightsErrors];
+
+export type GetPublicGitInsightsResponses = {
+    /**
+     * Aggregated repository insights
+     */
+    200: GitRepositoryInsights;
+};
+
+export type GetPublicGitInsightsResponse = GetPublicGitInsightsResponses[keyof GetPublicGitInsightsResponses];
 
 export type GetPublicGitArchiveData = {
     body?: never;

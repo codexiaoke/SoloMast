@@ -49,7 +49,7 @@ it('requires publication consent for a private fork and routes to the created re
     'GET /forks': { items: [{ ...repo, id: 'fork', name: 'private-fork' }] },
     'POST /pull-requests': pull,
   });
-  await click('+ 新建合并请求');
+  await click('新建合并请求');
   await visible('源仓库 →');
   element('button[aria-label="源仓库"]').click();
   await click('private-fork → demo');

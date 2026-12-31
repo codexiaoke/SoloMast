@@ -605,3 +605,57 @@ getPublicGitArchive:
         $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
       "503":
         $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getGitInsights:
+  get:
+    operationId: getGitInsights
+    summary: Read language breakdown, contributors, commit count and community files
+    tags: [git]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/RepositoryId"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+    responses:
+      "200":
+        description: Aggregated repository insights
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitRepositoryInsights" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "409":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseConflict"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"
+
+getPublicGitInsights:
+  get:
+    operationId: getPublicGitInsights
+    summary: Read language breakdown, contributors, commit count and community files in a public repository
+    tags: [git]
+    security: []
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/git-browse.yaml#/parameters/PublicGitName"
+      - $ref: "../components/git-browse.yaml#/parameters/GitRefQuery"
+    responses:
+      "200":
+        description: Aggregated repository insights
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/git-browse.yaml#/schemas/GitRepositoryInsights" }
+      "400":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseBadRequest"
+      "404":
+        $ref: "../components/git-browse.yaml#/responses/GitBrowseNotFound"
+      "503":
+        $ref: "../components/common.yaml#/responses/ServiceUnavailable"

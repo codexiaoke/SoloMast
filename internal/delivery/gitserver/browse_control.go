@@ -18,7 +18,7 @@ import (
 
 // RegisterBrowseControl adds only read operations to the private control listener.
 func (s *Server) RegisterBrowseControl(mux *http.ServeMux) {
-	for _, op := range []string{"branches", "tags", "tree", "blob", "commits", "commit", "compare", "search", "blame", "archive"} {
+	for _, op := range []string{"branches", "tags", "tree", "blob", "commits", "commit", "compare", "search", "blame", "insights", "archive"} {
 		mux.HandleFunc("GET /v1/repos/{workspace}/{repo}/"+op, func(w http.ResponseWriter, req *http.Request) {
 			s.browseControl(w, req, op)
 		})
@@ -154,6 +154,8 @@ func (s *Server) browseJSON(ctx context.Context, r delivery.Repository, op strin
 		return s.disk.Search(ctx, r, ref, delivery.SearchOptions{Query: q.Get("q"), PathPrefix: p, IgnoreCase: ignoreCase, Limit: limit})
 	case "blame":
 		return s.disk.Blame(ctx, r, ref, p)
+	case "insights":
+		return s.disk.Insights(ctx, r, ref)
 	default:
 		return nil, gitexec.ErrInvalidQuery
 	}

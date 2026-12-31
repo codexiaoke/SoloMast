@@ -110,12 +110,32 @@ schemas:
     type: object
     additionalProperties: false
     required:
-      [id, workspaceId, name, description, defaultBranch, archived, clonePath, createdAt, updatedAt]
+      [
+        id,
+        workspaceId,
+        name,
+        description,
+        homepage,
+        topics,
+        starCount,
+        forkCount,
+        defaultBranch,
+        archived,
+        clonePath,
+        createdAt,
+        updatedAt,
+      ]
     properties:
       id: { type: string }
       workspaceId: { type: string }
       name: { type: string }
       description: { type: string }
+      homepage: { type: string }
+      topics:
+        type: array
+        items: { type: string }
+      starCount: { type: integer, format: int64 }
+      forkCount: { type: integer, format: int64 }
       defaultBranch: { type: string }
       archived: { type: boolean }
       clonePath: { type: string }
@@ -305,3 +325,46 @@ schemas:
       lines:
         type: array
         items: { $ref: "#/schemas/GitBlameLine" }
+  GitLanguageStat:
+    type: object
+    additionalProperties: false
+    required: [name, color, bytes, percentage]
+    properties:
+      name: { type: string }
+      color: { type: string }
+      bytes: { type: integer, format: int64 }
+      percentage: { type: number, format: double }
+  GitContributorStat:
+    type: object
+    additionalProperties: false
+    required: [name, commits]
+    properties:
+      name: { type: string }
+      commits: { type: integer }
+  GitCommunityProfile:
+    type: object
+    additionalProperties: false
+    properties:
+      readmePath: { type: string }
+      licensePath: { type: string }
+      licenseName: { type: string }
+      contributingPath: { type: string }
+      securityPath: { type: string }
+      codeOfConductPath: { type: string }
+  GitRepositoryInsights:
+    type: object
+    additionalProperties: false
+    required:
+      [commitOid, commitCount, commitCountCapped, languages, contributors, contributorCount, community]
+    properties:
+      commitOid: { type: string }
+      commitCount: { type: integer }
+      commitCountCapped: { type: boolean }
+      languages:
+        type: array
+        items: { $ref: "#/schemas/GitLanguageStat" }
+      contributors:
+        type: array
+        items: { $ref: "#/schemas/GitContributorStat" }
+      contributorCount: { type: integer }
+      community: { $ref: "#/schemas/GitCommunityProfile" }

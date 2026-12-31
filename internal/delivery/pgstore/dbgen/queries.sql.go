@@ -535,7 +535,7 @@ func (q *Queries) CompletePRMerge(ctx context.Context, arg CompletePRMergeParams
 const completeRestore = `-- name: CompleteRestore :one
 UPDATE delivery.repositories SET restore_operation_id = '', default_branch = $4, updated_at = clock_timestamp()
 WHERE workspace_id = $1 AND id = $2 AND restore_operation_id = $3 AND restore_operation_id <> ''
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id, homepage, topics
 `
 
 type CompleteRestoreParams struct {
@@ -575,6 +575,8 @@ func (q *Queries) CompleteRestore(ctx context.Context, arg CompleteRestoreParams
 		&i.PolicyVersion,
 		&i.AllowPrivateFork,
 		&i.RestoreOperationID,
+		&i.Homepage,
+		&i.Topics,
 	)
 	return i, err
 }
@@ -625,6 +627,23 @@ func (q *Queries) CountPendingPushes(ctx context.Context) (int64, error) {
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countRepositoryStars = `-- name: CountRepositoryStars :one
+SELECT count(*)::bigint FROM delivery.repository_stars
+WHERE workspace_id = $1 AND repository_id = $2
+`
+
+type CountRepositoryStarsParams struct {
+	WorkspaceID  string
+	RepositoryID string
+}
+
+func (q *Queries) CountRepositoryStars(ctx context.Context, arg CountRepositoryStarsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRepositoryStars, arg.WorkspaceID, arg.RepositoryID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countUnresolvedPRThreads = `-- name: CountUnresolvedPRThreads :one
@@ -1163,7 +1182,7 @@ UPDATE delivery.repositories AS r SET deleted_at = now(), updated_at = clock_tim
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.name = $4 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id, homepage, topics
 `
 
 type DeleteRepositoryParams struct {
@@ -1207,8 +1226,26 @@ func (q *Queries) DeleteRepository(ctx context.Context, arg DeleteRepositoryPara
 		&i.PolicyVersion,
 		&i.AllowPrivateFork,
 		&i.RestoreOperationID,
+		&i.Homepage,
+		&i.Topics,
 	)
 	return i, err
+}
+
+const deleteRepositoryStar = `-- name: DeleteRepositoryStar :exec
+DELETE FROM delivery.repository_stars
+WHERE workspace_id = $1 AND repository_id = $2 AND user_id = $3
+`
+
+type DeleteRepositoryStarParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	UserID       string
+}
+
+func (q *Queries) DeleteRepositoryStar(ctx context.Context, arg DeleteRepositoryStarParams) error {
+	_, err := q.db.Exec(ctx, deleteRepositoryStar, arg.WorkspaceID, arg.RepositoryID, arg.UserID)
+	return err
 }
 
 const deleteWebhook = `-- name: DeleteWebhook :one
@@ -1311,11 +1348,12 @@ func (q *Queries) DismissPRReview(ctx context.Context, arg DismissPRReviewParams
 
 const editRepository = `-- name: EditRepository :one
 UPDATE delivery.repositories AS r
-SET name = $4, description = $5, visibility = $6, allow_private_fork = $8, updated_at = clock_timestamp()
+SET name = $4, description = $5, homepage = $8, topics = $9,
+    visibility = $6, allow_private_fork = $10, updated_at = clock_timestamp()
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $7
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
-AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $9::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id
+AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $11::text)
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id, homepage, topics
 `
 
 type EditRepositoryParams struct {
@@ -1326,6 +1364,8 @@ type EditRepositoryParams struct {
 	Description      string
 	Visibility       string
 	UpdatedAt        time.Time
+	Homepage         string
+	Topics           []string
 	AllowPrivateFork bool
 	ActorID          string
 }
@@ -1339,6 +1379,8 @@ func (q *Queries) EditRepository(ctx context.Context, arg EditRepositoryParams) 
 		arg.Description,
 		arg.Visibility,
 		arg.UpdatedAt,
+		arg.Homepage,
+		arg.Topics,
 		arg.AllowPrivateFork,
 		arg.ActorID,
 	)
@@ -1365,6 +1407,8 @@ func (q *Queries) EditRepository(ctx context.Context, arg EditRepositoryParams) 
 		&i.PolicyVersion,
 		&i.AllowPrivateFork,
 		&i.RestoreOperationID,
+		&i.Homepage,
+		&i.Topics,
 	)
 	return i, err
 }
@@ -2448,7 +2492,7 @@ func (q *Queries) ListBackups(ctx context.Context, arg ListBackupsParams) ([]Del
 }
 
 const listForks = `-- name: ListForks :many
-SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version, r.allow_private_fork, r.restore_operation_id FROM delivery.repositories r
+SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version, r.allow_private_fork, r.restore_operation_id, r.homepage, r.topics FROM delivery.repositories r
 WHERE r.fork_parent_workspace_id = $1 AND r.fork_parent_repository_id = $2
 AND delivery.can_read_repository(r.workspace_id, r.id, $3::text)
 ORDER BY r.created_at DESC, r.id DESC LIMIT $4 OFFSET $5
@@ -2499,6 +2543,8 @@ func (q *Queries) ListForks(ctx context.Context, arg ListForksParams) ([]Deliver
 			&i.PolicyVersion,
 			&i.AllowPrivateFork,
 			&i.RestoreOperationID,
+			&i.Homepage,
+			&i.Topics,
 		); err != nil {
 			return nil, err
 		}
@@ -3089,7 +3135,7 @@ func (q *Queries) LockMirrorReport(ctx context.Context, arg LockMirrorReportPara
 }
 
 const lockRepository = `-- name: LockRepository :one
-SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id FROM delivery.repositories WHERE workspace_id = $1 AND id = $2 FOR UPDATE
+SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id, homepage, topics FROM delivery.repositories WHERE workspace_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockRepositoryParams struct {
@@ -3122,6 +3168,8 @@ func (q *Queries) LockRepository(ctx context.Context, arg LockRepositoryParams) 
 		&i.PolicyVersion,
 		&i.AllowPrivateFork,
 		&i.RestoreOperationID,
+		&i.Homepage,
+		&i.Topics,
 	)
 	return i, err
 }
@@ -3829,7 +3877,7 @@ func (q *Queries) ReleaseRestoreTarget(ctx context.Context, arg ReleaseRestoreTa
 }
 
 const repositoryByID = `-- name: RepositoryByID :one
-SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id FROM delivery.repositories WHERE workspace_id = $1 AND id = $2
+SELECT id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id, homepage, topics FROM delivery.repositories WHERE workspace_id = $1 AND id = $2
 `
 
 type RepositoryByIDParams struct {
@@ -3862,12 +3910,14 @@ func (q *Queries) RepositoryByID(ctx context.Context, arg RepositoryByIDParams) 
 		&i.PolicyVersion,
 		&i.AllowPrivateFork,
 		&i.RestoreOperationID,
+		&i.Homepage,
+		&i.Topics,
 	)
 	return i, err
 }
 
 const repositoryByName = `-- name: RepositoryByName :one
-SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version, r.allow_private_fork, r.restore_operation_id FROM delivery.repositories r
+SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version, r.allow_private_fork, r.restore_operation_id, r.homepage, r.topics FROM delivery.repositories r
 JOIN delivery.repository_paths p ON p.workspace_id = r.workspace_id AND p.repository_id = r.id AND p.name = r.name
 WHERE p.workspace_id = $1 AND p.name = $2 AND p.retired_at IS NULL AND r.deleted_at IS NULL
 AND (r.state = 'ready' OR ($3::boolean AND NOT EXISTS (
@@ -3906,6 +3956,8 @@ func (q *Queries) RepositoryByName(ctx context.Context, arg RepositoryByNamePara
 		&i.PolicyVersion,
 		&i.AllowPrivateFork,
 		&i.RestoreOperationID,
+		&i.Homepage,
+		&i.Topics,
 	)
 	return i, err
 }
@@ -3946,6 +3998,62 @@ func (q *Queries) RepositoryGrants(ctx context.Context, arg RepositoryGrantsPara
 			&i.RevokedAt,
 			&i.CreatedBy,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const repositorySocialCounts = `-- name: RepositorySocialCounts :many
+SELECT
+    r.id AS repository_id,
+    (SELECT count(*)::bigint FROM delivery.repository_stars s WHERE s.workspace_id = r.workspace_id AND s.repository_id = r.id) AS star_count,
+    (CASE WHEN $2::text = '' THEN false
+          ELSE EXISTS (SELECT 1 FROM delivery.repository_stars s WHERE s.workspace_id = r.workspace_id AND s.repository_id = r.id AND s.user_id = $2::text)
+     END)::boolean AS starred,
+    (SELECT count(*)::bigint FROM delivery.repositories f
+     WHERE f.fork_parent_workspace_id = r.workspace_id AND f.fork_parent_repository_id = r.id
+     AND f.state = 'ready' AND f.deleted_at IS NULL
+     AND (
+         ($2::text = '' AND f.visibility = 'public')
+         OR ($2::text <> '' AND delivery.can_read_repository(f.workspace_id, f.id, $2::text))
+     )) AS fork_count
+FROM delivery.repositories r
+WHERE r.workspace_id = $1 AND r.id = ANY($3::text[])
+`
+
+type RepositorySocialCountsParams struct {
+	WorkspaceID   string
+	ActorID       string
+	RepositoryIds []string
+}
+
+type RepositorySocialCountsRow struct {
+	RepositoryID string
+	StarCount    int64
+	Starred      bool
+	ForkCount    int64
+}
+
+func (q *Queries) RepositorySocialCounts(ctx context.Context, arg RepositorySocialCountsParams) ([]RepositorySocialCountsRow, error) {
+	rows, err := q.db.Query(ctx, repositorySocialCounts, arg.WorkspaceID, arg.ActorID, arg.RepositoryIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RepositorySocialCountsRow
+	for rows.Next() {
+		var i RepositorySocialCountsRow
+		if err := rows.Scan(
+			&i.RepositoryID,
+			&i.StarCount,
+			&i.Starred,
+			&i.ForkCount,
 		); err != nil {
 			return nil, err
 		}
@@ -4025,7 +4133,7 @@ UPDATE delivery.repositories AS r SET deleted_at = NULL, name = $4, visibility =
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NOT NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id, homepage, topics
 `
 
 type RestoreRepositoryParams struct {
@@ -4069,6 +4177,8 @@ func (q *Queries) RestoreRepository(ctx context.Context, arg RestoreRepositoryPa
 		&i.PolicyVersion,
 		&i.AllowPrivateFork,
 		&i.RestoreOperationID,
+		&i.Homepage,
+		&i.Topics,
 	)
 	return i, err
 }
@@ -4215,7 +4325,7 @@ SET archived_at = CASE WHEN $5::boolean THEN now() ELSE NULL END, updated_at = c
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $4
 AND r.state = 'ready' AND r.deleted_at IS NULL AND (r.archived_at IS NULL) = $5::boolean
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id, homepage, topics
 `
 
 type SetArchivedParams struct {
@@ -4259,6 +4369,8 @@ func (q *Queries) SetArchived(ctx context.Context, arg SetArchivedParams) (Deliv
 		&i.PolicyVersion,
 		&i.AllowPrivateFork,
 		&i.RestoreOperationID,
+		&i.Homepage,
+		&i.Topics,
 	)
 	return i, err
 }
@@ -4268,7 +4380,7 @@ UPDATE delivery.repositories AS r SET default_branch = $4, updated_at = clock_ti
 WHERE r.workspace_id = $1 AND r.id = $2 AND r.owner_id = $3 AND r.updated_at = $5
 AND r.state = 'ready' AND r.deleted_at IS NULL AND r.archived_at IS NULL
 AND EXISTS (SELECT 1 FROM access.git_principals p WHERE p.workspace_id = $1 AND p.user_id = $6::text)
-RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id
+RETURNING id, workspace_id, owner_id, name, default_branch, visibility, state, created_at, description, archived_at, deleted_at, updated_at, init_readme, gitignore_template, license_template, fork_parent_workspace_id, fork_parent_repository_id, fork_private_upstream, policy_version, allow_private_fork, restore_operation_id, homepage, topics
 `
 
 type SetDefaultBranchParams struct {
@@ -4312,8 +4424,27 @@ func (q *Queries) SetDefaultBranch(ctx context.Context, arg SetDefaultBranchPara
 		&i.PolicyVersion,
 		&i.AllowPrivateFork,
 		&i.RestoreOperationID,
+		&i.Homepage,
+		&i.Topics,
 	)
 	return i, err
+}
+
+const setRepositoryStar = `-- name: SetRepositoryStar :exec
+INSERT INTO delivery.repository_stars (workspace_id, repository_id, user_id)
+VALUES ($1, $2, $3)
+ON CONFLICT (workspace_id, repository_id, user_id) DO NOTHING
+`
+
+type SetRepositoryStarParams struct {
+	WorkspaceID  string
+	RepositoryID string
+	UserID       string
+}
+
+func (q *Queries) SetRepositoryStar(ctx context.Context, arg SetRepositoryStarParams) error {
+	_, err := q.db.Exec(ctx, setRepositoryStar, arg.WorkspaceID, arg.RepositoryID, arg.UserID)
+	return err
 }
 
 const touchPullRequest = `-- name: TouchPullRequest :execrows
@@ -4858,7 +4989,7 @@ func (q *Queries) VerifyWebhookAdmission(ctx context.Context, arg VerifyWebhookA
 }
 
 const visibleRepositories = `-- name: VisibleRepositories :many
-SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version, r.allow_private_fork, r.restore_operation_id FROM delivery.repositories r WHERE r.workspace_id = $1
+SELECT r.id, r.workspace_id, r.owner_id, r.name, r.default_branch, r.visibility, r.state, r.created_at, r.description, r.archived_at, r.deleted_at, r.updated_at, r.init_readme, r.gitignore_template, r.license_template, r.fork_parent_workspace_id, r.fork_parent_repository_id, r.fork_private_upstream, r.policy_version, r.allow_private_fork, r.restore_operation_id, r.homepage, r.topics FROM delivery.repositories r WHERE r.workspace_id = $1
 AND (NOT r.fork_private_upstream OR delivery.can_read_repository(r.fork_parent_workspace_id, r.fork_parent_repository_id, $2::text))
 AND ($3::boolean OR r.archived_at IS NULL)
 AND ($4::boolean OR r.deleted_at IS NULL)
@@ -4921,6 +5052,8 @@ func (q *Queries) VisibleRepositories(ctx context.Context, arg VisibleRepositori
 			&i.PolicyVersion,
 			&i.AllowPrivateFork,
 			&i.RestoreOperationID,
+			&i.Homepage,
+			&i.Topics,
 		); err != nil {
 			return nil, err
 		}

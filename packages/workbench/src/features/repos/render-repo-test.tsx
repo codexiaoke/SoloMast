@@ -30,6 +30,11 @@ export const repo = {
   visibility: 'private',
   defaultBranch: 'main',
   description: '',
+  homepage: '',
+  topics: [] as string[],
+  starCount: 0,
+  starred: false,
+  forkCount: 0,
   allowPrivateFork: false,
 };
 export const headOid = 'a'.repeat(40),
@@ -74,7 +79,9 @@ export function element<T extends HTMLElement = HTMLElement>(selector: string) {
 }
 export function button(label: string) {
   const b = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).findLast(
-    (b) => b.textContent?.trim() === label,
+    (b) =>
+      b.textContent?.trim() === label ||
+      (b.getAttribute('role') === 'tab' && b.firstElementChild?.textContent?.trim() === label),
   );
   if (!b) throw new Error(`Missing ${label}: ${document.body.textContent}`);
   return b;
@@ -106,6 +113,15 @@ export async function mount(url: string, responses: Record<string, unknown> = {}
   const prefix = guest ? '/api/v1/public/repositories/w/demo' : api;
   const fixtures: Record<string, unknown> = {
     'GET ': guest ? { ...repo, archived: false } : repo,
+    'GET /insights': {
+      commitOid: headOid,
+      commitCount: 1,
+      commitCountCapped: false,
+      languages: [],
+      contributors: [],
+      contributorCount: 0,
+      community: {},
+    },
     'GET /pull-requests/3': pull,
     'GET /pull-requests/3/mergeability': gate,
     'GET /pull-requests/3/diff': diff,

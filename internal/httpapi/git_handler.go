@@ -29,6 +29,10 @@ func (h *apiHandler) gitScope(ctx context.Context, workspace string) (delivery.S
 
 func gitDTO(r delivery.Repository) generated.GitRepository {
 	clonePath := "/" + r.WorkspaceID + "/" + r.Name + ".git"
+	topics := r.Topics
+	if topics == nil {
+		topics = []string{}
+	}
 	out := generated.GitRepository{
 		Id:            r.ID,
 		WorkspaceId:   r.WorkspaceID,
@@ -39,6 +43,11 @@ func gitDTO(r delivery.Repository) generated.GitRepository {
 		CreatedAt: r.CreatedAt,
 		UpdatedAt: r.UpdatedAt, ArchivedAt: r.ArchivedAt, DeletedAt: r.DeletedAt,
 		Description: r.Description,
+		Homepage:    r.Homepage,
+		Topics:      topics,
+		StarCount:   r.StarCount,
+		Starred:     r.Starred,
+		ForkCount:   r.ForkCount,
 		ClonePath:   clonePath,
 		SetupHints:  generated.GitSetupHints{ClonePath: clonePath, FirstPush: "git push -u origin HEAD:refs/heads/" + r.DefaultBranch},
 	}
@@ -145,13 +154,36 @@ func (h *apiHandler) SetGitVisibility(
 		return nil, invalidGitBody()
 	}
 	r, err := h.git.Edit(ctx, a, req.RepositoryId, delivery.RepositoryPatch{
-		Name: req.Body.Name, Description: req.Body.Description, DefaultBranch: req.Body.DefaultBranch,
-		Visibility: (*string)(req.Body.Visibility), AllowPrivateFork: req.Body.AllowPrivateFork, ConfirmPublicHistory: derefBool(req.Body.ConfirmPublicHistory),
+		Name: req.Body.Name, Description: req.Body.Description, Homepage: req.Body.Homepage, Topics: req.Body.Topics,
+		DefaultBranch: req.Body.DefaultBranch, Visibility: (*string)(req.Body.Visibility),
+		AllowPrivateFork: req.Body.AllowPrivateFork, ConfirmPublicHistory: derefBool(req.Body.ConfirmPublicHistory),
 	})
 	if err != nil {
 		return nil, err
 	}
 	return generated.SetGitVisibility200JSONResponse(gitDTO(r)), nil
+}
+
+// SetGitRepositoryStar bookmarks or unbookmarks a readable repository for the current user.
+func (h *apiHandler) SetGitRepositoryStar(
+	ctx context.Context,
+	req generated.SetGitRepositoryStarRequestObject,
+) (generated.SetGitRepositoryStarResponseObject, error) {
+	a, err := h.gitScope(ctx, req.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil {
+		return nil, invalidGitBody()
+	}
+	status, err := h.git.SetStar(ctx, a, req.RepositoryId, req.Body.Starred)
+	if err != nil {
+		return nil, err
+	}
+	return generated.SetGitRepositoryStar200JSONResponse{
+		Starred:   status.Starred,
+		StarCount: status.StarCount,
+	}, nil
 }
 
 // ArchiveGitRepository closes the repository to writes.

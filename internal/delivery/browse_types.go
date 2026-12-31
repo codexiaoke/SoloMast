@@ -178,6 +178,41 @@ const (
 	ArchiveTarGz ArchiveFormat = "tar.gz"
 )
 
+// LanguageStat summarizes a detected source language's byte share at one revision.
+type LanguageStat struct {
+	Name       string  `json:"name"`
+	Color      string  `json:"color"`
+	Bytes      int64   `json:"bytes"`
+	Percentage float64 `json:"percentage"`
+}
+
+// ContributorStat summarizes one commit author's contribution count without exposing emails.
+type ContributorStat struct {
+	Name    string `json:"name"`
+	Commits int    `json:"commits"`
+}
+
+// CommunityProfile detects standard root-level governance and documentation files.
+type CommunityProfile struct {
+	ReadmePath        string `json:"readmePath,omitempty"`
+	LicensePath       string `json:"licensePath,omitempty"`
+	LicenseName       string `json:"licenseName,omitempty"`
+	ContributingPath  string `json:"contributingPath,omitempty"`
+	SecurityPath      string `json:"securityPath,omitempty"`
+	CodeOfConductPath string `json:"codeOfConductPath,omitempty"`
+}
+
+// RepositoryInsights aggregates language breakdown, contributors, commit count and community files.
+type RepositoryInsights struct {
+	CommitOID         string            `json:"commitOid"`
+	CommitCount       int               `json:"commitCount"`
+	CommitCountCapped bool              `json:"commitCountCapped"`
+	Languages         []LanguageStat    `json:"languages"`
+	Contributors      []ContributorStat `json:"contributors"`
+	ContributorCount  int               `json:"contributorCount"`
+	Community         CommunityProfile  `json:"community"`
+}
+
 // BrowseHosting reads public refs of an already authorized repository.
 type BrowseHosting interface {
 	Branches(context.Context, Repository) ([]BranchInfo, error)
@@ -189,5 +224,6 @@ type BrowseHosting interface {
 	Compare(context.Context, Repository, CompareOptions) (CompareResult, error)
 	Search(context.Context, Repository, string, SearchOptions) (SearchResult, error)
 	Blame(context.Context, Repository, string, string) (BlameResult, error)
+	Insights(context.Context, Repository, string) (RepositoryInsights, error)
 	Archive(context.Context, Repository, string, ArchiveFormat, io.Writer) error
 }

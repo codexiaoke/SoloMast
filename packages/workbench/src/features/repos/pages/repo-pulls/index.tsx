@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import { PlusIcon } from '../../../../shared/components/icons/glyphs';
 import { Button } from '../../../../shared/components/ui/button';
+import { EmptyState } from '../../../../shared/components/ui/surface-card';
 import { forkOptions } from '../../api/management';
 import { Pending } from '../../components/common';
 import { PullDetail } from '../../components/pull-request-detail';
@@ -35,17 +37,29 @@ function Inbox() {
   const rows = list.data?.filter((p) => matchesPull(p, q));
   return (
     <>
-      <div className="repo-bar justify-between">
-        <h1 className="text-lg font-semibold">合并请求</h1>
-        {writable && <Button onClick={() => show(true)}>+ 新建合并请求</Button>}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sm-hairline)] pb-3">
+        <h1 className="text-[18px] font-semibold">合并请求</h1>
+        {writable && (
+          <Button size="sm" onClick={() => show(true)}>
+            <PlusIcon size={13} />
+            新建合并请求
+          </Button>
+        )}
       </div>
       <PullFilters {...{ state, set, q, search }} />
       {!rows ? (
         <Pending error={list.error} />
       ) : rows.length ? (
-        rows.map((p) => <PullRow key={p.number} pull={p} repos={forks.data} scope={scope} />)
+        <div className="repo-list">
+          {rows.map((p) => (
+            <PullRow key={p.number} pull={p} repos={forks.data} scope={scope} />
+          ))}
+        </div>
       ) : (
-        <p className="repo-card">暂无匹配的合并请求</p>
+        <EmptyState
+          title="暂无匹配的合并请求"
+          description="尝试切换状态筛选，或点击右上角发起新的合并请求。"
+        />
       )}
       {create && writable && (
         <CreatePull

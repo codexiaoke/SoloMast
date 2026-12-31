@@ -1,6 +1,8 @@
 import { isApiClientError } from '@solomast/api-client';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
+import { CheckIcon } from '../../../shared/components/icons/glyphs';
 import { Button } from '../../../shared/components/ui/button';
+import { useToastStore } from '../../../shared/hooks/use-toast';
 
 const MarkdownBody = lazy(() => import('./markdown'));
 export function MarkdownView({ content, path }: { content: string; path: string }) {
@@ -100,24 +102,67 @@ export function Pending({ error, children }: { error: unknown; children?: ReactN
     </div>
   );
 }
-export function Copy({ text, label = '复制' }: { text: string; label?: string }) {
-  const [state, set] = useState('');
+/** Compact inline copy glyph avoiding extra shared-icon edits across concurrent branches. */
+export function CopyGlyph({ size = 13 }: { size?: number }) {
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      title={label}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          set('已复制');
-        } catch {
-          set('复制失败');
-        }
-        setTimeout(() => set(''), 1800);
-      }}
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
     >
-      {state || label}
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+      <path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2" />
+    </svg>
+  );
+}
+export function Copy({
+  text,
+  label = '复制',
+  iconOnly = false,
+}: {
+  text: string;
+  label?: string;
+  iconOnly?: boolean;
+}) {
+  const [state, set] = useState<'ok' | 'err' | ''>('');
+  const showToast = useToastStore((s) => s.show);
+  const run = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      set('ok');
+      showToast(`${label}成功`);
+    } catch {
+      set('err');
+      showToast('复制失败，请手动复制');
+    }
+    setTimeout(() => set(''), 1800);
+  };
+  if (iconOnly) {
+    return (
+      <button
+        type="button"
+        aria-label={label}
+        onClick={() => void run()}
+        className="inline-flex min-h-[28px] min-w-[28px] cursor-pointer items-center justify-center rounded-[var(--sm-radius-md)] text-[var(--sm-text-muted)] transition-colors hover:bg-[var(--sm-bg-hover)] hover:text-[var(--sm-text)]"
+      >
+        {state === 'ok' ? (
+          <CheckIcon size={13} className="text-[var(--sm-tint-emerald-fg)]" />
+        ) : (
+          <CopyGlyph size={13} />
+        )}
+      </button>
+    );
+  }
+  return (
+    <Button size="sm" variant="secondary" onClick={() => void run()}>
+      {state === 'ok' ? <CheckIcon size={12} /> : <CopyGlyph size={12} />}
+      {state === 'ok' ? '已复制' : state === 'err' ? '复制失败' : label}
     </Button>
   );
 }

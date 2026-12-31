@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useApiBaseUrl } from '../../../../core/api-context';
 import { Button } from '../../../../shared/components/ui/button';
 import { PopoverSelect } from '../../../../shared/components/ui/popover-select';
+import { TagInput } from '../../../../shared/components/ui/tag-input';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
 import { useRepoAction } from '../../api/management';
 import { repoFields } from '../../api/validation';
@@ -12,21 +13,38 @@ import { GuestLink } from '../../components/clone';
 import { Copy } from '../../components/common';
 import { useMemberRepo } from '../../components/repository';
 
+function sameTopics(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
 export function Basics() {
   const { repo, client, scope: path, isAdmin, reader, mirror } = useMemberRepo();
   const [name, setName] = useState(repo.name);
   const [description, setDescription] = useState(repo.description);
+  const [homepage, setHomepage] = useState(repo.homepage ?? '');
+  const [topics, setTopics] = useState<string[]>(repo.topics ?? []);
   const [allowPrivateFork, toggle] = useState(repo.allowPrivateFork);
   const [branch, setBranch] = useState(repo.defaultBranch);
   const toast = useToastStore((s) => s.show);
   const editable = !!isAdmin && !repo.archivedAt && repo.state === 'ready';
   const branches = useQuery({ ...reader.branches(), enabled: editable });
   const options = branches.data?.items.map((b) => ({ id: b.name, label: b.name })) ?? [];
-  const valid = repoFields.name.safeParse(name);
+  const validName = repoFields.name.safeParse(name);
+  const validHomepage = repoFields.homepage.safeParse(homepage);
+  const normalizedTopics = [...new Set(topics.map((t) => t.trim().toLowerCase()).filter(Boolean))];
+  const invalidTopic = normalizedTopics.find((t) => !repoFields.topic.safeParse(t).success);
+  const topicsError =
+    normalizedTopics.length > 20
+      ? '最多添加 20 个主题标签'
+      : invalidTopic
+        ? `标签「${invalidTopic}」无效：仅支持小写字母、数字和短横线`
+        : undefined;
   // Omit untouched fields so a concurrent metadata change isn't overwritten by the form snapshot.
   const body = {
     name: name.trim() !== repo.name ? name.trim() : undefined,
     description: description !== repo.description ? description : undefined,
+    homepage: homepage.trim() !== (repo.homepage ?? '') ? homepage.trim() : undefined,
+    topics: !sameTopics(normalizedTopics, repo.topics ?? []) ? normalizedTopics : undefined,
     allowPrivateFork: allowPrivateFork !== repo.allowPrivateFork ? allowPrivateFork : undefined,
   };
   const save = useRepoAction(
@@ -44,6 +62,19 @@ export function Basics() {
               {repo.name} · 默认分支 <code className="sm-mono">{repo.defaultBranch}</code>
             </div>
             <p>{repo.description || '暂无描述'}</p>
+            {repo.homepage && (
+              <p className="repo-sub">
+                项目主页：
+                <a
+                  className="repo-link"
+                  href={repo.homepage}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {repo.homepage}
+                </a>
+              </p>
+            )}
             {!isAdmin && <p className="repo-sub">仅仓库管理员可编辑资料、授权和分支保护。</p>}
           </>
         ) : (
@@ -52,9 +83,30 @@ export function Basics() {
               label="仓库名称"
               value={name}
               set={setName}
-              error={valid.error?.issues[0]?.message}
+              error={validName.error?.issues[0]?.message}
             />
             <Field label="描述" multi value={description} set={setDescription} limit={1000} />
+            <Field
+              label="项目主页"
+              value={homepage}
+              set={setHomepage}
+              hint="例如 https://solomast.dev，留空可清除"
+              error={validHomepage.error?.issues[0]?.message}
+            />
+            <div className="space-y-1">
+              <label htmlFor="repo-topics-input" className="block text-[12.5px] font-medium">
+                主题标签（Topics）
+              </label>
+              <TagInput
+                id="repo-topics-input"
+                value={topics}
+                onChange={(next) => setTopics(next.map((t) => t.toLowerCase()))}
+                placeholder="输入小写标签如 typescript、ai-agent，回车添加"
+                maxTags={20}
+                maxTagLength={35}
+              />
+              {topicsError && <p className="repo-error">{topicsError}</p>}
+            </div>
             {repo.visibility === 'private' && (
               <Toggle checked={allowPrivateFork} set={toggle}>
                 允许私有仓库派生
@@ -63,7 +115,9 @@ export function Basics() {
             <div className="repo-bar">
               <Button
                 disabled={
-                  !valid.success ||
+                  !validName.success ||
+                  !validHomepage.success ||
+                  !!topicsError ||
                   save.isPending ||
                   Object.values(body).every((v) => v === undefined)
                 }

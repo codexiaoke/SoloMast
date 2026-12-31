@@ -51,7 +51,7 @@ func TestRepositoryLifecycle(t *testing.T) {
 	}
 	input.ID = id.NewRepository()
 	retry, err := store.Reserve(ctx, input)
-	if err != nil || retry != r {
+	if err != nil || !cmp.Equal(retry, r) {
 		t.Fatalf("retry: %+v, %v", retry, err)
 	}
 	if err := store.Publish(ctx, r, owner); err != nil {

@@ -30,6 +30,11 @@ type Repository struct {
 	ForkPrivateUpstream                                              bool
 	PolicyVersion                                                    int64
 	AllowPrivateFork                                                 bool
+	Homepage                                                         string
+	Topics                                                           []string
+	StarCount                                                        int64
+	Starred                                                          bool
+	ForkCount                                                        int64
 	RestoreOperationID                                               string
 }
 
@@ -55,6 +60,19 @@ type Push struct {
 	Changes                             []Change
 }
 
+// RepositorySocial summarizes per-repository social counts for the current caller.
+type RepositorySocial struct {
+	StarCount int64
+	ForkCount int64
+	Starred   bool
+}
+
+// StarStatus reports the caller's updated star state and total star count.
+type StarStatus struct {
+	Starred   bool  `json:"starred"`
+	StarCount int64 `json:"starCount"`
+}
+
 // Store holds panel-side repository metadata and audited mutations.
 type Store interface {
 	BackupStore
@@ -72,6 +90,8 @@ type Store interface {
 	SetArchived(context.Context, Repository, string, bool) (Repository, error)
 	Delete(context.Context, Repository, string) error
 	Restore(context.Context, Repository, string, string) (Repository, error)
+	SetStar(context.Context, Repository, string, bool) (StarStatus, error)
+	RepositorySocial(context.Context, string, string, []string) (map[string]RepositorySocial, error)
 	ActiveCredentialCount(context.Context, Repository) (int64, error)
 	Issue(context.Context, Repository, string, Credential) error
 	Credentials(context.Context, Repository, string, bool) ([]Credential, error)
@@ -295,7 +315,44 @@ func (s *Service) Create(ctx context.Context, a Scope, input CreateOptions) (Rep
 
 // Get returns metadata only for repositories visible to this member.
 func (s *Service) Get(ctx context.Context, a Scope, repo string) (Repository, error) {
-	return s.authorizeRepo(ctx, a, repo, ActionRead)
+	r, err := s.authorizeRepo(ctx, a, repo, ActionRead)
+	if err != nil {
+		return Repository{}, err
+	}
+	return s.enrichOne(ctx, a.User.String(), r)
+}
+
+func (s *Service) enrichOne(ctx context.Context, actor string, r Repository) (Repository, error) {
+	list, err := s.enrichSocial(ctx, r.WorkspaceID, actor, []Repository{r})
+	if err != nil {
+		return Repository{}, err
+	}
+	return list[0], nil
+}
+
+func (s *Service) enrichSocial(ctx context.Context, workspace, actor string, repos []Repository) ([]Repository, error) {
+	if len(repos) == 0 {
+		return repos, nil
+	}
+	ids := make([]string, len(repos))
+	for i, r := range repos {
+		ids[i] = r.ID
+	}
+	counts, err := s.store.RepositorySocial(ctx, workspace, actor, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range repos {
+		if c, ok := counts[repos[i].ID]; ok {
+			repos[i].StarCount = c.StarCount
+			repos[i].ForkCount = c.ForkCount
+			repos[i].Starred = c.Starred
+		}
+		if repos[i].Topics == nil {
+			repos[i].Topics = []string{}
+		}
+	}
+	return repos, nil
 }
 
 func (s *Service) authorizeRepo(ctx context.Context, a Scope, repo string, action RepositoryAction) (Repository, error) {
@@ -357,7 +414,11 @@ func (s *Service) List(ctx context.Context, a Scope, limit, offset int, filter L
 	if err := s.access.CanReadWorkspace(ctx, a.User, a.Workspace); err != nil {
 		return nil, err
 	}
-	return s.store.List(ctx, a.Workspace.String(), a.User.String(), int32(limit), int32(offset), filter)
+	list, err := s.store.List(ctx, a.Workspace.String(), a.User.String(), int32(limit), int32(offset), filter)
+	if err != nil {
+		return nil, err
+	}
+	return s.enrichSocial(ctx, a.Workspace.String(), a.User.String(), list)
 }
 
 // Refs reads live refs rather than serving stale cached branch tips.

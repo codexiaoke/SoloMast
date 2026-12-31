@@ -79,6 +79,9 @@ func TestLifecycleRules(t *testing.T) {
 		{delivery.RepositoryPatch{Name: new("retired")}, "REPOSITORY_NAME_TAKEN"},
 		{delivery.RepositoryPatch{Description: new(strings.Repeat("界", 1001))}, "INVALID_REPOSITORY"},
 		{delivery.RepositoryPatch{Description: new("a\x00b")}, "INVALID_REPOSITORY"},
+		{delivery.RepositoryPatch{Homepage: new("javascript:alert(1)")}, "INVALID_HOMEPAGE"},
+		{delivery.RepositoryPatch{Homepage: new("not-a-url")}, "INVALID_HOMEPAGE"},
+		{delivery.RepositoryPatch{Topics: &[]string{"INVALID SPACE"}}, "INVALID_TOPICS"},
 		{delivery.RepositoryPatch{Visibility: new("public")}, "INVALID_VISIBILITY"},
 		{delivery.RepositoryPatch{DefaultBranch: new("refs/../bad")}, "INVALID_DEFAULT_BRANCH"},
 		{delivery.RepositoryPatch{DefaultBranch: new("next"), Name: new("new")}, "INVALID_DEFAULT_BRANCH"},
@@ -89,10 +92,16 @@ func TestLifecycleRules(t *testing.T) {
 	if stub.branch != "" {
 		t.Fatal("invalid branch reached host")
 	}
-	if _, err := s.Edit(ctx, a, repo, delivery.RepositoryPatch{Name: new("next"), Description: new("")}); err != nil {
+	if _, err := s.Edit(ctx, a, repo, delivery.RepositoryPatch{
+		Name: new("next"), Description: new(""), Homepage: new("https://solomast.dev"),
+		Topics: &[]string{"Go", "self-hosted", "go"},
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if diff := cmp.Diff(delivery.Metadata{Name: "next", Visibility: "private", EditDetails: true}, stub.next); diff != "" {
+	if diff := cmp.Diff(delivery.Metadata{
+		Name: "next", Homepage: "https://solomast.dev", Topics: []string{"go", "self-hosted"},
+		Visibility: "private", EditDetails: true,
+	}, stub.next); diff != "" {
 		t.Fatal(diff)
 	}
 	stub.hostErr = &gitlocal.Error{StatusCode: 409, Code: "GIT_BRANCH_NOT_FOUND"}

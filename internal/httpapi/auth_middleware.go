@@ -96,7 +96,7 @@ func isPublicOperation(operationID string) bool {
 		return true
 	case "GetPublicGitRepository", "ListPublicGitBranches", "ListPublicGitTags",
 		"GetPublicGitTree", "GetPublicGitBlob", "ListPublicGitCommits", "GetPublicGitCommit",
-		"ComparePublicGitRefs", "SearchPublicGitCode", "GetPublicGitBlame", "GetPublicGitArchive",
+		"ComparePublicGitRefs", "SearchPublicGitCode", "GetPublicGitBlame", "GetPublicGitInsights", "GetPublicGitArchive",
 		"ListPublicGitPullRequests", "GetPublicGitPullRequest", "GetPublicGitPullRequestDiff",
 		"ListPublicGitPRThreads", "ListPublicGitPRReviews", "ListPublicGitReleases", "GetPublicGitRelease", "DownloadPublicGitAttachment":
 		return true

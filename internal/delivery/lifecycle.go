@@ -2,6 +2,8 @@ package delivery
 
 import (
 	"context"
+	"net/url"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -47,16 +49,18 @@ type ListFilter struct {
 
 // RepositoryPatch distinguishes an omitted description from an explicit clear.
 type RepositoryPatch struct {
-	Name, Description, Visibility, DefaultBranch *string
-	AllowPrivateFork                             *bool
-	ConfirmPublicHistory                         bool
+	Name, Description, Homepage, Visibility, DefaultBranch *string
+	Topics                                                 *[]string
+	AllowPrivateFork                                       *bool
+	ConfirmPublicHistory                                   bool
 }
 
 // Metadata groups fields that can be changed atomically without Git I/O.
 type Metadata struct {
-	Name, Description, Visibility string
-	EditDetails, EditVisibility   bool
-	AllowPrivateFork              bool
+	Name, Description, Homepage, Visibility string
+	Topics                                  []string
+	EditDetails, EditVisibility             bool
+	AllowPrivateFork                        bool
 }
 
 // RepositoryStats reflects the live bare repository, including packed objects.
@@ -79,8 +83,45 @@ func NameTaken() error {
 	return apperr.Conflict("REPOSITORY_NAME_TAKEN", "Repository name is unavailable.")
 }
 
+var topicPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,34}$`)
+
 func validDescription(s string) bool {
 	return utf8.ValidString(s) && !strings.ContainsRune(s, 0) && utf8.RuneCountInString(s) <= 1000
+}
+
+func normalizeHomepage(s string) (string, bool) {
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" {
+		return "", true
+	}
+	if !utf8.ValidString(trimmed) || len(trimmed) > 255 || strings.ContainsAny(trimmed, " \t\r\n\x00") {
+		return "", false
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", false
+	}
+	return trimmed, true
+}
+
+func normalizeTopics(raw []string) ([]string, bool) {
+	if len(raw) > 20 {
+		return nil, false
+	}
+	out := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for _, item := range raw {
+		slug := strings.ToLower(strings.TrimSpace(item))
+		if !topicPattern.MatchString(slug) {
+			return nil, false
+		}
+		if _, dup := seen[slug]; dup {
+			continue
+		}
+		seen[slug] = struct{}{}
+		out = append(out, slug)
+	}
+	return out, true
 }
 
 func (r Repository) ready() error {
@@ -121,7 +162,7 @@ func (s *Service) Edit(ctx context.Context, a Scope, repo string, patch Reposito
 	if err != nil {
 		return Repository{}, err
 	}
-	details := patch.Name != nil || patch.Description != nil || patch.AllowPrivateFork != nil
+	details := patch.Name != nil || patch.Description != nil || patch.Homepage != nil || patch.Topics != nil || patch.AllowPrivateFork != nil
 	if (details || patch.DefaultBranch != nil) && !perms[ActionAdmin] {
 		return Repository{}, forbidden()
 	}
@@ -145,8 +186,29 @@ func (s *Service) Edit(ctx context.Context, a Scope, repo string, patch Reposito
 	if !metadata || patch.Name != nil && !ValidName(*patch.Name) || patch.Description != nil && !validDescription(*patch.Description) {
 		return Repository{}, apperr.InvalidArgument("INVALID_REPOSITORY", "Specify valid repository metadata.")
 	}
-	next := Metadata{Name: r.Name, Description: r.Description, Visibility: r.Visibility,
-		AllowPrivateFork: ruleValue(patch.AllowPrivateFork, r.AllowPrivateFork), EditDetails: details, EditVisibility: patch.Visibility != nil}
+	nextTopics := r.Topics
+	if nextTopics == nil {
+		nextTopics = []string{}
+	}
+	if patch.Topics != nil {
+		normalized, ok := normalizeTopics(*patch.Topics)
+		if !ok {
+			return Repository{}, apperr.InvalidArgument("INVALID_TOPICS", "Topics must contain up to 20 lowercase slugs.")
+		}
+		nextTopics = normalized
+	}
+	nextHomepage := r.Homepage
+	if patch.Homepage != nil {
+		normalized, ok := normalizeHomepage(*patch.Homepage)
+		if !ok {
+			return Repository{}, apperr.InvalidArgument("INVALID_HOMEPAGE", "Homepage must be a valid http or https URL.")
+		}
+		nextHomepage = normalized
+	}
+	next := Metadata{
+		Name: r.Name, Description: r.Description, Homepage: nextHomepage, Topics: nextTopics, Visibility: r.Visibility,
+		AllowPrivateFork: ruleValue(patch.AllowPrivateFork, r.AllowPrivateFork), EditDetails: details, EditVisibility: patch.Visibility != nil,
+	}
 	if patch.Name != nil {
 		next.Name = *patch.Name
 	}
@@ -162,7 +224,20 @@ func (s *Service) Edit(ctx context.Context, a Scope, repo string, patch Reposito
 			return Repository{}, apperr.InvalidArgument("INVALID_VISIBILITY", "Public history must be explicitly confirmed.")
 		}
 	}
-	return s.store.Edit(ctx, r, a.User.String(), next)
+	updated, err := s.store.Edit(ctx, r, a.User.String(), next)
+	if err != nil {
+		return Repository{}, err
+	}
+	return s.enrichOne(ctx, a.User.String(), updated)
+}
+
+// SetStar bookmarks or unbookmarks a readable repository for the current member.
+func (s *Service) SetStar(ctx context.Context, a Scope, repo string, starred bool) (StarStatus, error) {
+	r, err := s.browseRepo(ctx, a, repo)
+	if err != nil {
+		return StarStatus{}, err
+	}
+	return s.store.SetStar(ctx, r, a.User.String(), starred)
 }
 
 // SetArchived switches write admission without moving the repository.
@@ -175,9 +250,13 @@ func (s *Service) SetArchived(ctx context.Context, a Scope, repo string, archive
 		return Repository{}, err
 	}
 	if (r.ArchivedAt != nil) == archive {
-		return r, nil
+		return s.enrichOne(ctx, a.User.String(), r)
 	}
-	return s.store.SetArchived(ctx, r, a.User.String(), archive)
+	updated, err := s.store.SetArchived(ctx, r, a.User.String(), archive)
+	if err != nil {
+		return Repository{}, err
+	}
+	return s.enrichOne(ctx, a.User.String(), updated)
 }
 
 // Stats requests live counts only for an accessible, published repository.
@@ -249,5 +328,9 @@ func (s *Service) Restore(ctx context.Context, a Scope, repo string, name *strin
 	if !ValidName(*name) {
 		return Repository{}, apperr.InvalidArgument("INVALID_REPOSITORY", "Invalid repository name.")
 	}
-	return s.store.Restore(ctx, r, a.User.String(), *name)
+	restored, err := s.store.Restore(ctx, r, a.User.String(), *name)
+	if err != nil {
+		return Repository{}, err
+	}
+	return s.enrichOne(ctx, a.User.String(), restored)
 }

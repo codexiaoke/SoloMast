@@ -113,8 +113,13 @@ func (h *apiHandler) GetPublicGitRepository(ctx context.Context, req generated.G
 	if err != nil {
 		return nil, err
 	}
+	topics := r.Topics
+	if topics == nil {
+		topics = []string{}
+	}
 	return generated.GetPublicGitRepository200JSONResponse{Body: generated.PublicGitRepository{
-		Id: r.ID, WorkspaceId: r.WorkspaceID, Name: r.Name, Description: r.Description, DefaultBranch: r.DefaultBranch,
+		Id: r.ID, WorkspaceId: r.WorkspaceID, Name: r.Name, Description: r.Description, Homepage: r.Homepage,
+		Topics: topics, StarCount: r.StarCount, ForkCount: r.ForkCount, DefaultBranch: r.DefaultBranch,
 		ClonePath: r.ClonePath, Archived: r.Archived, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}}, nil
 }
@@ -194,6 +199,42 @@ func gitBlameDTO(r delivery.BlameResult) generated.GitBlame {
 			AuthorEmail: l.AuthorEmail, AuthorTime: l.AuthorTime, Summary: l.Summary, Text: l.Text}
 	}
 	return generated.GitBlame{CommitOid: r.CommitOID, Path: r.Path, Lines: lines}
+}
+
+func optionalString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func gitInsightsDTO(r delivery.RepositoryInsights) generated.GitRepositoryInsights {
+	langs := make([]generated.GitLanguageStat, len(r.Languages))
+	for i, l := range r.Languages {
+		langs[i] = generated.GitLanguageStat{
+			Name: l.Name, Color: l.Color, Bytes: l.Bytes, Percentage: l.Percentage,
+		}
+	}
+	contributors := make([]generated.GitContributorStat, len(r.Contributors))
+	for i, c := range r.Contributors {
+		contributors[i] = generated.GitContributorStat{Name: c.Name, Commits: c.Commits}
+	}
+	return generated.GitRepositoryInsights{
+		CommitOid:         r.CommitOID,
+		CommitCount:       r.CommitCount,
+		CommitCountCapped: r.CommitCountCapped,
+		Languages:         langs,
+		Contributors:      contributors,
+		ContributorCount:  r.ContributorCount,
+		Community: generated.GitCommunityProfile{
+			ReadmePath:        optionalString(r.Community.ReadmePath),
+			LicensePath:       optionalString(r.Community.LicensePath),
+			LicenseName:       optionalString(r.Community.LicenseName),
+			ContributingPath:  optionalString(r.Community.ContributingPath),
+			SecurityPath:      optionalString(r.Community.SecurityPath),
+			CodeOfConductPath: optionalString(r.Community.CodeOfConductPath),
+		},
+	}
 }
 
 func gitLogOptions(p generated.ListGitCommitsParams) delivery.CommitLogOptions {
@@ -500,4 +541,29 @@ func (h *apiHandler) GetPublicGitBlame(ctx context.Context, req generated.GetPub
 		return nil, err
 	}
 	return generated.GetPublicGitBlame200JSONResponse{Body: gitBlameDTO(result)}, nil
+}
+
+// GetGitInsights aggregates languages, contributors, commit count and community files.
+func (h *apiHandler) GetGitInsights(ctx context.Context, req generated.GetGitInsightsRequestObject) (generated.GetGitInsightsResponseObject, error) {
+	a, err := h.gitScope(ctx, req.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	result, err := h.git.Insights(ctx, a, req.RepositoryId, derefString(req.Params.Ref))
+	if err != nil {
+		return nil, err
+	}
+	return generated.GetGitInsights200JSONResponse(gitInsightsDTO(result)), nil
+}
+
+// GetPublicGitInsights aggregates repository insights for a public repository without a session.
+func (h *apiHandler) GetPublicGitInsights(ctx context.Context, req generated.GetPublicGitInsightsRequestObject) (generated.GetPublicGitInsightsResponseObject, error) {
+	if h.git == nil {
+		return nil, delivery.Offline(nil)
+	}
+	result, err := h.git.PublicInsights(ctx, req.WorkspaceId, req.Name, derefString(req.Params.Ref))
+	if err != nil {
+		return nil, err
+	}
+	return generated.GetPublicGitInsights200JSONResponse{Body: gitInsightsDTO(result)}, nil
 }

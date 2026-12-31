@@ -53,7 +53,7 @@ func (s *Store) change(ctx context.Context, r delivery.Repository, actor, action
 	if err != nil {
 		return delivery.Repository{}, err
 	}
-	return delivery.Repository(row), nil
+	return repoFromRow(row), nil
 }
 
 // Restoring a repository or re-enabling a subscription must not replay old outbound work.
@@ -72,18 +72,27 @@ func (s *Store) Edit(ctx context.Context, r delivery.Repository, actor string, n
 	} else if r.Visibility != next.Visibility {
 		action = "git.visibility"
 	}
-	info := map[string]any{"oldName": r.Name, "name": next.Name, "oldVisibility": r.Visibility, "visibility": next.Visibility, "allowPrivateFork": next.AllowPrivateFork, "descriptionChanged": r.Description != next.Description}
+	info := map[string]any{
+		"oldName": r.Name, "name": next.Name, "oldVisibility": r.Visibility, "visibility": next.Visibility,
+		"allowPrivateFork": next.AllowPrivateFork, "descriptionChanged": r.Description != next.Description,
+		"homepageChanged": r.Homepage != next.Homepage,
+	}
 	var required []delivery.RepositoryAction
 	if next.EditVisibility || next.Visibility != r.Visibility {
 		required = append(required, delivery.ActionPublish)
 	}
-	if next.EditDetails || next.AllowPrivateFork != r.AllowPrivateFork || next.Name != r.Name || next.Description != r.Description {
+	if next.EditDetails || next.AllowPrivateFork != r.AllowPrivateFork || next.Name != r.Name || next.Description != r.Description || next.Homepage != r.Homepage {
 		required = append(required, delivery.ActionAdmin)
+	}
+	topics := next.Topics
+	if topics == nil {
+		topics = []string{}
 	}
 	return s.change(ctx, r, actor, action, info, required, func(q *dbgen.Queries) (dbgen.DeliveryRepository, error) {
 		row, err := q.EditRepository(ctx, dbgen.EditRepositoryParams{
 			ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, ActorID: actor, UpdatedAt: r.UpdatedAt,
-			Name: next.Name, Description: next.Description, Visibility: next.Visibility, AllowPrivateFork: next.AllowPrivateFork,
+			Name: next.Name, Description: next.Description, Homepage: next.Homepage, Topics: topics,
+			Visibility: next.Visibility, AllowPrivateFork: next.AllowPrivateFork,
 		})
 		if err == nil && r.Visibility == "public" && next.Visibility == "private" {
 			err = disableOutbound(ctx, q, r)

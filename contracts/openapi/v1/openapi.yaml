@@ -2846,6 +2846,44 @@ paths:
           $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/star:
+    put:
+      operationId: setGitRepositoryStar
+      summary: Bookmark or unbookmark a readable repository for the current member
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetGitRepositoryStarRequest'
+      responses:
+        '200':
+          description: Updated repository star status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepositoryStarStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archive:
     post:
       operationId: archiveGitRepository
@@ -3789,6 +3827,35 @@ paths:
           $ref: '#/components/responses/GitBrowseConflict'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/insights:
+    get:
+      operationId: getGitInsights
+      summary: Read language breakdown, contributors, commit count and community files
+      tags:
+        - git
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/RepositoryId'
+        - $ref: '#/components/parameters/GitRefQuery'
+      responses:
+        '200':
+          description: Aggregated repository insights
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepositoryInsights'
+        '400':
+          $ref: '#/components/responses/GitBrowseBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/GitBrowseNotFound'
+        '409':
+          $ref: '#/components/responses/GitBrowseConflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/workspaces/{workspaceId}/repositories/{repositoryId}/archives:
     get:
       operationId: getGitArchive
@@ -4133,6 +4200,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GitBlame'
+        '400':
+          $ref: '#/components/responses/GitBrowseBadRequest'
+        '404':
+          $ref: '#/components/responses/GitBrowseNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/public/repositories/{workspaceId}/{name}/insights:
+    get:
+      operationId: getPublicGitInsights
+      summary: Read language breakdown, contributors, commit count and community files in a public repository
+      tags:
+        - git
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/PublicGitName'
+        - $ref: '#/components/parameters/GitRefQuery'
+      responses:
+        '200':
+          description: Aggregated repository insights
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitRepositoryInsights'
         '400':
           $ref: '#/components/responses/GitBrowseBadRequest'
         '404':
@@ -10999,6 +11095,11 @@ components:
         - createdAt
         - updatedAt
         - description
+        - homepage
+        - topics
+        - starCount
+        - starred
+        - forkCount
         - clonePath
         - setupHints
       properties:
@@ -11037,6 +11138,23 @@ components:
         description:
           type: string
           maxLength: 1000
+        homepage:
+          type: string
+          maxLength: 255
+        topics:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 35
+        starCount:
+          type: integer
+          format: int64
+        starred:
+          type: boolean
+        forkCount:
+          type: integer
+          format: int64
         clonePath:
           type: string
         setupHints:
@@ -11105,6 +11223,16 @@ components:
         description:
           type: string
           maxLength: 1000
+        homepage:
+          type: string
+          maxLength: 255
+        topics:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 35
         defaultBranch:
           type: string
           minLength: 1
@@ -11137,6 +11265,24 @@ components:
           type: integer
         tagCount:
           type: integer
+    SetGitRepositoryStarRequest:
+      type: object
+      required:
+        - starred
+      properties:
+        starred:
+          type: boolean
+    GitRepositoryStarStatus:
+      type: object
+      required:
+        - starred
+        - starCount
+      properties:
+        starred:
+          type: boolean
+        starCount:
+          type: integer
+          format: int64
     GitDeletePreview:
       type: object
       required:
@@ -12007,6 +12153,82 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GitBlameLine'
+    GitLanguageStat:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - color
+        - bytes
+        - percentage
+      properties:
+        name:
+          type: string
+        color:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+        percentage:
+          type: number
+          format: double
+    GitContributorStat:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - commits
+      properties:
+        name:
+          type: string
+        commits:
+          type: integer
+    GitCommunityProfile:
+      type: object
+      additionalProperties: false
+      properties:
+        readmePath:
+          type: string
+        licensePath:
+          type: string
+        licenseName:
+          type: string
+        contributingPath:
+          type: string
+        securityPath:
+          type: string
+        codeOfConductPath:
+          type: string
+    GitRepositoryInsights:
+      type: object
+      additionalProperties: false
+      required:
+        - commitOid
+        - commitCount
+        - commitCountCapped
+        - languages
+        - contributors
+        - contributorCount
+        - community
+      properties:
+        commitOid:
+          type: string
+        commitCount:
+          type: integer
+        commitCountCapped:
+          type: boolean
+        languages:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitLanguageStat'
+        contributors:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitContributorStat'
+        contributorCount:
+          type: integer
+        community:
+          $ref: '#/components/schemas/GitCommunityProfile'
     GitArchiveFormat:
       type: string
       enum:
@@ -12020,6 +12242,10 @@ components:
         - workspaceId
         - name
         - description
+        - homepage
+        - topics
+        - starCount
+        - forkCount
         - defaultBranch
         - archived
         - clonePath
@@ -12034,6 +12260,18 @@ components:
           type: string
         description:
           type: string
+        homepage:
+          type: string
+        topics:
+          type: array
+          items:
+            type: string
+        starCount:
+          type: integer
+          format: int64
+        forkCount:
+          type: integer
+          format: int64
         defaultBranch:
           type: string
         archived:

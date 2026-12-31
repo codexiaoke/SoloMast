@@ -20,6 +20,24 @@ export const repoFields = {
       '请用小写字母或数字开头，可包含点、短横线和下划线，最多 63 位。',
     ),
   description: z.string().max(1000, '描述最多 1000 字'),
+  homepage: z
+    .string()
+    .trim()
+    .max(255, '项目主页链接最多 255 字符')
+    .refine((v) => {
+      if (!v) return true;
+      try {
+        const u = new URL(v);
+        return (u.protocol === 'http:' || u.protocol === 'https:') && Boolean(u.host);
+      } catch {
+        return false;
+      }
+    }, '请输入以 http:// 或 https:// 开头的有效网址'),
+  topic: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9-]{0,34}$/, '标签仅支持小写字母、数字和短横线（最多 35 位）'),
   defaultBranch: z
     .string()
     .trim()

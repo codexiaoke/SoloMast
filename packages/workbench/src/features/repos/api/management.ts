@@ -3,8 +3,11 @@ import {
   listGitForks,
   listGitProtectionRules,
   type SoloMastApiClient,
+  setGitRepositoryStar,
 } from '@solomast/api-client';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useApiClient } from '../../../core/api-context';
+import { useToastStore } from '../../../shared/hooks/use-toast';
 import { repoKey, type WorkspaceScope } from './reader';
 
 export function forkOptions(client: SoloMastApiClient, path: WorkspaceScope) {
@@ -72,6 +75,22 @@ export function useRepoAction<T, V = void>(
       void cache.invalidateQueries({ queryKey: repoKey(scope) });
       void cache.invalidateQueries({ queryKey: [scope.workspaceId, 'repos', 'list'] });
       done?.(result);
+    },
+  });
+}
+
+export function useToggleStar(scope: WorkspaceScope) {
+  const client = useApiClient();
+  const cache = useQueryClient();
+  const toast = useToastStore((s) => s.show);
+  return useMutation({
+    mutationKey: [...repoKey(scope), 'star'],
+    mutationFn: (starred: boolean) =>
+      setGitRepositoryStar({ client, path: scope, body: { starred } }),
+    onSuccess: (result) => {
+      toast(result.starred ? '已收藏仓库' : '已取消收藏');
+      void cache.invalidateQueries({ queryKey: repoKey(scope) });
+      void cache.invalidateQueries({ queryKey: [scope.workspaceId, 'repos', 'list'] });
     },
   });
 }

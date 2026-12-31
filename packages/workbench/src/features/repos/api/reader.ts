@@ -84,6 +84,13 @@ export function gitReader(client: git.SoloMastApiClient, scope: RepoScope) {
           ? git.getPublicGitBlame({ ...guest, query, signal })
           : git.getGitBlame({ ...member, query, signal });
       }),
+    insights: (ref?: string) =>
+      read('insights', ref ?? '', (signal) => {
+        const query = ref ? { ref } : undefined;
+        return guest
+          ? git.getPublicGitInsights({ ...guest, query, signal })
+          : git.getGitInsights({ ...member, query, signal });
+      }),
     commits: (query: HistoryFilter) => read('commits', query, (signal) => history(query, signal)),
     commit: (ref: string) =>
       read('commit', ref, (signal) =>

@@ -11,10 +11,12 @@ import (
 
 // PublicRepository limits anonymous metadata to the fields published with the code.
 type PublicRepository struct {
-	ID, WorkspaceID, Name, Description, DefaultBranch string
-	Archived                                          bool
-	ClonePath                                         string
-	CreatedAt, UpdatedAt                              time.Time
+	ID, WorkspaceID, Name, Description, Homepage, DefaultBranch string
+	Topics                                                      []string
+	StarCount, ForkCount                                        int64
+	Archived                                                    bool
+	ClonePath                                                   string
+	CreatedAt, UpdatedAt                                        time.Time
 }
 
 func (s *Service) browseRepo(ctx context.Context, a Scope, repo string) (Repository, error) {
@@ -49,8 +51,17 @@ func (s *Service) PublicRepository(ctx context.Context, ws, name string) (Public
 	if err != nil {
 		return PublicRepository{}, err
 	}
+	r, err = s.enrichOne(ctx, "", r)
+	if err != nil {
+		return PublicRepository{}, err
+	}
+	topics := r.Topics
+	if topics == nil {
+		topics = []string{}
+	}
 	return PublicRepository{
-		ID: r.ID, WorkspaceID: r.WorkspaceID, Name: r.Name, Description: r.Description,
+		ID: r.ID, WorkspaceID: r.WorkspaceID, Name: r.Name, Description: r.Description, Homepage: r.Homepage,
+		Topics: topics, StarCount: r.StarCount, ForkCount: r.ForkCount,
 		DefaultBranch: r.DefaultBranch, Archived: r.ArchivedAt != nil,
 		ClonePath: "/" + r.WorkspaceID + "/" + r.Name + ".git",
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
@@ -225,6 +236,24 @@ func (s *Service) PublicBlame(ctx context.Context, ws, name string, ref, path st
 		return BlameResult{}, err
 	}
 	return browseResult(s.host.Blame(ctx, r, ref, path))
+}
+
+// Insights aggregates languages, contributors, commit count and community files for an authorized reader.
+func (s *Service) Insights(ctx context.Context, a Scope, repo, ref string) (RepositoryInsights, error) {
+	r, err := s.browseRepo(ctx, a, repo)
+	if err != nil {
+		return RepositoryInsights{}, err
+	}
+	return browseResult(s.host.Insights(ctx, r, ref))
+}
+
+// PublicInsights aggregates languages, contributors, commit count and community files for a public repository.
+func (s *Service) PublicInsights(ctx context.Context, ws, name, ref string) (RepositoryInsights, error) {
+	r, err := s.publicRepo(ctx, ws, name)
+	if err != nil {
+		return RepositoryInsights{}, err
+	}
+	return browseResult(s.host.Insights(ctx, r, ref))
 }
 
 // Archive streams a reachable snapshot to the caller for an authorized reader.

@@ -27,18 +27,31 @@ function ManageRefs() {
   return (
     <>
       <Branches
-        create={(kind) => writable && <Button onClick={() => set(kind)}>新建{kind}</Button>}
+        create={(kind) =>
+          writable && (
+            <Button
+              size="sm"
+              variant={kind === '分支' ? 'primary' : 'secondary'}
+              onClick={() => set(kind)}
+            >
+              新建{kind}
+            </Button>
+          )
+        }
         branchActions={(b) => {
           const matched = rules.data?.items.filter((r) => matchesBranch(r.pattern, b.name));
           return (
-            <div className="repo-bar mt-1">
+            <div className="repo-bar">
               {!!matched?.length && <Badge tone="warn">受保护</Badge>}
-              <Link className="repo-link" {...target(path, 'code', { ref: b.name })}>
-                查看代码
+              <Link className="repo-link text-[12px]" {...target(path, 'code', { ref: b.name })}>
+                代码
               </Link>
               {writable && !b.isDefault && (
                 <>
-                  <Link className="repo-link" {...target(path, 'pulls', { fromBranch: b.name })}>
+                  <Link
+                    className="repo-link text-[12px]"
+                    {...target(path, 'pulls', { fromBranch: b.name })}
+                  >
                     发起 PR
                   </Link>
                   {isAdmin && (
@@ -72,9 +85,12 @@ function ManageRefs() {
           );
         }}
         tagActions={(t) => (
-          <div className="repo-bar mt-1">
-            <Link className="repo-link" {...target(path, 'code', { ref: `refs/tags/${t.name}` })}>
-              查看代码
+          <div className="repo-bar">
+            <Link
+              className="repo-link text-[12px]"
+              {...target(path, 'code', { ref: `refs/tags/${t.name}` })}
+            >
+              代码
             </Link>
             <Archives revision={`refs/tags/${t.name}`} />
             {writable && (

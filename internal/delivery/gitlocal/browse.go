@@ -102,6 +102,17 @@ func (c *Client) Blame(ctx context.Context, r delivery.Repository, ref, filePath
 	return result, err
 }
 
+// Insights requests aggregated language, contributor and community file stats for a revision.
+func (c *Client) Insights(ctx context.Context, r delivery.Repository, ref string) (delivery.RepositoryInsights, error) {
+	var result delivery.RepositoryInsights
+	q := url.Values{}
+	if ref != "" {
+		q.Set("ref", ref)
+	}
+	err := c.call(ctx, http.MethodGet, browsePath(r, "insights", q), &result)
+	return result, err
+}
+
 // Archive copies the bounded download directly to the caller and closes on write failure.
 func (c *Client) Archive(ctx context.Context, r delivery.Repository, ref string, format delivery.ArchiveFormat, w io.Writer) error {
 	if w == nil {

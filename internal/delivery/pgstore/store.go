@@ -35,11 +35,43 @@ func New(pool *pgxpool.Pool, audit AuditWriter) *Store {
 	return &Store{pool: pool, q: dbgen.New(pool), audit: audit}
 }
 
+func repoFromRow(row dbgen.DeliveryRepository) delivery.Repository {
+	topics := row.Topics
+	if topics == nil {
+		topics = []string{}
+	}
+	return delivery.Repository{
+		ID:                     row.ID,
+		WorkspaceID:            row.WorkspaceID,
+		OwnerID:                row.OwnerID,
+		Name:                   row.Name,
+		DefaultBranch:          row.DefaultBranch,
+		Visibility:             row.Visibility,
+		State:                  row.State,
+		CreatedAt:              row.CreatedAt,
+		Description:            row.Description,
+		Homepage:               row.Homepage,
+		Topics:                 topics,
+		ArchivedAt:             row.ArchivedAt,
+		DeletedAt:              row.DeletedAt,
+		UpdatedAt:              row.UpdatedAt,
+		InitReadme:             row.InitReadme,
+		GitignoreTemplate:      row.GitignoreTemplate,
+		LicenseTemplate:        row.LicenseTemplate,
+		ForkParentWorkspaceID:  row.ForkParentWorkspaceID,
+		ForkParentRepositoryID: row.ForkParentRepositoryID,
+		ForkPrivateUpstream:    row.ForkPrivateUpstream,
+		PolicyVersion:          row.PolicyVersion,
+		AllowPrivateFork:       row.AllowPrivateFork,
+		RestoreOperationID:     row.RestoreOperationID,
+	}
+}
+
 func repository(row dbgen.DeliveryRepository, err error) (delivery.Repository, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return delivery.Repository{}, delivery.Missing()
 	}
-	return delivery.Repository(row), err
+	return repoFromRow(row), err
 }
 
 // IsGitPrincipal checks active workspace membership even for repository owners.
@@ -149,7 +181,7 @@ func (s *Store) Reserve(ctx context.Context, r delivery.Repository) (delivery.Re
 		}
 		return err
 	})
-	return delivery.Repository(row), err
+	return repoFromRow(row), err
 }
 
 // List filters out inaccessible repositories before pagination.
@@ -163,7 +195,70 @@ func (s *Store) List(ctx context.Context, ws, user string, limit, offset int32, 
 	}
 	out := make([]delivery.Repository, len(rows))
 	for i, v := range rows {
-		out[i] = delivery.Repository(v)
+		out[i] = repoFromRow(v)
+	}
+	return out, nil
+}
+
+// SetStar persists a user's star bookmark after rechecking repository read access.
+func (s *Store) SetStar(ctx context.Context, r delivery.Repository, actor string, starred bool) (delivery.StarStatus, error) {
+	var out delivery.StarStatus
+	err := pgdb.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		allowed, err := q.CanReadRepository(ctx, dbgen.CanReadRepositoryParams{
+			WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, ActorID: actor,
+		})
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return delivery.Missing()
+		}
+		if starred {
+			if err := q.SetRepositoryStar(ctx, dbgen.SetRepositoryStarParams{
+				WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, UserID: actor,
+			}); err != nil {
+				return err
+			}
+		} else {
+			if err := q.DeleteRepositoryStar(ctx, dbgen.DeleteRepositoryStarParams{
+				WorkspaceID: r.WorkspaceID, RepositoryID: r.ID, UserID: actor,
+			}); err != nil {
+				return err
+			}
+		}
+		count, err := q.CountRepositoryStars(ctx, dbgen.CountRepositoryStarsParams{
+			WorkspaceID: r.WorkspaceID, RepositoryID: r.ID,
+		})
+		if err != nil {
+			return err
+		}
+		out = delivery.StarStatus{Starred: starred, StarCount: count}
+		return nil
+	})
+	return out, err
+}
+
+// RepositorySocial loads star and visible fork counts in one query without touching git-daemon roles.
+func (s *Store) RepositorySocial(ctx context.Context, workspace, actor string, repoIDs []string) (map[string]delivery.RepositorySocial, error) {
+	if len(repoIDs) == 0 {
+		return map[string]delivery.RepositorySocial{}, nil
+	}
+	rows, err := s.q.RepositorySocialCounts(ctx, dbgen.RepositorySocialCountsParams{
+		WorkspaceID:   workspace,
+		ActorID:       actor,
+		RepositoryIds: repoIDs,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]delivery.RepositorySocial, len(rows))
+	for _, row := range rows {
+		out[row.RepositoryID] = delivery.RepositorySocial{
+			StarCount: row.StarCount,
+			ForkCount: row.ForkCount,
+			Starred:   row.Starred,
+		}
 	}
 	return out, nil
 }

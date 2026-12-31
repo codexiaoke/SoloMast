@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useWorkspace } from '../../../../core/workspace-context';
+import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { PopoverSelect } from '../../../../shared/components/ui/popover-select';
+import { EmptyState } from '../../../../shared/components/ui/surface-card';
 import { workspaceScope } from '../../api/reader';
 import { useRepoPulls, useRepositories } from '../../api/workspace';
 import { Pending } from '../../components/common';
@@ -19,10 +21,13 @@ export function ReposPullsPage() {
   );
   const rows = result.rows.filter(({ pull }) => matchesPull(pull, q));
   return (
-    <div className="repo-page repo-stack">
-      <div className="repo-bar justify-between">
-        <h1 className="text-[22px] font-semibold">合并请求 · {rows.length}</h1>
+    <PageShell
+      title={`合并请求 · ${rows.length}`}
+      maxWidthClass="max-w-[1440px]"
+      actions={
         <PopoverSelect
+          compact
+          align="right"
           ariaLabel="筛选仓库"
           value={repoId}
           onChange={select}
@@ -31,7 +36,8 @@ export function ReposPullsPage() {
             ...repos.map((r) => ({ id: r.id, label: r.name })),
           ]}
         />
-      </div>
+      }
+    >
       <PullFilters {...{ state, set, q, search }} />
       {!list.data ? (
         <Pending error={list.error} />
@@ -39,20 +45,25 @@ export function ReposPullsPage() {
         <>
           {result.loading && <p className="repo-sub">正在汇总各仓库…</p>}
           {result.failed && <p className="repo-sub">部分仓库暂时无法读取。</p>}
-          {!rows.length && !result.loading && !result.failed && (
-            <p className="repo-card">暂无匹配的合并请求</p>
+          {!rows.length && !result.loading && !result.failed ? (
+            <EmptyState title="暂无匹配的合并请求" description="当前筛选条件下没有合并请求。" />
+          ) : (
+            rows.length > 0 && (
+              <div className="repo-list">
+                {rows.map(({ pull, repo }) => (
+                  <PullRow
+                    key={`${repo.id}:${pull.number}`}
+                    pull={pull}
+                    scope={workspaceScope(repo)}
+                    name={repo.name}
+                    repos={repos}
+                  />
+                ))}
+              </div>
+            )
           )}
-          {rows.map(({ pull, repo }) => (
-            <PullRow
-              key={`${repo.id}:${pull.number}`}
-              pull={pull}
-              scope={workspaceScope(repo)}
-              name={repo.name}
-              repos={repos}
-            />
-          ))}
         </>
       )}
-    </div>
+    </PageShell>
   );
 }

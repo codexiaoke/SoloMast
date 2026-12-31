@@ -250,8 +250,27 @@ func TestGitBrowse(t *testing.T) {
 		"/commits?limit=bad", "/commits?limit=0", "/compare?base=a&head=b&mode=bad",
 	})
 	publish := map[string]any{"visibility": "public", "confirmPublicHistory": true}
+	b.call(t, "PATCH", b.ownerPath, map[string]any{
+		"homepage": "https://solomast.example",
+		"topics":   []string{"Go", "self-hosted"},
+	}, 200, nil)
+	var starStatus generated.GitRepositoryStarStatus
+	b.call(t, "PUT", b.ownerPath+"/star", map[string]any{"starred": true}, 200, &starStatus)
+	if !starStatus.Starred || starStatus.StarCount != 1 {
+		t.Fatalf("unexpected star status: %+v", starStatus)
+	}
+	var ownerInsights generated.GitRepositoryInsights
+	b.call(t, "GET", b.ownerPath+"/insights?ref=main", nil, 200, &ownerInsights)
+	if ownerInsights.CommitCount < 1 || ownerInsights.Community.ReadmePath == nil {
+		t.Fatalf("unexpected owner insights: %+v", ownerInsights)
+	}
 	b.call(t, "PATCH", b.ownerPath, publish, 200, nil)
 	b.verifyPublicMetadata(t, false)
+	var pubInsights generated.GitRepositoryInsights
+	b.call(t, "GET", b.publicPath+"/insights?ref=main", nil, 200, &pubInsights)
+	if pubInsights.CommitCount != ownerInsights.CommitCount || pubInsights.ContributorCount < 1 {
+		t.Fatalf("unexpected public insights: %+v", pubInsights)
+	}
 	anonymousLinks := b.verifyReads(t, b.publicPath)
 	b.verifyErrors(t, b.publicPath)
 	b.call(t, "GET", b.publicPath+"/archives", nil, 400, &problem)
@@ -302,7 +321,7 @@ func (b *browsePanel) verifyPublicMetadata(t *testing.T, archived bool) {
 	rec := b.call(t, "GET", b.publicPath, nil, 200, &r)
 	var fields map[string]any
 	decodeJSON(t, rec.Body.Bytes(), &fields)
-	if len(fields) != 9 || r.Id == "" || !strings.HasSuffix(b.ownerPath, "/"+r.Id) ||
+	if len(fields) != 13 || r.Id == "" || !strings.HasSuffix(b.ownerPath, "/"+r.Id) ||
 		b.publicPath != "/api/v1/public/repositories/"+r.WorkspaceId+"/"+r.Name ||
 		r.ClonePath != "/"+r.WorkspaceId+"/"+r.Name+".git" || r.Description != "Example" || r.DefaultBranch != "main" ||
 		r.Archived != archived || r.CreatedAt.IsZero() || r.UpdatedAt.IsZero() {
