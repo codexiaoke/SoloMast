@@ -36,6 +36,56 @@ verify_cluster() {
     fail "Unexpected database owner."
 }
 
+# PrivateTmp is discarded on stop, so copy live legacy files before the first restart.
+start_panel() (
+  local action=$1 state=/var/lib/solomast pid= src kind
+  if [[ $action == restart ]] && systemctl is-active --quiet solomast-panel.service; then
+    pid=$(systemctl show solomast-panel.service --property=MainPID --value)
+    [[ $pid =~ ^[1-9][0-9]*$ && -d /proc/$pid/root/tmp ]] || fail "Cannot inspect running panel storage."
+  fi
+  # Also handle a retry after writing the drop-in but before restarting the old process.
+  if [[ ! -f $unit.d/storage.conf ]] || { [[ -n $pid ]] && ! grep -zFxq \
+      "SOLOMAST_ARTIFACTS_DIR=$state/artifacts" "/proc/$pid/environ"; }; then
+    if [[ -n $pid ]]; then
+      if [[ -e $state || -L $state ]]; then
+        [[ -d $state && ! -L $state && $(stat -c %U "$state") == solomast ]] || fail "Unexpected panel storage owner."
+      else
+        install -d -m 0700 -o solomast -g solomast "$state"
+      fi
+      # Pause the panel during the copy. systemd sends SIGCONT when stopping it for restart.
+      trap 'kill -CONT "$pid" 2>/dev/null || true' EXIT
+      kill -STOP "$pid"
+      for kind in artifacts backups; do
+        src=/proc/$pid/root/tmp/solomast-$kind
+        [[ -d $src ]] || continue
+        [[ ! -L $src && ! -L $state/$kind ]] || fail "Unexpected panel storage link."
+        runuser -u solomast -- cp -a --update=none -T "$src" "$state/$kind"
+        runuser -u solomast -- diff -qr --no-dereference "$src" "$state/$kind" ||
+          fail "Check existing $kind before upgrading."
+      done
+    fi
+    cat > "$unit.d/storage.conf.next" <<'EOF'
+[Service]
+StateDirectory=solomast
+StateDirectoryMode=0700
+Environment=SOLOMAST_ARTIFACTS_DIR=/var/lib/solomast/artifacts
+Environment=SOLOMAST_BACKUPS_DIR=/var/lib/solomast/backups
+EOF
+    mv "$unit.d/storage.conf.next" "$unit.d/storage.conf"
+    systemctl daemon-reload
+  fi
+  if [[ $action == restart ]]; then
+    if ! cmp -s SHA256SUMS "$config/installed"; then
+      replace_binary solomast
+      replace_binary panel
+    fi
+    systemctl restart solomast-panel.service
+    trap - EXIT
+  else
+    systemctl enable --now solomast-panel.service
+  fi
+)
+
 source ./host.sh
 if [[ $mode != panel ]]; then
   echo "本机托管  $hosting_label"
@@ -75,7 +125,10 @@ if [[ -e "$config/installed" ]]; then
   if ! cmp -s SHA256SUMS "$config/installed" && [[ $upgrade != 1 ]]; then fail "Use --upgrade to replace a verified installation."; fi
   [[ -s "$config/master.key" && -f "$data/PG_VERSION" ]] || fail "Missing key or database. Restore the installation."
   for binary in panel solomast; do
-    grep "  $binary$" "$config/installed" | (cd "$bin"; sha256sum -c -) || fail "Unexpected binary."
+    # A previous upgrade may have installed a verified binary before its restart failed.
+    if ! grep "  $binary$" "$config/installed" | (cd "$bin"; sha256sum --status -c -); then
+      [[ $upgrade == 1 ]] && grep "  $binary$" SHA256SUMS | (cd "$bin"; sha256sum -c -) || fail "Unexpected binary."
+    fi
   done
   cmp -s "$unit" solomast-panel.service || fail "Inspect modified systemd unit."
   if [[ -f $config/mode && $(cat "$config/mode") == both && $mode == panel ]]; then fail "Disconnect the local device before switching to panel only."; fi
@@ -83,14 +136,10 @@ if [[ -e "$config/installed" ]]; then
   verify_cluster
   configure_web
   configure_gateway
-  if ! cmp -s SHA256SUMS "$config/installed"; then
-    replace_binary solomast
-    replace_binary panel
-  fi
-  systemctl restart solomast-panel.service
+  start_panel restart
   install -m 0600 SHA256SUMS "$config/installed"
 else
-  for target in "$bin" "$unit" "$config" "$cluster" "$data" /run/postgresql/.s.PGSQL.55432 /www/server/panel /opt/1panel; do
+  for target in "$bin" "$unit" "$config" "$cluster" "$data" /var/lib/solomast /run/postgresql/.s.PGSQL.55432 /www/server/panel /opt/1panel; do
     [[ ! -e "$target" && ! -L "$target" ]] || fail "Existing path: $target. No files replaced."
   done
   if getent passwd solomast >/dev/null || getent group solomast >/dev/null || systemctl cat solomast-panel.service >/dev/null 2>&1; then
@@ -135,7 +184,7 @@ EOF
   install -m 0600 SHA256SUMS "$config/installed"
   configure_web
   configure_gateway
-  systemctl enable --now solomast-panel.service
+  start_panel install
 fi
 
 for i in {1..30}; do

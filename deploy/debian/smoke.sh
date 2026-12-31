@@ -2,6 +2,15 @@
 set -euo pipefail
 [[ $EUID == 0 && -f /etc/solomast/installed ]] || { echo "Run as root on the installed host."; exit 1; }
 cd /opt/solomast
+pid=$(systemctl show solomast-panel.service --property=MainPID --value)
+for kind in artifacts backups; do
+  grep -zFxq "SOLOMAST_${kind^^}_DIR=/var/lib/solomast/$kind" "/proc/$pid/environ"
+  runuser -u solomast -- test -w "/var/lib/solomast/$kind" || {
+    echo "Missing persistent panel storage for $kind." >&2
+    exit 1
+  }
+done
+echo "PASS persistent release and backup directories"
 if [[ $(cat /etc/solomast/mode) == both ]]; then
   # The panel can be healthy while systemd keeps restarting the device before pairing.
   curl --unix-socket /run/solomast-device/device.sock --noproxy '*' -fsS --max-time 3 \
