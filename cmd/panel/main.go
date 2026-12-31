@@ -167,6 +167,17 @@ func run(parent context.Context) error {
 		apps = &appstore.Service{Fleet: deviceSvc, Cipher: cipher, Store: &apppg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}}
 		hosting = &ingress.Service{Apps: apps, Cipher: cipher, Store: &ingresspg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx, Schedule: bgWorker.EnqueueRenewalTx}}
 		bgWorker.BindHosting(hosting)
+		if os.Getenv("SOLOMAST_PANEL_ACME_TERMS") == "1" && os.Getenv("SOLOMAST_LOCAL_BIND") != "" {
+			host := os.Getenv("SOLOMAST_PANEL_TLS_HOST")
+			closeGateway, err := startPanelGateway(ctx, panelGatewaySocket, host, logger, func(ctx context.Context) error {
+				return refreshThroughGateway(ctx, host, accessStore, hosting)
+			})
+			if err != nil {
+				logger.Warn("panel certificate gateway unavailable", "error", err)
+			} else {
+				defer closeGateway()
+			}
+		}
 		if addr := os.Getenv("SOLOMAST_DEVICE_LISTEN"); addr != "" {
 			deviceSvc.Address = os.Getenv("SOLOMAST_DEVICE_ADDRESS")
 			gateway, err = httpapi.DeviceGateway(ctx, deviceSvc, accessStore, addr, os.Getenv("SOLOMAST_DEVICE_CERT"), os.Getenv("SOLOMAST_DEVICE_KEY"), os.Getenv("SOLOMAST_LOCAL_BIND"))

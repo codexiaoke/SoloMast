@@ -98,6 +98,15 @@ func publishPanelCertificate(file, host string, bundle []byte, roots *x509.CertP
 	return writePanelSecret(file, bundle)
 }
 
+func panelCertificateCurrent(file, host string) bool {
+	old, err := os.ReadFile(file) //nolint:gosec // The path is derived from the configured public host.
+	if err != nil {
+		return false
+	}
+	pair, err := verifiedPanelPair(host, old, nil)
+	return err == nil && !panelRenewalDue(pair.Leaf, time.Now())
+}
+
 func updatePanelCertificate(parent context.Context) error {
 	host, source := os.Getenv("SOLOMAST_PANEL_TLS_HOST"), os.Getenv("SOLOMAST_PANEL_TLS_SOURCE")
 	file, err := panelCertificatePath(host)
@@ -106,21 +115,16 @@ func updatePanelCertificate(parent context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(parent, 150*time.Second)
 	defer cancel()
-	var bundle []byte
 	if source == "auto" {
 		if os.Getenv("SOLOMAST_PANEL_ACME_TERMS") != "1" {
 			return errors.New("subscriber agreement not confirmed")
 		}
-		if old, e := os.ReadFile(file); e == nil { //nolint:gosec // The destination is derived from a validated host.
-			pair, e := verifiedPanelPair(host, old, nil)
-			if e == nil && !panelRenewalDue(pair.Leaf, time.Now()) {
-				return nil
-			}
+		if panelCertificateCurrent(file, host) {
+			return nil
 		}
-		bundle, err = orderPanelCertificate(ctx, host)
-	} else {
-		bundle, err = managedPanelCertificate(ctx, source)
+		return refreshAutoPanel(ctx, file, host, ":80", panelGatewaySocket)
 	}
+	bundle, err := managedPanelCertificate(ctx, source)
 	if err != nil {
 		return err
 	}

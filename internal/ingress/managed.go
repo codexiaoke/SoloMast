@@ -65,7 +65,7 @@ func (s *Service) manage(ctx context.Context, a appstore.Actor, c Change, r Reco
 	}
 	if v.Validation == "http" {
 		g := gatewayFor(all, v.ValidationDeviceID)
-		if g.Applied == 0 || g.State != "running" || g.Active.Port != 80 || g.Active.Engine == "caddy" {
+		if !g.httpChallengeGateway() {
 			return result, linked()
 		}
 		if busyDevice(all, v.ValidationDeviceID, r.ID) {
@@ -166,6 +166,11 @@ func (s *Service) orderManaged(ctx context.Context, a appstore.Actor, r *Record,
 		return err
 	}
 	return activateCertificate(r, a, raw)
+}
+
+func (r Record) httpChallengeGateway() bool {
+	return r.Applied > 0 && r.State == "running" && r.Active.Port == 80 &&
+		(r.Active.Engine == "openresty" || r.Active.Engine == "nginx")
 }
 
 func busyDevice(all []Record, device, skip string) bool {

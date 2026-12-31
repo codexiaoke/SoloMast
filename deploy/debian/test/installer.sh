@@ -171,6 +171,7 @@ printf '%s\n' 'panel.example.org 18080 0.0.0.0' > "$config/web.conf"
   configure_web
   grep -qx 'Environment=SOLOMAST_PANEL_TLS_HOST=panel.example.org' "$unit.d/https.conf"
   grep -qx 'Environment=SOLOMAST_PANEL_ACME_TERMS=1' "$unit_dir/solomast-panel-cert.service.d/source.conf"
+  if grep -q 'SOLOMAST_PANEL_ACME_TERMS\|RuntimeDirectory=' "$unit.d/https.conf";then exit 1;fi
 )
 (
   set -- --upgrade
@@ -207,9 +208,31 @@ if (set -- --upgrade --panel-host 10.0.0.1 --panel-cert auto --accept-acme-terms
   [[ $panel_cert == auto ]]
 )
 (
+  echo both > "$config/mode"
+  ss() { echo occupied; }
+  set --
+  source ./host.sh <<< $'2\n\n\n\n1\ny\nn' > "$config/choices"
+  grep -q '80 端口已被占用' "$config/choices"
+  [[ $panel_cert == auto ]]
+  configure_web
+  grep -qx 'RuntimeDirectory=solomast-panel' "$unit.d/https.conf"
+  grep -qx 'RuntimeDirectoryMode=0700' "$unit.d/https.conf"
+  grep -qx 'StateDirectory=solomast-panel-tls' "$unit.d/https.conf"
+  grep -qx 'Environment=SOLOMAST_PANEL_ACME_TERMS=1' "$unit.d/https.conf"
+  if grep -q CAP_NET_BIND_SERVICE "$unit.d/https.conf";then exit 1;fi
+)
+(
+  set -- --upgrade
+  source ./host.sh
+  [[ $panel_cert == auto ]]
+  configure_web
+  grep -qx 'RuntimeDirectory=solomast-panel' "$unit.d/https.conf"
+)
+(
   set -- --upgrade --panel-cert wks_00000000000000000000000000/web_00000000000000000000000000
   source ./host.sh
   configure_web
+  if grep -q 'SOLOMAST_PANEL_ACME_TERMS\|RuntimeDirectory=' "$unit.d/https.conf";then exit 1;fi
   grep -q 'LoadCredential=master.key:' "$unit_dir/solomast-panel-cert.service.d/source.conf"
   if grep -q 'CAP_NET_BIND_SERVICE' "$unit_dir/solomast-panel-cert.service.d/source.conf";then exit 1;fi
 )

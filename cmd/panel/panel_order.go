@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"syscall"
 	"time"
 
 	"solomast/internal/ingress"
@@ -37,19 +38,30 @@ func panelAccount(file string) (*ecdsa.PrivateKey, error) {
 	return key, writePanelSecret(file, der)
 }
 
-func orderPanelCertificate(ctx context.Context, host string) ([]byte, error) {
-	// Check ownership of the validation port before creating an external order.
-	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", ":80")
-	if err != nil {
-		return nil, fmt.Errorf("listen for HTTP-01 on port 80: %w", err)
+func refreshAutoPanel(ctx context.Context, file, host, addr, socket string) error {
+	// Only a competing listener warrants using the paired gateway.
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
+	if errors.Is(err, syscall.EADDRINUSE) {
+		return requestPanelGateway(ctx, socket, host)
 	}
-	return withPanelChallenge(ctx, listener, host, func(ctx context.Context, serve func([]webspec.HTTPProof) error) ([]byte, error) {
+	if err != nil {
+		return fmt.Errorf("listen for HTTP-01 on port 80: %w", err)
+	}
+	bundle, err := withPanelChallenge(ctx, listener, host, panelOrder(host))
+	if err != nil {
+		return err
+	}
+	return publishPanelCertificate(file, host, bundle, nil)
+}
+
+func panelOrder(host string) func(context.Context, func([]webspec.HTTPProof) error) ([]byte, error) {
+	return func(ctx context.Context, serve func([]webspec.HTTPProof) error) ([]byte, error) {
 		key, err := panelAccount(panelTLSDir + "/account.der")
 		if err != nil {
 			return nil, err
 		}
 		return ingress.IssuePanelCertificate(ctx, key, host, os.Getenv("SOLOMAST_PANEL_ACME_TERMS") == "1", serve)
-	})
+	}
 }
 
 func withPanelChallenge(ctx context.Context, ln net.Listener, host string, issue func(context.Context, func([]webspec.HTTPProof) error) ([]byte, error)) ([]byte, error) {

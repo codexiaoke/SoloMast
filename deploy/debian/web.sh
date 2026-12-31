@@ -70,7 +70,15 @@ choose_panel_certificate() {
     panel_cert=self
   fi
   if [[ $edit_web == 1 && $panel_bind == 0.0.0.0 ]] && "$panel_program" check-certificate-host "$panel_host" 2>/dev/null;then
-    echo '1. 自动申请并续签（推荐，验证时需公网访问空闲的 80 端口）'
+    if command -v ss >/dev/null && [[ -n $(ss -H -lnt 'sport = :80') ]];then
+      echo '80 端口已被占用。已有同地址的自动续签证书时，建议选 2 直接复用。'
+      if [[ $mode == both ]];then
+        echo '选 1 将尝试通过本机已托管的 OpenResty 或 Nginx 验证，不会停止现有服务。'
+      else
+        echo '仅主面板模式需要空闲的 80 端口才能独立申请。'
+      fi
+    fi
+    echo '1. 自动申请并续签（需要公网能访问 80 端口）'
     echo '2. 绑定已有的自动续签证书  3. 自签证书'
     if [[ $cert_previous == */* ]];then default=2;fi
     read -rp "面板证书 [$default] " input || fail '安装已取消。'
@@ -135,8 +143,13 @@ start_panel_certificate() {
   fi
   systemctl enable --now solomast-panel-cert.timer
   if ! systemctl start solomast-panel-cert.service;then
-    echo '未能更新公信证书，保留现有 HTTPS 入口。请检查 80 端口或绑定的证书。'
-    echo '查看原因  journalctl -u solomast-panel-cert.service'
+    echo '未能更新公信证书，保留现有 HTTPS 入口，每小时重试。'
+    if [[ $panel_cert == auto ]];then
+      echo '请检查公网 80 端口，或确认本机托管的 OpenResty / Nginx 网关已启用并允许应用管理。'
+    else
+      echo '请检查绑定的证书是否有效、覆盖面板地址并启用了自动续签。'
+    fi
+    echo '查看原因  journalctl -u solomast-panel-cert.service -u solomast-panel.service'
   fi
 }
 
@@ -175,6 +188,13 @@ configure_web() {
     echo 'Environment=SOLOMAST_SETUP_ENTRY_FILE=%d/setup.entry'
     echo 'Environment=SOLOMAST_COOKIE_SECURE=1'
     if [[ $panel_cert != self ]];then echo "Environment=SOLOMAST_PANEL_TLS_HOST=$panel_host";fi
+    if [[ $panel_cert == auto && $mode == both ]];then
+      echo 'Environment=SOLOMAST_PANEL_ACME_TERMS=1'
+      echo 'RuntimeDirectory=solomast-panel'
+      echo 'RuntimeDirectoryMode=0700'
+      echo 'StateDirectory=solomast-panel-tls'
+      echo 'StateDirectoryMode=0700'
+    fi
   } > "$unit.d/https.conf"
   printf '%s %s %s\n' "$panel_host" "$panel_port" "$panel_bind" > "$config/web.conf"
 }
