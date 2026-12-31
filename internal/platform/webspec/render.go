@@ -55,9 +55,10 @@ func (p Plan) nginx() string {
 	}
 	if tls {
 		listen(g.HTTPSPort, " ssl")
-		if v.TLSPolicy == "modern" {
+		switch v.TLSPolicy {
+		case "modern":
 			put("  ssl_protocols TLSv1.3;")
-		} else if v.TLSPolicy == "compatible" {
+		case "compatible":
 			put("  ssl_protocols TLSv1.2 TLSv1.3;")
 		}
 		if v.HTTP3 {
@@ -182,7 +183,8 @@ func (p Plan) caddy() string {
 	}
 	if v.TLSPolicy != "" {
 		minimum := "tls1.2"
-		if v.TLSPolicy == "modern" {
+		switch v.TLSPolicy {
+		case "modern":
 			minimum = "tls1.3"
 		}
 		put("%s {\n    protocols %s tls1.3\n  }", tlsDirective, minimum)
