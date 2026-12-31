@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"solomast/internal/platform/crypto"
+
 	"github.com/google/go-cmp/cmp"
 	"solomast/internal/platform/id"
 	"solomast/internal/projects"
@@ -144,7 +146,7 @@ func TestDocsSyncUsesCommittedFiles(t *testing.T) {
 		t.Setenv("SOLOMAST_AGENT_TOKEN", "test")
 		t.Setenv("SOLOMAST_MCP_URL", "")
 		cfg := cliConnectionConfig{PanelURL: srv.URL, TrustedFingerprints: map[string]string{
-			srv.Listener.Addr().String(): formatSHA256Fingerprint(srv.Certificate().Raw),
+			srv.Listener.Addr().String(): crypto.LeafFingerprint(srv.Certificate().Raw),
 		}}
 		for _, matched := range []bool{true, false} {
 			if !matched {

@@ -13,6 +13,7 @@ func (s *LocalControlServer) stopShares() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closed = true
+	s.clearRequestLocked()
 	s.stopSharesLocked()
 }
 

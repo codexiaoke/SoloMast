@@ -6,13 +6,40 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"solomast/internal/hostagent"
 )
 
 func runMesh(ctx context.Context, args []string, out io.Writer) error {
-	usage := errors.New("usage: solomast mesh ls | connect <instance-uuid> | disconnect <instance-uuid>")
+	usage := errors.New("usage: solomast mesh request | inspect <invitation> <local-port> | join <invitation> <local-port> | ls | connect <instance-uuid> | disconnect <instance-uuid>")
+	if len(args) == 1 && args[0] == "request" {
+		var code hostagent.NetworkRequestCode
+		status, err := callLocalDaemon(ctx, http.MethodPost, "/v1/networks/request", nil, &code)
+		if err != nil || status != http.StatusCreated || len(code.Code) != 64 {
+			return errors.New("could not request network access: check the HTTPS panel and device mode")
+		}
+		_, _ = fmt.Fprintf(out, "Request code: %s\nExpires at: %s\n", code.Code, code.ExpiresAt.Format(time.RFC3339))
+		return nil
+	}
+	if len(args) == 3 && (args[0] == "inspect" || args[0] == "join") {
+		port, err := strconv.ParseUint(args[2], 10, 16)
+		if err != nil || port < 1024 {
+			return usage
+		}
+		var offer hostagent.NetworkOffer
+		status, err := callLocalDaemon(ctx, http.MethodPost, "/v1/networks/"+args[0], map[string]any{"invitation": args[1], "port": port}, &offer)
+		if err != nil || status != http.StatusOK {
+			return errors.New("check the network request, issuer, port and panel trust; inspect the same invitation and port before joining")
+		}
+		_, _ = fmt.Fprintf(out, "%s  %s  %s  %s -> %s  expires %s\n", offer.InstanceID, offer.Label, offer.VirtualAddress, offer.LocalTarget, offer.Destination, offer.ExpiresAt.Format(time.RFC3339))
+		if args[0] == "join" {
+			_, _ = fmt.Fprintf(out, "Saved locally, panel confirmed=%v. Run solomast mesh connect %s to start.\n", offer.Confirmed, offer.InstanceID)
+		}
+		return nil
+	}
 	if len(args) == 1 && args[0] == "ls" {
 		var result struct {
 			Networks []hostagent.LocalNetwork `json:"networks"`

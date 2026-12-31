@@ -73,17 +73,19 @@ type LocalControlServer struct {
 	stateDir   string
 	version    string
 
-	mu         sync.Mutex
-	hostRole   HostRole
-	panelURL   string
-	shares     map[string]LocalShare
-	frpcPath   string
-	meshPath   string
-	grantEpoch uint64
-	closed     bool
-	edge       *Daemon
-	resetEdge  context.CancelFunc
-	cancelPair context.CancelFunc
+	mu          sync.Mutex
+	hostRole    HostRole
+	panelURL    string
+	shares      map[string]LocalShare
+	frpcPath    string
+	meshPath    string
+	grantEpoch  uint64
+	pendingMesh *networkRequest
+	panelPin    func(string) string
+	closed      bool
+	edge        *Daemon
+	resetEdge   context.CancelFunc
+	cancelPair  context.CancelFunc
 }
 
 // NewLocalControlServer initializes the local control plane for solomast-device.
@@ -179,6 +181,9 @@ func (s *LocalControlServer) Handler() http.Handler {
 		mux.HandleFunc("POST /v1/pair", s.handlePair)
 	}
 	mux.HandleFunc("GET /v1/networks", s.handleNetworks)
+	mux.HandleFunc("POST /v1/networks/request", s.handleNetworkRequest)
+	mux.HandleFunc("POST /v1/networks/inspect", s.handleNetworkInvitation)
+	mux.HandleFunc("POST /v1/networks/join", s.handleNetworkInvitation)
 	mux.HandleFunc("POST /v1/networks/{id}/connection", s.handleConnectNetwork)
 	mux.HandleFunc("POST /v1/previews", s.handleCreatePreview)
 	mux.HandleFunc("POST /v1/previews/publish", s.handleCreatePreview)
@@ -280,6 +285,7 @@ func (s *LocalControlServer) handleMode(w http.ResponseWriter, r *http.Request) 
 	if oldRole != s.hostRole || oldPanel != s.panelURL {
 		s.stopEdgeLocked()
 		s.grantEpoch++
+		s.clearRequestLocked()
 		if oldPanel != s.panelURL || s.hostRole == HostRoleClientOnly {
 			s.stopSharesLocked()
 		}
@@ -303,6 +309,7 @@ func (s *LocalControlServer) handleEmergencyUnbind(w http.ResponseWriter, _ *htt
 	s.policies.Swap(policy)
 	s.stopEdgeLocked()
 	s.grantEpoch++
+	s.clearRequestLocked()
 	if s.stateDir != "" {
 		// All profiles in this daemon-owned directory belong to the current binding.
 		grantsErr := os.RemoveAll(filepath.Join(s.stateDir, "network-grants"))

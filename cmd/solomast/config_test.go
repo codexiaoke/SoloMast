@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"solomast/internal/platform/crypto"
+
 	"solomast/sdk/config"
 )
 
@@ -29,7 +31,7 @@ func TestConfigPull(t *testing.T) {
 	defer srv.Close()
 	t.Setenv("SOLOMAST_CONFIG_DIR", t.TempDir())
 	if err := writeClientConnection(cliConnectionConfig{TrustedFingerprints: map[string]string{
-		srv.Listener.Addr().String(): formatSHA256Fingerprint(srv.Certificate().Raw),
+		srv.Listener.Addr().String(): crypto.LeafFingerprint(srv.Certificate().Raw),
 	}}); err != nil {
 		t.Fatal(err)
 	}

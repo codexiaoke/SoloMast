@@ -22,10 +22,11 @@ import (
 const deviceVersion = "0.1.0-dev"
 
 type persistedHostConfig struct {
-	PanelURL     string `json:"panelUrl"`
-	HostRole     string `json:"hostRole"`
-	HostingMode  string `json:"hostingMode"`
-	RemotePaused bool   `json:"remotePaused"`
+	TrustedFingerprints map[string]string `json:"trustedFingerprints"`
+	PanelURL            string            `json:"panelUrl"`
+	HostRole            string            `json:"hostRole"`
+	HostingMode         string            `json:"hostingMode"`
+	RemotePaused        bool              `json:"remotePaused"`
 }
 
 func main() {
@@ -153,6 +154,9 @@ func run(parent context.Context) error {
 		deviceVersion,
 		initialRole,
 	)
+	localCtl.SetPanelPinLookup(func(authority string) string {
+		return loadPersistedHostConfig(configDir).TrustedFingerprints[authority]
+	})
 	if persisted.PanelURL != "" {
 		localCtl.SetInitialPanelURL(persisted.PanelURL)
 	}

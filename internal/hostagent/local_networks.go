@@ -51,6 +51,10 @@ func (s *LocalControlServer) networkProfile(instance, panel string) (meshGrant, 
 	if readPrivateProfile(s.stateDir, "mesh-"+instance+".json", &g) != nil || g.PanelURL != panel || g.InstanceID != instance {
 		return g, false
 	}
+	return g, g.valid()
+}
+
+func (g meshGrant) valid() bool {
 	src, err := netip.ParsePrefix(g.Address)
 	dst, e := netip.ParseAddrPort(g.Destination)
 	credential, decodeErr := base64.StdEncoding.DecodeString(g.Credential)
@@ -58,19 +62,19 @@ func (s *LocalControlServer) networkProfile(instance, panel string) (meshGrant, 
 		decodeErr != nil || len(credential) != 32 || g.LocalPort < 1024 || g.ValidUntil.IsZero() ||
 		strings.TrimSpace(g.Label) == "" || len(g.Label) > 100 || strings.IndexFunc(g.Label, unicode.IsControl) >= 0 ||
 		!webspec.Hostname(g.Network) || len(g.Peers) == 0 || len(g.Peers) > 16 {
-		return g, false
+		return false
 	}
 	for _, peer := range g.Peers {
 		u, err := url.Parse(peer)
 		if err != nil || (u.Scheme != "tcp" && u.Scheme != "udp") || peer != u.Scheme+"://"+u.Host || !webspec.Hostname(u.Hostname()) {
-			return g, false
+			return false
 		}
 		port, err := strconv.ParseUint(u.Port(), 10, 16)
 		if err != nil || port == 0 {
-			return g, false
+			return false
 		}
 	}
-	return g, true
+	return true
 }
 
 func (g meshGrant) share() LocalShare {
