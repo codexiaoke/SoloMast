@@ -24,6 +24,7 @@ type DatabasePinger interface {
 // apiHandler implements generated.StrictServerInterface by delegating each
 // OpenAPI operation to domain services.
 type apiHandler struct {
+	vault       *access.Vault
 	git         *delivery.Service
 	gitWebhooks *delivery.WebhookService
 	gitMirrors  *delivery.MirrorService

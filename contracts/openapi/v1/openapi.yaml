@@ -1121,6 +1121,124 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/vault:
+    get:
+      operationId: getVault
+      summary: Read session and unlocked vault metadata
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Read session and unlocked vault metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultInventory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/vault/session:
+    post:
+      operationId: updateVaultSession
+      summary: Manage the independent vault lock
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultSessionChange'
+      responses:
+        '200':
+          description: Manage the independent vault lock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/vault/entries:
+    post:
+      operationId: changeVaultEntry
+      summary: Manage an encrypted entry or rotate its value
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultChange'
+      responses:
+        '200':
+          description: Manage an encrypted entry or rotate its value
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/vault/reveal:
+    post:
+      operationId: revealVaultEntry
+      summary: Read one permitted entry after unlocking
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultReveal'
+      responses:
+        '200':
+          description: Read one permitted entry after unlocking
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultContents'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/workspaces/{workspaceId}/secrets:
     get:
       operationId: listSecrets
@@ -8280,6 +8398,275 @@ components:
           type: integer
         offset:
           type: integer
+    VaultSession:
+      type: object
+      additionalProperties: false
+      required:
+        - configured
+        - unlocked
+      properties:
+        configured:
+          type: boolean
+        unlocked:
+          type: boolean
+        expires:
+          type: string
+    VaultGrant:
+      type: object
+      additionalProperties: false
+      required:
+        - userId
+        - view
+        - use
+        - manage
+      properties:
+        userId:
+          type: string
+        view:
+          type: boolean
+        use:
+          type: boolean
+        manage:
+          type: boolean
+    VaultEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+        - actor
+        - time
+      properties:
+        action:
+          type: string
+        actor:
+          type: string
+        time:
+          type: string
+    VaultItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - kind
+        - scope
+        - ownerId
+        - revision
+        - folder
+        - favorite
+        - disabled
+        - trashed
+        - canView
+        - canManage
+        - canUse
+        - revealable
+        - provider
+        - projectId
+        - environment
+        - expires
+        - updated
+        - usage
+        - grants
+        - history
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        scope:
+          type: string
+        ownerId:
+          type: string
+        revision:
+          type: integer
+        folder:
+          type: string
+        favorite:
+          type: boolean
+        disabled:
+          type: boolean
+        trashed:
+          type: boolean
+        canView:
+          type: boolean
+        canManage:
+          type: boolean
+        canUse:
+          type: boolean
+        revealable:
+          type: boolean
+        provider:
+          type: string
+        projectId:
+          type: string
+        environment:
+          type: string
+        expires:
+          type: string
+        updated:
+          type: string
+        usage:
+          type: array
+          items:
+            type: string
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultGrant'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultEvent'
+    VaultTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - environments
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        environments:
+          type: array
+          items:
+            type: string
+    VaultMember:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    VaultInventory:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - entries
+        - targets
+        - members
+      properties:
+        session:
+          $ref: '#/components/schemas/VaultSession'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultItem'
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultTarget'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultMember'
+    VaultSessionChange:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - setup
+            - unlock
+            - lock
+            - change
+            - touch
+        password:
+          type: string
+        currentPassword:
+          type: string
+        loginPassword:
+          type: string
+    VaultChange:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - create
+            - edit
+            - rotate
+            - trash
+            - restore
+            - disable
+            - enable
+            - purge
+            - grant
+            - favorite
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        kind:
+          type: string
+        scope:
+          type: string
+        projectId:
+          type: string
+        environment:
+          type: string
+        folder:
+          type: string
+        expires:
+          type: string
+        provider:
+          type: string
+        revealable:
+          type: boolean
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultGrant'
+    VaultReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: string
+    VaultReveal:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - revision
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+    VaultContents:
+      type: object
+      additionalProperties: false
+      required:
+        - fields
+      properties:
+        fields:
+          type: object
+          additionalProperties:
+            type: string
     SecretKind:
       type: string
       enum:
@@ -8359,7 +8746,11 @@ components:
           minLength: 1
           maxLength: 80
         scope:
-          $ref: '#/components/schemas/SecretScope'
+          type: string
+          enum:
+            - personal
+            - workspace
+          description: Project and environment bindings require a vault entry with a concrete target.
         kind:
           $ref: '#/components/schemas/SecretKind'
         description:

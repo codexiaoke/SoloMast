@@ -86,6 +86,7 @@ func run(parent context.Context) error {
 	}
 
 	var (
+		vault       *access.Vault
 		deviceSvc   *devices.Service
 		gateway     *http.Server
 		pinger      httpapi.DatabasePinger
@@ -131,6 +132,10 @@ func run(parent context.Context) error {
 		})
 		if err != nil {
 			return fmt.Errorf("init access service: %w", err)
+		}
+		// Refuse to put reusable credentials behind a key that disappears on restart.
+		if strings.TrimSpace(os.Getenv("SOLOMAST_MASTER_KEY")) != "" || strings.TrimSpace(os.Getenv("SOLOMAST_MASTER_KEY_FILE")) != "" {
+			vault = access.NewVault(accessSvc, accessStore)
 		}
 
 		gitStore := deliverypg.New(pool, accessStore.InsertAuditLogTx)
@@ -308,6 +313,7 @@ func run(parent context.Context) error {
 	}
 	handler := httpapi.NewServer(httpapi.Deps{
 		Web:               bundle,
+		Vault:             vault,
 		Devices:           deviceSvc,
 		SetupEntry:        setupEntry,
 		Version:           panelVersion,

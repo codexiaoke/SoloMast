@@ -1,4 +1,4 @@
-import type { CreateSecretRequest, SecretKind, SecretScope } from '@solomast/api-client';
+import type { CreateSecretRequest, SecretKind } from '@solomast/api-client';
 import { useState } from 'react';
 import { z } from 'zod';
 
@@ -7,11 +7,16 @@ import { Modal } from '../../../../../shared/components/ui/dialog-shells';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
 
 const createSecretSchema = z.object({
-  name: z.string().trim().min(1, '请填写密钥名称').max(100),
+  name: z
+    .string()
+    .trim()
+    .min(1, '请填写密钥名称')
+    .refine((v) => new TextEncoder().encode(v).length <= 80, '名称最多 80 字节'),
   value: z.string().min(1, '请填写需要加密存储的密钥内容'),
   description: z.string().trim().max(300).optional(),
 });
 
+type SecretScope = CreateSecretRequest['scope'];
 const SCOPE_OPTIONS: readonly { id: SecretScope; label: string; description: string }[] = [
   { id: 'personal', label: '个人私有', description: '仅自己可见与调用，同空间其他成员不可使用' },
   { id: 'workspace', label: '工作区共享', description: '允许本工作区授权成员在模型或任务中引用' },
@@ -23,7 +28,7 @@ const KIND_OPTIONS: readonly { id: SecretKind; label: string; description: strin
     label: 'LLM API Key',
     description: '用于 OpenAI / Anthropic / Gemini 等模型',
   },
-  { id: 'generic', label: '通用机密', description: 'DNS、存储、Webhook 或其他受加密保护的凭证' },
+  { id: 'generic', label: '通用机密', description: '用于 Git 等后台任务，仅支持引用' },
 ];
 
 const INPUT_CLASS =

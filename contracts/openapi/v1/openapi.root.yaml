@@ -82,6 +82,14 @@ paths:
   /api/v1/workspaces/{workspaceId}/timeline:
     $ref: "./paths/timeline.yaml#/timeline"
 
+  /api/v1/workspaces/{workspaceId}/vault:
+    $ref: "./paths/vault.yaml#/getVault"
+  /api/v1/workspaces/{workspaceId}/vault/session:
+    $ref: "./paths/vault.yaml#/updateVaultSession"
+  /api/v1/workspaces/{workspaceId}/vault/entries:
+    $ref: "./paths/vault.yaml#/changeVaultEntry"
+  /api/v1/workspaces/{workspaceId}/vault/reveal:
+    $ref: "./paths/vault.yaml#/revealVaultEntry"
   /api/v1/workspaces/{workspaceId}/secrets:
     $ref: "./paths/secrets.yaml#/secrets"
   /api/v1/workspaces/{workspaceId}/secrets/{secretId}:

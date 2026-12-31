@@ -1,94 +1,122 @@
-import { formatApiError } from '@solomast/api-client';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-
 import { useWorkspace } from '../../../../core/workspace-context';
+import { KeyIcon, LockIcon, PlusIcon } from '../../../../shared/components/icons/glyphs';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
+import { Button } from '../../../../shared/components/ui/button';
+import { Modal } from '../../../../shared/components/ui/dialog-shells';
 import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
-import { useToastStore } from '../../../../shared/hooks/use-toast';
-import { useCreateSecret, useDeleteSecret, useSecretsList } from '../../api/use-settings';
-import { CreateSecretDialog } from './dialogs/create-secret-dialog';
-import { SecretsPanel } from './sections/governance-panels';
+import { ListRowsSkeleton } from '../../../../shared/components/ui/skeleton';
+import { PasswordForm } from './dialogs/password-form';
+import { VaultPanel } from './sections/vault-panel';
+import { useVault, vaultError } from './use-vault';
 
 export type SettingsTab = 'connections' | 'secrets' | 'configs';
-
-const VIEW_TITLES: Record<SettingsTab, string> = {
-  connections: '服务连接',
-  secrets: '密钥管理',
-  configs: '配置中心',
-};
-
 export interface SettingsHubPageProps {
   initialTab?: SettingsTab;
 }
 
-/** Focused governance views: real Secret Vault plus clean placeholders for unbuilt tabs. */
 export function SettingsHubPage({ initialTab = 'secrets' }: SettingsHubPageProps) {
-  const { workspace } = useWorkspace();
-  const showToast = useToastStore((s) => s.show);
-  const [tab, setTab] = useState<SettingsTab>(initialTab);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
-
-  const secretsQuery = useSecretsList(workspace.id);
-  const createSecret = useCreateSecret(workspace.id);
-  const deleteSecret = useDeleteSecret(workspace.id);
-
-  return (
-    <PageShell title={VIEW_TITLES[tab]}>
-      {tab === 'connections' ? (
+  const { workspace, user } = useWorkspace();
+  const navigate = useNavigate();
+  if (initialTab === 'connections')
+    return (
+      <PageShell title="服务连接">
         <NotConnectedState
           title="服务连接暂未接入"
           description="外部 DNS、对象存储与通知渠道连接配置尚未接入后端。"
           actionLabel="前往密钥管理"
-          onAction={() => setTab('secrets')}
+          onAction={() => void navigate({ to: '/settings', search: { tab: 'secrets' } })}
         />
-      ) : null}
-
-      {tab === 'secrets' ? (
-        <>
-          <SecretsPanel
-            secrets={secretsQuery.data ?? []}
-            loadingSecrets={secretsQuery.isLoading}
-            deletingSecretId={deletingId}
-            onOpenCreateSecret={() => setCreateOpen(true)}
-            onDeleteSecret={(id, name) => {
-              setDeletingId(id);
-              deleteSecret.mutate(id, {
-                onSuccess: () => showToast(`已删除密钥「${name}」`),
-                onError: (err) => showToast(formatApiError(err, '删除密钥失败')),
-                onSettled: () => setDeletingId(null),
-              });
-            }}
-          />
-          <CreateSecretDialog
-            open={createOpen}
-            submitting={createSecret.isPending}
-            onClose={() => setCreateOpen(false)}
-            onSubmit={(body) => {
-              createSecret.mutate(body, {
-                onSuccess: (created) => {
-                  setCreateOpen(false);
-                  showToast(`已加密保存密钥「${created.name}」（${created.hint}）`);
-                },
-                onError: (err) => showToast(formatApiError(err, '创建密钥失败')),
-              });
-            }}
-          />
-        </>
-      ) : null}
-
-      {tab === 'configs' ? (
+      </PageShell>
+    );
+  if (initialTab === 'configs')
+    return (
+      <PageShell title="配置中心">
         <NotConnectedState
           title="配置中心暂未接入"
           description="全局默认、设备级与项目级分层配置管理尚未接入后端。"
           actionLabel="前往密钥管理"
-          onAction={() => setTab('secrets')}
+          onAction={() => void navigate({ to: '/settings', search: { tab: 'secrets' } })}
         />
-      ) : null}
+      </PageShell>
+    );
+  return <Hub key={[workspace.id, user?.id, initialTab].join('/')} />;
+}
+
+function Hub() {
+  const vault = useVault();
+  const [changing, setChanging] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const { unlocked, inventory: q } = vault;
+  const data = q.data;
+  // A newly unlocked session must never reopen a previous draft.
+  useEffect(() => {
+    if (!unlocked) {
+      setChanging(false);
+      setAdding(false);
+    }
+  }, [unlocked]);
+  return (
+    <PageShell
+      title="密钥管理"
+      actions={
+        unlocked && (
+          <>
+            <Button variant="ghost" onClick={() => setChanging(true)}>
+              修改保险库密码
+            </Button>
+            <Button variant="secondary" onClick={() => void vault.lock()}>
+              <LockIcon size={14} />
+              锁定
+            </Button>
+            <Button onClick={() => setAdding(true)}>
+              <PlusIcon size={14} />
+              新建条目
+            </Button>
+          </>
+        )
+      }
+    >
+      {q.isError ? (
+        <div className="py-16 text-center text-sm">
+          {vaultError(q.error)}{' '}
+          <Button variant="secondary" onClick={() => void q.refetch()}>
+            重试
+          </Button>
+        </div>
+      ) : !data ? (
+        <ListRowsSkeleton />
+      ) : !unlocked ? (
+        <section className="mx-auto my-[7vh] w-full max-w-[398px] rounded-2xl border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-elevated)] p-7 shadow-[var(--sm-stage-shadow)]">
+          <span className="mb-5 inline-flex rounded-xl bg-[var(--sm-tint-indigo-bg)] p-3 text-[var(--sm-tint-indigo-fg)]">
+            <KeyIcon size={22} />
+          </span>
+          <h2 className="mb-2 text-[18px] font-semibold">
+            {data.session.configured ? '解锁保险库' : '设置保险库密码'}
+          </h2>
+          <p className="mb-6 text-[13px] leading-5 text-[var(--sm-text-muted)]">
+            {data.session.configured
+              ? '解锁后可管理密码和凭证。空闲 5 分钟后自动锁定。'
+              : '为当前空间设置独立密码。请妥善保管，忘记后无法通过登录密码重置。'}
+          </p>
+          <PasswordForm vault={vault} mode={data.session.configured ? 'unlock' : 'setup'} />
+        </section>
+      ) : (
+        <>
+          <VaultPanel vault={vault} data={data} adding={adding} close={() => setAdding(false)} />
+          {changing && (
+            <Modal
+              open
+              title="修改保险库密码"
+              subtitle="保存后其他登录会话需要重新解锁。"
+              onClose={() => setChanging(false)}
+            >
+              <PasswordForm vault={vault} mode="change" done={() => setChanging(false)} />
+            </Modal>
+          )}
+        </>
+      )}
     </PageShell>
   );
 }

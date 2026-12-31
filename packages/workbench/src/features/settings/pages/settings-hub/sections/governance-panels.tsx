@@ -6,6 +6,7 @@ import { ListRowsSkeleton } from '../../../../../shared/components/ui/skeleton';
 import { SurfaceCard } from '../../../../../shared/components/ui/surface-card';
 
 export interface SecretsPanelProps {
+  userId: string | undefined;
   secrets: readonly SecretSummary[];
   loadingSecrets: boolean;
   deletingSecretId: string | null;
@@ -27,6 +28,7 @@ const KIND_LABELS: Record<SecretSummary['kind'], string> = {
 
 /** Clean write-only secret list showing name, masked hint, and scope without raw internal IDs. */
 export function SecretsPanel({
+  userId,
   secrets,
   loadingSecrets,
   deletingSecretId,
@@ -82,14 +84,16 @@ export function SecretsPanel({
                   {secret.description ? ` · ${secret.description}` : ''}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={deletingSecretId === secret.id}
-                onClick={() => onDeleteSecret(secret.id, secret.name)}
-              >
-                {deletingSecretId === secret.id ? '删除中…' : '删除'}
-              </Button>
+              {secret.createdBy === userId && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={deletingSecretId === secret.id}
+                  onClick={() => onDeleteSecret(secret.id, secret.name)}
+                >
+                  {deletingSecretId === secret.id ? '删除中…' : '删除'}
+                </Button>
+              )}
             </div>
           ))}
         </div>

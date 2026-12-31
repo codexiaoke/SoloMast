@@ -27,7 +27,7 @@ func deviceRequestGuard(trustProxy bool) func(http.Handler) http.Handler {
 	protection := http.NewCrossOriginProtection()
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.Contains(r.URL.Path, "/devices") {
+			if strings.Contains(r.URL.Path, "/devices") || strings.Contains(r.URL.Path, "/vault") {
 				if protection.Check(r) != nil {
 					http.Error(w, "invalid origin", http.StatusForbidden)
 					return

@@ -755,6 +755,109 @@ export type TimelineEventListResponse = {
     offset: number;
 };
 
+export type VaultSession = {
+    configured: boolean;
+    unlocked: boolean;
+    expires?: string;
+};
+
+export type VaultGrant = {
+    userId: string;
+    view: boolean;
+    use: boolean;
+    manage: boolean;
+};
+
+export type VaultEvent = {
+    action: string;
+    actor: string;
+    time: string;
+};
+
+export type VaultItem = {
+    id: string;
+    name: string;
+    kind: string;
+    scope: string;
+    ownerId: string;
+    revision: number;
+    folder: string;
+    favorite: boolean;
+    disabled: boolean;
+    trashed: boolean;
+    canView: boolean;
+    canManage: boolean;
+    canUse: boolean;
+    revealable: boolean;
+    provider: string;
+    projectId: string;
+    environment: string;
+    expires: string;
+    updated: string;
+    usage: Array<string>;
+    grants: Array<VaultGrant>;
+    history: Array<VaultEvent>;
+};
+
+export type VaultTarget = {
+    id: string;
+    name: string;
+    environments: Array<string>;
+};
+
+export type VaultMember = {
+    id: string;
+    name: string;
+};
+
+export type VaultInventory = {
+    session: VaultSession;
+    entries: Array<VaultItem>;
+    targets: Array<VaultTarget>;
+    members: Array<VaultMember>;
+};
+
+export type VaultSessionChange = {
+    action: 'setup' | 'unlock' | 'lock' | 'change' | 'touch';
+    password?: string;
+    currentPassword?: string;
+    loginPassword?: string;
+};
+
+export type VaultChange = {
+    action: 'create' | 'edit' | 'rotate' | 'trash' | 'restore' | 'disable' | 'enable' | 'purge' | 'grant' | 'favorite';
+    id?: string;
+    revision?: number;
+    name?: string;
+    kind?: string;
+    scope?: string;
+    projectId?: string;
+    environment?: string;
+    folder?: string;
+    expires?: string;
+    provider?: string;
+    revealable?: boolean;
+    fields?: {
+        [key: string]: string;
+    };
+    grants?: Array<VaultGrant>;
+};
+
+export type VaultReceipt = {
+    id: string;
+};
+
+export type VaultReveal = {
+    id: string;
+    revision: number;
+};
+
+export type VaultContents = {
+    fields: {
+        [key: string]: string;
+    };
+};
+
 export type SecretKind = 'llm_api_key' | 'generic';
 
 export type SecretScope = 'personal' | 'workspace' | 'project' | 'environment';
@@ -785,7 +888,10 @@ export type SecretListResponse = {
 
 export type CreateSecretRequest = {
     name: string;
-    scope: SecretScope;
+    /**
+     * Project and environment bindings require a vault entry with a concrete target.
+     */
+    scope: 'personal' | 'workspace';
     kind: SecretKind;
     description?: string;
     /**
@@ -4404,6 +4510,190 @@ export type ListTimelineEventsResponses = {
 };
 
 export type ListTimelineEventsResponse = ListTimelineEventsResponses[keyof ListTimelineEventsResponses];
+
+export type GetVaultData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/vault';
+};
+
+export type GetVaultErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type GetVaultError = GetVaultErrors[keyof GetVaultErrors];
+
+export type GetVaultResponses = {
+    /**
+     * Read session and unlocked vault metadata
+     */
+    200: VaultInventory;
+};
+
+export type GetVaultResponse = GetVaultResponses[keyof GetVaultResponses];
+
+export type UpdateVaultSessionData = {
+    body: VaultSessionChange;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/vault/session';
+};
+
+export type UpdateVaultSessionErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type UpdateVaultSessionError = UpdateVaultSessionErrors[keyof UpdateVaultSessionErrors];
+
+export type UpdateVaultSessionResponses = {
+    /**
+     * Manage the independent vault lock
+     */
+    200: VaultSession;
+};
+
+export type UpdateVaultSessionResponse = UpdateVaultSessionResponses[keyof UpdateVaultSessionResponses];
+
+export type ChangeVaultEntryData = {
+    body: VaultChange;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/vault/entries';
+};
+
+export type ChangeVaultEntryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ChangeVaultEntryError = ChangeVaultEntryErrors[keyof ChangeVaultEntryErrors];
+
+export type ChangeVaultEntryResponses = {
+    /**
+     * Manage an encrypted entry or rotate its value
+     */
+    200: VaultReceipt;
+};
+
+export type ChangeVaultEntryResponse = ChangeVaultEntryResponses[keyof ChangeVaultEntryResponses];
+
+export type RevealVaultEntryData = {
+    body: VaultReveal;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/vault/reveal';
+};
+
+export type RevealVaultEntryErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type RevealVaultEntryError = RevealVaultEntryErrors[keyof RevealVaultEntryErrors];
+
+export type RevealVaultEntryResponses = {
+    /**
+     * Read one permitted entry after unlocking
+     */
+    200: VaultContents;
+};
+
+export type RevealVaultEntryResponse = RevealVaultEntryResponses[keyof RevealVaultEntryResponses];
 
 export type ListSecretsData = {
     body?: never;

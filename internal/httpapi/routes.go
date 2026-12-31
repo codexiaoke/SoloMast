@@ -26,6 +26,7 @@ import (
 
 // Deps bundles explicit HTTP transport dependencies constructed in cmd/panel.
 type Deps struct {
+	Vault             *access.Vault
 	Git               *delivery.Service
 	GitWebhooks       *delivery.WebhookService
 	GitMirrors        *delivery.MirrorService
@@ -83,6 +84,7 @@ func NewServer(deps Deps) http.Handler {
 
 	// OpenAPI v1 contract-driven routes.
 	strictImpl := &apiHandler{
+		vault:       deps.Vault,
 		git:         deps.Git,
 		gitWebhooks: deps.GitWebhooks,
 		gitMirrors:  deps.GitMirrors,
