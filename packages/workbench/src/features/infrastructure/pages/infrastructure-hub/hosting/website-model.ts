@@ -19,8 +19,8 @@ export const views = {
   certificates: {
     kind: 'certificate',
     label: '证书',
-    action: '添加证书',
-    empty: '上传已有证书或生成自签证书。自动 HTTPS 可在网站配置中开启。',
+    action: '申请证书',
+    empty: '管理独立证书、签发账户和网站部署。',
   },
   templates: {
     kind: 'template',
@@ -98,6 +98,14 @@ export function normalize(s: Spec) {
     delete next.acmeEmail;
   } else {
     next.acmeEmail = s.acmeEmail?.trim().toLowerCase();
+  }
+  if (s.tls !== 'certificate') delete next.certificateId;
+  if (!s.tls || s.tls === 'off') {
+    delete next.hsts;
+    delete next.hstsSubdomains;
+    delete next.http3;
+    delete next.tlsPolicy;
+    delete next.forceHttps;
   }
   if (s.type === 'app' && !s.appId) next.target = '';
   if (s.type === 'runtime' && !s.runtimeId) next.target = '';

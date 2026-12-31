@@ -79,10 +79,33 @@ async function withWebsites(
     fetch: async (input, init) => {
       const req = new Request(input, init);
       if (req.method === 'POST') {
-        calls.push(await req.json());
+        const body = await req.json();
+        calls.push(body);
+        if (body.action === 'issue') {
+          records.push({
+            id: 'cert',
+            state: 'saved',
+            revision: 2,
+            applied: 0,
+            spec: {
+              kind: 'certificate',
+              name: 'example.com',
+              type: 'acme',
+              hosts: ['example.com', 'www.example.com'],
+              issuer: 'Test CA',
+              expires: '2099-01-01',
+            },
+          });
+          return Response.json({ state: 'issued', id: 'cert', text: '', history: [] });
+        }
         return Response.json({
           state: calls.length === 1 ? 'draft' : 'running',
-          id: 'site',
+          id:
+            body.spec?.kind === 'acmeAccount'
+              ? 'account'
+              : body.spec?.kind === 'certificate'
+                ? 'cert'
+                : 'site',
           text: '',
           history: [],
         });
@@ -171,28 +194,53 @@ it('requests one certificate for both names only after consent and publishes the
       update('主域名或 IPv4', 'example.com');
       button('添加域名').click();
       await vi.waitFor(() => update('域名 2', 'www.example.com'));
-      button('申请免费证书').click();
+      button('启用 HTTPS').click();
+      await vi.waitFor(() => button('申请免费证书').click());
       await vi.waitFor(() => update('ACME 账户邮箱', 'Admin@Example.com'));
       expect(document.body.textContent).toContain('一张证书覆盖 2 个域名');
-      button('申请证书并发布').click();
+      button('提交申请').click();
       await vi.waitFor(() => expect(document.body.textContent).toContain('申请前需同意'));
       expect(calls).toEqual([]);
       button('我同意 Let’s Encrypt 服务条款').click();
       await vi.waitFor(() =>
         expect(button('我同意 Let’s Encrypt 服务条款').getAttribute('aria-checked')).toBe('true'),
       );
-      button('申请证书并发布').click();
+      button('提交申请').click();
+      await vi.waitFor(() => expect(document.body.textContent).toContain('Test CA'));
+      expect(calls).toHaveLength(3);
+      button('保存并发布').click();
       await vi.waitFor(() =>
         expect(calls).toEqual([
           expect.objectContaining({
             action: 'save',
             spec: expect.objectContaining({
-              hosts: ['example.com', 'www.example.com'],
-              tls: 'acme',
-              autoRenew: true,
-              forceHttps: true,
+              kind: 'acmeAccount',
               acmeEmail: 'admin@example.com',
               acmeTerms: true,
+            }),
+          }),
+          expect.objectContaining({
+            action: 'save',
+            spec: expect.objectContaining({
+              kind: 'certificate',
+              type: 'acme',
+              accountId: 'account',
+              hosts: ['example.com', 'www.example.com'],
+              validation: 'http',
+              validationDeviceId: 'host',
+              autoRenew: true,
+            }),
+          }),
+          { action: 'issue', id: 'cert', revision: 1 },
+          expect.objectContaining({
+            action: 'save',
+            spec: expect.objectContaining({
+              kind: 'site',
+              hosts: ['example.com', 'www.example.com'],
+              tls: 'certificate',
+              certificateId: 'cert',
+              forceHttps: true,
+              target: 'http://127.0.0.1:8000',
             }),
           }),
           { action: 'apply', id: 'site', revision: 1 },

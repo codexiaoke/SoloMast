@@ -16,12 +16,14 @@ export function SiteDetail({
   items,
   apps,
   edit,
+  https,
   back,
 }: {
   item: Item;
   items: Item[];
   apps: AppStoreIndex;
   edit: () => void;
+  https: () => void;
   back: () => void;
 }) {
   const v = item.spec;
@@ -32,7 +34,7 @@ export function SiteDetail({
   const inspect = useRead(
     item,
     tab === 'logs' ? 'logs' : tab === 'dns' ? 'dns' : 'preview',
-    tab !== 'info',
+    tab !== 'info' && tab !== 'https',
   );
   const rows = [
     ['服务器', host?.name || '未绑定'],
@@ -67,7 +69,12 @@ export function SiteDetail({
         className="self-start"
         options={[
           { id: 'info', label: '概览' },
-          ...(!stream(v) ? [{ id: 'dns', label: '域名解析' }] : []),
+          ...(!stream(v)
+            ? [
+                { id: 'dns', label: '域名解析' },
+                { id: 'https', label: 'HTTPS' },
+              ]
+            : []),
           { id: 'preview', label: '配置预览' },
           ...(item.applied ? [{ id: 'logs', label: '访问日志' }] : []),
         ]}
@@ -128,6 +135,45 @@ export function SiteDetail({
               </div>
             ))}
           </div>
+        </div>
+      ) : tab === 'https' ? (
+        <div className="space-y-4 text-[13px]">
+          <div className="flex items-center justify-between gap-4">
+            <h3 className="font-semibold">HTTPS 设置</h3>
+            <Button variant="secondary" onClick={https}>
+              配置 HTTPS
+            </Button>
+          </div>
+          {item.revision !== item.applied && <p className={warn}>以下为保存的配置，发布后生效。</p>}
+          <dl className="divide-y divide-[var(--sm-hairline)]">
+            {[
+              ['证书', cert ? `${cert.spec.name} · ${cert.spec.expires} 到期` : tlsSummary(item)],
+              ['覆盖域名', cert?.spec.hosts?.join('、')],
+              ['HTTPS 端口', gw?.spec.httpsPort],
+              ['HTTP 跳转', v.tls && v.tls !== 'off' && v.forceHttps ? '开启' : '关闭'],
+              [
+                'TLS 协议',
+                v.tlsPolicy === 'modern'
+                  ? '仅 TLS 1.3'
+                  : v.tlsPolicy === 'compatible'
+                    ? 'TLS 1.2 和 1.3'
+                    : '跟随网关',
+              ],
+              ['HSTS', v.hsts ? (v.hstsSubdomains ? '包括子域名' : '开启') : '关闭'],
+              [
+                'HTTP/3',
+                gw?.spec.engine === 'caddy' ? 'Caddy 自动管理' : v.http3 ? '开启' : '关闭',
+              ],
+            ].map(
+              ([key, text]) =>
+                text && (
+                  <div key={key} className="grid grid-cols-[8rem_1fr] gap-3 py-3">
+                    <dt className={muted}>{key}</dt>
+                    <dd className="break-all">{text}</dd>
+                  </div>
+                ),
+            )}
+          </dl>
         </div>
       ) : inspect.error ? (
         <p className={warn}>{problem(inspect.error)}</p>

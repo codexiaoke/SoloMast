@@ -62,6 +62,7 @@ export function Websites({
           items={items}
           apps={apps}
           edit={() => edit(detail)}
+          https={() => set({ item: detail, initial: detail.spec, startTab: 'https' })}
           back={() => go('sites')}
         />
         {content}
