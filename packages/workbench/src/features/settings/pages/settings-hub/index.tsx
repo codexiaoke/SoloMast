@@ -1,7 +1,12 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useWorkspace } from '../../../../core/workspace-context';
-import { KeyIcon, LockIcon, PlusIcon } from '../../../../shared/components/icons/glyphs';
+import {
+  KeyIcon,
+  LockIcon,
+  PlusIcon,
+  SlidersIcon,
+} from '../../../../shared/components/icons/glyphs';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { Button } from '../../../../shared/components/ui/button';
 import { Modal } from '../../../../shared/components/ui/dialog-shells';
@@ -52,22 +57,53 @@ function Hub({ connections }: { connections: boolean }) {
       setAdding(false);
     }
   }, [unlocked]);
+  const security = (
+    <>
+      <Button
+        variant="ghost"
+        className="@max-[560px]:size-8 @max-[560px]:px-0"
+        title="修改保险库密码"
+        aria-label="修改保险库密码"
+        onClick={() => setChanging(true)}
+      >
+        <SlidersIcon size={14} className="sm:hidden @max-[560px]:block" />
+        <span className="hidden sm:inline @max-[560px]:hidden">修改保险库密码</span>
+      </Button>
+      <Button
+        variant="secondary"
+        title="锁定"
+        aria-label="锁定"
+        className="@max-[560px]:size-8 @max-[560px]:px-0"
+        onClick={() => void vault.lock()}
+      >
+        <LockIcon size={14} />
+        <span className="@max-[560px]:hidden">锁定</span>
+      </Button>
+      {changing && (
+        <Modal
+          open
+          title="修改保险库密码"
+          subtitle="保存后其他登录会话需要重新解锁。"
+          onClose={() => setChanging(false)}
+        >
+          <PasswordForm vault={vault} mode="change" done={() => setChanging(false)} />
+        </Modal>
+      )}
+    </>
+  );
+  if (unlocked && data && !connections) {
+    return <VaultPanel vault={vault} data={data} security={security} />;
+  }
   return (
     <PageShell
       title={connections ? '服务连接' : '密钥管理'}
       actions={
         unlocked && (
           <>
-            <Button variant="ghost" onClick={() => setChanging(true)}>
-              修改保险库密码
-            </Button>
-            <Button variant="secondary" onClick={() => void vault.lock()}>
-              <LockIcon size={14} />
-              锁定
-            </Button>
+            {security}
             <Button onClick={() => setAdding(true)}>
               <PlusIcon size={14} />
-              {connections ? '添加连接' : '新建条目'}
+              添加连接
             </Button>
           </>
         )
@@ -98,28 +134,7 @@ function Hub({ connections }: { connections: boolean }) {
           <PasswordForm vault={vault} mode={data.session.configured ? 'unlock' : 'setup'} />
         </section>
       ) : (
-        <>
-          {connections ? (
-            <ConnectionPanel
-              vault={vault}
-              data={data}
-              adding={adding}
-              close={() => setAdding(false)}
-            />
-          ) : (
-            <VaultPanel vault={vault} data={data} adding={adding} close={() => setAdding(false)} />
-          )}
-          {changing && (
-            <Modal
-              open
-              title="修改保险库密码"
-              subtitle="保存后其他登录会话需要重新解锁。"
-              onClose={() => setChanging(false)}
-            >
-              <PasswordForm vault={vault} mode="change" done={() => setChanging(false)} />
-            </Modal>
-          )}
-        </>
+        <ConnectionPanel vault={vault} data={data} adding={adding} close={() => setAdding(false)} />
       )}
     </PageShell>
   );

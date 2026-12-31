@@ -1,249 +1,181 @@
 import type { VaultInventory } from '@solomast/api-client';
-import { useState } from 'react';
-import { useWorkspace } from '../../../../../core/workspace-context';
+import { type ReactNode, useState } from 'react';
 import {
-  ClockIcon,
-  FolderIcon,
+  ChevronIcon,
+  FileTextIcon,
+  GlobeIcon,
   KeyIcon,
-  LayersIcon,
-  SearchIcon,
-  StarIcon,
+  PlusIcon,
+  TerminalIcon,
 } from '../../../../../shared/components/icons/glyphs';
 import { Button } from '../../../../../shared/components/ui/button';
-import { Modal } from '../../../../../shared/components/ui/dialog-shells';
-import { useCreateSecret, useDeleteSecret, useSecretsList } from '../../../api/use-settings';
-import { expiration, kinds, scopeName, scopes } from '../catalog';
-import { inputClass, muted, surface } from '../controls';
-import { CreateSecretDialog } from '../dialogs/create-secret-dialog';
+import { kinds } from '../catalog';
+import { muted } from '../controls';
 import { EntryDialog } from '../dialogs/entry-dialog';
 import type { Vault } from '../use-vault';
-import { SecretsPanel } from './governance-panels';
-import { VaultDetail } from './vault-detail';
+import { MachineKeys } from './governance-panels';
+import { VaultBrowser } from './vault-browser';
 
-export interface PanelProps {
+interface Props {
   vault: Vault;
   data: VaultInventory;
-  adding: boolean;
-  close: () => void;
+  security: ReactNode;
 }
 
-export function VaultPanel({ vault, data, adding, close }: PanelProps) {
+export function VaultPanel({ vault, data, security }: Props) {
+  const [machine, setMachine] = useState(false);
+  const [creating, setCreating] = useState('');
+  const [selected, setSelected] = useState('');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState('');
-  const active = data.entries.filter((i) => !i.trashed);
-  const folders = [...new Set(active.map((i) => i.folder).filter(Boolean))];
-  const filtered = data.entries
-    .filter((i) => {
-      if (filter === 'trash') return i.trashed;
-      if (i.trashed) return false;
-      return (
-        filter === 'all' ||
-        filter === 'recent' ||
-        filter === i.scope ||
-        filter === i.kind ||
-        filter === `folder:${i.folder}` ||
-        (filter === 'favorite' && i.favorite)
-      );
-    })
-    .filter((i) =>
-      [i.name, i.folder, kinds[i.kind], scopeName(i, data)]
-        .join(' ')
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()),
-    );
-  if (filter === 'recent')
-    filtered.sort(
-      (a, b) =>
-        Date.parse(b.history[0]?.time ?? b.updated) - Date.parse(a.history[0]?.time ?? a.updated),
-    );
-  const item = filtered.find((i) => i.id === selected) ?? filtered[0];
-  function menu(id: string, label: string, Icon = KeyIcon) {
-    return (
-      <button
-        type="button"
-        key={id}
-        aria-pressed={id === filter}
-        className="flex min-h-8 shrink-0 items-center gap-2 rounded-md px-2.5 text-left text-[12.5px] text-[var(--sm-text-muted)] hover:bg-[var(--sm-bg-hover)] aria-pressed:bg-[var(--sm-bg-selected)] aria-pressed:font-medium aria-pressed:text-[var(--sm-text)] lg:w-full"
-        onClick={() => {
-          setFilter(id);
-          setSelected('');
-          setSearch('');
-        }}
-      >
-        <Icon size={14} />
-        <span className="max-w-40 truncate">{label}</span>
-      </button>
-    );
+  const close = () => setCreating('');
+  function navigate(next: string, id = '') {
+    setFilter(next);
+    setSelected(id);
+    setSearch('');
   }
   return (
-    <>
-      <div className={`${surface} grid min-w-0 overflow-hidden lg:grid-cols-[180px_minmax(0,1fr)]`}>
-        <nav
-          aria-label="保险库筛选"
-          className="flex gap-1 overflow-x-auto border-[var(--sm-hairline)] border-b bg-[var(--sm-bg-well)] p-2.5 lg:block lg:border-r lg:border-b-0"
-        >
-          {menu('all', '全部条目', LayersIcon)}
-          {menu('favorite', '收藏', StarIcon)}
-          {menu('recent', '最近活动', ClockIcon)}
-          <h3 className="mx-2 mt-5 mb-1 hidden text-[11px] text-[var(--sm-text-muted)] lg:block">
-            保险库
-          </h3>
-          {Object.entries(scopes).map(([k, n]) => menu(k, n, FolderIcon))}
-          {folders.map((f) => menu(`folder:${f}`, f, FolderIcon))}
-          <h3 className="mx-2 mt-5 mb-1 hidden text-[11px] text-[var(--sm-text-muted)] lg:block">
-            分类
-          </h3>
-          {Object.entries(kinds)
-            .filter(([k]) => active.some((i) => i.kind === k))
-            .map(([k, n]) => menu(k, n))}
-          {menu('trash', '回收站', FolderIcon)}
-          <div className="my-3 hidden border-[var(--sm-hairline)] border-t lg:block" />
-          {menu('system', '模型与 Git 密钥')}
+    <div className="@container flex h-full min-w-0 flex-col">
+      <h1 className="sr-only">密钥管理</h1>
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 border-b border-[var(--sm-hairline)] px-3 @min-[560px]:px-6">
+        <nav aria-label="密钥管理" className="flex gap-4 @min-[560px]:gap-5">
+          {['保险库', '模型与 Git 密钥'].map((label, i) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={machine === (i === 1)}
+              onClick={() => setMachine(i === 1)}
+              className="-mb-px flex h-14 cursor-pointer items-center border-b-2 border-transparent text-[13px] font-medium text-[var(--sm-text-muted)] hover:text-[var(--sm-text)] aria-pressed:border-[var(--sm-accent-solid)] aria-pressed:font-semibold aria-pressed:text-[var(--sm-text)]"
+            >
+              {label}
+            </button>
+          ))}
         </nav>
-        {filter === 'system' ? (
-          <MachineKeys vault={vault} />
-        ) : (
-          <div className="grid min-w-0 md:grid-cols-[minmax(235px,40%)_minmax(0,1fr)]">
-            <section className="min-w-0 border-[var(--sm-hairline)] border-b md:border-r md:border-b-0">
-              <div className="relative mx-3 my-3">
-                <span className="absolute top-2.5 left-3 text-[var(--sm-text-muted)]">
-                  <SearchIcon size={15} />
-                </span>
-                <input
-                  aria-label="搜索保险库"
-                  placeholder="搜索条目、文件夹或项目"
-                  className={`${inputClass} mt-0! pl-9!`}
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-              <div className={`${muted} px-4 pb-1`}>{filtered.length} 个条目</div>
-              <div className="max-h-[32vh] space-y-1 overflow-y-auto p-2 md:max-h-[calc(100dvh-290px)]">
-                {filtered.map((i) => (
-                  <button
-                    type="button"
-                    key={i.id}
-                    aria-pressed={item?.id === i.id}
-                    onClick={() => setSelected(i.id)}
-                    className="flex w-full items-center gap-2.5 rounded-lg p-3 text-left text-[13px] hover:bg-[var(--sm-bg-hover)] aria-pressed:bg-[var(--sm-bg-selected)]"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{i.name}</span>
-                      <span className={`${muted} block truncate`}>
-                        {kinds[i.kind]} · {scopeName(i, data)}
-                      </span>
-                    </span>
-                    {i.favorite && <StarIcon size={14} filled />}
-                    {(i.disabled || expiration(i)) && (
-                      <span className="text-[11px] text-[var(--sm-tint-amber-fg)]">
-                        {i.disabled ? '已停用' : expiration(i)}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </section>
-            {item ? (
-              <VaultDetail
-                key={`${item.id}:${item.revision}`}
-                item={item}
-                vault={vault}
-                data={data}
-              />
-            ) : (
-              <div className="flex min-h-64 flex-col items-center justify-center gap-3 px-4 text-center text-[var(--sm-text-muted)]">
-                <KeyIcon size={26} />
-                <p className="text-[13px]">
-                  {search
-                    ? '没有匹配的条目'
-                    : filter === 'trash'
-                      ? '回收站为空'
-                      : filter === 'all'
-                        ? '新建条目，保存密码、凭证或安全笔记。'
-                        : '这里还没有条目'}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-      {adding && (
-        <EntryDialog
-          data={data}
-          vault={vault}
-          close={close}
-          done={(id) => {
-            setFilter('all');
-            setSearch('');
-            setSelected(id);
-            close();
-          }}
-        />
-      )}
-    </>
-  );
-}
-function MachineKeys({ vault }: { vault: Vault }) {
-  const { workspace } = useWorkspace();
-  const [create, setCreate] = useState(false);
-  const [deleting, setDeleting] = useState('');
-  const list = useSecretsList(workspace.id);
-  const add = useCreateSecret(workspace.id);
-  const remove = useDeleteSecret(workspace.id);
-  return (
-    <div className="min-w-0 p-4">
-      <SecretsPanel
-        userId={vault.userId}
-        secrets={list.data ?? []}
-        loadingSecrets={list.isLoading}
-        deletingSecretId={remove.isPending ? deleting : null}
-        onOpenCreateSecret={() => setCreate(true)}
-        onDeleteSecret={(id) => setDeleting(id)}
-      />
-      {create && (
-        <CreateSecretDialog
-          open
-          submitting={add.isPending}
-          onClose={() => setCreate(false)}
-          onSubmit={(body) =>
-            add.mutate(body, {
-              onSuccess: () => setCreate(false),
-              onError: vault.report,
-              onSettled: () => add.reset(),
-            })
-          }
-        />
-      )}
-      {deleting && (
-        <Modal
-          open
-          title="删除密钥"
-          onClose={() => setDeleting('')}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setDeleting('')}>
-                取消
-              </Button>
-              <Button
-                variant="danger-outline"
-                onClick={() =>
-                  remove.mutate(deleting, {
-                    onSuccess: () => setDeleting(''),
-                    onError: vault.report,
-                  })
-                }
-              >
-                确认删除
-              </Button>
-            </>
-          }
-        >
-          删除「{list.data?.find((i) => i.id === deleting)?.name}」后无法恢复，使用该密钥的 Git
-          任务可能中断。
-        </Modal>
+        <div className="flex items-center gap-1 @min-[560px]:gap-2">
+          {security}
+          <Button
+            className="@max-[360px]:size-8 @max-[360px]:px-0"
+            aria-label={machine ? '新建密钥' : '新建条目'}
+            onClick={() => setCreating(machine ? 'machine' : 'login')}
+          >
+            <PlusIcon size={14} />
+            <span className="@max-[360px]:hidden">{machine ? '新建密钥' : '新建条目'}</span>
+          </Button>
+        </div>
+      </header>
+      {machine ? (
+        <MachineKeys vault={vault} create={creating === 'machine'} close={close} />
+      ) : (
+        <>
+          {data.entries.length === 0 ? (
+            <FirstEntry create={setCreating} />
+          ) : (
+            <VaultBrowser
+              vault={vault}
+              data={data}
+              filter={filter}
+              search={search}
+              selected={selected}
+              onFilter={navigate}
+              onSearch={(query) => {
+                setSearch(query);
+                setSelected('');
+              }}
+              onSelect={setSelected}
+            />
+          )}
+          {creating && (
+            <EntryDialog
+              data={data}
+              vault={vault}
+              initialKind={creating}
+              close={close}
+              done={(id) => {
+                navigate('all', id);
+                close();
+              }}
+            />
+          )}
+        </>
       )}
     </div>
+  );
+}
+
+const shortcuts = [
+  {
+    kind: 'login',
+    icon: GlobeIcon,
+    hint: '网站或应用的用户名和密码',
+    color: 'bg-[var(--sm-tint-indigo-bg)] text-[var(--sm-tint-indigo-fg)]',
+  },
+  {
+    kind: 'api',
+    icon: KeyIcon,
+    hint: '用于访问第三方服务',
+    color: 'bg-[var(--sm-tint-amber-bg)] text-[var(--sm-tint-amber-fg)]',
+  },
+  {
+    kind: 'ssh',
+    icon: TerminalIcon,
+    hint: '私钥和解锁口令',
+    color: 'bg-[var(--sm-tint-emerald-bg)] text-[var(--sm-tint-emerald-fg)]',
+  },
+  {
+    kind: 'note',
+    icon: FileTextIcon,
+    hint: '恢复码等私密信息',
+    color: 'bg-[var(--sm-tint-cyan-bg)] text-[var(--sm-tint-cyan-fg)]',
+  },
+];
+
+function FirstEntry({ create }: { create: (kind: string) => void }) {
+  return (
+    <section className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5">
+      <div className="mx-auto my-auto w-full max-w-[386px] pt-6 pb-[clamp(24px,8vh,90px)]">
+        <svg
+          viewBox="0 0 64 60"
+          aria-hidden="true"
+          className="mx-auto mb-4 w-16 text-[var(--sm-tint-indigo-fg)]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        >
+          <path d="M16 49v5m32-5v5" strokeWidth="4" />
+          <rect x="7" y="5" width="50" height="46" rx="9" fill="var(--sm-tint-indigo-bg)" />
+          <rect x="13" y="11" width="38" height="34" rx="5" strokeOpacity=".46" />
+          <path d="M13 19v5m0 8v5M45 24v8" strokeWidth="2.8" />
+          <circle cx="29" cy="28" r="9" fill="var(--sm-tint-indigo-bg)" />
+          <path d="m29 28 3.5-4M29 16v1m0 22v1M17 28h1m22 0h1" />
+          <circle cx="29" cy="28" r="1.5" fill="currentColor" />
+        </svg>
+        <h2 className="mb-5 text-center text-[18px] font-semibold">添加第一个条目</h2>
+        <div className="divide-y divide-[var(--sm-hairline)] overflow-hidden rounded-xl border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-elevated)]">
+          {shortcuts.map(({ kind, icon: Icon, hint, color }) => (
+            <button
+              key={kind}
+              type="button"
+              aria-label={kinds[kind]}
+              onClick={() => create(kind)}
+              className="group flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left hover:bg-[var(--sm-bg-hover)] focus-visible:outline-offset-[-3px]"
+            >
+              <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${color}`}>
+                <Icon size={18} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-medium">{kinds[kind]}</span>
+                <span className={muted}>{hint}</span>
+              </span>
+              <ChevronIcon
+                direction="right"
+                size={14}
+                className="text-[var(--sm-text-muted)] group-hover:text-[var(--sm-text)]"
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }

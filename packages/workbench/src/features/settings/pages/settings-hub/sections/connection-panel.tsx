@@ -1,4 +1,4 @@
-import type { ServiceLink } from '@solomast/api-client';
+import type { ServiceLink, VaultInventory } from '@solomast/api-client';
 import { useState } from 'react';
 import { GlobeIcon } from '../../../../../shared/components/icons/glyphs';
 import { Button } from '../../../../../shared/components/ui/button';
@@ -7,7 +7,14 @@ import { ListRowsSkeleton } from '../../../../../shared/components/ui/skeleton';
 import { expiration, providers, targetName } from '../catalog';
 import { History, inputClass, muted, surface } from '../controls';
 import { ConnectionDialog, services } from '../dialogs/connection-dialog';
-import type { PanelProps } from './vault-panel';
+import type { Vault } from '../use-vault';
+
+interface PanelProps {
+  vault: Vault;
+  data: VaultInventory;
+  adding: boolean;
+  close: () => void;
+}
 
 const probes: Record<string, string> = {
   identity: '读取账户身份',

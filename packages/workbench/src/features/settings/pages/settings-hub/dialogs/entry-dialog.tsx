@@ -11,6 +11,7 @@ import { type CustomField, EntryFields } from './entry-fields';
 
 interface Props {
   initial?: Record<string, string>;
+  initialKind?: string;
   vault: Vault;
   data: VaultInventory;
   item?: VaultItem;
@@ -24,6 +25,7 @@ export function EntryDialog({
   data,
   item,
   initial,
+  initialKind = 'login',
   rotate,
   provider: fixed,
   done,
@@ -31,7 +33,7 @@ export function EntryDialog({
 }: Props) {
   const [provider, setProvider] = useState(fixed ?? item?.provider ?? '');
   const [kind, setKind] = useState(
-    item?.kind ?? (fixed ? (fixed === 'tencent' ? 'access' : 'token') : 'login'),
+    item?.kind ?? (fixed ? (fixed === 'tencent' ? 'access' : 'token') : initialKind),
   );
   const [target, setTarget] = useState<Target>(item ?? personal);
   const [expires, setExpires] = useState(item?.expires ?? '');
