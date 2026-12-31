@@ -1,0 +1,426 @@
+{
+  "releases": [
+    {
+      "app": "redis",
+      "name": "Redis",
+      "category": "数据库",
+      "description": "内存键值存储，用于缓存、会话与消息队列。",
+      "version": "7.4",
+      "website": "https://redis.io/",
+      "memoryMB": 128,
+      "diskMB": 512,
+      "notes": "Redis 7.4 Alpine 镜像，使用独立数据卷。",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "6379",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "PASSWORD",
+          "label": "访问密码",
+          "type": "secret",
+          "default": "",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "AOF",
+          "label": "追加写入持久化",
+          "type": "select",
+          "default": "yes",
+          "advanced": true,
+          "options": [
+            "yes",
+            "no"
+          ]
+        },
+        {
+          "key": "MEMORY",
+          "label": "最大内存",
+          "type": "memory",
+          "default": "128mb",
+          "advanced": true,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  redis:\n    image: redis:7.4-alpine\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:6379\"\n    command: [\"redis-server\", \"--requirepass\", \"${PASSWORD}\", \"--appendonly\", \"${AOF}\", \"--maxmemory\", \"${MEMORY}\"]\n    healthcheck:\n      test: [\"CMD\", \"redis-cli\", \"-a\", \"${PASSWORD}\", \"ping\"]\n      interval: 5s\n      timeout: 3s\n      retries: 10\n    volumes:\n      - data:/data\nvolumes:\n  data: {}\n"
+    },
+    {
+      "app": "redis",
+      "name": "Redis",
+      "category": "数据库",
+      "description": "内存键值存储，用于缓存、会话与消息队列。",
+      "version": "7.2",
+      "website": "https://redis.io/",
+      "memoryMB": 128,
+      "diskMB": 512,
+      "notes": "Redis 7.2 Alpine 镜像，使用独立数据卷。",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "6379",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "PASSWORD",
+          "label": "访问密码",
+          "type": "secret",
+          "default": "",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "AOF",
+          "label": "追加写入持久化",
+          "type": "select",
+          "default": "yes",
+          "advanced": true,
+          "options": [
+            "yes",
+            "no"
+          ]
+        },
+        {
+          "key": "MEMORY",
+          "label": "最大内存",
+          "type": "memory",
+          "default": "128mb",
+          "advanced": true,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  redis:\n    image: redis:7.2-alpine\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:6379\"\n    command: [\"redis-server\", \"--requirepass\", \"${PASSWORD}\", \"--appendonly\", \"${AOF}\", \"--maxmemory\", \"${MEMORY}\"]\n    healthcheck:\n      test: [\"CMD\", \"redis-cli\", \"-a\", \"${PASSWORD}\", \"ping\"]\n      interval: 5s\n      timeout: 3s\n      retries: 10\n    volumes:\n      - data:/data\nvolumes:\n  data: {}\n"
+    },
+    {
+      "app": "postgresql",
+      "name": "PostgreSQL",
+      "category": "数据库",
+      "description": "关系型数据库，适合业务数据与复杂查询。",
+      "version": "17",
+      "website": "https://www.postgresql.org/",
+      "memoryMB": 256,
+      "diskMB": 1024,
+      "notes": "主版本间需要单独迁移数据，不能直接复用旧数据目录。",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "5432",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "USER",
+          "label": "初始用户",
+          "type": "text",
+          "default": "postgres",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "PASSWORD",
+          "label": "访问密码",
+          "type": "secret",
+          "default": "",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "DATABASE",
+          "label": "初始数据库",
+          "type": "text",
+          "default": "app",
+          "advanced": false,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  postgresql:\n    image: postgres:17-alpine\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:5432\"\n    environment:\n      POSTGRES_USER: \"${USER}\"\n      POSTGRES_PASSWORD: \"${PASSWORD}\"\n      POSTGRES_DB: \"${DATABASE}\"\n    healthcheck:\n      test: [\"CMD\", \"pg_isready\", \"-U\", \"${USER}\"]\n      interval: 5s\n      retries: 10\n    volumes:\n      - data:/var/lib/postgresql/data\nvolumes:\n  data: {}\n"
+    },
+    {
+      "app": "postgresql",
+      "name": "PostgreSQL",
+      "category": "数据库",
+      "description": "关系型数据库，适合业务数据与复杂查询。",
+      "version": "16",
+      "website": "https://www.postgresql.org/",
+      "memoryMB": 256,
+      "diskMB": 1024,
+      "notes": "主版本间需要单独迁移数据，不能直接复用旧数据目录。",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "5432",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "USER",
+          "label": "初始用户",
+          "type": "text",
+          "default": "postgres",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "PASSWORD",
+          "label": "访问密码",
+          "type": "secret",
+          "default": "",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "DATABASE",
+          "label": "初始数据库",
+          "type": "text",
+          "default": "app",
+          "advanced": false,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  postgresql:\n    image: postgres:16-alpine\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:5432\"\n    environment:\n      POSTGRES_USER: \"${USER}\"\n      POSTGRES_PASSWORD: \"${PASSWORD}\"\n      POSTGRES_DB: \"${DATABASE}\"\n    healthcheck:\n      test: [\"CMD\", \"pg_isready\", \"-U\", \"${USER}\"]\n      interval: 5s\n      retries: 10\n    volumes:\n      - data:/var/lib/postgresql/data\nvolumes:\n  data: {}\n"
+    },
+    {
+      "app": "mysql",
+      "name": "MySQL",
+      "category": "数据库",
+      "description": "常用关系型数据库，支持事务与结构化查询。",
+      "version": "8.4",
+      "website": "https://www.mysql.com/",
+      "memoryMB": 512,
+      "diskMB": 1024,
+      "notes": "",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "3306",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "PASSWORD",
+          "label": "root 密码",
+          "type": "secret",
+          "default": "",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "DATABASE",
+          "label": "初始数据库",
+          "type": "text",
+          "default": "app",
+          "advanced": false,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  mysql:\n    image: mysql:8.4\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:3306\"\n    environment:\n      MYSQL_ROOT_PASSWORD: \"${PASSWORD}\"\n      MYSQL_DATABASE: \"${DATABASE}\"\n    healthcheck:\n      test: [\"CMD\", \"mysqladmin\", \"ping\", \"-h\", \"127.0.0.1\"]\n      interval: 5s\n      retries: 12\n    volumes:\n      - data:/var/lib/mysql\nvolumes:\n  data: {}\n"
+    },
+    {
+      "app": "caddy",
+      "name": "Caddy",
+      "category": "Web 服务",
+      "description": "轻量 HTTP 服务器，支持静态站点与反向代理。",
+      "version": "2",
+      "website": "https://caddyserver.com/",
+      "memoryMB": 64,
+      "diskMB": 256,
+      "notes": "",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "80",
+          "advanced": false,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  caddy:\n    image: caddy:2-alpine\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:80\"\n    volumes:\n      - data:/data\nvolumes:\n  data: {}\n"
+    },
+    {
+      "app": "nginx",
+      "name": "NGINX",
+      "category": "Web 服务",
+      "description": "提供静态资源服务和反向代理。",
+      "version": "1.28",
+      "website": "https://nginx.org/",
+      "memoryMB": 64,
+      "diskMB": 128,
+      "notes": "",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "80",
+          "advanced": false,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  nginx:\n    image: nginx:1.28-alpine\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:80\"\n"
+    },
+    {
+      "app": "grafana",
+      "name": "Grafana",
+      "category": "监控运维",
+      "description": "用仪表盘探索指标、日志和时序数据。",
+      "version": "11.6",
+      "website": "https://grafana.com/",
+      "memoryMB": 256,
+      "diskMB": 512,
+      "notes": "",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "3000",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "PASSWORD",
+          "label": "admin 密码",
+          "type": "secret",
+          "default": "",
+          "advanced": false,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  grafana:\n    image: grafana/grafana:11.6.0\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:3000\"\n    environment:\n      GF_SECURITY_ADMIN_PASSWORD: \"${PASSWORD}\"\n    volumes:\n      - data:/var/lib/grafana\nvolumes:\n  data: {}\n"
+    },
+    {
+      "app": "gitea",
+      "name": "Gitea",
+      "category": "开发工具",
+      "description": "独立部署的 Git 仓库与协作平台。",
+      "version": "1.23",
+      "website": "https://about.gitea.com/",
+      "memoryMB": 256,
+      "diskMB": 1024,
+      "notes": "",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "3000",
+          "advanced": false,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  gitea:\n    image: gitea/gitea:1.23\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:3000\"\n    volumes:\n      - data:/data\nvolumes:\n  data: {}\n"
+    },
+    {
+      "app": "uptime-kuma",
+      "name": "Uptime Kuma",
+      "category": "监控运维",
+      "description": "跟踪网站和服务的可用性与响应时间。",
+      "version": "1",
+      "website": "https://uptime.kuma.pet/",
+      "memoryMB": 128,
+      "diskMB": 512,
+      "notes": "",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "3001",
+          "advanced": false,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  uptime-kuma:\n    image: louislam/uptime-kuma:1\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:3001\"\n    volumes:\n      - data:/app/data\nvolumes:\n  data: {}\n"
+    },
+    {
+      "app": "minio",
+      "name": "MinIO",
+      "category": "存储服务",
+      "description": "提供兼容 S3 的对象存储接口。",
+      "version": "2025-04-22",
+      "website": "https://min.io/",
+      "memoryMB": 512,
+      "diskMB": 1024,
+      "notes": "",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "9000",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "USER",
+          "label": "管理账号",
+          "type": "text",
+          "default": "minioadmin",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "PASSWORD",
+          "label": "访问密码",
+          "type": "secret",
+          "default": "",
+          "advanced": false,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  minio:\n    image: minio/minio:RELEASE.2025-04-22T22-12-26Z\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:9000\"\n    command: [\"server\", \"/data\"]\n    environment:\n      MINIO_ROOT_USER: \"${USER}\"\n      MINIO_ROOT_PASSWORD: \"${PASSWORD}\"\n    volumes:\n      - data:/data\nvolumes:\n  data: {}\n"
+    },
+    {
+      "app": "wordpress",
+      "name": "WordPress",
+      "category": "网站建站",
+      "description": "网站与博客，包含独立的 MySQL 数据库。",
+      "version": "6",
+      "website": "https://wordpress.org/",
+      "memoryMB": 768,
+      "diskMB": 2048,
+      "notes": "组合安装，数据库与网站文件独立存储。",
+      "parameters": [
+        {
+          "key": "PORT",
+          "label": "主机端口",
+          "type": "port",
+          "default": "80",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "PASSWORD",
+          "label": "数据库密码",
+          "type": "secret",
+          "default": "",
+          "advanced": false,
+          "options": []
+        },
+        {
+          "key": "ROOT_PASSWORD",
+          "label": "MySQL root 密码",
+          "type": "secret",
+          "default": "",
+          "advanced": false,
+          "options": []
+        }
+      ],
+      "compose": "services:\n  wordpress:\n    image: wordpress:6-apache\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:${PORT}:80\"\n    depends_on: [db]\n    environment:\n      WORDPRESS_DB_HOST: db\n      WORDPRESS_DB_USER: wordpress\n      WORDPRESS_DB_NAME: wordpress\n      WORDPRESS_DB_PASSWORD: \"${PASSWORD}\"\n    volumes:\n      - data:/var/www/html\n  db:\n    image: mysql:8.4\n    restart: unless-stopped\n    environment:\n      MYSQL_DATABASE: wordpress\n      MYSQL_USER: wordpress\n      MYSQL_PASSWORD: \"${PASSWORD}\"\n      MYSQL_ROOT_PASSWORD: \"${ROOT_PASSWORD}\"\n    volumes: [mysql:/var/lib/mysql]\nvolumes:\n  mysql: {}\n  data: {}\n"
+    }
+  ]
+}
