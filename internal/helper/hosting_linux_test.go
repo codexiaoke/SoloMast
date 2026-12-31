@@ -68,3 +68,38 @@ func TestRuntimePlans(t *testing.T) {
 		}
 	}
 }
+
+func TestRuntimeFailedCreatePreservesExistingContainers(t *testing.T) {
+	p := webspec.Plan{ID: id.NewHosting(), Revision: 2, Spec: webspec.Spec{Kind: "runtime", Type: "php", Mode: "docker", Directory: t.TempDir(), Version: "8.4", Port: 8080}}
+	for _, tc := range []struct {
+		fail             string
+		previous, remove bool
+	}{
+		{"create", false, false}, {"create", true, false}, {"start", true, true}, {"exec", true, true},
+	} {
+		var old hosted
+		if tc.previous {
+			old.ID = p.ID
+		}
+		var calls []string
+		failed := false
+		run := func(args ...string) error {
+			calls = append(calls, strings.Join(args[1:], " "))
+			if args[1] == tc.fail && !failed {
+				failed = true
+				return errors.New("rejected")
+			}
+			return nil
+		}
+		if startRuntime(run, p, old) == nil || !failed {
+			t.Fatal("did not fail")
+		}
+		name := container(hosted{ID: p.ID})
+		if strings.Contains(strings.Join(calls, "\n"), "rm -f "+name) != tc.remove {
+			t.Fatalf("incorrect cleanup: %v", calls)
+		}
+		if tc.previous && (calls[len(calls)-2] != "rename "+name+"-previous "+name || calls[len(calls)-1] != "start "+name) {
+			t.Fatalf("missing rollback: %v", calls)
+		}
+	}
+}

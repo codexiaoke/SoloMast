@@ -32,7 +32,7 @@ func startRuntime(run runner, p webspec.Plan, old hosted) error {
 		}
 	}
 	port := strconv.Itoa(v.Port)
-	args := []string{docker, "run", "-d", "--name", name, "--restart", "unless-stopped", "--user", "65534:65534", "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--workdir", "/app", "--mount", "type=bind,src=" + dir + ",dst=/app,readonly", "--publish", "127.0.0.1:" + port + ":" + port, "--env", "PORT=" + port, "--env", "ASPNETCORE_URLS=http://0.0.0.0:" + port, p.Image()}
+	args := []string{docker, "create", "--name", name, "--restart", "unless-stopped", "--user", "65534:65534", "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--workdir", "/app", "--mount", "type=bind,src=" + dir + ",dst=/app,readonly", "--publish", "127.0.0.1:" + port + ":" + port, "--env", "PORT=" + port, "--env", "ASPNETCORE_URLS=http://0.0.0.0:" + port, p.Image()}
 	if old.ID != "" {
 		if err = run(docker, "rename", name, name+"-previous"); err != nil {
 			return err
@@ -44,13 +44,20 @@ func startRuntime(run runner, p webspec.Plan, old hosted) error {
 	}
 	err = run(append(args, p.Command()...)...)
 	if err == nil {
-		err = run(docker, "exec", name, "true")
+		// Only a successful create grants ownership of this name for cleanup.
+		err = run(docker, "start", name)
+		if err == nil {
+			err = run(docker, "exec", name, "true")
+		}
+		if err != nil {
+			_ = run(docker, "rm", "-f", name)
+		}
 	}
 	if err != nil {
-		_ = run(docker, "rm", "-f", name)
 		if old.ID != "" {
-			_ = run(docker, "rename", name+"-previous", name)
-			_ = run(docker, "start", name)
+			if run(docker, "rename", name+"-previous", name) == nil {
+				_ = run(docker, "start", name)
+			}
 		}
 	} else if old.ID != "" {
 		_ = run(docker, "rm", name+"-previous")

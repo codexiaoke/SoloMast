@@ -90,10 +90,14 @@ func startGateway(run runner, p webspec.Plan, old hosted, config string) error {
 	if e := run(append(check, gatewayArgs(h.Engine, true)...)...); e != nil {
 		return e
 	}
-	args := append([]string{docker, "run", "-d", "--name", container(h), "--restart", "unless-stopped"}, mounts...)
+	args := append([]string{docker, "create", "--name", container(h), "--restart", "unless-stopped"}, mounts...)
 	args = append(args, image)
 	if e := run(append(args, gatewayArgs(h.Engine, false)...)...); e != nil {
 		return e
+	}
+	if err := run(docker, "start", container(h)); err != nil {
+		_ = run(docker, "rm", "-f", container(h))
+		return err
 	}
 	if err := reload(run, h); err != nil {
 		_ = run(docker, "rm", "-f", container(h))
