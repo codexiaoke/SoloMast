@@ -95,6 +95,13 @@ func NewLocalControlServer(
 	}
 }
 
+// SetInitialPanelURL seeds the configured primary panel URL loaded from shared config on boot.
+func (s *LocalControlServer) SetInitialPanelURL(panelURL string) {
+	s.mu.Lock()
+	s.panelURL = strings.TrimSpace(panelURL)
+	s.mu.Unlock()
+}
+
 // Serve binds the private local Unix socket and serves until ctx is canceled.
 func (s *LocalControlServer) Serve(ctx context.Context) error {
 	if s.socketPath == "" {

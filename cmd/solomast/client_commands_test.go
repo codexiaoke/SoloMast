@@ -17,7 +17,7 @@ func TestClientLoginLinkAndStatus(t *testing.T) {
 	t.Setenv("SOLOMAST_DEVICE_SOCKET", filepath.Join(cfgDir, "missing.sock"))
 
 	var out bytes.Buffer
-	if err := runLogin([]string{"--panel", "https://panel.solomast.dev/"}, &out); err != nil {
+	if err := runLogin(context.Background(), []string{"--panel", "https://panel.solomast.dev/", "--skip-probe"}, &out); err != nil {
 		t.Fatalf("runLogin: %v", err)
 	}
 	if !strings.Contains(out.String(), "https://panel.solomast.dev") {

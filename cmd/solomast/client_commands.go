@@ -110,15 +110,18 @@ func runStatus(ctx context.Context, out io.Writer) error {
 	return nil
 }
 
-func runLogin(args []string, out io.Writer) error {
+func runLogin(ctx context.Context, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("login", flag.ContinueOnError)
 	panel := flags.String("panel", "", "SoloMast panel URL (http:// or https://)")
+	fingerprint := flags.String("fingerprint", "", "Trusted SHA-256 TLS fingerprint for a self-signed panel")
+	trustSelfSigned := flags.Bool("trust-self-signed", false, "Accept and pin the presented self-signed TLS fingerprint (TOFU)")
+	skipProbe := flags.Bool("skip-probe", false, "Save panel URL without probing reachability")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	target := strings.TrimSpace(*panel)
 	if target == "" {
-		return errors.New("usage: solomast login --panel <http(s)://panel-url>")
+		return errors.New("usage: solomast login --panel <http(s)://panel-url> [--fingerprint <sha256> | --trust-self-signed]")
 	}
 	parsed, err := url.Parse(target)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
@@ -130,7 +133,50 @@ func runLogin(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if cfg.TrustedFingerprints == nil {
+		cfg.TrustedFingerprints = make(map[string]string)
+	}
+
+	pinnedFP := normalizeFingerprint(*fingerprint)
+	if pinnedFP == "" {
+		pinnedFP = cfg.TrustedFingerprints[parsed.Host]
+	}
+
+	if !*skipProbe {
+		res, err := probePanel(ctx, normalized, pinnedFP)
+		if err != nil {
+			return err
+		}
+		if res.UntrustedCert && res.CertificateInfo != nil {
+			if *trustSelfSigned {
+				pinnedFP = res.CertificateInfo.Fingerprint256
+				res, err = probePanel(ctx, normalized, pinnedFP)
+				if err != nil {
+					return err
+				}
+			} else {
+				_, _ = fmt.Fprintf(out, "Untrusted TLS certificate from %s\n", res.CertificateInfo.Host)
+				_, _ = fmt.Fprintf(out, "  Subject:     %s\n", res.CertificateInfo.Subject)
+				_, _ = fmt.Fprintf(out, "  Valid Until: %s\n", res.CertificateInfo.ValidTo)
+				_, _ = fmt.Fprintf(out, "  SHA-256:     %s\n", res.CertificateInfo.Fingerprint256)
+				_, _ = fmt.Fprintf(out, "Re-run to trust and pin this certificate:\n  solomast login --panel %s --fingerprint %s\n",
+					normalized, res.CertificateInfo.Fingerprint256)
+				return errors.New("untrusted TLS certificate requires explicit TOFU confirmation")
+			}
+		}
+		if !res.Reachable {
+			return fmt.Errorf("panel health check failed: %s", res.Message)
+		}
+		normalized = res.NormalizedURL
+		if res.PanelVersion != "" {
+			_, _ = fmt.Fprintf(out, "Connected to SoloMast panel %s (v%s)\n", normalized, res.PanelVersion)
+		}
+	}
+
 	cfg.PanelURL = normalized
+	if pinnedFP != "" {
+		cfg.TrustedFingerprints[parsed.Host] = pinnedFP
+	}
 	cfg.LastConnectedAt = time.Now().UTC().Format(time.RFC3339)
 	if err := writeClientConnection(cfg); err != nil {
 		return err
@@ -268,6 +314,24 @@ func runDevice(ctx context.Context, args []string, out io.Writer) error {
 	}
 
 	switch args[0] {
+	case "install":
+		return runDeviceServiceInstall(ctx, args[1:], out)
+	case "uninstall":
+		return runDeviceServiceUninstall(ctx, args[1:], out)
+	case "start":
+		systemWide := len(args) > 1 && args[1] == "--system"
+		if err := runSystemctl(ctx, systemWide, "start", "solomast-device.service"); err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintln(out, "solomast-device service started.")
+		return nil
+	case "stop":
+		systemWide := len(args) > 1 && args[1] == "--system"
+		if err := runSystemctl(ctx, systemWide, "stop", "solomast-device.service"); err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintln(out, "solomast-device service stopped.")
+		return nil
 	case "mode":
 		if len(args) < 2 {
 			return errors.New("usage: solomast device mode <client_only|dev_channel|edge_node>")
@@ -317,13 +381,28 @@ func runDevice(ctx context.Context, args []string, out io.Writer) error {
 		_, _ = fmt.Fprintln(out, "Emergency unbind completed: local shares stopped and host reset to client_only.")
 		return nil
 	default:
-		return errors.New("usage: solomast device [status|mode <role>|pause|resume|unbind]")
+		return errors.New("usage: solomast device [status|mode <role>|install|uninstall|start|stop|pause|resume|unbind]")
 	}
 }
 
 func runAgent(args []string, out io.Writer) error {
 	if len(args) > 0 && args[0] == "sync" {
-		return syncAgentSkills(out)
+		flags := flag.NewFlagSet("agent sync", flag.ContinueOnError)
+		withMcp := flags.Bool("mcp", false, "Also write SoloMast MCP config into detected agent config files")
+		agentName := flags.String("agent", "all", "Target agent for MCP sync: codex, claude_code, gemini, cursor, or all")
+		endpoint := flags.String("endpoint", "", "SoloMast MCP URL (defaults to <panelUrl>/mcp)")
+		token := flags.String("token", "", "Agent bearer token (omit or use --use-env to reference SOLOMAST_AGENT_TOKEN)")
+		useEnv := flags.Bool("use-env", false, "Reference SOLOMAST_AGENT_TOKEN environment variable instead of writing literal token")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if err := syncAgentSkills(out); err != nil {
+			return err
+		}
+		if *withMcp {
+			return syncAgentMCP(*agentName, *endpoint, strings.TrimSpace(*token), *useEnv || strings.TrimSpace(*token) == "", out)
+		}
+		return nil
 	}
 	if len(args) == 0 || args[0] == "detect" {
 		home, err := os.UserHomeDir()

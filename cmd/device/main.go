@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -18,6 +19,13 @@ import (
 )
 
 const deviceVersion = "0.1.0-dev"
+
+type persistedHostConfig struct {
+	PanelURL     string `json:"panelUrl"`
+	HostRole     string `json:"hostRole"`
+	HostingMode  string `json:"hostingMode"`
+	RemotePaused bool   `json:"remotePaused"`
+}
 
 func main() {
 	if err := run(context.Background()); err != nil {
@@ -50,17 +58,44 @@ func resolveSocketPath(configDir string) string {
 	return filepath.Join(configDir, "device.sock")
 }
 
-func run(parent context.Context) error {
-	if len(os.Args) == 2 && os.Args[1] == "console" {
-		return hostops.Console(false)
+func loadPersistedHostConfig(configDir string) persistedHostConfig {
+	if configDir == "" {
+		return persistedHostConfig{}
 	}
+	raw, err := os.ReadFile(filepath.Join(configDir, "connection.json")) //nolint:gosec // G304: Path is scoped to the user-owned SoloMast config dir.
+	if err != nil {
+		return persistedHostConfig{}
+	}
+	var cfg persistedHostConfig
+	_ = json.Unmarshal(raw, &cfg)
+	return cfg
+}
+
+func run(parent context.Context) error {
+	if len(os.Args) == 2 {
+		switch os.Args[1] {
+		case "version", "--version", "-v":
+			fmt.Printf("solomast-device %s\n", deviceVersion)
+			return nil
+		case "console":
+			return hostops.Console(false)
+		}
+	}
+
 	ctx, stop := signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
 		ReplaceAttr: redact.ReplaceAttr,
 	}))
+
+	configDir := resolveLocalConfigDir()
+	persisted := loadPersistedHostConfig(configDir)
+
 	mode := hostagent.HostingMode(os.Getenv("SOLOMAST_HOSTING"))
+	if mode == "" && persisted.HostingMode != "" {
+		mode = hostagent.HostingMode(persisted.HostingMode)
+	}
 	if mode == "" {
 		mode = hostagent.HostingModeRestricted
 	}
@@ -75,15 +110,20 @@ func run(parent context.Context) error {
 
 	policies := hostagent.NewPolicyStore(hostagent.PolicySnapshot{
 		HostingMode:   mode,
+		RemotePaused:  persisted.RemotePaused,
 		RootAccess:    os.Getenv("SOLOMAST_ROOT") == "1" && mode == hostagent.HostingModeFull,
 		PrivilegeMode: priv,
 		AllowApps:     os.Getenv("SOLOMAST_APPS") == "1",
 		AllowTerminal: os.Getenv("SOLOMAST_TERMINAL") == "1",
 	})
 
-	configDir := resolveLocalConfigDir()
 	stateDir := os.Getenv("STATE_DIRECTORY")
 	initialRole := hostagent.HostRoleDevChannel
+	if persisted.HostRole == string(hostagent.HostRoleEdgeNode) ||
+		persisted.HostRole == string(hostagent.HostRoleDevChannel) ||
+		persisted.HostRole == string(hostagent.HostRoleClientOnly) {
+		initialRole = hostagent.HostRole(persisted.HostRole)
+	}
 	if stateDir != "" {
 		initialRole = hostagent.HostRoleEdgeNode
 	} else if configDir != "" {
@@ -98,6 +138,9 @@ func run(parent context.Context) error {
 		deviceVersion,
 		initialRole,
 	)
+	if persisted.PanelURL != "" {
+		localCtl.SetInitialPanelURL(persisted.PanelURL)
+	}
 
 	group, gctx := errgroup.WithContext(ctx)
 	group.Go(func() error {
