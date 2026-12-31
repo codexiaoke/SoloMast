@@ -112,7 +112,19 @@ it('keeps the web route free of desktop controls', async () => {
 
 it('defaults to local registration, publishes explicitly and controls only the selected network', async () => {
   const profiles = [
-    { id: 'first', label: '家庭网', state: 'listening' },
+    {
+      id: 'first',
+      label: '家庭网',
+      state: 'listening',
+      path: {
+        state: 'relay',
+        relay: 'east',
+        hops: 2,
+        nextHopMs: 0.32,
+        sampledAt: expiresAt,
+        changedAt: expiresAt,
+      },
+    },
     { id: 'second', label: '工作网', state: 'disconnected' },
     { id: 'third', label: '测试网', state: 'expired' },
   ];
@@ -167,6 +179,14 @@ it('defaults to local registration, publishes explicitly and controls only the s
   await click('连接 工作网');
   await vi.waitFor(() =>
     expect(daemon.connectNetwork).toHaveBeenCalledWith({ instanceId: 'second' }),
+  );
+  expect(document.body.textContent).toContain('经中继 · east');
+  expect(document.body.textContent).toContain('下一跳 0.32 ms');
+  document.querySelector<HTMLInputElement>('input[aria-label="查看 工作网 的连接路径"]')?.click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain('仅在受信单用户电脑上使用'));
+  await click('连接 工作网');
+  await vi.waitFor(() =>
+    expect(daemon.connectNetwork).toHaveBeenLastCalledWith({ instanceId: 'second', observe: true }),
   );
   await click('断开 家庭网');
   await vi.waitFor(() =>

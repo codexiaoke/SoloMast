@@ -3,7 +3,9 @@ package hostagent
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -14,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -26,7 +29,8 @@ import (
 // LocalNetwork reports local forwarding readiness separately from peer reachability.
 type LocalNetwork struct {
 	LocalShare
-	State string `json:"state"`
+	State string       `json:"state"`
+	Path  *NetworkPath `json:"path,omitempty"`
 }
 
 type meshGrant struct {
@@ -37,6 +41,7 @@ type meshGrant struct {
 	Address     string    `json:"address"`
 	Credential  string    `json:"credential"`
 	Peers       []string  `json:"peers"`
+	RelayIDs    []string  `json:"relayIds,omitempty"`
 	LocalPort   uint16    `json:"localPort"`
 	Destination string    `json:"destination"`
 	ValidUntil  time.Time `json:"validUntil"`
@@ -63,6 +68,14 @@ func (g meshGrant) valid() bool {
 		strings.TrimSpace(g.Label) == "" || len(g.Label) > 100 || strings.IndexFunc(g.Label, unicode.IsControl) >= 0 ||
 		!webspec.Hostname(g.Network) || len(g.Peers) == 0 || len(g.Peers) > 16 {
 		return false
+	}
+	if len(g.RelayIDs) > len(g.Peers) {
+		return false
+	}
+	for _, name := range g.RelayIDs {
+		if len(name) > 29 || !webspec.Hostname(name) || strings.Contains(name, ".") {
+			return false
+		}
 	}
 	for _, peer := range g.Peers {
 		u, err := url.Parse(peer)
@@ -105,7 +118,7 @@ func (s *LocalControlServer) handleNetworks(w http.ResponseWriter, _ *http.Reque
 		if !time.Now().Before(g.ValidUntil) {
 			state = "expired"
 		}
-		result[g.InstanceID] = LocalNetwork{g.share(), state}
+		result[g.InstanceID] = LocalNetwork{LocalShare: g.share(), State: state}
 	}
 	s.mu.Lock()
 	if epoch != s.grantEpoch {
@@ -117,7 +130,11 @@ func (s *LocalControlServer) handleNetworks(w http.ResponseWriter, _ *http.Reque
 			if v.ready {
 				state = "listening"
 			}
-			result[v.ID] = LocalNetwork{v, state}
+			n := LocalNetwork{LocalShare: v, State: state}
+			if v.path != nil {
+				n.Path = v.path.Load()
+			}
+			result[v.ID] = n
 		}
 	}
 	s.mu.Unlock()
@@ -138,18 +155,38 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 		writeLocalJSON(w, http.StatusForbidden, map[string]string{"error": "network grant invalid or expired"})
 		return
 	}
+	var options struct {
+		Observe bool `json:"observe"`
+	}
+	if r.ContentLength != 0 {
+		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128))
+		d.DisallowUnknownFields()
+		if d.Decode(&options) != nil || d.Decode(new(any)) != io.EOF {
+			writeLocalJSON(w, 400, map[string]string{"error": "invalid connection options"})
+			return
+		}
+	}
 	local := grant.share()
+	if options.Observe {
+		cli := filepath.Join(filepath.Dir(s.meshPath), "easytier-cli")
+		if f, err := os.Stat(cli); err != nil || !f.Mode().IsRegular() || f.Mode().Perm()&0111 == 0 {
+			writeLocalJSON(w, 409, map[string]string{"error": "install the EasyTier CLI to inspect routes"})
+			return
+		}
+		local.path = new(atomic.Pointer[NetworkPath])
+		local.path.Store(NetworkPath{State: "unknown"}.observed(nil, time.Now().UTC()))
+	}
 	if r.UserAgent() == "SoloMast-Desktop" {
 		local.CreatedBy = "desktop"
 	}
 	share, err := s.startShare(r.Context(), local, epoch, grant.ValidUntil, func(ctx context.Context, ready chan<- struct{}) {
-		s.runNetwork(ctx, grant, ready)
+		s.runNetwork(ctx, grant, ready, local.path)
 	})
 	if err != nil {
 		writeLocalJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
-	writeLocalJSON(w, http.StatusCreated, LocalNetwork{share, "listening"})
+	writeLocalJSON(w, http.StatusCreated, LocalNetwork{LocalShare: share, State: "listening"})
 }
 
 func (g meshGrant) config() ([]byte, error) {
@@ -159,17 +196,17 @@ func (g meshGrant) config() ([]byte, error) {
 	}
 	// Empty port whitelists leave inbound traffic unrestricted in this core version.
 	return toml.Marshal(map[string]any{
-		"instance_id": g.InstanceID, "instance_name": g.InstanceID, "hostname": g.InstanceID,
+		"instance_id": g.InstanceID, "instance_name": g.InstanceID, "hostname": g.hostname(),
 		"ipv4": g.Address, "listeners": []string{}, "stun_servers": []string{}, "stun_servers_v6": []string{}, "tcp_stun_servers": []string{},
 		"network_identity": map[string]string{"network_name": g.Network},
 		"secure_mode":      map[string]any{"enabled": true, "local_private_key": g.Credential},
 		"tcp_whitelist":    []string{"0"}, "udp_whitelist": []string{"0"},
-		"flags": map[string]any{"no_tun": true, "bind_device": false, "enable_ipv6": false, "disable_upnp": true, "disable_relay_data": true, "relay_network_whitelist": "", "private_mode": true},
+		"flags": map[string]any{"no_tun": true, "bind_device": false, "enable_ipv6": false, "disable_upnp": true, "disable_p2p": false, "p2p_only": false, "latency_first": false, "disable_relay_data": true, "relay_network_whitelist": "", "private_mode": true},
 		"peer":  peers, "port_forward": []map[string]string{{"proto": "tcp", "bind_addr": g.share().LocalTarget, "dst_addr": g.Destination}},
 	})
 }
 
-func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready chan<- struct{}) {
+func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready chan<- struct{}, sample *atomic.Pointer[NetworkPath]) {
 	addr := g.share().LocalTarget
 	var lc net.ListenConfig
 	reservation, err := lc.Listen(ctx, "tcp", addr)
@@ -194,8 +231,12 @@ func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready 
 	}
 	rpcAddr := rpc.Addr().String()
 	_ = rpc.Close()
-	// No clients are allowed on the IPv4-only management socket. This mode needs no external RPC.
-	cmd := exec.CommandContext(ctx, s.meshPath, "--state-dir", dir, "--disable-env-parsing", "--rpc-portal", rpcAddr, "--rpc-portal-whitelist", "::1/128", "-c", path) //nolint:gosec // G204: Both executable and arguments are selected by the daemon.
+	// The core cannot authenticate local users. The IPv4 socket stays inaccessible unless this connection opts in.
+	whitelist := "::1/128"
+	if sample != nil {
+		whitelist = "127.0.0.1/32"
+	}
+	cmd := exec.CommandContext(ctx, s.meshPath, "--state-dir", dir, "--disable-env-parsing", "--rpc-portal", rpcAddr, "--rpc-portal-whitelist", whitelist, "-c", path) //nolint:gosec // G204: Both executable and arguments are selected by the daemon.
 	cmd.Dir = dir
 	cmd.Env = []string{"HOME=" + dir, "TMPDIR=" + dir}
 	_ = reservation.Close()
@@ -226,6 +267,10 @@ func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready 
 			_ = conn.Close()
 			_ = os.Remove(path)
 			ready <- struct{}{}
+			if sample != nil {
+				s.watchPath(ctx, g, rpcAddr, dir, done, sample)
+				return
+			}
 			select {
 			case <-ctx.Done():
 			case <-done:

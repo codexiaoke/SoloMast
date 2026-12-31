@@ -26,10 +26,25 @@ export const LocalNetworkSchema = ActiveLocalShareSchema.extend({
   destination: z.string().min(1),
   expiresAt: z.string().datetime(),
   state: z.enum(['disconnected', 'expired', 'starting', 'listening']),
+  path: z
+    .object({
+      state: z.enum(['direct', 'relay', 'unreachable', 'unknown']),
+      hops: z.number().int().min(1).max(255).optional(),
+      relay: z
+        .string()
+        .regex(/^[a-zA-Z0-9-]{1,29}$/)
+        .optional(),
+      nextHopMs: z.number().positive().optional(),
+      sampledAt: z.string().datetime(),
+      changedAt: z.string().datetime(),
+    })
+    .optional(),
 });
 
 /** The daemon resolves the approved destination for an existing instance. */
-export const ConnectNetworkInputSchema = z.object({ instanceId: z.string().uuid() }).strict();
+export const ConnectNetworkInputSchema = z
+  .object({ instanceId: z.string().uuid(), observe: z.boolean().optional() })
+  .strict();
 
 /** The request digest is safe to relay to the approving owner. */
 export const NetworkRequestCodeSchema = z.object({

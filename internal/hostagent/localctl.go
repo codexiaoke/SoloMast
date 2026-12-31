@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -45,6 +46,7 @@ type LocalShare struct {
 	Destination    string  `json:"destination,omitempty"`
 	expiry         *time.Timer
 	run            *shareRun
+	path           *atomic.Pointer[NetworkPath]
 	ready          bool
 }
 

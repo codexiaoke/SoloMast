@@ -183,7 +183,11 @@ func TestTwoNetworksWithRealEasyTier(t *testing.T) {
 		g := startMeshPeer(t, t.TempDir(), bin, i)
 		saveMeshGrant(t, dir, g)
 		networks = append(networks, g)
-		previewRequest(t, h, "POST", "/v1/networks/"+g.InstanceID+"/connection", "", 201)
+		options := ""
+		if i == 21 {
+			options = `{"observe":true}`
+		}
+		previewRequest(t, h, "POST", "/v1/networks/"+g.InstanceID+"/connection", options, 201)
 	}
 	check := func(i int, want bool) {
 		t.Helper()
@@ -210,6 +214,31 @@ func TestTwoNetworksWithRealEasyTier(t *testing.T) {
 	}
 	check(0, true)
 	check(1, true)
+	deadline := time.Now().Add(8 * time.Second)
+	for {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), "GET", "/v1/networks", nil))
+		var out struct{ Networks []LocalNetwork }
+		if json.Unmarshal(rec.Body.Bytes(), &out) != nil || len(out.Networks) != 2 {
+			t.Fatal("invalid profile list")
+		}
+		seen := false
+		for _, n := range out.Networks {
+			if n.ID == networks[1].InstanceID && n.Path != nil {
+				t.Fatal("unrequested route inspection")
+			}
+			if n.ID == networks[0].InstanceID && n.Path != nil && n.Path.State == "direct" && n.Path.NextHopMS > 0 {
+				seen = true
+			}
+		}
+		if seen {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("missing direct route and next-hop latency")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 	previewRequest(t, h, "POST", "/v1/networks/"+networks[0].InstanceID+"/connection", "", 409)
 	previewRequest(t, h, "DELETE", "/v1/shares/"+networks[0].InstanceID, "", 200)
 	check(0, false)
@@ -219,4 +248,39 @@ func TestTwoNetworksWithRealEasyTier(t *testing.T) {
 	previewRequest(t, h, "POST", "/v1/emergency/unbind", "", 200)
 	check(0, false)
 	check(1, false)
+}
+
+func TestRouteProjections(t *testing.T) {
+	g := testGrant(t)
+	g.RelayIDs = []string{"east"}
+	zero, one, two := 0, 1, 2
+	self := coreRoute{Hops: &zero, Hostname: g.hostname(), IPv4: g.Address}
+	relay := coreRoute{Hops: &two, IPv4: "10.65.0.2/24", Next: "sm-east", Latency: 5.6}
+	direct := coreRoute{Hops: &one, IPv4: relay.IPv4, Next: "DIRECT"}
+	other := relay
+	other.Next = "unverified.example"
+	for _, tc := range []struct {
+		rows       []coreRoute
+		state, via string
+	}{
+		{nil, "unknown", ""},
+		{[]coreRoute{self}, "unreachable", ""},
+		{[]coreRoute{relay}, "unknown", ""},
+		{[]coreRoute{self, relay}, "relay", "east"},
+		{[]coreRoute{self, other}, "relay", ""},
+		{[]coreRoute{self, direct}, "direct", ""},
+		{[]coreRoute{self, direct, relay}, "unknown", ""},
+	} {
+		if p := g.route(tc.rows); p.State != tc.state || p.Relay != tc.via {
+			t.Fatal(p)
+		}
+	}
+	now := time.Now()
+	p := g.route([]coreRoute{self, relay}).observed(nil, now)
+	relay.Latency = 9
+	q := g.route([]coreRoute{self, relay}).observed(p, now.Add(time.Second))
+	r := g.route([]coreRoute{self, direct}).observed(q, now.Add(2*time.Second))
+	if p.ChangedAt != q.ChangedAt || !r.ChangedAt.After(q.ChangedAt) || r.NextHopMS != 0 || q.NextHopMS != 9 {
+		t.Fatal("path change or sample incorrectly attributed")
+	}
 }

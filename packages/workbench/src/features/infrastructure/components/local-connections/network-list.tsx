@@ -1,4 +1,5 @@
 import type { LocalNetwork } from '@solomast/desktop-bridge';
+import { useState } from 'react';
 import { Badge } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
 import { SectionHeader, SurfaceCard } from '../../../../shared/components/ui/surface-card';
@@ -21,9 +22,10 @@ export function NetworkList({
   profiles?: LocalNetwork[];
   failed: boolean;
   busy: boolean;
-  connect: (id: string) => void;
+  connect: (id: string, observe: boolean) => void;
   stop: (id: string) => void;
 }) {
+  const [observe, setObserve] = useState('');
   return (
     <SurfaceCard className="space-y-3 text-xs">
       <SectionHeader
@@ -60,13 +62,38 @@ export function NetworkList({
                 <p className="text-[var(--sm-text-muted)]">
                   虚拟地址 {n.virtualAddress} · 授权到期 {new Date(n.expiresAt).toLocaleString()}
                 </p>
+                {active && n.path && <RouteStatus path={n.path} />}
+                {!active && n.state !== 'expired' && (
+                  <label className="flex items-center gap-1.5 pt-1 text-[var(--sm-text-muted)]">
+                    <input
+                      type="checkbox"
+                      checked={observe === n.id}
+                      disabled={busy}
+                      aria-label={`查看 ${n.label} 的连接路径`}
+                      onChange={(e) => setObserve(e.target.checked ? n.id : '')}
+                    />
+                    查看本次连接路径
+                  </label>
+                )}
+                {!active && observe === n.id && (
+                  <p className="max-w-lg text-[var(--sm-tint-amber-fg)]">
+                    仅在受信单用户电脑上使用。本次连接会允许同机进程访问 EasyTier 管理接口，需要
+                    easytier-cli。
+                  </p>
+                )}
               </div>
               <Button
                 variant="secondary"
                 size="sm"
                 disabled={busy || n.state === 'expired'}
                 aria-label={`${active ? '断开' : '连接'} ${n.label}`}
-                onClick={() => (active ? stop(n.id) : connect(n.id))}
+                onClick={() => {
+                  if (active) stop(n.id);
+                  else {
+                    connect(n.id, observe === n.id);
+                    if (observe === n.id) setObserve('');
+                  }
+                }}
               >
                 {active ? '断开' : '连接'}
               </Button>
@@ -75,5 +102,30 @@ export function NetworkList({
         })
       )}
     </SurfaceCard>
+  );
+}
+
+function RouteStatus({ path }: { path: NonNullable<LocalNetwork['path']> }) {
+  const label = {
+    direct: 'P2P 直连',
+    relay: '经中继',
+    unreachable: '目标暂无路由，正在重试',
+    unknown: '暂时无法读取路径',
+  }[path.state];
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+      <Badge
+        tone={path.state === 'direct' ? 'accent' : path.state === 'relay' ? 'neutral' : 'warn'}
+      >
+        {label}
+        {path.relay && ` · ${path.relay}`}
+      </Badge>
+      {path.hops && <span>{path.hops} 跳</span>}
+      {path.nextHopMs && <span>下一跳 {path.nextHopMs} ms</span>}
+      <span className="text-[var(--sm-text-muted)]">
+        路径变化 {new Date(path.changedAt).toLocaleString()} · 采样{' '}
+        {new Date(path.sampledAt).toLocaleTimeString()}
+      </span>
+    </div>
   );
 }

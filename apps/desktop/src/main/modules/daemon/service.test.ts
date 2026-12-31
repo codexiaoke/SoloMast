@@ -51,6 +51,7 @@ it('selects explicit publish and network routes over a private socket and reject
     activeShares: 0,
     shares: [],
   };
+  let connectionOptions = '';
   let verified = false;
   let panel = '';
   await client.changePanel('https://idle.test');
@@ -83,6 +84,7 @@ it('selects explicit publish and network routes over a private socket and reject
       case 'GET /v1/networks':
         return reply({ networks: [network] });
       case `POST /v1/networks/${instanceId}/connection`:
+        connectionOptions = body;
         return reply({ ...network, state: 'listening' }, 201);
       case `DELETE /v1/shares/${instanceId}`:
         return reply({ stopped: true });
@@ -122,6 +124,9 @@ it('selects explicit publish and network routes over a private socket and reject
   const [profile] = await client.listNetworks();
   assert.ok(profile && !('credential' in profile));
   assert.equal((await client.connectNetwork({ instanceId })).state, 'listening');
+  assert.equal(connectionOptions, '');
+  await client.connectNetwork({ instanceId, observe: true });
+  assert.deepEqual(JSON.parse(connectionOptions), { observe: true });
   assert.equal((await client.stopLocalShare(instanceId)).stopped, true);
   await client.changePanel('https://new.test');
   assert.equal(panel, 'https://new.test');

@@ -80,6 +80,9 @@ describe('desktop-bridge domain schemas', () => {
     );
     const instanceId = '18d9c225-f080-44a9-99cc-7804ee37c97a';
     expect(ConnectNetworkInputSchema.safeParse({ instanceId }).success).toBe(true);
+    expect(ConnectNetworkInputSchema.safeParse({ instanceId, observe: 'true' }).success).toBe(
+      false,
+    );
     expect(ConnectNetworkInputSchema.safeParse({ instanceId: '../mode' }).success).toBe(false);
     expect(
       ConnectNetworkInputSchema.safeParse({ instanceId, destination: '10.1.1.1:22' }).success,

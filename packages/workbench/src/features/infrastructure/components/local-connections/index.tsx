@@ -9,11 +9,11 @@ import { PreviewPanel } from './preview-panel';
 
 type Action =
   | { kind: 'preview'; port: number; publish: boolean; ttlMinutes: number }
-  | { kind: 'connect'; id: string }
+  | { kind: 'connect'; id: string; observe: boolean }
   | { kind: 'stop'; id: string };
 
 const failure = {
-  connect: '未能启动连接。请检查本机端口、EasyTier 组件和网络授权。',
+  connect: '未能启动连接。请检查本机端口和网络授权。查看路径还需安装 easytier-cli。',
   stop: '没有收到停止确认，请刷新状态后核对。',
   preview: '登记失败，请检查本机后台。',
 };
@@ -45,7 +45,10 @@ export function LocalConnections({
   const action = useMutation({
     mutationFn: async (input: Action) => {
       if (input.kind === 'connect') {
-        const connection = await desktop.daemon.connectNetwork({ instanceId: input.id });
+        const connection = await desktop.daemon.connectNetwork({
+          instanceId: input.id,
+          ...(input.observe && { observe: true }),
+        });
         return `本机端口已监听，请通过 ${connection.localTarget} 验证目标服务。`;
       }
       if (input.kind === 'stop') {
@@ -90,7 +93,7 @@ export function LocalConnections({
           busy={blocked}
           profiles={networks.data}
           failed={networks.isError}
-          connect={(id) => action.mutate({ kind: 'connect', id })}
+          connect={(id, observe) => action.mutate({ kind: 'connect', id, observe })}
           stop={stop}
         />
       )}

@@ -14,7 +14,7 @@ import (
 )
 
 func runMesh(ctx context.Context, args []string, out io.Writer) error {
-	usage := errors.New("usage: solomast mesh request | inspect <invitation> <local-port> | join <invitation> <local-port> | ls | connect <instance-uuid> | disconnect <instance-uuid>")
+	usage := errors.New("usage: solomast mesh request | inspect <invitation> <local-port> | join <invitation> <local-port> | ls | connect <instance-uuid> [--observe] | disconnect <instance-uuid>")
 	if len(args) == 1 && args[0] == "request" {
 		var code hostagent.NetworkRequestCode
 		status, err := callLocalDaemon(ctx, http.MethodPost, "/v1/networks/request", nil, &code)
@@ -50,13 +50,24 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 		}
 		for _, n := range result.Networks {
 			_, _ = fmt.Fprintf(out, "%s  %s  %s  %s  %s -> %s\n", n.ID, n.Label, n.State, n.VirtualAddress, n.LocalTarget, n.Destination)
+			if p := n.Path; p != nil {
+				_, _ = fmt.Fprintf(out, "  path=%s hops=%d", p.State, p.Hops)
+				if p.Relay != "" {
+					_, _ = fmt.Fprintf(out, " relay=%s", p.Relay)
+				}
+				if p.NextHopMS > 0 {
+					_, _ = fmt.Fprintf(out, " next-hop=%.3fms", p.NextHopMS)
+				}
+				_, _ = fmt.Fprintf(out, " changed=%s sampled=%s\n", p.ChangedAt.Format(time.RFC3339), p.SampledAt.Format(time.RFC3339))
+			}
 		}
 		if len(result.Networks) == 0 {
 			_, _ = fmt.Fprintln(out, "No network grants for this panel.")
 		}
 		return nil
 	}
-	if len(args) != 2 {
+	observe := len(args) == 3 && args[0] == "connect" && args[2] == "--observe"
+	if len(args) != 2 && !observe {
 		return usage
 	}
 	instance, err := uuid.Parse(args[1])
@@ -69,7 +80,11 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 			hostagent.LocalNetwork
 			Error string `json:"error"`
 		}
-		status, err := callLocalDaemon(ctx, http.MethodPost, "/v1/networks/"+args[1]+"/connection", nil, &result)
+		var options any
+		if observe {
+			options = map[string]bool{"observe": true}
+		}
+		status, err := callLocalDaemon(ctx, http.MethodPost, "/v1/networks/"+args[1]+"/connection", options, &result)
 		if err != nil || status != http.StatusCreated {
 			if result.Error != "" {
 				return errors.New(result.Error)
