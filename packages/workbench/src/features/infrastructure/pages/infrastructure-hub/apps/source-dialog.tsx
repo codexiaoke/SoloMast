@@ -26,8 +26,8 @@ export function SourceDialog({
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
-  const [compose, setCompose] = useState(draft.compose ?? '');
-  const [catalog, setCatalog] = useState('');
+  const [compose, setCompose] = useState('');
+  const [catalog, setCatalog] = useState(draft.catalog ?? '');
   const [fileError, setFileError] = useState('');
   const mutation = useStoreChange();
   const local = action === 'template' || action === 'import';

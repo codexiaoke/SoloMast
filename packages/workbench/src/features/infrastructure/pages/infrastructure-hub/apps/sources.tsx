@@ -1,4 +1,4 @@
-import type { AppSource, AppStoreIndex } from '@solomast/api-client';
+import type { AppRevision, AppSource, AppStoreIndex } from '@solomast/api-client';
 import { Badge } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
 import { EmptyState } from '../../../../../shared/components/ui/surface-card';
@@ -9,8 +9,14 @@ import { type Draft, kindName, message, muted, useStoreChange } from './store';
 export type SourceDraft = {
   action: 'add' | 'template' | 'import' | 'export' | 'forget';
   source?: AppSource;
-  compose?: string;
+  catalog?: string;
 };
+export function copyCatalog({ release, compose }: Pick<AppRevision, 'release' | 'compose'>) {
+  // Preserve field definitions but never export the instance's resolved parameters.
+  const keys = new Set(Array.from(compose.matchAll(/\$\{([\w]+)(?::-[^}]+)?\}/g), (m) => m[1]));
+  const parameters = release.parameters.filter((p) => keys.has(p.key));
+  return JSON.stringify({ releases: [{ ...release, compose, parameters }] }, null, 2);
+}
 export function Sources({
   data,
   local,

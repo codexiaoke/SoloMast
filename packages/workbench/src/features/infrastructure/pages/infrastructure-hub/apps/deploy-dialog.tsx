@@ -57,6 +57,15 @@ export function DeployDialog({
     const merged = mergeTemplate(r.compose, compose, next.compose);
     setConflict(merged === null);
     if (merged !== null) setCompose(merged);
+    // A publisher changing a field's type must not move a typed password into a public input.
+    setParams((previous) =>
+      Object.fromEntries(
+        Object.entries(previous).filter(([key]) => {
+          const field = next.parameters.find((p) => p.key === key);
+          return !!field && field.type === r.parameters.find((p) => p.key === key)?.type;
+        }),
+      ),
+    );
     setRelease(next);
     mutation.reset();
   }

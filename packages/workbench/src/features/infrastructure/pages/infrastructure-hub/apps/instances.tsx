@@ -26,7 +26,7 @@ interface Props {
   data: AppStoreIndex;
   updates: boolean;
   open: (d: Draft) => void;
-  save: (compose: string) => void;
+  save: (item: AppInstance) => void;
 }
 export function Instances(props: Props) {
   const { data, updates } = props;
@@ -187,7 +187,7 @@ function InstanceRow({ data, item: i, updates, open, save }: Props & { item: App
                 访问凭证
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={() => save(i.current.compose)}>
+            <Button size="sm" variant="ghost" onClick={() => save(i)}>
               另存为模板
             </Button>
             <Button

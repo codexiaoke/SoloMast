@@ -9,7 +9,7 @@ import { DeployDialog } from './deploy-dialog';
 import { Instances } from './instances';
 import { Market } from './market';
 import { SourceDialog } from './source-dialog';
-import { type SourceDraft, Sources } from './sources';
+import { copyCatalog, type SourceDraft, Sources } from './sources';
 import { type Draft, message, muted, useStoreIndex, versionsFor } from './store';
 
 type Tab = 'market' | 'installed' | 'updates' | 'templates' | 'sources';
@@ -92,7 +92,7 @@ function StorePage() {
               data={data}
               updates={tab === 'updates'}
               open={setDraft}
-              save={(compose) => setSource({ action: 'template', compose })}
+              save={(item) => setSource({ action: 'import', catalog: copyCatalog(item.current) })}
             />
           )}
           {(tab === 'sources' || tab === 'templates') && (

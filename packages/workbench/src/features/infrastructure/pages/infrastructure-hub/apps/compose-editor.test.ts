@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergeTemplate } from './compose-editor';
+import { copyCatalog } from './sources';
 import { hostIssue } from './store';
 
 describe('updating a Compose template', () => {
@@ -21,5 +22,39 @@ describe('updating a Compose template', () => {
   });
   it('explains a missing host before installation', () => {
     expect(hostIssue()).toContain('接入主机');
+  });
+});
+
+it('copies editable YAML and parameter definitions without any resolved values', () => {
+  const password = {
+    key: 'PASSWORD',
+    label: 'Password',
+    type: 'secret',
+    default: '',
+    advanced: false,
+    options: [],
+  };
+  const saved = {
+    release: {
+      app: 'demo',
+      version: '1',
+      name: 'Demo',
+      notes: '',
+      category: '',
+      description: '',
+      memoryMB: 0,
+      diskMB: 0,
+      website: '',
+      compose: 'base',
+      parameters: [password, { ...password, key: 'REMOVED' }],
+    },
+    compose: `command: ["--token", "\${PASSWORD}"]`,
+    params: { PASSWORD: 'sensitiveValue' },
+  };
+  const text = copyCatalog(saved);
+  expect(text).not.toContain('sensitiveValue');
+  expect(JSON.parse(text).releases[0]).toMatchObject({
+    compose: saved.compose,
+    parameters: [password],
   });
 });
