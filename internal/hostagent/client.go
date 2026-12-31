@@ -331,7 +331,13 @@ func (d *Daemon) connect(ctx context.Context, i identity) error {
 				case f := <-queue:
 					res := proto.Frame{ID: f.ID, Kind: "result"}
 					policy := d.policies.Load()
-					if ctx.Err() != nil || paused() || policy.RemotePaused || perform(ctx, f, &res, policy) != nil {
+					// A valid panel command cannot claim another host's local grant.
+					mismatch := false
+					if f.Action == "relay" {
+						cert, err := x509.ParseCertificate(i.Certificate)
+						mismatch = err != nil || len(cert.Subject.Organization) != 1 || cert.Subject.Organization[0] != f.Content || cert.Subject.CommonName != f.Payload
+					}
+					if mismatch || ctx.Err() != nil || paused() || policy.RemotePaused || perform(ctx, f, &res, policy) != nil {
 						res = proto.Frame{ID: f.ID, Kind: "result", Error: "rejected"}
 					}
 					if err := proto.Send(ctx, c, res); err != nil {
@@ -350,7 +356,7 @@ func (d *Daemon) connect(ctx context.Context, i identity) error {
 			}
 			if f.Kind == "action" {
 				queue := jobs
-				if f.Action == "application" || f.Action == "hosting" || f.Action == "drift" {
+				if f.Action == "application" || f.Action == "hosting" || f.Action == "drift" || f.Action == "relay" {
 					queue = apps
 				}
 				select {

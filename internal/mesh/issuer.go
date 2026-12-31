@@ -81,6 +81,8 @@ func LoadIssuers(path string) ([]Issuer, error) {
 	seen := map[string]bool{}
 	nodes := map[string]id.WorkspaceID{}
 	metered := map[string]bool{}
+	targets := map[string]string{}
+	assigned := map[string]string{}
 	// Existing issuers may share a discovery address. No managed relay may take that address.
 	for _, i := range list {
 		seen["peer:"+i.Peer] = true
@@ -93,15 +95,22 @@ func LoadIssuers(path string) ([]Issuer, error) {
 			if !r.valid(i) || seen["slot:"+r.ID] || seen["peer:"+r.Peer] || seen["listen:"+r.Listen] {
 				return nil, invalid
 			}
+			if r.DeviceID != "" {
+				if _, err := id.ParseDevice(r.DeviceID); err != nil || r.Node == "" || assigned[r.DeviceID] != "" && assigned[r.DeviceID] != r.Node {
+					return nil, invalid
+				}
+				assigned[r.DeviceID] = r.Node
+			}
 			if r.Node != "" {
 				ws, ok := nodes[r.Node]
 				k := "node:" + r.Node + ":" + i.Instance
-				if ok && (ws != i.Workspace || metered[r.Node] != r.Metered) || seen[k] {
+				if ok && (ws != i.Workspace || metered[r.Node] != r.Metered || targets[r.Node] != r.DeviceID) || seen[k] {
 					return nil, invalid
 				}
 				seen[k] = true
 				nodes[r.Node] = i.Workspace
 				metered[r.Node] = r.Metered
+				targets[r.Node] = r.DeviceID
 			}
 			seen["slot:"+r.ID] = true
 			seen["peer:"+r.Peer] = true

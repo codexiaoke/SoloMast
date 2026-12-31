@@ -18,11 +18,16 @@ import { Input, NumberField, warn } from '../hosting/fields';
 import { RelayImpact } from './relay-list';
 
 export type Edit =
-  | { action: 'enableRelay' | 'disableRelay'; network: VirtualNetwork; relay: ManagedRelay }
+  | {
+      action: 'enableRelay' | 'disableRelay' | 'installRelay';
+      network: VirtualNetwork;
+      relay: ManagedRelay;
+    }
   | { action: 'create' }
   | { action: 'invite' | 'remove'; network: VirtualNetwork }
   | { action: 'revoke'; member: NetworkMember };
 const titles = {
+  installRelay: '安装节点服务',
   enableRelay: '启用中继',
   disableRelay: '停用中继',
   create: '创建网络',
@@ -32,6 +37,9 @@ const titles = {
 };
 function reason(err: unknown) {
   if (isApiClientError(err)) {
+    if (err.code === 'MESH_HOST') return '请确认设备在线、已更新，并开放了完整托管和应用管理权限。';
+    if (err.code === 'MESH_INSTALL' || err.code === 'DEVICE_REFUSED')
+      return '设备未确认服务运行，请检查本机授权和服务配置。';
     if (err.code === 'MESH_INVALID') return '请检查名称、私有 /24 网段、申请码和授权时长。';
     if (err.code === 'MESH_ISSUER')
       return '签发端不可用或配置已变更。请检查绑定，撤销待确认时可稍后重试。';
@@ -76,6 +84,7 @@ export function NetworkDialog({
         approved(`${workspace.id}.${result.id}`);
       show(
         {
+          installRelay: '设备已确认系统服务运行。各网络的监听状态请查看中继回执。',
           enableRelay: '已请求启用中继，请等待节点回执。',
           disableRelay: '已请求停止中继，请确认节点已停用。',
           create: '已创建网络。',
@@ -102,6 +111,7 @@ export function NetworkDialog({
           hours,
           requestCode: code.trim(),
         };
+      case 'installRelay':
       case 'enableRelay':
       case 'disableRelay':
         return {
@@ -164,7 +174,18 @@ export function NetworkDialog({
           if (!disabled) mutation.mutate(body());
         }}
       >
-        {'relay' in edit && <RelayImpact network={edit.network} relay={edit.relay} />}
+        {'relay' in edit &&
+          (edit.action === 'installRelay' ? (
+            <div className={muted}>
+              <p>
+                在设备 {edit.relay.deviceId} 上安装并启动节点 {edit.relay.node}{' '}
+                的中继服务，设为开机自启。
+              </p>
+              <p>节点会恢复所有已启用的网络。未启用的中继仍需单独部署。</p>
+            </div>
+          ) : (
+            <RelayImpact network={edit.network} relay={edit.relay} />
+          ))}
         {edit.action === 'create' && (
           <>
             <Input label="网络名称" value={name} set={setName} placeholder="例如 家庭网" required />

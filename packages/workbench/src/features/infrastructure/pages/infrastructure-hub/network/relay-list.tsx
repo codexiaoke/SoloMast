@@ -72,6 +72,16 @@ export function RelayList({
                 <p className={muted}>请检查节点服务、端口和部署配置，恢复后刷新核对。</p>
               )}
             </div>
+            {r.deviceId && (
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={`安装节点服务 ${r.node}`}
+                onClick={() => edit({ network, relay: r, action: 'installRelay' })}
+              >
+                安装服务
+              </Button>
+            )}
             <Button
               size="sm"
               variant="secondary"

@@ -32,7 +32,7 @@ for arch in $arches; do
   mkdir "$dir"
   export CGO_ENABLED=0 GOOS=linux GOARCH=$arch
   go build -trimpath -buildvcs=false -tags embed_web -ldflags='-s -w' -o "$dir/panel" ./cmd/panel
-  for binary in solomast device helper; do
+  for binary in solomast device helper mesh-relay; do
     go build -trimpath -buildvcs=false -ldflags='-s -w' -o "$dir/$binary" "./cmd/$binary"
   done
   docker buildx build --platform "linux/$arch" -f deploy/linux/postgres.Dockerfile \
@@ -43,7 +43,7 @@ for arch in $arches; do
     # The certificate lookup runs as the panel account even with a private builder umask.
     chmod 0755 . panel
     echo "$arch" > architecture
-    checksum architecture panel solomast device helper postgres.tar *.service *.socket *.timer *.sh > SHA256SUMS
+    checksum architecture panel solomast device helper mesh-relay postgres.tar *.service *.socket *.timer *.sh > SHA256SUMS
     cd ..
     COPYFILE_DISABLE=1 tar --format=ustar -czf "$name.tar.gz" "$name"
   )

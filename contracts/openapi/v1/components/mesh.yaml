@@ -27,6 +27,7 @@ schemas:
     properties:
       id: { type: string }
       budget: { $ref: "#/schemas/RelayBudget" }
+      deviceId: { type: string, x-go-type-skip-optional-pointer: true }
       node: { type: string, x-go-type-skip-optional-pointer: true }
       peer: { type: string }
       state: { type: string, enum: [stopped, pending, listening, failed, offline, mismatch, exhausted, unconfigured] }
@@ -81,7 +82,7 @@ schemas:
     type: object
     required: [action]
     properties:
-      action: { type: string, enum: [create, invite, revoke, remove, enableRelay, disableRelay, setRelayLimits] }
+      action: { type: string, enum: [create, invite, revoke, remove, enableRelay, disableRelay, setRelayLimits, installRelay] }
       policy: { $ref: "#/schemas/RelayPolicy" }
       name: { type: string, maxLength: 80, x-go-type-skip-optional-pointer: true }
       cidr: { type: string, maxLength: 32, x-go-type-skip-optional-pointer: true }

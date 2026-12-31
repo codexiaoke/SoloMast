@@ -53,6 +53,7 @@ type Snapshot struct {
 	Tx             int64       `json:"tx"`
 	Addresses      []string    `json:"addresses"`
 	Paused         bool        `json:"paused"`
+	RelayInstall   bool        `json:"relayInstall,omitempty"`
 	Apps           bool        `json:"apps,omitempty"`
 	Docker         bool        `json:"docker,omitempty"`
 	RootAccess     bool        `json:"rootAccess,omitempty"`

@@ -63,7 +63,7 @@ var processName = regexp.MustCompile(`users:\(\("([^"]+)",pid=([0-9]+)`)
 
 func perform(ctx context.Context, in proto.Frame, out *proto.Frame, policy PolicySnapshot) error {
 	switch in.Action {
-	case "application", "hosting", "drift":
+	case "application", "hosting", "drift", "relay":
 		if !in.RootAccess || !policy.administrative() || !policy.AllowApps {
 			return errDenied
 		}

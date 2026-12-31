@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -26,6 +27,10 @@ func main() {
 func run(parent context.Context) error {
 	ctx, stop := signal.NotifyContext(parent, syscall.SIGTERM, os.Interrupt)
 	defer stop()
+	managed := len(os.Args) == 2 && os.Args[1] == "--managed"
+	if len(os.Args) > 1 && !managed {
+		return errors.New("invalid relay options")
+	}
 	slots, err := mesh.LoadIssuers(os.Getenv("SOLOMAST_MESH_ISSUERS"))
 	core, secret, dsn := os.Getenv("SOLOMAST_EASYTIER_CORE"), os.Getenv("SOLOMAST_MESH_RELAY_SECRET_FILE"), os.Getenv("SOLOMAST_DATABASE_URL")
 	node, slot, dir := os.Getenv("SOLOMAST_MESH_NODE"), os.Getenv("SOLOMAST_MESH_RELAY_ID"), os.Getenv("SOLOMAST_MESH_RELAY_SECRETS_DIR")
@@ -47,6 +52,10 @@ func run(parent context.Context) error {
 		for _, r := range i.Relays {
 			if r.Node != node || slot != "" && slot != r.ID {
 				continue
+			}
+			// A host unit must never reconcile a slot approved for a different machine.
+			if managed != (r.DeviceID != "") || managed && (r.DeviceID != os.Getenv("SOLOMAST_MESH_DEVICE_ID") || i.Workspace.String() != os.Getenv("SOLOMAST_MESH_WORKSPACE_ID")) {
+				return errors.New("relay host approval mismatch")
 			}
 			key := secret
 			if node != "" {
@@ -79,8 +88,38 @@ func run(parent context.Context) error {
 		}
 		refresh = meter.refresh
 	}
+	if managed {
+		// A successful exec alone does not prove that this node owns its database session.
+		update := refresh
+		announced := false
+		refresh = func(session *pgstore.RelaySession) error {
+			if update != nil {
+				if err := update(session); err != nil {
+					return err
+				}
+			}
+			if announced || ctx.Err() != nil {
+				return nil
+			}
+			announced = true
+			return notifyReady(os.Getenv("NOTIFY_SOCKET"))
+		}
+	}
 	if err := store.Supervise(ctx, ws, node, workers, refresh); err != nil && ctx.Err() == nil {
 		return errors.New("relay control session lost or already in use")
 	}
 	return nil
+}
+
+func notifyReady(path string) error {
+	if path == "" {
+		return errors.New("missing system service notification socket")
+	}
+	conn, err := net.DialUnix("unixgram", nil, &net.UnixAddr{Name: path, Net: "unixgram"})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+	_, err = conn.Write([]byte("READY=1"))
+	return err
 }

@@ -33,6 +33,7 @@ function render(desktop: DesktopBridge | null, owner = true) {
   const relay = {
     id: 'east',
     node: 'edge',
+    deviceId: 'dev_approved',
     budget: {
       version: 3,
       mbps: 10,
@@ -309,6 +310,27 @@ it('approves this device, rechecks a changed port and installs without connectin
   await click('撤销授权');
   await click('确认撤销授权');
   await vi.waitFor(() => expect(commands.at(-1)).toEqual({ action: 'revoke', memberId }));
+});
+
+it('installs only the reviewed node service without enabling a relay', async () => {
+  const commands = render(null);
+  await click('创建网络');
+  await vi.waitFor(() => fill('网络名称', '开发网'));
+  await click('保存网络');
+  await click('安装节点服务 edge');
+  await vi.waitFor(() => expect(document.body.textContent).toContain('dev_approved'));
+  await click('确认安装节点服务');
+  await vi.waitFor(() =>
+    expect(commands.slice(1)).toEqual([
+      {
+        action: 'installRelay',
+        networkId: netId,
+        relayId: 'east',
+        binding: 'approved',
+        version: 0,
+      },
+    ]),
+  );
 });
 
 it('confirms relay changes with the reviewed version and waits for the stop receipt', async () => {

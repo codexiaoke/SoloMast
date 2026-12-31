@@ -1,0 +1,27 @@
+[Unit]
+Description=SoloMast managed mesh relay
+After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=4
+
+[Service]
+Type=notify
+TimeoutStartSec=8
+User=solomast-relay
+Group=solomast-relay
+EnvironmentFile=/etc/solomast-relay/node.env
+ExecStart=/opt/solomast/mesh-relay --managed
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+KillMode=control-group
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

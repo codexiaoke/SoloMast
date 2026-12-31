@@ -44,7 +44,7 @@ func (h *apiHandler) ListVirtualNetworks(ctx context.Context, r api.ListVirtualN
 			if b := r.Budget; b != nil {
 				budget = &api.RelayBudget{Mbps: b.Mbps, QuotaMiB: b.QuotaMiB, Period: b.Period, Version: b.Version, UsedBytes: b.Used, HeldBytes: b.Held, SlotBytes: b.BySlot[r.ID], Applied: b.Applied, Exhausted: b.Exhausted, ResetAt: b.ResetAt, SampledAt: b.SampledAt}
 			}
-			relays = append(relays, api.ManagedRelay{Budget: budget, Node: r.Node, Id: r.ID, Peer: r.Peer, Binding: r.Binding, Version: r.Version, Enabled: r.Enabled, State: api.ManagedRelayState(r.State), SampledAt: r.SampledAt})
+			relays = append(relays, api.ManagedRelay{DeviceId: r.DeviceID, Budget: budget, Node: r.Node, Id: r.ID, Peer: r.Peer, Binding: r.Binding, Version: r.Version, Enabled: r.Enabled, State: api.ManagedRelayState(r.State), SampledAt: r.SampledAt})
 		}
 		out.Networks = append(out.Networks, api.VirtualNetwork{Relays: relays, Id: n.ID, Name: n.Name, Cidr: n.CIDR, Destination: n.Destination, Configured: n.Destination != ""})
 	}

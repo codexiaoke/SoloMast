@@ -180,7 +180,7 @@ func run(parent context.Context) error {
 		if err != nil {
 			return fmt.Errorf("load network issuers: %w", err)
 		}
-		meshSvc = &mesh.Service{Store: &meshpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}, Issuers: issuers, CLI: os.Getenv("SOLOMAST_EASYTIER_CLI")}
+		meshSvc = &mesh.Service{Fleet: deviceSvc, Store: &meshpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}, Issuers: issuers, CLI: os.Getenv("SOLOMAST_EASYTIER_CLI")}
 		topologySvc = &topology.Service{
 			Store:  &topologypg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx},
 			Online: deviceSvc.Online,

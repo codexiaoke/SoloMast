@@ -95,6 +95,13 @@ func TestRelayNodeCannotMixEnforcementOrWorkspaces(t *testing.T) {
 		}
 	}
 	check(true)
+	first.Relays[0].DeviceID = id.NewDevice().String()
+	check(false)
+	second.Relays[0].DeviceID = first.Relays[0].DeviceID
+	check(true)
+	second.Relays[0].Node = "west"
+	check(false)
+	second.Relays[0].Node = "east"
 	second.Workspace = id.NewWorkspace()
 	check(false)
 	second.Workspace = ws

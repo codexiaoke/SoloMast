@@ -294,6 +294,8 @@ install_host() {
   configure_hosting
   replace_binary device
   replace_binary helper
+  replace_binary mesh-relay
+  install -m 0644 solomast-mesh-relay.service "$bin/"
   install -m 0644 solomast-device.service solomast-{terminal,root-terminal}{.socket,@.service} solomast-helper.socket /etc/systemd/system/
   local executor=helper console=terminal i
   if [[ $allow_root == 1 ]]; then

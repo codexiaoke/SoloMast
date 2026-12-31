@@ -4226,6 +4226,7 @@ export type RelayBudget = {
 export type ManagedRelay = {
     id: string;
     budget?: RelayBudget;
+    deviceId?: string;
     node?: string;
     peer: string;
     state: 'stopped' | 'pending' | 'listening' | 'failed' | 'offline' | 'mismatch' | 'exhausted' | 'unconfigured';
@@ -4268,7 +4269,7 @@ export type RelayPolicy = {
 };
 
 export type NetworkChange = {
-    action: 'create' | 'invite' | 'revoke' | 'remove' | 'enableRelay' | 'disableRelay' | 'setRelayLimits';
+    action: 'create' | 'invite' | 'revoke' | 'remove' | 'enableRelay' | 'disableRelay' | 'setRelayLimits' | 'installRelay';
     policy?: RelayPolicy;
     name?: string;
     cidr?: string;

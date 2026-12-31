@@ -176,3 +176,13 @@ func (s *Store) Supervise(ctx context.Context, ws id.WorkspaceID, node string, w
 		}
 	}
 }
+
+// AuthorizeInstall records dispatch permission, never a premature service receipt.
+func (s *Store) AuthorizeInstall(ctx context.Context, a mesh.Actor, n mesh.Network, r mesh.Relay, version int) error {
+	return s.write(ctx, a, "requestRelayInstall", r.DeviceID+"/"+r.Node, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT n.id FROM mesh.networks n
+   LEFT JOIN mesh.relays r ON r.workspace_id=$1 AND r.network_id=n.id AND r.slot=$3
+   WHERE n.workspace_id=$1 AND n.id=$2 AND n.issuer_binding=$4 AND coalesce(r.version,0)=$5
+   FOR SHARE OF n`, a.Workspace, n.ID, r.ID, n.Binding, version).Scan(&n.ID)
+	})
+}

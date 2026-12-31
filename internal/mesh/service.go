@@ -61,6 +61,7 @@ type Store interface {
 	Relays(context.Context, id.WorkspaceID, string) ([]RelayStatus, error)
 	RelayBudgets(context.Context, id.WorkspaceID) (map[string]RelayBudget, error)
 	SetRelayPolicy(context.Context, Actor, string, int, RelayPolicy) error
+	AuthorizeInstall(context.Context, Actor, Network, Relay, int) error
 	SetRelay(context.Context, Actor, Network, RelayStatus) error
 	Create(context.Context, Actor, Network) error
 	Remove(context.Context, Actor, string) error
@@ -72,6 +73,7 @@ type Store interface {
 
 // Service separates trusted issuer configuration from user-supplied fields.
 type Service struct {
+	Fleet   RelayFleet
 	Store   Store
 	Issuers []Issuer
 	CLI     string
@@ -154,7 +156,7 @@ func (s *Service) Change(ctx context.Context, a Actor, c Change) (string, error)
 		return "", Invalid()
 	}
 	switch c.Action {
-	case "enableRelay", "disableRelay", "setRelayLimits":
+	case "enableRelay", "disableRelay", "setRelayLimits", "installRelay":
 		return s.changeRelay(ctx, a, c)
 	case "create":
 		if !validCIDR(c.CIDR) {

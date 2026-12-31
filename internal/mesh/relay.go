@@ -15,6 +15,7 @@ import (
 
 // Relay is a deployment-owned slot. Bind addresses and upstreams stay off the management API.
 type Relay struct {
+	DeviceID string `json:"deviceId,omitempty"`
 	Metered  bool   `json:"metered,omitempty"`
 	Node     string `json:"node,omitempty"`
 	ID       string `json:"id"`
@@ -25,11 +26,11 @@ type Relay struct {
 
 // RelayStatus keeps requested state separate from the last worker receipt.
 type RelayStatus struct {
-	Budget                                    *RelayBudget
-	NetworkID, ID, Binding, State, Peer, Node string
-	Enabled                                   bool
-	Version                                   int
-	SampledAt                                 *time.Time
+	Budget                                              *RelayBudget
+	NetworkID, ID, Binding, State, Peer, Node, DeviceID string
+	Enabled                                             bool
+	Version                                             int
+	SampledAt                                           *time.Time
 }
 
 func validEndpoint(raw string) bool {
@@ -86,7 +87,7 @@ func (i Issuer) statuses(network string, records []RelayStatus, budgets map[stri
 			}
 			budget = &b
 		}
-		slots[r.ID] = RelayStatus{Budget: budget, NetworkID: network, ID: r.ID, Binding: r.Binding(i), State: "stopped", Peer: r.Peer, Node: r.Node}
+		slots[r.ID] = RelayStatus{Budget: budget, DeviceID: r.DeviceID, NetworkID: network, ID: r.ID, Binding: r.Binding(i), State: "stopped", Peer: r.Peer, Node: r.Node}
 	}
 	var out []RelayStatus
 	for _, m := range records {
@@ -97,7 +98,7 @@ func (i Issuer) statuses(network string, records []RelayStatus, budgets map[stri
 		delete(slots, m.ID)
 		switch {
 		case ok && cfg.Binding == m.Binding:
-			m.Peer, m.Node, m.Budget = cfg.Peer, cfg.Node, cfg.Budget
+			m.Peer, m.Node, m.Budget, m.DeviceID = cfg.Peer, cfg.Node, cfg.Budget, cfg.DeviceID
 			if m.State == "listening" && m.Budget != nil {
 				if !m.Budget.Applied {
 					m.State = "pending"
@@ -135,10 +136,13 @@ func (s *Service) changeRelay(ctx context.Context, a Actor, c Change) (string, e
 	}
 	issuer, ok := s.issuer(a.Workspace, n)
 	enabled := c.Action == "enableRelay"
-	if enabled || c.Action == "setRelayLimits" {
+	if enabled || c.Action == "installRelay" || c.Action == "setRelayLimits" {
 		valid := false
 		for _, r := range issuer.Relays {
 			if r.ID == c.RelayID && r.Binding(issuer) == c.Binding {
+				if c.Action == "installRelay" && ok {
+					return s.installRelay(ctx, a, n, r, c.Version)
+				}
 				if c.Action == "setRelayLimits" {
 					q := c.Policy
 					if !ok || !r.Metered || q == nil || q.Mbps < 0 || q.Mbps > 100000 || q.QuotaMiB < 0 || q.QuotaMiB > 1000000000 || q.Period != "day" && q.Period != "month" {

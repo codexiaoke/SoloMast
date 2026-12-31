@@ -29,7 +29,8 @@ func systemText(path string) string {
 func number(s string) int64 { v, _ := strconv.ParseInt(s, 10, 64); return v }
 func (m *sampler) collect() proto.Snapshot {
 	now := time.Now()
-	s := proto.Snapshot{Arch: runtime.GOARCH, Cores: runtime.NumCPU(), System: "Linux", CPU: -1, Rx: -1, Tx: -1, Addresses: []string{}, Samples: []proto.Sample{}}
+	_, relayErr := os.Stat("/opt/solomast/solomast-mesh-relay.service")
+	s := proto.Snapshot{RelayInstall: relayErr == nil, Arch: runtime.GOARCH, Cores: runtime.NumCPU(), System: "Linux", CPU: -1, Rx: -1, Tx: -1, Addresses: []string{}, Samples: []proto.Sample{}}
 	s.Host, _ = os.Hostname()
 	for line := range strings.SplitSeq(systemText("/etc/os-release"), "\n") {
 		if name, ok := strings.CutPrefix(line, "PRETTY_NAME="); ok {
