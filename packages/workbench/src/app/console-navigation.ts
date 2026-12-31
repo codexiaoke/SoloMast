@@ -123,8 +123,12 @@ export function resolveRouteContext(
   if (pathname.startsWith('/infrastructure')) {
     const infraMap: Record<string, { key: string; title: string }> = {
       runtimes: { key: 'ops-runtimes', title: '运行环境' },
-      frp: { key: 'ops-network', title: '网站与 frp' },
-      domains: { key: 'ops-network', title: '网站与 frp' },
+      frp: { key: 'ops-frp', title: '内网穿透' },
+      sites: { key: 'ops-network', title: '网站管理' },
+      domains: { key: 'ops-network', title: '网站管理' },
+      gateways: { key: 'ops-network', title: '网站管理' },
+      certificates: { key: 'ops-network', title: '网站管理' },
+      templates: { key: 'ops-network', title: '网站管理' },
       topology: { key: 'ops-topology', title: '资源拓扑' },
       drift: { key: 'ops-drift', title: '配置漂移' },
     };

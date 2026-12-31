@@ -127,6 +127,10 @@ export function ConsoleLayout() {
         const validTab =
           tab === 'runtimes' ||
           tab === 'frp' ||
+          tab === 'sites' ||
+          tab === 'certificates' ||
+          tab === 'templates' ||
+          tab === 'gateways' ||
           tab === 'domains' ||
           tab === 'topology' ||
           tab === 'drift'

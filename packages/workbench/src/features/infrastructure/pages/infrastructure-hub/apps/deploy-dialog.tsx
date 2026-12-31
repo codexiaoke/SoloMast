@@ -33,7 +33,7 @@ export function DeployDialog({
   data: AppStoreIndex;
   draft: Draft;
   close: () => void;
-  done: () => void;
+  done: (id?: string) => void;
 }) {
   const { instance: i, source } = draft;
   const current = i?.current;
@@ -41,7 +41,11 @@ export function DeployDialog({
   const [params, setParams] = useState(draft.params ?? current?.params ?? {});
   const [name, setName] = useState(i?.name ?? suggested(r.name, data.instances));
   const [deviceId, setDevice] = useState(
-    i?.deviceId ?? data.devices.find((d) => !hostIssue(d))?.id ?? data.devices[0]?.id ?? '',
+    i?.deviceId ??
+      draft.deviceId ??
+      data.devices.find((d) => !hostIssue(d))?.id ??
+      data.devices[0]?.id ??
+      '',
   );
   const device = data.devices.find((d) => d.id === deviceId);
   const [initial] = useState(
@@ -118,7 +122,7 @@ export function DeployDialog({
                 : '应用已启动'
               : `部署未完成 · ${stateName[res.state] ?? '请检查设备'}`,
           );
-          done();
+          done(res.state === 'running' ? res.id : undefined);
         },
       },
     );

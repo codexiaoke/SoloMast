@@ -1,4 +1,5 @@
 import type { AppChange, AppInstance, AppStoreIndex } from '@solomast/api-client';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { LockIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge } from '../../../../../shared/components/ui/badge';
@@ -7,6 +8,7 @@ import { Modal } from '../../../../../shared/components/ui/dialog-shells';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
 import { EmptyState } from '../../../../../shared/components/ui/surface-card';
 import { useToastStore } from '../../../../../shared/hooks/use-toast';
+import { addresses } from '../hosting/website-model';
 import { GitServiceCard } from '../sections/git-service-card';
 import { Credentials, History } from './instance-detail';
 import { Logo } from './market';
@@ -81,6 +83,7 @@ function InstanceRow({ data, item: i, updates, open, save }: Props & { item: App
   const toast = useToastStore((s) => s.show);
   const busy = mutation.isPending || i.state === 'busy';
   const offline = !host?.online || !host.allowed;
+  const navigate = useNavigate();
   const running = i.state === 'running';
   const draft = { source, release: r, instance: i };
   function act(action: Action) {
@@ -139,6 +142,16 @@ function InstanceRow({ data, item: i, updates, open, save }: Props & { item: App
             </>
           ) : (
             <>
+              {running && r.category !== '数据库' && addresses(i).length > 0 && (
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    void navigate({ to: '/infrastructure', search: { tab: 'sites', appId: i.id } })
+                  }
+                >
+                  创建网站
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 disabled={offline || busy}

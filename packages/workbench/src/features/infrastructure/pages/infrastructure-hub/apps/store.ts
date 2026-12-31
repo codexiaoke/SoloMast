@@ -33,6 +33,7 @@ export const kindName: Record<string, string> = {
   local: '本地',
 };
 export interface Draft {
+  deviceId?: string;
   source?: AppSource;
   release: AppRelease;
   instance?: AppInstance;

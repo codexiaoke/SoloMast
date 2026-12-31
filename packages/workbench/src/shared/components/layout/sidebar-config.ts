@@ -99,7 +99,13 @@ export function getDomainSidebarItems(
       },
       {
         key: 'ops-network',
-        label: '网站与 frp',
+        label: '网站管理',
+        to: '/infrastructure?tab=sites',
+        icon: GlobeIcon,
+      },
+      {
+        key: 'ops-frp',
+        label: '内网穿透',
         to: '/infrastructure?tab=frp',
         icon: GlobeIcon,
         unconnected: true,
