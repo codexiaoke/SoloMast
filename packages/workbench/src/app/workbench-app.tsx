@@ -8,7 +8,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { ApiClientProvider, makeWorkbenchApiClient } from '../core/api-context';
 import { DesktopBridgeProvider } from '../core/desktop-context';
 import { createWorkbenchQueryClient } from '../core/query-client';
-import { WorkspaceProvider } from '../core/workspace-context';
+
 import { OverviewHomePage } from '../features/overview';
 import { rootRoute } from '../routes/__root';
 import { agentsRoute } from '../routes/agents';
@@ -25,9 +25,14 @@ import { projectDetailRoute } from '../routes/project-detail';
 import { projectsRoute } from '../routes/projects';
 import { projectsImportRoute } from '../routes/projects-import';
 import { publicFeedbackRoute } from '../routes/public-feedback';
+import { publicRepoRoute } from '../routes/public-repo';
+import { repoDetailRoute } from '../routes/repo-detail';
 import { reposRoute } from '../routes/repos';
+import { reposImportsRoute } from '../routes/repos-imports';
+import { reposPullsRoute } from '../routes/repos-pulls';
 import { settingsRoute } from '../routes/settings';
 import { timelineRoute } from '../routes/timeline';
+import { ConsoleLayout } from './console-layout';
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -43,6 +48,10 @@ const routeTree = rootRoute.addChildren([
   projectsRoute,
   projectsImportRoute,
   reposRoute,
+  repoDetailRoute,
+  publicRepoRoute,
+  reposPullsRoute,
+  reposImportsRoute,
   projectDetailRoute,
   operationsRoute,
   timelineRoute,
@@ -81,19 +90,18 @@ export function WorkbenchApp({
     () =>
       createRouter({
         routeTree,
+        context: { registerUnauthorizedHandler, ConsoleLayout },
         history: useHashRouting ? createHashHistory() : undefined,
         defaultNotFoundComponent: OverviewHomePage,
       }),
-    [useHashRouting],
+    [useHashRouting, registerUnauthorizedHandler],
   );
 
   return (
     <DesktopBridgeProvider value={desktopBridge}>
       <ApiClientProvider client={apiClient} baseUrl={apiBaseUrl}>
         <QueryClientProvider client={queryClient}>
-          <WorkspaceProvider registerUnauthorizedHandler={registerUnauthorizedHandler}>
-            <RouterProvider router={router} />
-          </WorkspaceProvider>
+          <RouterProvider router={router} />
         </QueryClientProvider>
       </ApiClientProvider>
     </DesktopBridgeProvider>

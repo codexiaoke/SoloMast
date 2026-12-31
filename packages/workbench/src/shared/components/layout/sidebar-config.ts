@@ -65,11 +65,17 @@ export function getDomainSidebarItems(
     return [
       { key: 'projects-all', label: '项目列表', to: '/projects', icon: LayersIcon },
       { key: 'ideas', label: '想法池', to: '/ideas', icon: IdeaIcon },
-      { key: 'repos', label: '代码仓库', to: '/repos', icon: BranchIcon, unconnected: true },
       { key: 'feedback', label: '用户反馈', to: '/feedback', icon: MessageIcon, unconnected: true },
     ];
   }
 
+  if (domain === 'repos') {
+    return [
+      { key: 'repos', label: '全部仓库', to: '/repos', icon: BranchIcon },
+      { key: 'repos-pulls', label: '合并请求', to: '/repos/pulls', icon: MessageIcon },
+      { key: 'repos-imports', label: '导入迁入', to: '/repos/imports', icon: LayersIcon },
+    ];
+  }
   if (domain === 'ai') {
     return [
       { key: 'ai-models', label: '模型管理', to: '/agents?tab=models', icon: SlidersIcon },

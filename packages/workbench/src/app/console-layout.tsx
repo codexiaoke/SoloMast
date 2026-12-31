@@ -7,6 +7,7 @@ import { useWorkspaceSummary } from '../core/use-workspace-summary';
 import type { DeviceNode } from '../core/workbench-store';
 import { useWorkspace } from '../core/workspace-context';
 import { useDeviceInventory } from '../features/devices';
+import { useReposSidebarSummary } from '../features/repos';
 import { AppShell } from '../shared/components/layout/app-shell';
 import {
   buildPrimaryPillars,
@@ -59,6 +60,11 @@ export function ConsoleLayout() {
   const tasks = summary.data?.tasks ?? [];
 
   const ctx = resolveRouteContext(location.pathname, location.searchStr, projects);
+  const { repos, gitHost } = useReposSidebarSummary(
+    isReadyAuthed && isProtected ? workspace.id : '',
+    ctx.activeRepoId,
+  );
+  const currentRepo = repos.find((repo) => repo.id === ctx.activeRepoId);
   const lastPathByDomain = useRef<Partial<Record<PrimaryDomainId, string>>>({});
 
   // Redirect unauthenticated or unbootstrapped operators to /login on protected routes.
@@ -125,8 +131,8 @@ export function ConsoleLayout() {
         void navigate({ to: '/infrastructure', search: { tab: validTab } });
         return;
       }
-      if (pathPart === '/repos') {
-        void navigate({ to: '/repos' });
+      if (pathPart === '/repos' || pathPart?.startsWith('/repos/')) {
+        void navigate({ to: pathPart, search: Object.fromEntries(searchParams) });
         return;
       }
       if (pathPart === '/observability') {
@@ -196,12 +202,14 @@ export function ConsoleLayout() {
     () =>
       buildCommandItems({
         projects,
+        repos,
+        gitHost,
         approvals,
         tasks,
         onNavigateTarget: navigateTarget,
         onToggleTheme: toggleTheme,
       }),
-    [approvals, navigateTarget, projects, tasks, toggleTheme],
+    [approvals, navigateTarget, projects, tasks, toggleTheme, repos, gitHost],
   );
 
   if (isAuthPage || isPublicPage) {
@@ -218,9 +226,13 @@ export function ConsoleLayout() {
       workspaceVersion={workspace.version}
       activeDomain={ctx.domain}
       activeKey={ctx.activeKey}
+      activeRepoId={ctx.activeRepoId}
+      activeRepoTab={ctx.activeRepoTab}
+      repos={repos}
+      gitHost={gitHost}
       activeProjectId={ctx.activeProjectId}
       activeProjectTab={ctx.activeProjectTab}
-      topbarTitle={ctx.title}
+      topbarTitle={currentRepo?.name ?? ctx.title}
       topbarSubtitle={ctx.subtitle}
       pendingApprovalCount={summary.data?.pendingApprovalCount ?? 0}
       pausedTaskCount={summary.data?.pausedTaskCount ?? 0}

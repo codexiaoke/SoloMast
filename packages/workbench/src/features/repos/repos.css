@@ -1,0 +1,139 @@
+@layer components {
+  .repo-page {
+    padding: clamp(12px, 1.7vw, 28px);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--sm-text);
+  }
+  .repo-stack {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 14px;
+  }
+  .repo-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .repo-card {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--sm-hairline-strong);
+    border-radius: 10px;
+    background: var(--sm-bg-stage);
+    box-shadow: var(--sm-rim-top);
+  }
+  .repo-card h2,
+  .repo-heading {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 22px;
+  }
+  .repo-sub {
+    font-size: 12px;
+    color: var(--sm-text-muted);
+  }
+  .repo-link {
+    cursor: pointer;
+    color: var(--sm-tint-indigo-fg);
+    text-align: left;
+    min-height: 24px;
+  }
+  .repo-link:hover {
+    text-decoration: underline;
+  }
+  .repo-field {
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--sm-hairline-strong);
+    background: var(--sm-bg-well);
+    border-radius: 6px;
+    padding: 4px 10px;
+    min-height: 30px;
+    font-size: 13px;
+  }
+  .repo-row {
+    padding: 10px 14px;
+    border-top: 1px solid var(--sm-hairline);
+  }
+  .repo-well {
+    padding: 10px 12px;
+    background: var(--sm-bg-well);
+    border-radius: 7px;
+    border: 1px solid var(--sm-hairline);
+  }
+  .repo-error {
+    color: var(--sm-tint-coral-fg);
+    font-size: 12px;
+  }
+  .repo-split {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  @media (min-width: 1180px) {
+    .repo-split {
+      grid-template-columns: minmax(0, 1fr) var(--repo-aside, 272px);
+    }
+  }
+  .repo-markdown {
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+  .repo-markdown :is(h1, h2, h3, h4, h5, h6) {
+    margin: 1em 0 0.5em;
+    font-weight: 600;
+  }
+  .repo-markdown h1 {
+    font-size: 22px;
+  }
+  .repo-markdown h2 {
+    font-size: 18px;
+  }
+  .repo-markdown :is(h1, h2) {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--sm-hairline);
+  }
+  .repo-markdown :is(p, pre, ul, ol, table, blockquote) {
+    margin: 0.8em 0;
+  }
+  .repo-markdown :is(pre, code) {
+    font-family: var(--sm-font-mono, monospace);
+    background: var(--sm-bg-well);
+    border-radius: 5px;
+    padding: 2px 4px;
+    font-size: 13px;
+  }
+  .repo-markdown pre {
+    padding: 12px;
+    overflow: auto;
+  }
+  .repo-markdown a {
+    color: var(--sm-tint-indigo-fg);
+    text-decoration: underline;
+  }
+  .repo-markdown ul {
+    list-style: disc;
+    padding-left: 22px;
+  }
+  .repo-markdown ol {
+    list-style: decimal;
+    padding-left: 22px;
+  }
+  .repo-markdown blockquote {
+    border-left: 3px solid var(--sm-hairline-strong);
+    padding-left: 12px;
+    color: var(--sm-text-muted);
+  }
+  .repo-markdown :is(td, th) {
+    padding: 5px 10px;
+    border: 1px solid var(--sm-hairline-strong);
+  }
+}

@@ -1,7 +1,11 @@
 import { useIsFetching } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
-
 import type { ProjectModuleKey } from '../../../core/project-space-types';
+import type {
+  GitHostSidebarStatus,
+  RepoModuleKey,
+  RepoSidebarItem,
+} from '../../../core/repo-space-types';
 import type { DeviceNode, ProjectRecord } from '../../../core/workbench-store';
 import { REFRESH_MODE_OPTIONS, useRefreshModeStore } from '../../hooks/use-refresh-mode';
 import { useThemeModeStore } from '../../hooks/use-theme-mode';
@@ -21,6 +25,10 @@ export interface AppShellProps {
   workspaceVersion: string;
   activeDomain: PrimaryDomainId;
   activeKey: string;
+  activeRepoId?: string;
+  activeRepoTab?: RepoModuleKey;
+  repos: readonly RepoSidebarItem[];
+  gitHost?: GitHostSidebarStatus;
   activeProjectId?: string;
   activeProjectTab?: ProjectModuleKey;
   topbarTitle: string;
@@ -42,6 +50,10 @@ export function AppShell({
   workspaceVersion,
   activeDomain,
   activeKey,
+  activeRepoId,
+  activeRepoTab,
+  repos,
+  gitHost,
   activeProjectId,
   activeProjectTab,
   topbarTitle,
@@ -110,6 +122,10 @@ export function AppShell({
             workspaceName={workspaceName}
             activeDomain={activeDomain}
             activeKey={activeKey}
+            activeRepoId={activeRepoId}
+            activeRepoTab={activeRepoTab}
+            repos={repos}
+            gitHost={gitHost}
             activeProjectId={activeProjectId}
             activeProjectTab={activeProjectTab}
             pendingApprovalCount={pendingApprovalCount}
@@ -216,6 +232,10 @@ export function AppShell({
             workspaceName={workspaceName}
             activeDomain={activeDomain}
             activeKey={activeKey}
+            activeRepoId={activeRepoId}
+            activeRepoTab={activeRepoTab}
+            repos={repos}
+            gitHost={gitHost}
             activeProjectId={activeProjectId}
             activeProjectTab={activeProjectTab}
             pendingApprovalCount={pendingApprovalCount}

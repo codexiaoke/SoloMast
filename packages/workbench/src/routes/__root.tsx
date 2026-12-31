@@ -1,8 +1,22 @@
-import { createRootRoute } from '@tanstack/react-router';
+import { createRootRouteWithContext, Outlet, useLocation } from '@tanstack/react-router';
+import type { ComponentType } from 'react';
+import { WorkspaceProvider } from '../core/workspace-context';
 
-import { ConsoleLayout } from '../app/console-layout';
-
-/** Top-level route shell delegating layout orchestration to ConsoleLayout. */
-export const rootRoute = createRootRoute({
-  component: ConsoleLayout,
+/** Anonymous repository visitors must never start session discovery or workspace subscriptions. */
+export const rootRoute = createRootRouteWithContext<{
+  ConsoleLayout: ComponentType;
+  registerUnauthorizedHandler: (fn: () => void) => void;
+}>()({
+  component: function RootLayout() {
+    const { registerUnauthorizedHandler, ConsoleLayout } = rootRoute.useRouteContext();
+    const publicRepo = useLocation({
+      select: (location) => location.pathname.startsWith('/public/repos/'),
+    });
+    if (publicRepo) return <Outlet />;
+    return (
+      <WorkspaceProvider registerUnauthorizedHandler={registerUnauthorizedHandler}>
+        <ConsoleLayout />
+      </WorkspaceProvider>
+    );
+  },
 });

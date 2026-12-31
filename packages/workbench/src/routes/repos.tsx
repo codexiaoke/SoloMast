@@ -1,11 +1,12 @@
 import { createRoute } from '@tanstack/react-router';
-
-import { ReposCenterPage } from '../features/projects';
+import { overviewSearch, ReposOverviewPage } from '../features/repos';
 import { rootRoute } from './__root';
 
-/** Thin route for the Git repositories, PR reviews, and mirror sync page. */
 export const reposRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/repos',
-  component: ReposCenterPage,
+  validateSearch: overviewSearch,
+  component: function Repos() {
+    return <ReposOverviewPage search={reposRoute.useSearch()} />;
+  },
 });

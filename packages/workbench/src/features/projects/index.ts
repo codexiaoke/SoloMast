@@ -11,4 +11,3 @@ export { ProjectDocumentsPage } from './pages/project-documents';
 /** Read-only service inventory and deployment reports from project agents. */
 export { ProjectEnvironmentsPage } from './pages/project-environments';
 export { ProjectListPage } from './pages/project-list';
-export { ReposCenterPage } from './pages/repos-center';

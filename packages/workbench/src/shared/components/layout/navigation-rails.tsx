@@ -1,5 +1,6 @@
 import { cn } from '../../lib/cn';
 import {
+  BranchIcon,
   BrandMarkIcon,
   LayersIcon,
   LockIcon,
@@ -12,7 +13,7 @@ import {
 import { IconButton } from '../ui/button';
 
 /** Mutually exclusive top-level L1 domain pillars driving the contextual L2 sidebar. */
-export type PrimaryDomainId = 'workspace' | 'projects' | 'ai' | 'ops' | 'settings';
+export type PrimaryDomainId = 'workspace' | 'projects' | 'repos' | 'ai' | 'ops' | 'settings';
 
 export interface PrimaryPillarConfig {
   id: PrimaryDomainId;
@@ -23,7 +24,7 @@ export interface PrimaryPillarConfig {
   badge?: number;
 }
 
-/** Builds the four top L1 product pillars plus the bottom-pinned settings pillar. */
+/** Builds the five top L1 product pillars plus the bottom-pinned settings pillar. */
 export function buildPrimaryPillars(alertTotal: number): {
   top: readonly PrimaryPillarConfig[];
   settings: PrimaryPillarConfig;
@@ -44,6 +45,13 @@ export function buildPrimaryPillars(alertTotal: number): {
         title: '项目',
         defaultPath: '/projects',
         icon: LayersIcon,
+      },
+      {
+        id: 'repos',
+        label: '代码',
+        title: '代码',
+        defaultPath: '/repos',
+        icon: BranchIcon,
       },
       {
         id: 'ai',
@@ -197,7 +205,7 @@ export function MobileBottomDock({
   return (
     <nav
       aria-label="移动端主域切换"
-      className="fixed inset-x-0 bottom-0 z-30 grid h-[var(--sm-mobile-dock-h)] grid-cols-4 border-t border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-sidebar)] px-1 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid h-[var(--sm-mobile-dock-h)] grid-cols-5 border-t border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-sidebar)] px-1 md:hidden"
     >
       {top.map((pillar) => {
         const Icon = pillar.icon;
