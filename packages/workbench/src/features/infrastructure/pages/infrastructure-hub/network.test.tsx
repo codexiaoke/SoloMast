@@ -33,6 +33,18 @@ function render(desktop: DesktopBridge | null, owner = true) {
   const relay = {
     id: 'east',
     node: 'edge',
+    budget: {
+      version: 3,
+      mbps: 10,
+      quotaMiB: 1024,
+      period: 'month',
+      usedBytes: 4096,
+      heldBytes: 1024,
+      slotBytes: 2048,
+      applied: true,
+      exhausted: false,
+      sampledAt: '2026-12-31T10:00:00Z',
+    },
     peer: 'tcp://east.example:10001',
     binding: 'approved',
     version: 0,
@@ -322,5 +334,28 @@ it('confirms relay changes with the reviewed version and waits for the stop rece
       relayId: 'east',
       binding: 'approved',
     })),
+  );
+});
+
+it('reviews and edits a shared node policy using the node revision', async () => {
+  const commands = render(null);
+  await click('创建网络');
+  await vi.waitFor(() => fill('网络名称', '工作网'));
+  await click('保存网络');
+  await click('设置节点 edge 的限额');
+  await vi.waitFor(() => expect(document.body.textContent).toContain('节点已用 4.0 KiB'));
+  expect(document.body.textContent).toContain('待核实 1.0 KiB');
+  fill('总带宽（Mbps）', '12');
+  fill('周期流量（MiB）', '2048');
+  await click('保存节点限额');
+  await vi.waitFor(() =>
+    expect(commands.at(-1)).toEqual({
+      action: 'setRelayLimits',
+      networkId: netId,
+      relayId: 'east',
+      binding: 'approved',
+      version: 3,
+      policy: { mbps: 12, quotaMiB: 2048, period: 'month' },
+    }),
   );
 });

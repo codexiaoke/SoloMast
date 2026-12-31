@@ -1,12 +1,35 @@
 schemas:
+  RelayBudget:
+    type: object
+    required: [version, mbps, quotaMiB, period, usedBytes, heldBytes, slotBytes, applied, exhausted]
+    properties:
+      version: { type: integer }
+      mbps: { type: integer }
+      quotaMiB: { type: integer }
+      period: { type: string }
+      usedBytes: { type: integer, format: int64 }
+      heldBytes: { type: integer, format: int64 }
+      slotBytes: { type: integer, format: int64 }
+      applied: { type: boolean }
+      exhausted: { type: boolean }
+      resetAt: { type: string, format: date-time }
+      sampledAt: { type: string, format: date-time }
+  RelayPolicy:
+    type: object
+    required: [mbps, quotaMiB, period]
+    properties:
+      mbps: { type: integer, minimum: 0, maximum: 100000 }
+      quotaMiB: { type: integer, minimum: 0, maximum: 1000000000 }
+      period: { type: string, enum: [day, month] }
   ManagedRelay:
     type: object
     required: [id, peer, state, enabled, version, binding]
     properties:
       id: { type: string }
+      budget: { $ref: "#/schemas/RelayBudget" }
       node: { type: string, x-go-type-skip-optional-pointer: true }
       peer: { type: string }
-      state: { type: string, enum: [stopped, pending, listening, failed, offline, mismatch] }
+      state: { type: string, enum: [stopped, pending, listening, failed, offline, mismatch, exhausted, unconfigured] }
       enabled: { type: boolean }
       version: { type: integer }
       binding: { type: string }
@@ -58,7 +81,8 @@ schemas:
     type: object
     required: [action]
     properties:
-      action: { type: string, enum: [create, invite, revoke, remove, enableRelay, disableRelay] }
+      action: { type: string, enum: [create, invite, revoke, remove, enableRelay, disableRelay, setRelayLimits] }
+      policy: { $ref: "#/schemas/RelayPolicy" }
       name: { type: string, maxLength: 80, x-go-type-skip-optional-pointer: true }
       cidr: { type: string, maxLength: 32, x-go-type-skip-optional-pointer: true }
       networkId: { type: string, x-go-type-skip-optional-pointer: true }

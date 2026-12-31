@@ -63,7 +63,7 @@ type RelayWorker struct {
 }
 
 // Supervise holds all node and slot locks on one dedicated session, regardless of network count.
-func (s *Store) Supervise(ctx context.Context, ws id.WorkspaceID, node string, workers []RelayWorker) error {
+func (s *Store) Supervise(ctx context.Context, ws id.WorkspaceID, node string, workers []RelayWorker, refresh func(*RelaySession) error) error {
 	conn, err := s.Pool.Acquire(ctx)
 	if err != nil {
 		return err
@@ -92,9 +92,13 @@ func (s *Store) Supervise(ctx context.Context, ws id.WorkspaceID, node string, w
 			return errors.New("relay already supervised")
 		}
 	}
+	session := &RelaySession{conn: conn, ws: ws, node: node}
 	defer func() {
 		for _, w := range workers {
 			w.Apply(false)
+		}
+		if refresh != nil {
+			_ = refresh(session)
 		}
 	}()
 	tick := time.NewTicker(time.Second)
@@ -105,11 +109,19 @@ func (s *Store) Supervise(ctx context.Context, ws id.WorkspaceID, node string, w
 		enabled                       bool
 	}
 	for {
+		if refresh != nil {
+			if err := refresh(session); err != nil {
+				return err
+			}
+		}
+		// Packet reservations share this session. Release it before callbacks take the meter lock.
+		session.mu.Lock()
 		read, cancel := context.WithTimeout(ctx, 3*time.Second)
 		rows, err := conn.Query(read, `SELECT network_id,slot,binding,version,enabled,observed_version
    FROM mesh.relays WHERE workspace_id=$1 AND slot=ANY($2::text[])`, ws, slots)
 		if err != nil {
 			cancel()
+			session.mu.Unlock()
 			return err
 		}
 		list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*intent, error) {
@@ -117,6 +129,7 @@ func (s *Store) Supervise(ctx context.Context, ws id.WorkspaceID, node string, w
 			err := row.Scan(&v.network, &v.slot, &v.binding, &v.version, &v.enabled, &v.observed)
 			return v, err
 		})
+		session.mu.Unlock()
 		cancel()
 		if err != nil {
 			return err
@@ -146,9 +159,11 @@ func (s *Store) Supervise(ctx context.Context, ws id.WorkspaceID, node string, w
 			if !v.enabled && v.observed == v.version {
 				continue
 			}
+			session.mu.Lock()
 			write, cancel := context.WithTimeout(ctx, 3*time.Second)
 			_, err = conn.Exec(write, `UPDATE mesh.relays SET observed_version=$4,observed_state=$5,sampled_at=clock_timestamp()
     WHERE workspace_id=$1 AND network_id=$2 AND slot=$3 AND version=$4`, ws, v.network, v.slot, v.version, v.state)
+			session.mu.Unlock()
 			cancel()
 			if err != nil {
 				return err

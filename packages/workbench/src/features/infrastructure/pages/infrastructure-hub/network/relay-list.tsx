@@ -3,6 +3,7 @@ import { Badge } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
 import { muted } from '../apps/store';
 import type { Edit } from './network-dialog';
+import { RelayLimits } from './relay-budget';
 
 function status(r: ManagedRelay) {
   switch (r.state) {
@@ -16,6 +17,10 @@ function status(r: ManagedRelay) {
       return r.enabled ? '未收到心跳' : '停止未确认';
     case 'mismatch':
       return '配置已变更';
+    case 'exhausted':
+      return '额度不足，已停转';
+    case 'unconfigured':
+      return '等待配置限额';
     case 'failed':
       return '监听失败，正在重试';
   }
@@ -23,9 +28,11 @@ function status(r: ManagedRelay) {
 
 export function RelayList({
   network,
+  networks,
   edit,
 }: {
   network: VirtualNetwork;
+  networks: VirtualNetwork[];
   edit: (change: Edit) => void;
 }) {
   const relays = network.relays ?? [];
@@ -53,6 +60,11 @@ export function RelayList({
                 </Badge>
                 {r.peer && <code className="sm-mono break-all">{r.peer}</code>}
               </div>
+              {r.budget ? (
+                <RelayLimits network={network} networks={networks} relay={r} budget={r.budget} />
+              ) : (
+                <p className={muted}>此部署不支持共享限额。</p>
+              )}
               {r.sampledAt && (
                 <p className={muted}>上次回执 {new Date(r.sampledAt).toLocaleString()}</p>
               )}
@@ -63,7 +75,7 @@ export function RelayList({
             <Button
               size="sm"
               variant="secondary"
-              disabled={waiting}
+              disabled={waiting || (!r.enabled && r.budget?.version === 0)}
               aria-label={`${r.enabled ? '停用' : r.node ? '部署' : '启用'}中继 ${r.id}`}
               onClick={() =>
                 edit({ network, relay: r, action: r.enabled ? 'disableRelay' : 'enableRelay' })

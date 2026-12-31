@@ -13,8 +13,9 @@ import (
 	"solomast/internal/platform/webspec"
 )
 
-// Relay is a deployment-owned slot. Only the advertised peer is shown to the owner.
+// Relay is a deployment-owned slot. Bind addresses and upstreams stay off the management API.
 type Relay struct {
+	Metered  bool   `json:"metered,omitempty"`
 	Node     string `json:"node,omitempty"`
 	ID       string `json:"id"`
 	Peer     string `json:"peer"`
@@ -24,6 +25,7 @@ type Relay struct {
 
 // RelayStatus keeps requested state separate from the last worker receipt.
 type RelayStatus struct {
+	Budget                                    *RelayBudget
 	NetworkID, ID, Binding, State, Peer, Node string
 	Enabled                                   bool
 	Version                                   int
@@ -46,7 +48,7 @@ func validSlot(value string) bool {
 func (r Relay) valid(i Issuer) bool {
 	addr, err := netip.ParseAddrPort(r.Listen)
 	return err == nil && addr.Addr().Is4() && !addr.Addr().IsMulticast() && addr.Port() >= 1024 &&
-		validSlot(r.ID) && (r.Node == "" || validSlot(r.Node)) &&
+		(!r.Metered || r.Node != "") && validSlot(r.ID) && (r.Node == "" || validSlot(r.Node)) &&
 		validEndpoint(r.Peer) && r.Peer != i.Peer && r.Upstream != r.Peer &&
 		(r.Upstream == "" || validEndpoint(r.Upstream))
 }
@@ -57,10 +59,34 @@ func (r Relay) Binding(i Issuer) string {
 	return crypto.HashToken(i.binding() + string(raw))
 }
 
-func (i Issuer) statuses(network string, records []RelayStatus) []RelayStatus {
+// RelayPolicy applies to the aggregate of every approved slot on a node.
+type RelayPolicy struct {
+	Mbps, QuotaMiB int
+	Period         string
+}
+
+// RelayBudget reports the current UTC period, including unconfirmed reservations.
+type RelayBudget struct {
+	RelayPolicy
+	Version            int
+	Used, Held         int64
+	BySlot             map[string]int64
+	Applied, Exhausted bool
+	ResetAt, SampledAt *time.Time
+}
+
+func (i Issuer) statuses(network string, records []RelayStatus, budgets map[string]RelayBudget) []RelayStatus {
 	slots := make(map[string]RelayStatus)
 	for _, r := range i.Relays {
-		slots[r.ID] = RelayStatus{NetworkID: network, ID: r.ID, Binding: r.Binding(i), State: "stopped", Peer: r.Peer, Node: r.Node}
+		var budget *RelayBudget
+		if r.Metered {
+			b := budgets[r.Node]
+			if b.Version == 0 {
+				b.Period = "month"
+			}
+			budget = &b
+		}
+		slots[r.ID] = RelayStatus{Budget: budget, NetworkID: network, ID: r.ID, Binding: r.Binding(i), State: "stopped", Peer: r.Peer, Node: r.Node}
 	}
 	var out []RelayStatus
 	for _, m := range records {
@@ -71,7 +97,14 @@ func (i Issuer) statuses(network string, records []RelayStatus) []RelayStatus {
 		delete(slots, m.ID)
 		switch {
 		case ok && cfg.Binding == m.Binding:
-			m.Peer, m.Node = cfg.Peer, cfg.Node
+			m.Peer, m.Node, m.Budget = cfg.Peer, cfg.Node, cfg.Budget
+			if m.State == "listening" && m.Budget != nil {
+				if !m.Budget.Applied {
+					m.State = "pending"
+				} else if m.Budget.Exhausted {
+					m.State = "exhausted"
+				}
+			}
 		case !m.Enabled && m.State == "stopped":
 			if !ok {
 				continue
@@ -102,10 +135,17 @@ func (s *Service) changeRelay(ctx context.Context, a Actor, c Change) (string, e
 	}
 	issuer, ok := s.issuer(a.Workspace, n)
 	enabled := c.Action == "enableRelay"
-	if enabled {
+	if enabled || c.Action == "setRelayLimits" {
 		valid := false
 		for _, r := range issuer.Relays {
 			if r.ID == c.RelayID && r.Binding(issuer) == c.Binding {
+				if c.Action == "setRelayLimits" {
+					q := c.Policy
+					if !ok || !r.Metered || q == nil || q.Mbps < 0 || q.Mbps > 100000 || q.QuotaMiB < 0 || q.QuotaMiB > 1000000000 || q.Period != "day" && q.Period != "month" {
+						return "", Invalid()
+					}
+					return r.Node, s.Store.SetRelayPolicy(ctx, a, r.Node, c.Version, *q)
+				}
 				valid = true
 				break
 			}

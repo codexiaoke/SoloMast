@@ -47,6 +47,7 @@ type Snapshot struct {
 
 // Change carries a single owner intent. RequestCode is the digest, not the bearer.
 type Change struct {
+	Policy                                               *RelayPolicy
 	AllowTun                                             bool
 	Action, Name, CIDR, NetworkID, RequestCode, MemberID string
 	Hours                                                int
@@ -58,6 +59,8 @@ type Change struct {
 type Store interface {
 	List(context.Context, id.WorkspaceID) (Snapshot, error)
 	Relays(context.Context, id.WorkspaceID, string) ([]RelayStatus, error)
+	RelayBudgets(context.Context, id.WorkspaceID) (map[string]RelayBudget, error)
+	SetRelayPolicy(context.Context, Actor, string, int, RelayPolicy) error
 	SetRelay(context.Context, Actor, Network, RelayStatus) error
 	Create(context.Context, Actor, Network) error
 	Remove(context.Context, Actor, string) error
@@ -115,11 +118,15 @@ func (s *Service) List(ctx context.Context, a Actor) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
+	budgets, err := s.Store.RelayBudgets(ctx, a.Workspace)
+	if err != nil {
+		return Snapshot{}, err
+	}
 	used := map[string]bool{}
 	for k, n := range v.Networks {
 		used[n.CIDR] = true
 		i, ok := s.issuer(a.Workspace, n)
-		v.Networks[k].Relays = i.statuses(n.ID, records)
+		v.Networks[k].Relays = i.statuses(n.ID, records, budgets)
 		if ok {
 			v.Networks[k].Destination = i.Destination
 		}
@@ -147,7 +154,7 @@ func (s *Service) Change(ctx context.Context, a Actor, c Change) (string, error)
 		return "", Invalid()
 	}
 	switch c.Action {
-	case "enableRelay", "disableRelay":
+	case "enableRelay", "disableRelay", "setRelayLimits":
 		return s.changeRelay(ctx, a, c)
 	case "create":
 		if !validCIDR(c.CIDR) {
@@ -244,7 +251,11 @@ func (s *Service) Enroll(ctx context.Context, ws id.WorkspaceID, member, token, 
 		if err != nil {
 			return empty, err
 		}
-		for _, r := range i.statuses(n.ID, records) {
+		budgets, err := s.Store.RelayBudgets(ctx, ws)
+		if err != nil {
+			return empty, err
+		}
+		for _, r := range i.statuses(n.ID, records, budgets) {
 			if r.Enabled && r.State == "listening" {
 				d.Relays = append(d.Relays, r)
 			}

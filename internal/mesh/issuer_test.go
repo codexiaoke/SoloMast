@@ -78,3 +78,29 @@ func TestRelayConfiguration(t *testing.T) {
 		t.Fatal("duplicate relay accepted")
 	}
 }
+
+func TestRelayNodeCannotMixEnforcementOrWorkspaces(t *testing.T) {
+	ws := id.NewWorkspace()
+	first := Issuer{Workspace: ws, Network: "home", CIDR: "10.72.0.0/24", Instance: uuid.NewString(), RPCPort: 14001, Peer: "tcp://issuer.example:11010", Destination: "10.72.0.2:80", Relays: []Relay{{ID: "first", Node: "east", Metered: true, Peer: "tcp://east.example:12001", Listen: "127.0.0.1:12001"}}}
+	second := Issuer{Workspace: ws, Network: "work", CIDR: "10.73.0.0/24", Instance: uuid.NewString(), RPCPort: 14002, Peer: "tcp://issuer.example:11011", Destination: "10.73.0.2:80", Relays: []Relay{{ID: "second", Node: "east", Metered: true, Peer: "tcp://east.example:12002", Listen: "127.0.0.1:12002"}}}
+	path := filepath.Join(t.TempDir(), "issuers.json")
+	check := func(valid bool) {
+		t.Helper()
+		data, err := json.Marshal([]Issuer{first, second})
+		if err != nil || os.WriteFile(path, data, 0600) != nil {
+			t.Fatal("write node configuration")
+		}
+		if _, err := LoadIssuers(path); (err == nil) != valid {
+			t.Fatal("unexpected node validation", err)
+		}
+	}
+	check(true)
+	second.Workspace = id.NewWorkspace()
+	check(false)
+	second.Workspace = ws
+	second.Relays[0].Metered = false
+	check(false)
+	second.Relays[0].Metered = true
+	second.Relays[0].Node = ""
+	check(false)
+}

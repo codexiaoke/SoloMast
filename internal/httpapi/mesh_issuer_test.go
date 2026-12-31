@@ -46,7 +46,13 @@ func (p *meshPanel) startIssuerWithSecret(index int) (mesh.Issuer, string) {
 	if bin == "" || testing.Short() {
 		t.Skip("set SOLOMAST_TEST_EASYTIER_DIR to run the real issuer")
 	}
-	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprintf(w, "mesh-%d", index) }))
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/bulk" {
+			_, _ = w.Write(make([]byte, 2<<20))
+			return
+		}
+		_, _ = fmt.Fprintf(w, "mesh-%d", index)
+	}))
 	t.Cleanup(app.Close)
 	_, port, _ := net.SplitHostPort(app.Listener.Addr().String())
 	dir := t.TempDir()

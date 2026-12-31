@@ -4209,11 +4209,26 @@ export type AppResult = {
     secret?: string;
 };
 
+export type RelayBudget = {
+    version: number;
+    mbps: number;
+    quotaMiB: number;
+    period: string;
+    usedBytes: number;
+    heldBytes: number;
+    slotBytes: number;
+    applied: boolean;
+    exhausted: boolean;
+    resetAt?: string;
+    sampledAt?: string;
+};
+
 export type ManagedRelay = {
     id: string;
+    budget?: RelayBudget;
     node?: string;
     peer: string;
-    state: 'stopped' | 'pending' | 'listening' | 'failed' | 'offline' | 'mismatch';
+    state: 'stopped' | 'pending' | 'listening' | 'failed' | 'offline' | 'mismatch' | 'exhausted' | 'unconfigured';
     enabled: boolean;
     version: number;
     binding: string;
@@ -4246,8 +4261,15 @@ export type VirtualNetworkList = {
     availableCidrs: Array<string>;
 };
 
+export type RelayPolicy = {
+    mbps: number;
+    quotaMiB: number;
+    period: 'day' | 'month';
+};
+
 export type NetworkChange = {
-    action: 'create' | 'invite' | 'revoke' | 'remove' | 'enableRelay' | 'disableRelay';
+    action: 'create' | 'invite' | 'revoke' | 'remove' | 'enableRelay' | 'disableRelay' | 'setRelayLimits';
+    policy?: RelayPolicy;
     name?: string;
     cidr?: string;
     networkId?: string;

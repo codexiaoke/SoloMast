@@ -147,7 +147,7 @@ export function WorkspaceNetworks({
               )}
             </div>
           </div>
-          <RelayList network={network} edit={setEdit} />
+          <RelayList key={network.id} network={network} networks={data.networks} edit={setEdit} />
           <h3 className="border-t border-[var(--sm-hairline)] pt-3 text-xs font-medium">
             设备授权
           </h3>

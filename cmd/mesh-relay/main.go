@@ -41,6 +41,7 @@ func run(parent context.Context) error {
 		return errors.New("expected a single relay secret file")
 	}
 	var workers []pgstore.RelayWorker
+	var meter *nodeMeter
 	var ws id.WorkspaceID
 	for _, i := range slots {
 		for _, r := range i.Relays {
@@ -53,6 +54,12 @@ func run(parent context.Context) error {
 			}
 			ws = i.Workspace
 			proc := &relayProcess{ctx: ctx, issuer: i, slot: r, core: core, secretFile: key}
+			if r.Metered {
+				if meter == nil {
+					meter = new(nodeMeter)
+				}
+				proc.meter = meter
+			}
 			workers = append(workers, pgstore.RelayWorker{Slot: r.ID, Binding: r.Binding(i), Apply: proc.apply})
 		}
 	}
@@ -65,7 +72,14 @@ func run(parent context.Context) error {
 	}
 	defer pool.Close()
 	store := &pgstore.Store{Pool: pool}
-	if err := store.Supervise(ctx, ws, node, workers); err != nil && ctx.Err() == nil {
+	var refresh func(*pgstore.RelaySession) error
+	if meter != nil {
+		if !supportsMeter(ctx, core) {
+			return errors.New("expected a metered EasyTier relay build")
+		}
+		refresh = meter.refresh
+	}
+	if err := store.Supervise(ctx, ws, node, workers, refresh); err != nil && ctx.Err() == nil {
 		return errors.New("relay control session lost or already in use")
 	}
 	return nil

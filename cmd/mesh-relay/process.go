@@ -20,6 +20,8 @@ import (
 )
 
 type relayProcess struct {
+	meter            *nodeMeter
+	closeBudget      func()
 	ctx              context.Context
 	issuer           mesh.Issuer
 	slot             mesh.Relay
@@ -66,6 +68,10 @@ func (p *relayProcess) stop() {
 		_ = p.cmd.Process.Kill()
 		<-p.done
 		p.cmd = nil
+	}
+	if p.closeBudget != nil {
+		p.closeBudget()
+		p.closeBudget = nil
 	}
 	if p.dir != "" {
 		_ = os.RemoveAll(p.dir)
@@ -115,7 +121,16 @@ func (p *relayProcess) start() bool {
 	}
 	rpcAddr := rpc.Addr().String()
 	_ = rpc.Close()
-	cmd := exec.CommandContext(p.ctx, p.core, "--state-dir", p.dir, "--disable-env-parsing", "--rpc-portal", rpcAddr, "--rpc-portal-whitelist", "::1/128", "-c", path) //nolint:gosec // G204: The service unit fixes the executable. No user-controlled command line.
+	args := []string{"--state-dir", p.dir, "--disable-env-parsing", "--rpc-portal", rpcAddr, "--rpc-portal-whitelist", "::1/128", "-c", path}
+	if p.slot.Metered {
+		if p.openBudget() != nil {
+			_ = reservation.Close()
+			return false
+		}
+		// Stock cores must reject the invocation even if the executable changed after the version probe.
+		args = append([]string{"--solomast-meter-v1"}, args...)
+	}
+	cmd := exec.CommandContext(p.ctx, p.core, args...) //nolint:gosec // G204: The service unit fixes the executable. No user-controlled command line.
 	cmd.Dir = p.dir
 	cmd.Env = []string{"HOME=" + p.dir, "TMPDIR=" + p.dir}
 	_ = reservation.Close()
@@ -152,6 +167,13 @@ func (p *relayProcess) apply(enabled bool) string {
 		p.stop()
 		p.retry = time.Time{}
 		return "stopped"
+	}
+	if p.meter != nil {
+		if state := p.meter.state(); state != "" {
+			p.stop()
+			p.retry = time.Time{}
+			return state
+		}
 	}
 	if p.cmd != nil {
 		select {

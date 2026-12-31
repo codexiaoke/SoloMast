@@ -1,0 +1,27 @@
+--- a/easytier-core/src/lib.rs
++++ b/easytier-core/src/lib.rs
+@@ -3,0 +4 @@
++mod relay_budget;
+--- a/easytier-core/src/peers/peer_manager.rs
++++ b/easytier-core/src/peers/peer_manager.rs
+@@ -3187,0 +3188,3 @@
++                        if !crate::relay_budget::admit(buf_len as u64).await {
++                            return;
++                        }
+--- a/easytier/src/core.rs
++++ b/easytier/src/core.rs
+@@ -97,0 +98,2 @@
++    #[arg(long = "solomast-meter-v1", hide = true)]
++    solomast_meter_v1: bool,
+--- a/easytier/src/easytier-core.rs
++++ b/easytier/src/easytier-core.rs
+@@ -36 +36,8 @@
+-    core::main().await
++    match std::env::args().nth(1).as_deref() {
++        Some("--solomast-meter-version") => {
++            println!("solomast-meter-v1");
++            std::process::ExitCode::SUCCESS
++        }
++        Some("--solomast-meter-v1") => core::main().await,
++        _ => std::process::ExitCode::FAILURE,
++    }

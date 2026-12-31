@@ -69,7 +69,7 @@ func (p *meshPanel) launchRelay(bin string, slot mesh.Relay, secret string) {
 	p.runRelay(bin, dir, cfg, "SOLOMAST_MESH_RELAY_SECRET_FILE="+key, "SOLOMAST_MESH_RELAY_ID="+slot.ID)
 }
 
-func (p *meshPanel) runRelay(bin, dir, cfg string, options ...string) {
+func (p *meshPanel) runRelay(bin, dir, cfg string, options ...string) func() {
 	t := p.t
 	t.Helper()
 	dsn, err := url.Parse(os.Getenv("SOLOMAST_TEST_DATABASE_URL"))
@@ -84,7 +84,9 @@ func (p *meshPanel) runRelay(bin, dir, cfg string, options ...string) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = cmd.Process.Signal(os.Interrupt); _ = cmd.Wait() })
+	stop := sync.OnceFunc(func() { _ = cmd.Process.Signal(os.Interrupt); _ = cmd.Wait() })
+	t.Cleanup(stop)
+	return stop
 }
 
 func (p *meshPanel) changeRelay(id string, enabled bool, want int) {

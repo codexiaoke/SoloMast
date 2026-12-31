@@ -20651,6 +20651,46 @@ components:
         secret:
           type: string
           x-go-type-skip-optional-pointer: true
+    RelayBudget:
+      type: object
+      required:
+        - version
+        - mbps
+        - quotaMiB
+        - period
+        - usedBytes
+        - heldBytes
+        - slotBytes
+        - applied
+        - exhausted
+      properties:
+        version:
+          type: integer
+        mbps:
+          type: integer
+        quotaMiB:
+          type: integer
+        period:
+          type: string
+        usedBytes:
+          type: integer
+          format: int64
+        heldBytes:
+          type: integer
+          format: int64
+        slotBytes:
+          type: integer
+          format: int64
+        applied:
+          type: boolean
+        exhausted:
+          type: boolean
+        resetAt:
+          type: string
+          format: date-time
+        sampledAt:
+          type: string
+          format: date-time
     ManagedRelay:
       type: object
       required:
@@ -20663,6 +20703,8 @@ components:
       properties:
         id:
           type: string
+        budget:
+          $ref: '#/components/schemas/RelayBudget'
         node:
           type: string
           x-go-type-skip-optional-pointer: true
@@ -20677,6 +20719,8 @@ components:
             - failed
             - offline
             - mismatch
+            - exhausted
+            - unconfigured
         enabled:
           type: boolean
         version:
@@ -20767,6 +20811,26 @@ components:
           type: array
           items:
             type: string
+    RelayPolicy:
+      type: object
+      required:
+        - mbps
+        - quotaMiB
+        - period
+      properties:
+        mbps:
+          type: integer
+          minimum: 0
+          maximum: 100000
+        quotaMiB:
+          type: integer
+          minimum: 0
+          maximum: 1000000000
+        period:
+          type: string
+          enum:
+            - day
+            - month
     NetworkChange:
       type: object
       required:
@@ -20781,6 +20845,9 @@ components:
             - remove
             - enableRelay
             - disableRelay
+            - setRelayLimits
+        policy:
+          $ref: '#/components/schemas/RelayPolicy'
         name:
           type: string
           maxLength: 80

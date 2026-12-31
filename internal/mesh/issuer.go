@@ -80,6 +80,7 @@ func LoadIssuers(path string) ([]Issuer, error) {
 	}
 	seen := map[string]bool{}
 	nodes := map[string]id.WorkspaceID{}
+	metered := map[string]bool{}
 	// Existing issuers may share a discovery address. No managed relay may take that address.
 	for _, i := range list {
 		seen["peer:"+i.Peer] = true
@@ -95,11 +96,12 @@ func LoadIssuers(path string) ([]Issuer, error) {
 			if r.Node != "" {
 				ws, ok := nodes[r.Node]
 				k := "node:" + r.Node + ":" + i.Instance
-				if ok && ws != i.Workspace || seen[k] {
+				if ok && (ws != i.Workspace || metered[r.Node] != r.Metered) || seen[k] {
 					return nil, invalid
 				}
 				seen[k] = true
 				nodes[r.Node] = i.Workspace
+				metered[r.Node] = r.Metered
 			}
 			seen["slot:"+r.ID] = true
 			seen["peer:"+r.Peer] = true

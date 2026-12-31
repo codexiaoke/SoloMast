@@ -40,7 +40,11 @@ func (h *apiHandler) ListVirtualNetworks(ctx context.Context, r api.ListVirtualN
 	for _, n := range v.Networks {
 		relays := make([]api.ManagedRelay, 0, len(n.Relays))
 		for _, r := range n.Relays {
-			relays = append(relays, api.ManagedRelay{Node: r.Node, Id: r.ID, Peer: r.Peer, Binding: r.Binding, Version: r.Version, Enabled: r.Enabled, State: api.ManagedRelayState(r.State), SampledAt: r.SampledAt})
+			var budget *api.RelayBudget
+			if b := r.Budget; b != nil {
+				budget = &api.RelayBudget{Mbps: b.Mbps, QuotaMiB: b.QuotaMiB, Period: b.Period, Version: b.Version, UsedBytes: b.Used, HeldBytes: b.Held, SlotBytes: b.BySlot[r.ID], Applied: b.Applied, Exhausted: b.Exhausted, ResetAt: b.ResetAt, SampledAt: b.SampledAt}
+			}
+			relays = append(relays, api.ManagedRelay{Budget: budget, Node: r.Node, Id: r.ID, Peer: r.Peer, Binding: r.Binding, Version: r.Version, Enabled: r.Enabled, State: api.ManagedRelayState(r.State), SampledAt: r.SampledAt})
 		}
 		out.Networks = append(out.Networks, api.VirtualNetwork{Relays: relays, Id: n.ID, Name: n.Name, Cidr: n.CIDR, Destination: n.Destination, Configured: n.Destination != ""})
 	}
@@ -60,7 +64,11 @@ func (h *apiHandler) ChangeVirtualNetwork(ctx context.Context, r api.ChangeVirtu
 	if b == nil {
 		return nil, mesh.Invalid()
 	}
-	key, err := h.mesh.Change(ctx, a, mesh.Change{AllowTun: b.AllowTun, Action: string(b.Action), Name: b.Name, NetworkID: b.NetworkId, CIDR: b.Cidr, MemberID: b.MemberId, RequestCode: b.RequestCode, Hours: b.Hours, RelayID: b.RelayId, Binding: b.Binding, Version: b.Version})
+	var policy *mesh.RelayPolicy
+	if b.Policy != nil {
+		policy = &mesh.RelayPolicy{Mbps: b.Policy.Mbps, QuotaMiB: b.Policy.QuotaMiB, Period: string(b.Policy.Period)}
+	}
+	key, err := h.mesh.Change(ctx, a, mesh.Change{Policy: policy, AllowTun: b.AllowTun, Action: string(b.Action), Name: b.Name, NetworkID: b.NetworkId, CIDR: b.Cidr, MemberID: b.MemberId, RequestCode: b.RequestCode, Hours: b.Hours, RelayID: b.RelayId, Binding: b.Binding, Version: b.Version})
 	if err != nil {
 		return nil, err
 	}
