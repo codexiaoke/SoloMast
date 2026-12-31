@@ -1,7 +1,9 @@
 package hostagent
 
 import (
+	"net"
 	"os"
+	"os/exec"
 	"strconv"
 	"testing"
 
@@ -63,4 +65,28 @@ func TestProcessInventory(t *testing.T) {
 		}
 	}
 	t.Fatal("procps did not return the current process")
+}
+
+func TestPortInventory(t *testing.T) {
+	t.Setenv("PATH", "/usr/bin:/usr/sbin:/bin:/sbin")
+	if _, err := exec.LookPath("ss"); err != nil {
+		t.Skip("iproute is not installed")
+	}
+	// Device services can have a restricted PATH even when ss is installed under sbin.
+	t.Setenv("PATH", t.TempDir())
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	var out proto.Frame
+	if err := perform(t.Context(), proto.Frame{Action: "ports"}, &out, PolicySnapshot{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range out.Rows {
+		if row.Value == "TCP" && row.Name == listener.Addr().String() {
+			return
+		}
+	}
+	t.Fatal("ss did not return the test listener")
 }

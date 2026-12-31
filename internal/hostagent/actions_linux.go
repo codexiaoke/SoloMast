@@ -22,10 +22,26 @@ var errDenied = errors.New("device operation denied")
 
 const serviceSocket = "/run/solomast-helper.sock"
 
+// RPM distributions install ss under sbin, and older systems may keep ps under /bin.
+// Never search the device service's inherited PATH.
+func diagnosticPath(name string) (string, error) {
+	for _, dir := range []string{"/usr/bin/", "/usr/sbin/", "/bin/", "/sbin/"} {
+		path := dir + name
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			return path, err
+		}
+	}
+	return "", os.ErrNotExist
+}
+
 func output(ctx context.Context, name string, args ...string) ([]byte, error) {
+	path, err := diagnosticPath(name)
+	if err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // Only fixed diagnostic commands and arguments are passed here.
+	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // Only fixed diagnostic commands and arguments are passed here.
 	cmd.Env = []string{"LC_ALL=C", "PATH=/usr/bin:/bin", "SYSTEMD_COLORS=0"}
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -60,7 +76,7 @@ func perform(ctx context.Context, in proto.Frame, out *proto.Frame, policy Polic
 		}
 		return nil
 	case "services":
-		data, err := output(ctx, "/usr/bin/systemctl", "list-units", "--type=service", "--all", "--no-pager", "--output=json")
+		data, err := output(ctx, "systemctl", "list-units", "--type=service", "--all", "--no-pager", "--output=json")
 		if err != nil {
 			return err
 		}
@@ -85,7 +101,7 @@ func perform(ctx context.Context, in proto.Frame, out *proto.Frame, policy Polic
 		}
 		// systemd may unload stopped services. Intersect the remaining grants with installed units.
 		if all || len(allowed) > 0 {
-			data, err := output(ctx, "/usr/bin/systemctl", "list-unit-files", "--type=service", "--no-pager", "--output=json")
+			data, err := output(ctx, "systemctl", "list-unit-files", "--type=service", "--no-pager", "--output=json")
 			if err != nil {
 				return err
 			}
@@ -103,12 +119,7 @@ func perform(ctx context.Context, in proto.Frame, out *proto.Frame, policy Polic
 			}
 		}
 	case "processes":
-		// Hosts without a merged /usr may install procps under /bin. Never search a mutable PATH.
-		ps := "/usr/bin/ps"
-		if _, err := os.Stat(ps); errors.Is(err, os.ErrNotExist) {
-			ps = "/bin/ps"
-		}
-		data, err := output(ctx, ps, "-eo", "pid=,user=,pcpu=,rss=,comm=", "--sort=-pcpu")
+		data, err := output(ctx, "ps", "-eo", "pid=,user=,pcpu=,rss=,comm=", "--sort=-pcpu")
 		if err != nil {
 			return err
 		}
@@ -123,7 +134,7 @@ func perform(ctx context.Context, in proto.Frame, out *proto.Frame, policy Polic
 			}
 		}
 	case "ports":
-		data, err := output(ctx, "/usr/bin/ss", "-H", "-lntup")
+		data, err := output(ctx, "ss", "-H", "-lntup")
 		if err != nil {
 			return err
 		}
