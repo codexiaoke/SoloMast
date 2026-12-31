@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 
 import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
+import { LogCenterView } from './sections/log-center-view';
 import type { ObservabilityTab } from './use-observability-page';
 
 const VIEW_TITLES: Record<ObservabilityTab, string> = {
@@ -20,11 +21,15 @@ export interface ObservabilityHubPageProps {
   initialTab?: ObservabilityTab;
 }
 
-/** Clean unconnected placeholders for observability modules pending backend milestones. */
+/** Routes observability tabs to connected log/backup centers or pending metrics placeholder. */
 export function ObservabilityHubPage({ initialTab = 'metrics' }: ObservabilityHubPageProps) {
   const navigate = useNavigate();
-  const title = VIEW_TITLES[initialTab];
 
+  if (initialTab === 'logs') {
+    return <LogCenterView />;
+  }
+
+  const title = VIEW_TITLES[initialTab];
   return (
     <PageShell title={title}>
       <NotConnectedState

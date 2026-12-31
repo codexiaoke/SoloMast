@@ -216,6 +216,17 @@ paths:
   /api/v1/workspaces/{workspaceId}/projects/{projectId}/analytics/summary:
     $ref: "./paths/analytics.yaml#/projectSummary"
 
+  /api/v1/ingest/logs:
+    $ref: "./paths/logcenter.yaml#/ingest"
+  /api/v1/workspaces/{workspaceId}/log-sources:
+    $ref: "./paths/logcenter.yaml#/sources"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/log-source:
+    $ref: "./paths/logcenter.yaml#/projectSource"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/log-source/rotate-key:
+    $ref: "./paths/logcenter.yaml#/rotateKey"
+  /api/v1/workspaces/{workspaceId}/logs:
+    $ref: "./paths/logcenter.yaml#/logs"
+
   /api/v1/workspaces/{workspaceId}/timeline:
     $ref: "./paths/timeline.yaml#/timeline"
 

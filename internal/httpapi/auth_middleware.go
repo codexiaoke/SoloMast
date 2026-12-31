@@ -102,7 +102,7 @@ func isPublicOperation(operationID string) bool {
 		return true
 	case "GetPublicFeedbackPortal", "SubmitPublicFeedback", "TrackPublicFeedback", "UpvotePublicFeedback":
 		return true
-	case "IngestErrorEvent", "IngestTelemetryEvent", "GetInvitationPreview", "AcceptWorkspaceInvitation",
+	case "IngestErrorEvent", "IngestTelemetryEvent", "IngestLogsBatch", "GetInvitationPreview", "AcceptWorkspaceInvitation",
 		"GetPublicDistributionPortal", "CheckPublicDistributionUpdate":
 		return true
 	default:

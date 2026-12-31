@@ -1877,6 +1877,100 @@ export type AnalyticsProjectSummaryResponse = {
     topPaths: Array<AnalyticsBreakdownItem>;
 };
 
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
+
+export type IngestLogEntryItem = {
+    environment?: string;
+    service?: string;
+    level?: LogLevel;
+    message: string;
+    traceId?: string;
+    releaseVersion?: string;
+    attrs?: {
+        [key: string]: unknown;
+    };
+    occurredAt?: string;
+};
+
+export type IngestLogsBatchRequest = {
+    entries: Array<IngestLogEntryItem>;
+};
+
+export type IngestLogsBatchResponse = {
+    accepted: number;
+    dropped: number;
+    redacted: number;
+};
+
+export type LogSource = {
+    id: string;
+    workspaceId: string;
+    projectId: string;
+    projectName: string;
+    projectSlug: string;
+    enabled: boolean;
+    ingestKeyPrefix: string;
+    dailyLimit: number;
+    retentionDays: number;
+    eventsToday: number;
+    droppedToday: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type LogSourceListResponse = {
+    items: Array<LogSource>;
+};
+
+export type LogSourceResponse = {
+    source: LogSource;
+    /**
+     * Returned only once when first provisioned or rotated.
+     */
+    ingestKey?: string;
+};
+
+export type UpdateLogSourceRequest = {
+    enabled?: boolean;
+    dailyLimit?: number;
+    retentionDays?: number;
+};
+
+export type LogEntryItem = {
+    id: string;
+    workspaceId: string;
+    projectId: string;
+    projectName: string;
+    environment: string;
+    service: string;
+    level: LogLevel;
+    message: string;
+    traceId: string;
+    releaseVersion: string;
+    attrs: {
+        [key: string]: unknown;
+    };
+    redacted: boolean;
+    occurredAt: string;
+    receivedAt: string;
+};
+
+export type LogLevelCounts = {
+    debug: number;
+    info: number;
+    warn: number;
+    error: number;
+    fatal: number;
+};
+
+export type LogQueryResponse = {
+    items: Array<LogEntryItem>;
+    total: number;
+    counts: LogLevelCounts;
+    limit: number;
+    offset: number;
+};
+
 export type TimelineEvent = {
     id: string;
     workspaceId: string;
@@ -9409,6 +9503,249 @@ export type GetProjectAnalyticsSummaryResponses = {
 };
 
 export type GetProjectAnalyticsSummaryResponse = GetProjectAnalyticsSummaryResponses[keyof GetProjectAnalyticsSummaryResponses];
+
+export type IngestLogsBatchData = {
+    body: IngestLogsBatchRequest;
+    headers: {
+        'X-SoloMast-Log-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingest/logs';
+};
+
+export type IngestLogsBatchErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+};
+
+export type IngestLogsBatchError = IngestLogsBatchErrors[keyof IngestLogsBatchErrors];
+
+export type IngestLogsBatchResponses = {
+    /**
+     * Log batch accepted and redacted.
+     */
+    202: IngestLogsBatchResponse;
+};
+
+export type IngestLogsBatchResponse2 = IngestLogsBatchResponses[keyof IngestLogsBatchResponses];
+
+export type ListLogSourcesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/log-sources';
+};
+
+export type ListLogSourcesErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListLogSourcesError = ListLogSourcesErrors[keyof ListLogSourcesErrors];
+
+export type ListLogSourcesResponses = {
+    /**
+     * Configured log sources.
+     */
+    200: LogSourceListResponse;
+};
+
+export type ListLogSourcesResponse = ListLogSourcesResponses[keyof ListLogSourcesResponses];
+
+export type GetProjectLogSourceData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/log-source';
+};
+
+export type GetProjectLogSourceErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetProjectLogSourceError = GetProjectLogSourceErrors[keyof GetProjectLogSourceErrors];
+
+export type GetProjectLogSourceResponses = {
+    /**
+     * Project log source metadata.
+     */
+    200: LogSourceResponse;
+};
+
+export type GetProjectLogSourceResponse = GetProjectLogSourceResponses[keyof GetProjectLogSourceResponses];
+
+export type UpdateProjectLogSourceData = {
+    body: UpdateLogSourceRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/log-source';
+};
+
+export type UpdateProjectLogSourceErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpdateProjectLogSourceError = UpdateProjectLogSourceErrors[keyof UpdateProjectLogSourceErrors];
+
+export type UpdateProjectLogSourceResponses = {
+    /**
+     * Updated log source.
+     */
+    200: LogSourceResponse;
+};
+
+export type UpdateProjectLogSourceResponse = UpdateProjectLogSourceResponses[keyof UpdateProjectLogSourceResponses];
+
+export type RotateProjectLogKeyData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        /**
+         * Project TypeID (prj_...)
+         */
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/log-source/rotate-key';
+};
+
+export type RotateProjectLogKeyErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type RotateProjectLogKeyError = RotateProjectLogKeyErrors[keyof RotateProjectLogKeyErrors];
+
+export type RotateProjectLogKeyResponses = {
+    /**
+     * Rotated log source with one-time ingest key.
+     */
+    200: LogSourceResponse;
+};
+
+export type RotateProjectLogKeyResponse = RotateProjectLogKeyResponses[keyof RotateProjectLogKeyResponses];
+
+export type QueryWorkspaceLogsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: {
+        projectId?: string;
+        level?: 'all' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';
+        environment?: string;
+        service?: string;
+        traceId?: string;
+        q?: string;
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/logs';
+};
+
+export type QueryWorkspaceLogsErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type QueryWorkspaceLogsError = QueryWorkspaceLogsErrors[keyof QueryWorkspaceLogsErrors];
+
+export type QueryWorkspaceLogsResponses = {
+    /**
+     * Filtered structured log entries and level counts.
+     */
+    200: LogQueryResponse;
+};
+
+export type QueryWorkspaceLogsResponse = QueryWorkspaceLogsResponses[keyof QueryWorkspaceLogsResponses];
 
 export type ListTimelineEventsData = {
     body?: never;

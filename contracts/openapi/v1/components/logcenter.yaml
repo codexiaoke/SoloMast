@@ -1,0 +1,158 @@
+schemas:
+  LogLevel:
+    type: string
+    enum: [debug, info, warn, error, fatal]
+
+  LogSource:
+    type: object
+    required:
+      - id
+      - workspaceId
+      - projectId
+      - projectName
+      - projectSlug
+      - enabled
+      - ingestKeyPrefix
+      - dailyLimit
+      - retentionDays
+      - eventsToday
+      - droppedToday
+      - createdAt
+      - updatedAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      projectId: { type: string }
+      projectName: { type: string }
+      projectSlug: { type: string }
+      enabled: { type: boolean }
+      ingestKeyPrefix: { type: string }
+      dailyLimit: { type: integer }
+      retentionDays: { type: integer }
+      eventsToday: { type: integer }
+      droppedToday: { type: integer }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  LogSourceListResponse:
+    type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/LogSource"
+
+  LogSourceResponse:
+    type: object
+    required: [source]
+    properties:
+      source:
+        $ref: "#/schemas/LogSource"
+      ingestKey:
+        type: string
+        description: Returned only once when first provisioned or rotated.
+
+  UpdateLogSourceRequest:
+    type: object
+    properties:
+      enabled: { type: boolean }
+      dailyLimit: { type: integer, minimum: 100, maximum: 5000000 }
+      retentionDays: { type: integer, minimum: 1, maximum: 365 }
+
+  IngestLogEntryItem:
+    type: object
+    required: [message]
+    properties:
+      environment: { type: string, maxLength: 48 }
+      service: { type: string, maxLength: 64 }
+      level:
+        $ref: "#/schemas/LogLevel"
+      message: { type: string, minLength: 1, maxLength: 16384 }
+      traceId: { type: string, maxLength: 128 }
+      releaseVersion: { type: string, maxLength: 64 }
+      attrs:
+        type: object
+        additionalProperties: true
+      occurredAt:
+        type: string
+        format: date-time
+
+  IngestLogsBatchRequest:
+    type: object
+    required: [entries]
+    properties:
+      entries:
+        type: array
+        minItems: 1
+        maxItems: 100
+        items:
+          $ref: "#/schemas/IngestLogEntryItem"
+
+  IngestLogsBatchResponse:
+    type: object
+    required: [accepted, dropped, redacted]
+    properties:
+      accepted: { type: integer }
+      dropped: { type: integer }
+      redacted: { type: integer }
+
+  LogEntryItem:
+    type: object
+    required:
+      - id
+      - workspaceId
+      - projectId
+      - projectName
+      - environment
+      - service
+      - level
+      - message
+      - traceId
+      - releaseVersion
+      - attrs
+      - redacted
+      - occurredAt
+      - receivedAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      projectId: { type: string }
+      projectName: { type: string }
+      environment: { type: string }
+      service: { type: string }
+      level:
+        $ref: "#/schemas/LogLevel"
+      message: { type: string }
+      traceId: { type: string }
+      releaseVersion: { type: string }
+      attrs:
+        type: object
+        additionalProperties: true
+      redacted: { type: boolean }
+      occurredAt: { type: string, format: date-time }
+      receivedAt: { type: string, format: date-time }
+
+  LogLevelCounts:
+    type: object
+    required: [debug, info, warn, error, fatal]
+    properties:
+      debug: { type: integer, format: int64 }
+      info: { type: integer, format: int64 }
+      warn: { type: integer, format: int64 }
+      error: { type: integer, format: int64 }
+      fatal: { type: integer, format: int64 }
+
+  LogQueryResponse:
+    type: object
+    required: [items, total, counts, limit, offset]
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/LogEntryItem"
+      total: { type: integer, format: int64 }
+      counts:
+        $ref: "#/schemas/LogLevelCounts"
+      limit: { type: integer }
+      offset: { type: integer }
