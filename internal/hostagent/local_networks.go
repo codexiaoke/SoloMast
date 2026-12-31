@@ -134,7 +134,11 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 		writeLocalJSON(w, http.StatusForbidden, map[string]string{"error": "network grant invalid or expired"})
 		return
 	}
-	share, err := s.startShare(r.Context(), grant.share(), epoch, grant.ValidUntil, func(ctx context.Context, ready chan<- struct{}) {
+	local := grant.share()
+	if r.UserAgent() == "SoloMast-Desktop" {
+		local.CreatedBy = "desktop"
+	}
+	share, err := s.startShare(r.Context(), local, epoch, grant.ValidUntil, func(ctx context.Context, ready chan<- struct{}) {
 		s.runNetwork(ctx, grant, ready)
 	})
 	if err != nil {

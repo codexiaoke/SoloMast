@@ -38,6 +38,7 @@ export interface DesktopIpcDeps {
 /** Registers every domain-scoped desktop IPC handler through the verified gateway. */
 export function registerAllIpcHandlers(deps: DesktopIpcDeps): void {
   registerConnectionHandlers({
+    daemon: deps.daemon,
     configStore: deps.configStore,
     panelProxy: deps.panelProxy,
   });

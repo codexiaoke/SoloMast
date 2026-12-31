@@ -1,4 +1,5 @@
 import {
+  ConnectNetworkInputSchema,
   CreateLocalPreviewInputSchema,
   DESKTOP_CHANNELS,
   EmptyInputSchema,
@@ -30,15 +31,22 @@ export function registerDaemonHandlers({ daemon, notifier }: DaemonHandlerDeps):
     daemon.setRemotePaused(input.paused),
   );
 
+  registerVerifiedIpc(DESKTOP_CHANNELS.listNetworks, EmptyInputSchema, () => daemon.listNetworks());
+  registerVerifiedIpc(DESKTOP_CHANNELS.connectNetwork, ConnectNetworkInputSchema, (input) =>
+    daemon.connectNetwork(input),
+  );
+
   registerVerifiedIpc(
     DESKTOP_CHANNELS.createLocalPreview,
     CreateLocalPreviewInputSchema,
     async (input) => {
       const share = await daemon.createLocalPreview(input);
       notifier.show(
-        '已登记本机预览',
-        `${share.label}（${share.localTarget}）仅保存在本机，可随时从托盘移除。`,
-        '/settings?tab=desktop',
+        input.publish ? '已发布 HTTPS 预览' : '已登记本机预览',
+        input.publish
+          ? '访客需使用预设访问码。可以从托盘停止发布。'
+          : `${share.label}（${share.localTarget}）仅保存在本机，可随时从托盘移除。`,
+        '/infrastructure?tab=frp',
       );
       return share;
     },

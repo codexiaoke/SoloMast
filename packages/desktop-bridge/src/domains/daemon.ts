@@ -12,9 +12,24 @@ export const ActiveLocalShareSchema = z.object({
   virtualAddress: z.string().optional(),
   destination: z.string().optional(),
   publicUrl: z.string().nullable(),
+  verifiedAt: z.string().datetime().optional(),
   expiresAt: z.string().nullable(),
   createdBy: z.enum(['desktop', 'cli', 'mcp', 'panel']),
 });
+
+/** Restricted per-device view. Keys and peer configuration must never enter the renderer. */
+export const LocalNetworkSchema = ActiveLocalShareSchema.extend({
+  id: z.string().uuid(),
+  kind: z.literal('mesh'),
+  publicUrl: z.null(),
+  virtualAddress: z.string().min(1),
+  destination: z.string().min(1),
+  expiresAt: z.string().datetime(),
+  state: z.enum(['disconnected', 'expired', 'starting', 'listening']),
+});
+
+/** The daemon resolves the approved destination for an existing instance. */
+export const ConnectNetworkInputSchema = z.object({ instanceId: z.string().uuid() }).strict();
 
 /** Summary of the independent Go device background service over local IPC. */
 export const DaemonStatusSchema = z.object({
@@ -42,17 +57,26 @@ export const SetRemotePausedInputSchema = z.object({
 });
 
 /** Input for exposing a local loopback development port as a time-limited preview. */
-export const CreateLocalPreviewInputSchema = z.object({
-  port: z.number().int().min(1).max(65535),
-  label: z.string().trim().min(1).max(80).optional(),
-  ttlMinutes: z.number().int().min(1).max(10080).default(120),
-});
+export const CreateLocalPreviewInputSchema = z
+  .object({
+    port: z.number().int().min(1).max(65535),
+    label: z.string().trim().min(1).max(80).optional(),
+    publish: z.boolean().optional(),
+    ttlMinutes: z.number().int().min(1).max(10080).optional(),
+  })
+  .strict()
+  .transform((input) => ({
+    ...input,
+    ttlMinutes: input.ttlMinutes ?? (input.publish ? 1440 : 120),
+  }));
 
 /** Input for stopping a single active local tunnel or preview share. */
 export const StopLocalShareInputSchema = z.object({
   shareId: z.string().min(1).max(128),
 });
 
+export type ConnectNetworkInput = z.infer<typeof ConnectNetworkInputSchema>;
+export type LocalNetwork = z.infer<typeof LocalNetworkSchema>;
 export type HostRole = z.infer<typeof HostRoleSchema>;
 export type ActiveLocalShare = z.infer<typeof ActiveLocalShareSchema>;
 export type DaemonStatus = z.infer<typeof DaemonStatusSchema>;

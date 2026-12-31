@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AgentMcpConfigureInputSchema,
   CloneRepositoryInputSchema,
+  ConnectNetworkInputSchema,
   CreateLocalPreviewInputSchema,
   OpenExternalUrlInputSchema,
   PanelUrlSchema,
@@ -46,6 +47,25 @@ describe('desktop-bridge domain schemas', () => {
         cloneUrl: 'https://git.solomast.dev/acme/web.git',
         repoName: '../escape',
       }).success,
+    ).toBe(false);
+  });
+
+  it('requires explicit publication and accepts only an existing network ID', () => {
+    expect(CreateLocalPreviewInputSchema.parse({ port: 5173 })).toEqual({
+      port: 5173,
+      ttlMinutes: 120,
+    });
+    expect(CreateLocalPreviewInputSchema.parse({ port: 5173, publish: true }).ttlMinutes).toBe(
+      1440,
+    );
+    expect(CreateLocalPreviewInputSchema.safeParse({ port: 5173, publish: 'true' }).success).toBe(
+      false,
+    );
+    const instanceId = '18d9c225-f080-44a9-99cc-7804ee37c97a';
+    expect(ConnectNetworkInputSchema.safeParse({ instanceId }).success).toBe(true);
+    expect(ConnectNetworkInputSchema.safeParse({ instanceId: '../mode' }).success).toBe(false);
+    expect(
+      ConnectNetworkInputSchema.safeParse({ instanceId, destination: '10.1.1.1:22' }).success,
     ).toBe(false);
   });
 

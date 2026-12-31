@@ -2,6 +2,7 @@ import type {
   AgentMcpConfigureInput,
   BindProjectDirectoryInput,
   CloneRepositoryInput,
+  ConnectNetworkInput,
   CopySecretInput,
   CreateLocalPreviewInput,
   DaemonStatus,
@@ -48,6 +49,9 @@ const bridge: DesktopBridge = {
       ipcRenderer.invoke(DESKTOP_CHANNELS.setHostRole, input),
     setRemotePaused: (input: SetRemotePausedInput) =>
       ipcRenderer.invoke(DESKTOP_CHANNELS.setRemotePaused, input),
+    listNetworks: () => ipcRenderer.invoke(DESKTOP_CHANNELS.listNetworks),
+    connectNetwork: (input: ConnectNetworkInput) =>
+      ipcRenderer.invoke(DESKTOP_CHANNELS.connectNetwork, input),
     createLocalPreview: (input: CreateLocalPreviewInput) =>
       ipcRenderer.invoke(DESKTOP_CHANNELS.createLocalPreview, input),
     stopLocalPreview: (input: StopLocalShareInput) =>

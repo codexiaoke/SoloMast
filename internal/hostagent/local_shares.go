@@ -75,6 +75,10 @@ func (s *LocalControlServer) startShare(ctx context.Context, share LocalShare, e
 		current, ok := s.shares[share.ID]
 		if ok && current.run == run && life.Err() == nil && ctx.Err() == nil {
 			current.ready = true
+			if current.PublicURL != nil {
+				// Older daemons returned a synthesized URL without checking its route.
+				current.VerifiedAt = time.Now().UTC().Format(time.RFC3339)
+			}
 			s.shares[share.ID] = current
 			s.mu.Unlock()
 			return current, nil

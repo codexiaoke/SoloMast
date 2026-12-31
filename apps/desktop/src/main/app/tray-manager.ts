@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DaemonStatus } from '@solomast/desktop-bridge';
-import { app, Menu, type MenuItemConstructorOptions, nativeImage, Tray } from 'electron';
+import { app, dialog, Menu, type MenuItemConstructorOptions, nativeImage, Tray } from 'electron';
 
 import type { LocalDaemonService } from '../modules/daemon/service';
 import type { WindowManager } from './window-manager';
@@ -98,7 +98,15 @@ export class TrayManager {
         {
           label: '紧急解绑本机',
           click: () => {
-            void this.daemon.emergencyUnbind().then(() => this.refresh());
+            void this.daemon
+              .emergencyUnbind()
+              .then(() => this.refresh())
+              .catch(() => {
+                dialog.showErrorBox(
+                  '未能确认紧急解绑',
+                  '请检查本机后台，确认连接已断开、设备身份和网络授权已移除。',
+                );
+              });
           },
         },
       );

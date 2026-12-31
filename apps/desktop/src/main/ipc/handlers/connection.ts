@@ -7,6 +7,7 @@ import {
 } from '@solomast/desktop-bridge';
 
 import type { SharedConfigStore } from '../../core/config-store';
+import type { LocalDaemonService } from '../../modules/daemon/service';
 import { normalizePanelUrl, probePanelEndpoint } from '../../network/panel-probe';
 import type { PanelLocalProxy } from '../../network/panel-proxy';
 import { normalizeFingerprint } from '../../network/tofu-tls';
@@ -15,12 +16,14 @@ import { registerVerifiedIpc } from '../registry';
 export interface ConnectionHandlerDeps {
   configStore: SharedConfigStore;
   panelProxy: PanelLocalProxy;
+  daemon: LocalDaemonService;
 }
 
 /** Registers single-panel connection, health probing, and TOFU certificate trust handlers. */
 export function registerConnectionHandlers({
   configStore,
   panelProxy,
+  daemon,
 }: ConnectionHandlerDeps): void {
   const buildState = async (panelVersion: string | null = null): Promise<PanelConnectionState> => {
     const stored = await configStore.readConnection();
@@ -68,6 +71,7 @@ export function registerConnectionHandlers({
         nextFingerprints[host] = fingerprint;
       }
 
+      if (stored.panelUrl !== normalized) await daemon.changePanel(normalized);
       await configStore.writeConnection({
         ...stored,
         panelUrl: normalized,
@@ -85,6 +89,7 @@ export function registerConnectionHandlers({
   );
 
   registerVerifiedIpc(DESKTOP_CHANNELS.disconnectPanel, EmptyInputSchema, async () => {
+    await daemon.changePanel('');
     await panelProxy.clearSessionCookies();
     await configStore.updateConnection((current) => ({
       ...current,

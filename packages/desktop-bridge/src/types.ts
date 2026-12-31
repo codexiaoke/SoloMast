@@ -14,8 +14,10 @@ import type {
 } from './domains/connection';
 import type {
   ActiveLocalShare,
+  ConnectNetworkInput,
   CreateLocalPreviewInput,
   DaemonStatus,
+  LocalNetwork,
   SetHostRoleInput,
   SetRemotePausedInput,
   StopLocalShareInput,
@@ -63,6 +65,8 @@ export interface DesktopBridge {
     getStatus(): Promise<DaemonStatus>;
     setHostRole(input: SetHostRoleInput): Promise<DaemonStatus>;
     setRemotePaused(input: SetRemotePausedInput): Promise<DaemonStatus>;
+    listNetworks(): Promise<LocalNetwork[]>;
+    connectNetwork(input: ConnectNetworkInput): Promise<LocalNetwork>;
     createLocalPreview(input: CreateLocalPreviewInput): Promise<ActiveLocalShare>;
     stopLocalPreview(input: StopLocalShareInput): Promise<{ stopped: boolean }>;
     stopLocalShare(input: StopLocalShareInput): Promise<{ stopped: boolean }>;

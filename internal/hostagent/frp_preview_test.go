@@ -169,7 +169,7 @@ transport.tls.keyFile=%q
 	handler := ctl.Handler()
 	req := fmt.Sprintf(`{"port":%d,"ttlMinutes":5}`, port)
 	share := previewRequest(t, handler, "POST", "/v1/previews/publish", req, 201)
-	if share.PublicURL == nil || *share.PublicURL != gateway.URL {
+	if share.VerifiedAt == "" || share.PublicURL == nil || *share.PublicURL != gateway.URL {
 		t.Fatal("no verified URL")
 	}
 	previewRequest(t, handler, "POST", "/v1/previews/publish", req, 409)

@@ -40,11 +40,12 @@ type LocalShare struct {
 	PublicURL      *string `json:"publicUrl"`
 	ExpiresAt      *string `json:"expiresAt"`
 	CreatedBy      string  `json:"createdBy"`
+	VerifiedAt     string  `json:"verifiedAt,omitempty"`
+	VirtualAddress string  `json:"virtualAddress,omitempty"`
+	Destination    string  `json:"destination,omitempty"`
 	expiry         *time.Timer
 	run            *shareRun
 	ready          bool
-	VirtualAddress string `json:"virtualAddress,omitempty"`
-	Destination    string `json:"destination,omitempty"`
 }
 
 // LocalControlStatus is returned by GET /v1/status to both Electron desktop and solomast CLI.

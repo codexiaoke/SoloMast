@@ -13,6 +13,8 @@ export const DESKTOP_CHANNELS = {
   getDaemonStatus: 'daemon:get-status',
   setHostRole: 'daemon:set-host-role',
   setRemotePaused: 'daemon:set-remote-paused',
+  listNetworks: 'daemon:list-networks',
+  connectNetwork: 'daemon:connect-network',
   createLocalPreview: 'daemon:create-preview',
   stopLocalPreview: 'daemon:stop-preview',
   stopLocalShare: 'daemon:stop-local-share',

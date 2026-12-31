@@ -39,7 +39,7 @@ export function bootstrapDesktopApp(): void {
   const secretStore = new DesktopSecretStore(platform.getConfigDir());
   const clipboard = new SecureClipboard();
   const panelProxy = new PanelLocalProxy(logger, secretStore);
-  const daemon = new LocalDaemonService(platform, configStore, logger);
+  const daemon = new LocalDaemonService(platform, configStore, logger, app.getAppPath());
   const windows = new WindowManager(daemon, configStore);
   const agents = new AgentAdapterRegistry();
   const skills = new AgentSkillManager();

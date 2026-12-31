@@ -10,6 +10,8 @@ const outDir = mkdtempSync(join(tmpdir(), 'solomast-desktop-test-'));
 try {
   await build({
     logLevel: 'silent',
+    // The temporary test bundle runs outside the workspace dependency tree.
+    ssr: { noExternal: ['zod'] },
     build: {
       outDir,
       emptyOutDir: true,

@@ -274,7 +274,7 @@ func runPreview(ctx context.Context, args []string, out io.Writer) error {
 			}
 			count++
 			pub := "(local-only)"
-			if share.PublicURL != nil {
+			if share.PublicURL != nil && share.VerifiedAt != "" {
 				pub = *share.PublicURL
 			}
 			_, _ = fmt.Fprintf(out, "%s  %s  %s  %s\n", share.ID, share.Label, share.LocalTarget, pub)
@@ -338,7 +338,7 @@ func runPreview(ctx context.Context, args []string, out io.Writer) error {
 			return errors.New("unable to start preview: check the local device version and status")
 		}
 		_, _ = fmt.Fprintf(out, "Preview ID: %s\nTarget:     %s\n", share.ID, share.LocalTarget)
-		if share.PublicURL != nil {
+		if share.PublicURL != nil && share.VerifiedAt != "" {
 			_, _ = fmt.Fprintf(out, "Preview URL: %s\n", *share.PublicURL)
 		} else {
 			_, _ = fmt.Fprintln(out, "Local only. No public URL was published.")
