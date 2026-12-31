@@ -1,0 +1,70 @@
+package helper
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	proto "solomast/internal/platform/deviceproto"
+	"solomast/internal/platform/id"
+	"solomast/internal/platform/webspec"
+)
+
+func TestHostingRejectsUnprivilegedAndMalformedRequests(t *testing.T) {
+	in := proto.Frame{Action: "hosting", Target: "../other", Destination: "apply"}
+	for _, admin := range []bool{true, false} {
+		if err := execute(t.Context(), in, &proto.Frame{}, admin); !errors.Is(err, ErrActionNotAllowed) {
+			t.Fatal("unexpected access")
+		}
+	}
+}
+
+func TestReloadRestoresPreviousSite(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "site.conf")
+	if err := os.WriteFile(file, []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	err := replaceChecked(file, []byte("bad"), func() error {
+		calls++
+		b, e := os.ReadFile(file)
+		if e != nil {
+			return e
+		}
+		if string(b) == "bad" {
+			return errors.New("reload rejected")
+		}
+		if string(b) != "old" {
+			t.Fatal("previous state was lost")
+		}
+		return nil
+	})
+	if err == nil || calls != 2 {
+		t.Fatal("did not restore and retry")
+	}
+}
+
+func TestRuntimePlans(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "start"), []byte("app"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, language := range []string{"node", "go", "php", "dotnet", "python", "java"} {
+		p := webspec.Plan{ID: id.NewHosting(), Revision: 1, Spec: webspec.Spec{Name: "service", Type: language, Mode: "docker", Kind: "runtime", Directory: dir, Entry: "start", Version: "1", Port: 8100, Args: []string{"%t", "$PATH"}}}
+		var commands []string
+		run := func(args ...string) error { commands = append(commands, strings.Join(args, " ")); return nil }
+		if e := startRuntime(run, p, hosted{}); e != nil {
+			t.Fatal(e)
+		}
+		if len(commands) < 3 || !strings.Contains(commands[1], "127.0.0.1:8100:8100") || !strings.Contains(commands[1], "--user 65534:65534") || !strings.Contains(commands[1], p.Image()) {
+			t.Fatal(commands)
+		}
+		p.Spec.Mode = "native"
+		u := nativeUnit(p)
+		if !strings.Contains(u, "ExecStart=:") || !strings.Contains(u, "DynamicUser=yes") || !strings.Contains(u, "%%t") {
+			t.Fatal(u)
+		}
+	}
+}

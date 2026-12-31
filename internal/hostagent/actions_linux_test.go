@@ -41,3 +41,11 @@ func TestStalePrivileges(t *testing.T) {
 		}
 	}
 }
+
+func TestHostingLocalPolicy(t *testing.T) {
+	for _, policy := range []PolicySnapshot{{HostingMode: HostingModeRestricted, AllowApps: true}, {HostingMode: HostingModeFull, PrivilegeMode: PrivilegePersistent, RootAccess: true}} {
+		if e := perform(t.Context(), proto.Frame{Action: "hosting", RootAccess: true}, &proto.Frame{}, policy); e != errDenied {
+			t.Fatal("expected a local application grant")
+		}
+	}
+}

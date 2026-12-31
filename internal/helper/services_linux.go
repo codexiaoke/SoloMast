@@ -107,7 +107,7 @@ func ServeService(ctx context.Context, admin bool) error {
 	}
 	var in proto.Frame
 	if json.NewDecoder(io.LimitReader(os.Stdin, 2<<20)).Decode(&in) != nil ||
-		in.RootAccess != admin || !authorized(admin, false, in.Action == "application") {
+		in.RootAccess != admin || !authorized(admin, false, in.Action == "application" || in.Action == "hosting") {
 		return ErrActionNotAllowed
 	}
 	return replyToDevice(ctx, os.Stdout, in, admin)
@@ -124,9 +124,12 @@ func replyToDevice(ctx context.Context, w io.Writer, in proto.Frame, admin bool)
 
 func execute(ctx context.Context, in proto.Frame, out *proto.Frame, admin bool) error {
 	switch in.Action {
-	case "application":
+	case "application", "hosting":
 		if !admin {
 			return ErrActionNotAllowed
+		}
+		if in.Action == "hosting" {
+			return runHosting(ctx, in, out)
 		}
 		return runApplication(ctx, in, out, "/usr/bin/docker", []string{"PATH=/usr/bin:/bin", "HOME=/var/empty", "DOCKER_HOST=unix:///var/run/docker.sock"})
 	case "start", "stop", "restart":

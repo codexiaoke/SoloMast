@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,7 +40,9 @@ func (p Plan) Validate() error {
 		return errInvalid
 	}
 	if v.Type == "child" {
-		if !clean(p.ParentRoot) || !sourceDir(p.ParentRoot) && !strings.HasPrefix(p.ParentRoot, Root+"/data/"+v.ParentID+"/") {
+		prefix := Root + "/data/" + v.ParentID + "/"
+		rev, e := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(p.ParentRoot, prefix), "/public"))
+		if e != nil || rev <= 0 || p.ParentRoot != prefix+strconv.Itoa(rev)+"/public" {
 			return errInvalid
 		}
 	}
@@ -77,9 +80,6 @@ func (p Plan) DocumentRoot() string {
 	if p.Spec.Type == "child" {
 		return p.ParentRoot + "/" + p.Spec.Directory
 	}
-	if p.Spec.Directory != "" {
-		return p.Spec.Directory
-	}
 	return p.Folder() + "/public"
 }
 
@@ -103,7 +103,7 @@ func (p Plan) Render() (string, error) {
 func (p Plan) gateway() string {
 	switch p.Spec.Engine {
 	case "caddy":
-		return fmt.Sprintf("{\n admin unix/%s/admin.sock\n http_port %d\n https_port %d\n}\nimport %s/sites/*.conf\n", Root, p.Spec.Port, p.Spec.HTTPSPort, Root)
+		return fmt.Sprintf("{\n admin unix//run/solomast-caddy.sock\n http_port %d\n https_port %d\n}\nimport %s/sites/*.conf\n", p.Spec.Port, p.Spec.HTTPSPort, Root)
 	case "nginx":
 		return "include " + Root + "/sites/*.conf;\n"
 	default:

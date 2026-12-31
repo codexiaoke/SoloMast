@@ -217,7 +217,7 @@ func (s *Service) Operate(ctx context.Context, k Key, f proto.Frame) (proto.Fram
 	}
 	defer st.Release()
 	timeout := 12 * time.Second
-	if f.Action == "application" {
+	if f.Action == "application" || f.Action == "hosting" {
 		timeout = 260 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)

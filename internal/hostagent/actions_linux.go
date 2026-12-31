@@ -46,7 +46,7 @@ var processName = regexp.MustCompile(`users:\(\("([^"]+)",pid=([0-9]+)`)
 
 func perform(ctx context.Context, in proto.Frame, out *proto.Frame, policy PolicySnapshot) error {
 	switch in.Action {
-	case "application":
+	case "application", "hosting":
 		if !in.RootAccess || !policy.administrative() || !policy.AllowApps {
 			return errDenied
 		}
@@ -154,7 +154,7 @@ func callHelper(ctx context.Context, in proto.Frame, out *proto.Frame) error {
 	}
 	defer func() { _ = conn.Close() }()
 	timeout := 10 * time.Second
-	if in.Action == "application" {
+	if in.Action == "application" || in.Action == "hosting" {
 		timeout = 250 * time.Second
 	}
 	_ = conn.SetDeadline(time.Now().Add(timeout))
