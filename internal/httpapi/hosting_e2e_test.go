@@ -35,14 +35,29 @@ import (
 )
 
 type webFleet struct {
+	secondary, offline string
+	renewals           []string
 	appFleet
 	ports      []proto.Row
 	tlsActions []string
 }
 
-func (f *webFleet) Operate(_ context.Context, _ devices.Key, frame proto.Frame) (proto.Frame, error) {
+func (f *webFleet) List(ctx context.Context, ws string) ([]devices.Host, error) {
+	hosts, err := f.appFleet.List(ctx, ws)
+	if f.secondary != "" {
+		extra := f.host
+		extra.ID = f.secondary
+		hosts = append(hosts, extra)
+	}
+	return hosts, err
+}
+
+func (f *webFleet) Operate(_ context.Context, device devices.Key, frame proto.Frame) (proto.Frame, error) {
 	f.last = frame
 	if frame.Action == "ports" {
+		if device.ID == f.secondary {
+			return proto.Frame{}, nil
+		}
 		return proto.Frame{Rows: f.ports}, nil
 	}
 	var plan webspec.Plan
@@ -55,6 +70,12 @@ func (f *webFleet) Operate(_ context.Context, _ devices.Key, frame proto.Frame) 
 	switch frame.Destination {
 	case "proof", "clearProof", "renew":
 		f.tlsActions = append(f.tlsActions, frame.Destination)
+		if frame.Destination == "renew" {
+			f.renewals = append(f.renewals, plan.Spec.DeviceID)
+			if f.offline == plan.Spec.DeviceID {
+				return proto.Frame{}, errors.New("device offline")
+			}
+		}
 		if frame.Destination == "renew" && (plan.Revision != 1 || plan.CheckCertificate() != nil || plan.Spec.Content != "" || plan.Spec.Hosts[0] != "example.com") {
 			return proto.Frame{}, errors.New("renewed unapproved draft")
 		}
@@ -108,6 +129,7 @@ func TestHosting(t *testing.T) {
 		return result
 	}
 	run := func(action, key string, revision, status int) api.HostingResult {
+		t.Helper()
 		return request(m{"action": action, "id": key, "revision": revision}, status)
 	}
 	ca := request(m{"action": "save", "spec": m{"name": "Company", "kind": "authority", "algorithm": "ec384"}}, 200)
@@ -279,6 +301,15 @@ func TestHosting(t *testing.T) {
 	sharedSite := m{"kind": "site", "type": "static", "name": "live", "deviceId": host, "hosts": []string{"example.com"}, "content": "live", "tls": "certificate", "certificateId": shared.Id}
 	live := request(m{"action": "save", "spec": sharedSite}, 200)
 	run("apply", live.Id, 1, 200)
+	fleet.secondary = id.NewDevice().String()
+	secondGateway := request(m{"action": "save", "spec": m{"name": "east", "kind": "gateway", "deviceId": fleet.secondary, "engine": "caddy", "port": 80, "httpsPort": 443}}, 200)
+	run("apply", secondGateway.Id, 1, 200)
+	sharedSite["deviceId"] = fleet.secondary
+	live2 := request(m{"action": "save", "spec": sharedSite}, 200)
+	run("apply", live2.Id, 1, 200)
+	sharedSite["deviceId"] = host
+	fleet.renewals = nil
+	fleet.offline = fleet.secondary
 	sharedSite["content"] = "draft"
 	sharedSite["hosts"] = []string{"draft.example.com"}
 	delete(sharedSite, "certificateId")
@@ -292,6 +323,21 @@ func TestHosting(t *testing.T) {
 	if fp == "" || !strings.Contains(doJSON(t, srv, "GET", address, nil, cookies).Body.String(), `"installedFingerprint":"`+fp+`"`) {
 		t.Fatal("missing deployment receipt")
 	}
+	if len(fleet.renewals) != 2 || !strings.Contains(doJSON(t, srv, "GET", address, nil, cookies).Body.String(), "deployFailed") {
+		t.Fatal("missing partial deployment")
+	}
+	fleet.offline = ""
+	retried := run("deployCertificate", shared.Id, 3, 200)
+	if retried.State != "deployed" || len(fleet.renewals) != 3 || fleet.renewals[2] != fleet.secondary || issueCount != 7 {
+		t.Fatal("retry must only touch the failed server without reissuing")
+	}
+	if strings.Count(doJSON(t, srv, "GET", address, nil, cookies).Body.String(), `"installedFingerprint":"`+fp+`"`) != 2 {
+		t.Fatal("expected two live receipts")
+	}
+	run("stop", live2.Id, 1, 200)
+	run("remove", live2.Id, 1, 200)
+	run("stop", secondGateway.Id, 1, 200)
+	run("remove", secondGateway.Id, 1, 200)
 	reject = true
 	run("renew", shared.Id, 3, 409)
 	if run("detail", shared.Id, 3, 200).History[0].Spec.Fingerprint != fp {
@@ -299,7 +345,14 @@ func TestHosting(t *testing.T) {
 	}
 	run("stop", live.Id, 2, 200)
 	run("remove", live.Id, 2, 200)
-	run("remove", shared.Id, 3, 200)
+	request(m{"action": "editCertificate", "id": shared.Id, "revision": 3, "spec": m{"kind": "certificate", "name": "Renamed", "autoRenew": false}}, 200)
+	if err := hosting.RenewDue(t.Context(), workspace, shared.Id, due); err != nil || issueCount != 8 {
+		t.Fatal("disabled renewal accepted an old job")
+	}
+	if run("detail", shared.Id, 4, 200).History[0].Spec.Fingerprint != fp {
+		t.Fatal("edit discarded key material")
+	}
+	run("remove", shared.Id, 4, 200)
 	run("remove", account.Id, 1, 200)
 	run("stop", gateway.Id, 1, 200)
 	run("remove", gateway.Id, 1, 200)
