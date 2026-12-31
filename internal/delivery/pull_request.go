@@ -1056,7 +1056,7 @@ func (s *Service) publicRequest(ctx context.Context, ws, name string, number int
 		return r, PullRequest{}, err
 	}
 	p, err := s.store.PullRequest(ctx, r, number)
-	if err == nil && p.crossRepo(r) && !p.ConfirmPublicContribution {
+	if err == nil && (p.State == "draft" || p.crossRepo(r) && !p.ConfirmPublicContribution) {
 		return r, PullRequest{}, apperr.NotFound("PULL_REQUEST_NOT_FOUND", "Pull request not found.")
 	}
 	return r, p, err
@@ -1068,8 +1068,12 @@ func (s *Service) PublicListPullRequests(ctx context.Context, ws, name string, f
 	if err != nil {
 		return nil, err
 	}
-	// Publishing the upstream later cannot grant consent on behalf of the author.
+	// Publishing the upstream later cannot grant consent on behalf of the author,
+	// and draft pull requests remain hidden from anonymous visitors.
 	filter.PublicOnly = true
+	if filter.State == "draft" {
+		return []PublicPullRequest{}, nil
+	}
 	list, err := s.pulls(ctx, r, filter)
 	if err != nil {
 		return nil, err

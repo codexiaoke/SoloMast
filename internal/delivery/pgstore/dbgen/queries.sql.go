@@ -2844,7 +2844,7 @@ func (q *Queries) ListPRThreads(ctx context.Context, arg ListPRThreadsParams) ([
 const listPullRequests = `-- name: ListPullRequests :many
 SELECT id, workspace_id, repository_id, number, author_id, title, description, state, source_branch, target_branch, head_oid, base_oid, merge_base_oid, current_revision_id, source_missing, reviewer_ids, merge_operation_id, merge_strategy, merge_commit_oid, rebased_commits, merged_by, merged_at, closed_at, created_at, updated_at, source_workspace_id, source_repository_id, confirm_public_contribution, merge_actor_id, merge_candidate FROM delivery.pull_requests
 WHERE workspace_id = $1 AND repository_id = $2
-  AND (NOT $3::boolean OR source_repository_id = repository_id OR confirm_public_contribution)
+  AND (NOT $3::boolean OR (state <> 'draft' AND (source_repository_id = repository_id OR confirm_public_contribution)))
   AND ($4::text = '' OR state = $4)
   AND ($5::text = '' OR source_branch = $5)
   AND ($6::text = '' OR target_branch = $6)

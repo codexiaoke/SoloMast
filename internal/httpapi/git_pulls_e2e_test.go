@@ -267,6 +267,8 @@ func TestGitPullRequests(t *testing.T) {
 
 func (f pullFixture) verifyPublicPull(t *testing.T) {
 	t.Helper()
+	draft := f.create(t, "secret-draft", true, "Secret Draft Title")
+	draftPath := fmt.Sprintf("/%d", draft.Number)
 	public := "/api/v1/public/repositories/" + f.ws + "/code/pull-requests"
 	links := []string{"", "/1", "/1/diff?path=README.md", "/1/threads", "/1/reviews"}
 	f.owner.call(t, "PATCH", f.path, map[string]any{"visibility": "public", "confirmPublicHistory": true}, 200, nil)
@@ -276,10 +278,28 @@ func (f pullFixture) verifyPublicPull(t *testing.T) {
 		if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" || !strings.Contains(body, []string{"First", "First", "second version", "fix this", "approved"}[i]) {
 			t.Fatalf("anonymous read %s: %d %s", suffix, rec.Code, body)
 		}
+		if strings.Contains(body, "Secret Draft Title") {
+			t.Fatalf("leaked draft pull request in %s: %s", suffix, body)
+		}
 		for _, secret := range []string{f.ownerID, f.devID, f.reviewerID, "reviewerIds", "detailsUrl", "ci.example.test", "rebasedCommits", "currentRevisionId", "checks"} {
 			if strings.Contains(body, secret) {
 				t.Fatalf("leaked %s in %s", secret, body)
 			}
+		}
+	}
+	var draftList generated.PublicGitPullRequestList
+	rec := doJSON(t, f.owner.handler, "GET", public+"?state=draft", nil, nil)
+	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("public draft filter: %d %s", rec.Code, rec.Body.String())
+	}
+	decodeJSON(t, rec.Body.Bytes(), &draftList)
+	if len(draftList.Items) != 0 {
+		t.Fatalf("expected empty public draft list, got %+v", draftList.Items)
+	}
+	for _, suffix := range []string{draftPath, draftPath + "/diff", draftPath + "/threads", draftPath + "/reviews"} {
+		drec := doJSON(t, f.owner.handler, "GET", public+suffix, nil, nil)
+		if drec.Code != 404 || drec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("draft PR disclosed on %s: %d %s", suffix, drec.Code, drec.Body.String())
 		}
 	}
 	f.owner.call(t, "PATCH", f.path, map[string]string{"visibility": "private"}, 200, nil)

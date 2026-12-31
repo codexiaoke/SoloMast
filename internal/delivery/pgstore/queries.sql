@@ -340,7 +340,7 @@ WHERE workspace_id = $1 AND repository_id = $2 AND pull_request_id = $3 AND revi
 -- name: ListPullRequests :many
 SELECT * FROM delivery.pull_requests
 WHERE workspace_id = $1 AND repository_id = $2
-  AND (NOT sqlc.arg(public_only)::boolean OR source_repository_id = repository_id OR confirm_public_contribution)
+  AND (NOT sqlc.arg(public_only)::boolean OR (state <> 'draft' AND (source_repository_id = repository_id OR confirm_public_contribution)))
   AND (sqlc.arg(state)::text = '' OR state = sqlc.arg(state))
   AND (sqlc.arg(source_branch)::text = '' OR source_branch = sqlc.arg(source_branch))
   AND (sqlc.arg(target_branch)::text = '' OR target_branch = sqlc.arg(target_branch))
