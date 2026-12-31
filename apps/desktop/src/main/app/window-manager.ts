@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { type DaemonStatus, DESKTOP_EVENTS } from '@solomast/desktop-bridge';
-import { BrowserWindow, dialog } from 'electron';
+import { BrowserWindow, dialog, nativeTheme } from 'electron';
 
 import type { SharedConfigStore } from '../core/config-store';
 import type { LocalDaemonService } from '../modules/daemon/service';
@@ -48,6 +48,8 @@ export class WindowManager {
       y: bounds?.y,
       minWidth: 920,
       minHeight: 620,
+      show: false,
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1117' : '#f7f8fa',
       title: 'SoloMast',
       webPreferences: {
         preload: join(__dirname, '../preload/index.cjs'),
@@ -56,6 +58,13 @@ export class WindowManager {
         nodeIntegration: false,
         webSecurity: true,
       },
+    });
+
+    // Wait for first painted frame so the window never flashes white/black on startup.
+    win.once('ready-to-show', () => {
+      if (!win.isDestroyed()) {
+        win.show();
+      }
     });
 
     hardenWebContents(win.webContents);
