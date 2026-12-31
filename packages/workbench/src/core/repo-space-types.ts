@@ -71,6 +71,8 @@ export interface GitHostSidebarStatus {
 
 export function gitHostLabel(state?: string) {
   switch (state) {
+    case 'unconfigured':
+      return '未配置';
     case 'running':
       return '运行中';
     case 'draining':

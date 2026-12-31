@@ -65,13 +65,29 @@ export function useHost(workspaceId: string, live = false) {
     queryKey: [workspaceId, 'repos', 'service'],
     queryFn: ({ signal }) => getGitService({ client, signal }),
   });
+  const canDiagnose =
+    !!workspaceId && user?.role === 'super_admin' && service.data?.state === 'running';
   const diagnostics = useQuery({
     ...shared,
-    enabled: !!workspaceId && user?.role === 'super_admin',
+    enabled: canDiagnose,
     queryKey: [workspaceId, 'repos', 'diagnostics'],
     queryFn: ({ signal }) => getGitDiagnostics({ client, signal }),
   });
-  return { service, diagnostics };
+  return {
+    service,
+    diagnostics: {
+      // Disabled queries retain cached data after the service stops or privileges change.
+      data: canDiagnose && !diagnostics.error ? diagnostics.data : undefined,
+      isLoading: diagnostics.isLoading,
+    },
+    async refresh() {
+      const latest = await service.refetch();
+      // Enabling the query on a transition to running already triggers the first fetch.
+      if (canDiagnose && latest.isSuccess && latest.data.state === 'running') {
+        await diagnostics.refetch();
+      }
+    },
+  };
 }
 
 export function statsOptions(client: SoloMastApiClient, scope: WorkspaceScope) {

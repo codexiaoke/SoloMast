@@ -43,6 +43,22 @@ it.each(['启动', '重启', '停止'])(
     });
   },
 );
+it.each([
+  ['unconfigured', '未配置'],
+  ['stopped', '已停止'],
+])('does not request diagnostics for a %s host, including manual refresh', async (state, label) => {
+  const { calls } = await mount(
+    '/infrastructure?tab=apps',
+    { [`GET ${apps}`]: { ...status, state, activeTransfers: 0 } },
+    'super_admin',
+  );
+  await visible(label);
+  await click('刷新状态');
+  await vi.waitFor(() =>
+    expect(calls.filter((r) => r.url.endsWith(apps)).length).toBeGreaterThan(1),
+  );
+  expect(calls.some((r) => r.url.endsWith('/diagnostics'))).toBe(false);
+});
 it('shows only basic service status to members', async () => {
   const { calls } = await mount('/infrastructure?tab=apps', { [`GET ${apps}`]: status });
   await visible('运行中');

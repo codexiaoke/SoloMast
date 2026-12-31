@@ -18,9 +18,9 @@ const labels = { start: '启动', stop: '停止', restart: '重启' };
 type Action = GitServiceOperation['action'];
 export function GitServiceCard() {
   const { workspace, user } = useWorkspace();
-  const { service, diagnostics } = useGitHost(workspace.id, true);
+  const { service, diagnostics, refresh } = useGitHost(workspace.id, true);
   const admin = user?.role === 'super_admin';
-  const host = admin && !diagnostics.error ? diagnostics.data : undefined;
+  const host = diagnostics.data;
   const info = service.data ?? host;
   return (
     <article className="space-y-4 rounded-xl border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-stage)] p-4 text-[13px] tabular-nums shadow-[var(--sm-rim-top)]">
@@ -47,15 +47,17 @@ export function GitServiceCard() {
         <Diagnostics host={host} />
       ) : (
         <p className="text-[var(--sm-text-muted)]">
-          {!admin
-            ? '完整诊断与服务控制仅对超级管理员开放。'
-            : diagnostics.isLoading
-              ? '正在诊断…'
-              : '完整诊断暂不可用'}
+          {info?.state === 'unconfigured'
+            ? '尚未配置 Git 托管。请先在面板主机初始化存储并配置托管服务。'
+            : !admin
+              ? '完整诊断与服务控制仅对超级管理员开放。'
+              : diagnostics.isLoading
+                ? '正在诊断…'
+                : '完整诊断暂不可用'}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {admin && (
+        {admin && info?.state !== 'unconfigured' && (
           <Controls
             key={workspace.id}
             busy={
@@ -67,14 +69,7 @@ export function GitServiceCard() {
             }
           />
         )}
-        <Button
-          className="ml-auto"
-          variant="ghost"
-          onClick={() => {
-            void service.refetch();
-            if (admin) void diagnostics.refetch();
-          }}
-        >
+        <Button className="ml-auto" variant="ghost" onClick={() => void refresh()}>
           刷新状态
         </Button>
       </div>
