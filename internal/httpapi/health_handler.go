@@ -11,6 +11,7 @@ import (
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitlocal"
 	"solomast/internal/devices"
+	"solomast/internal/errtrack"
 	"solomast/internal/feedback"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
@@ -43,6 +44,7 @@ type apiHandler struct {
 	feedback        *feedback.Service
 	feedbackLimiter *feedbackRateLimiter
 	notify          *notify.Service
+	errtrack        *errtrack.Service
 	version         string
 	db              DatabasePinger
 	clock           clock.Clock

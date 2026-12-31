@@ -1,0 +1,255 @@
+schemas:
+  ErrorLevel:
+    type: string
+    enum: [fatal, error, warning]
+
+  ErrorPlatform:
+    type: string
+    enum: [web, backend, electron, android, ios, go, cli, updater, other]
+
+  ErrorIssueStatus:
+    type: string
+    enum: [open, in_progress, resolved, ignored, regressed]
+
+  ErrorSource:
+    type: object
+    required:
+      - id
+      - workspaceId
+      - projectId
+      - projectName
+      - projectSlug
+      - enabled
+      - ingestKeyPrefix
+      - dailyLimit
+      - retentionDays
+      - sampleRate
+      - notifyOnNew
+      - notifyOnRegression
+      - eventsToday
+      - droppedToday
+      - createdAt
+      - updatedAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      projectId: { type: string }
+      projectName: { type: string }
+      projectSlug: { type: string }
+      enabled: { type: boolean }
+      ingestKeyPrefix: { type: string }
+      dailyLimit: { type: integer }
+      retentionDays: { type: integer }
+      sampleRate: { type: number, format: double }
+      notifyOnNew: { type: boolean }
+      notifyOnRegression: { type: boolean }
+      eventsToday: { type: integer }
+      droppedToday: { type: integer }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  ErrorSourceList:
+    type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/ErrorSource" }
+
+  UpsertErrorSourceRequest:
+    type: object
+    required: [enabled]
+    properties:
+      enabled: { type: boolean }
+      dailyLimit: { type: integer, minimum: 100, maximum: 500000 }
+      retentionDays: { type: integer, minimum: 1, maximum: 365 }
+      sampleRate: { type: number, format: double, minimum: 0.01, maximum: 1 }
+      notifyOnNew: { type: boolean }
+      notifyOnRegression: { type: boolean }
+
+  UpsertErrorSourceResponse:
+    type: object
+    required: [source]
+    properties:
+      source: { $ref: "#/schemas/ErrorSource" }
+      ingestKey:
+        type: string
+        description: One-time raw project ingest key returned only when newly created or rotated.
+
+  ErrorIssue:
+    type: object
+    required:
+      - id
+      - workspaceId
+      - projectId
+      - projectName
+      - projectSlug
+      - shortCode
+      - exceptionType
+      - title
+      - culprit
+      - level
+      - platform
+      - environment
+      - status
+      - isTest
+      - eventCount
+      - affectedUsersKnown
+      - affectedUsersCount
+      - firstRelease
+      - lastRelease
+      - resolvedRelease
+      - linkedCommit
+      - notes
+      - firstSeenAt
+      - lastSeenAt
+      - createdAt
+      - updatedAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      projectId: { type: string }
+      projectName: { type: string }
+      projectSlug: { type: string }
+      shortCode: { type: string }
+      exceptionType: { type: string }
+      title: { type: string }
+      culprit: { type: string }
+      level: { $ref: "#/schemas/ErrorLevel" }
+      platform: { $ref: "#/schemas/ErrorPlatform" }
+      environment: { type: string }
+      status: { $ref: "#/schemas/ErrorIssueStatus" }
+      isTest: { type: boolean }
+      eventCount: { type: integer, format: int64 }
+      affectedUsersKnown: { type: boolean }
+      affectedUsersCount: { type: integer, format: int64 }
+      firstRelease: { type: string }
+      lastRelease: { type: string }
+      resolvedRelease: { type: string }
+      linkedWorkItemId: { type: string, nullable: true }
+      linkedCommit: { type: string }
+      notes: { type: string }
+      firstSeenAt: { type: string, format: date-time }
+      lastSeenAt: { type: string, format: date-time }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  ErrorEvent:
+    type: object
+    required:
+      - id
+      - issueId
+      - exceptionType
+      - message
+      - stackTrace
+      - level
+      - platform
+      - environment
+      - releaseVersion
+      - channel
+      - tags
+      - context
+      - isTest
+      - occurredAt
+      - receivedAt
+    properties:
+      id: { type: string }
+      issueId: { type: string }
+      clientEventId: { type: string }
+      exceptionType: { type: string }
+      message: { type: string }
+      stackTrace: { type: string }
+      level: { $ref: "#/schemas/ErrorLevel" }
+      platform: { $ref: "#/schemas/ErrorPlatform" }
+      environment: { type: string }
+      releaseVersion: { type: string }
+      channel: { type: string }
+      tags:
+        type: object
+        additionalProperties: { type: string }
+      context:
+        type: object
+        additionalProperties: true
+      isTest: { type: boolean }
+      occurredAt: { type: string, format: date-time }
+      receivedAt: { type: string, format: date-time }
+
+  ErrorIssueDetail:
+    type: object
+    required: [issue, events]
+    properties:
+      issue: { $ref: "#/schemas/ErrorIssue" }
+      events:
+        type: array
+        items: { $ref: "#/schemas/ErrorEvent" }
+
+  ErrorSummaryStats:
+    type: object
+    required: [openCount, regressedCount, events24h, droppedToday]
+    properties:
+      openCount: { type: integer, format: int64 }
+      regressedCount: { type: integer, format: int64 }
+      events24h: { type: integer, format: int64 }
+      droppedToday: { type: integer, format: int64 }
+
+  ErrorIssuePage:
+    type: object
+    required: [items, total, limit, offset, stats]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/ErrorIssue" }
+      total: { type: integer, format: int64 }
+      limit: { type: integer }
+      offset: { type: integer }
+      stats: { $ref: "#/schemas/ErrorSummaryStats" }
+
+  UpdateErrorIssueRequest:
+    type: object
+    properties:
+      status: { $ref: "#/schemas/ErrorIssueStatus" }
+      resolvedRelease: { type: string, maxLength: 64 }
+      linkedCommit: { type: string, maxLength: 64 }
+      notes: { type: string, maxLength: 4000 }
+
+  ConvertErrorToTaskRequest:
+    type: object
+    properties:
+      priority:
+        type: string
+        enum: [low, medium, high, urgent]
+
+  IngestErrorEventRequest:
+    type: object
+    required: [message]
+    properties:
+      clientEventId: { type: string, maxLength: 128 }
+      exceptionType: { type: string, maxLength: 120 }
+      message: { type: string, minLength: 1, maxLength: 2000 }
+      stackTrace: { type: string, maxLength: 32768 }
+      culprit: { type: string, maxLength: 160 }
+      level: { $ref: "#/schemas/ErrorLevel" }
+      platform: { $ref: "#/schemas/ErrorPlatform" }
+      environment: { type: string, maxLength: 48 }
+      releaseVersion: { type: string, maxLength: 64 }
+      channel: { type: string, maxLength: 32 }
+      userId: { type: string, maxLength: 128 }
+      tags:
+        type: object
+        additionalProperties: { type: string }
+      context:
+        type: object
+        additionalProperties: true
+      occurredAt: { type: string, format: date-time }
+      isTest: { type: boolean }
+
+  IngestErrorEventResponse:
+    type: object
+    required: [eventId, issueId, shortCode, deduplicated, isNewIssue, regressed]
+    properties:
+      eventId: { type: string }
+      issueId: { type: string }
+      shortCode: { type: string }
+      deduplicated: { type: boolean }
+      isNewIssue: { type: boolean }
+      regressed: { type: boolean }

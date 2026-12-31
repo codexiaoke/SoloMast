@@ -13,6 +13,7 @@ import { OverviewHomePage } from '../features/overview';
 import { rootRoute } from '../routes/__root';
 import { agentsRoute } from '../routes/agents';
 import { devicesRoute } from '../routes/devices';
+import { errorsRoute } from '../routes/errors';
 import { feedbackRoute } from '../routes/feedback';
 import { ideasRoute } from '../routes/ideas';
 import { indexRoute } from '../routes/index';
@@ -42,6 +43,7 @@ const routeTree = rootRoute.addChildren([
   devicesRoute,
   infrastructureRoute,
   observabilityRoute,
+  errorsRoute,
   feedbackRoute,
   publicFeedbackRoute,
   settingsRoute,

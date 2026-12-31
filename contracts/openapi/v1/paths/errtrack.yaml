@@ -1,0 +1,283 @@
+ingest:
+  post:
+    operationId: ingestErrorEvent
+    summary: Ingest an application error event authenticated by project ingest key
+    tags: [errors]
+    security: []
+    parameters:
+      - name: X-SoloMast-Error-Key
+        in: header
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/errtrack.yaml#/schemas/IngestErrorEventRequest" }
+    responses:
+      "201":
+        description: Error event accepted and grouped
+        content:
+          application/json:
+            schema: { $ref: "../components/errtrack.yaml#/schemas/IngestErrorEventResponse" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "429":
+        description: Project daily error event quota reached
+        content:
+          application/json:
+            schema: { $ref: "../components/common.yaml#/schemas/ErrorResponse" }
+
+sources:
+  get:
+    operationId: listErrorSources
+    summary: List project error tracking sources and daily ingestion stats
+    tags: [errors]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Project error sources
+        content:
+          application/json:
+            schema: { $ref: "../components/errtrack.yaml#/schemas/ErrorSourceList" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+projectSource:
+  put:
+    operationId: upsertErrorSource
+    summary: Enable or update error tracking settings for a project
+    tags: [errors]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/errtrack.yaml#/schemas/UpsertErrorSourceRequest" }
+    responses:
+      "200":
+        description: Saved error tracking source
+        content:
+          application/json:
+            schema: { $ref: "../components/errtrack.yaml#/schemas/UpsertErrorSourceResponse" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+rotateKey:
+  post:
+    operationId: rotateErrorSourceKey
+    summary: Rotate a project's error ingestion key and return the new one-time key
+    tags: [errors]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Rotated error tracking source and one-time ingest key
+        content:
+          application/json:
+            schema: { $ref: "../components/errtrack.yaml#/schemas/UpsertErrorSourceResponse" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+testEvent:
+  post:
+    operationId: sendTestErrorEvent
+    summary: Send a marked synthetic test error event for a configured project
+    tags: [errors]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "201":
+        description: Synthetic test error event recorded
+        content:
+          application/json:
+            schema: { $ref: "../components/errtrack.yaml#/schemas/IngestErrorEventResponse" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+issues:
+  get:
+    operationId: listErrorIssues
+    summary: List and filter aggregated error issues across a workspace
+    tags: [errors]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: query
+        schema: { type: string }
+      - name: status
+        in: query
+        schema: { $ref: "../components/errtrack.yaml#/schemas/ErrorIssueStatus" }
+      - name: level
+        in: query
+        schema: { $ref: "../components/errtrack.yaml#/schemas/ErrorLevel" }
+      - name: platform
+        in: query
+        schema: { $ref: "../components/errtrack.yaml#/schemas/ErrorPlatform" }
+      - name: environment
+        in: query
+        schema: { type: string }
+      - name: release
+        in: query
+        schema: { type: string }
+      - name: includeTest
+        in: query
+        schema: { type: boolean }
+      - name: q
+        in: query
+        schema: { type: string }
+      - name: limit
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 100 }
+      - name: offset
+        in: query
+        schema: { type: integer, minimum: 0 }
+    responses:
+      "200":
+        description: Paginated error issues and workspace stats
+        content:
+          application/json:
+            schema: { $ref: "../components/errtrack.yaml#/schemas/ErrorIssuePage" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+issue:
+  get:
+    operationId: getErrorIssue
+    summary: Get one error issue and its recent sanitized event occurrences
+    tags: [errors]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: issueId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Error issue details with recent events
+        content:
+          application/json:
+            schema: { $ref: "../components/errtrack.yaml#/schemas/ErrorIssueDetail" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+  patch:
+    operationId: updateErrorIssue
+    summary: Update issue triage status, resolved release, linked commit, or notes
+    tags: [errors]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: issueId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/errtrack.yaml#/schemas/UpdateErrorIssueRequest" }
+    responses:
+      "200":
+        description: Updated error issue
+        content:
+          application/json:
+            schema: { $ref: "../components/errtrack.yaml#/schemas/ErrorIssue" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+  delete:
+    operationId: deleteErrorIssue
+    summary: Delete an error issue and its associated events
+    tags: [errors]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: issueId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204":
+        description: Error issue deleted
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+convertTask:
+  post:
+    operationId: convertErrorToTask
+    summary: Convert an error issue into a linked project work item
+    tags: [errors]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: issueId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: "../components/errtrack.yaml#/schemas/ConvertErrorToTaskRequest" }
+    responses:
+      "200":
+        description: Error issue linked to the newly created project task
+        content:
+          application/json:
+            schema: { $ref: "../components/errtrack.yaml#/schemas/ErrorIssue" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"

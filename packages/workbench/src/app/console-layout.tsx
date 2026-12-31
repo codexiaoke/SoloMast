@@ -183,6 +183,11 @@ export function ConsoleLayout() {
         void navigate({ to: '/feedback' });
         return;
       }
+      if (pathPart === '/errors') {
+        const issueId = searchParams.get('issueId') ?? undefined;
+        void navigate({ to: '/errors', search: { issueId } });
+        return;
+      }
       if (pathPart?.startsWith('/projects/')) {
         const parts = pathPart.split('/').filter(Boolean);
         const projectId = parts[1] ?? '';

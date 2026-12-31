@@ -17,6 +17,7 @@ import (
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitlocal"
 	"solomast/internal/devices"
+	"solomast/internal/errtrack"
 	"solomast/internal/feedback"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
@@ -45,6 +46,7 @@ type Deps struct {
 	Devices           *devices.Service
 	Feedback          *feedback.Service
 	Notify            *notify.Service
+	ErrTrack          *errtrack.Service
 	Web               fs.FS
 	Version           string
 	Logger            *slog.Logger
@@ -109,6 +111,7 @@ func NewServer(deps Deps) http.Handler {
 		feedback:        deps.Feedback,
 		feedbackLimiter: newFeedbackRateLimiter(),
 		notify:          deps.Notify,
+		errtrack:        deps.ErrTrack,
 		version:         version,
 		db:              deps.DB,
 		clock:           clk,

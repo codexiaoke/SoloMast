@@ -79,6 +79,13 @@ export function buildCommandItems({
       onSelect: () => onNavigateTarget('/feedback'),
     },
     {
+      id: 'nav-errors',
+      group: '项目',
+      title: '应用异常',
+      subtitle: '查看异常堆栈聚合、复发提醒与 SDK 接入配置',
+      onSelect: () => onNavigateTarget('/errors'),
+    },
+    {
       id: 'nav-import',
       group: '项目',
       title: '新建 / 接入项目',

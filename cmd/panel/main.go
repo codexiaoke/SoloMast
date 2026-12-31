@@ -32,6 +32,8 @@ import (
 	deliverypg "solomast/internal/delivery/pgstore"
 	"solomast/internal/devices"
 	devicespg "solomast/internal/devices/pgstore"
+	"solomast/internal/errtrack"
+	errtrackpg "solomast/internal/errtrack/pgstore"
 	"solomast/internal/feedback"
 	feedbackpg "solomast/internal/feedback/pgstore"
 	"solomast/internal/harness"
@@ -110,6 +112,7 @@ func run(parent context.Context) error {
 		projectsSvc *projects.Service
 		feedbackSvc *feedback.Service
 		notifySvc   *notify.Service
+		errtrackSvc *errtrack.Service
 		systemSvc   *system.Service
 		harnessSvc  *harness.Service
 		mcpGateway  *mcp.Gateway
@@ -279,6 +282,38 @@ func run(parent context.Context) error {
 			}
 		})
 
+		errtrackStore := errtrackpg.New(pool, accessStore.InsertAuditLogTx)
+		errtrackSvc, err = errtrack.New(errtrackStore, accessSvc, &projectsFeedbackAdapter{svc: projectsSvc}, clk)
+		if err != nil {
+			return fmt.Errorf("init errtrack service: %w", err)
+		}
+		errtrackSvc.SetAlertHook(func(hookCtx context.Context, ev errtrack.AlertEvent) {
+			sev := notify.SeverityWarn
+			if ev.Issue.Level == errtrack.LevelFatal || ev.Regressed {
+				sev = notify.SeverityCritical
+			}
+			prefix := "新应用异常"
+			eventType := "error.new"
+			if ev.Regressed {
+				prefix = "已修复异常复发"
+				eventType = "error.regressed"
+			}
+			_, nErr := notifySvc.Dispatch(hookCtx, notify.DispatchInput{
+				WorkspaceID:  ev.WorkspaceID,
+				Category:     notify.CategorySystem,
+				EventType:    eventType,
+				Severity:     sev,
+				Title:        fmt.Sprintf("[%s] %s (%s): %s", ev.ProjectName, prefix, ev.Issue.ShortCode, ev.Issue.Title),
+				Body:         fmt.Sprintf("平台: %s · 环境: %s · 版本: %s · 位置: %s", ev.Issue.Platform, ev.Issue.Environment, ev.Issue.LastRelease, ev.Issue.Culprit),
+				LinkPath:     fmt.Sprintf("/errors?issueId=%s", ev.Issue.ID),
+				ResourceType: "error_issue",
+				ResourceID:   ev.Issue.ID,
+			})
+			if nErr != nil {
+				logger.Warn("dispatch error alert notification failed", "issue_id", ev.Issue.ID, "err", nErr)
+			}
+		})
+
 		agentsStore := agentspg.New(pool, agentspg.TxHooks{
 			OnTimeline: func(txCtx context.Context, tx pgx.Tx, rec agents.TimelineRecord) error {
 				return systemStore.InsertTimelineEventTx(txCtx, tx, system.TimelineEvent{
@@ -379,6 +414,7 @@ func run(parent context.Context) error {
 		Devices:           deviceSvc,
 		Feedback:          feedbackSvc,
 		Notify:            notifySvc,
+		ErrTrack:          errtrackSvc,
 		SetupEntry:        setupEntry,
 		Version:           panelVersion,
 		Git:               gitSvc,

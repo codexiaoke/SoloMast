@@ -1126,6 +1126,167 @@ export type NotificationDeliveryPage = {
     offset: number;
 };
 
+export type ErrorLevel = 'fatal' | 'error' | 'warning';
+
+export type ErrorPlatform = 'web' | 'backend' | 'electron' | 'android' | 'ios' | 'go' | 'cli' | 'updater' | 'other';
+
+export type IngestErrorEventRequest = {
+    clientEventId?: string;
+    exceptionType?: string;
+    message: string;
+    stackTrace?: string;
+    culprit?: string;
+    level?: ErrorLevel;
+    platform?: ErrorPlatform;
+    environment?: string;
+    releaseVersion?: string;
+    channel?: string;
+    userId?: string;
+    tags?: {
+        [key: string]: string;
+    };
+    context?: {
+        [key: string]: unknown;
+    };
+    occurredAt?: string;
+    isTest?: boolean;
+};
+
+export type IngestErrorEventResponse = {
+    eventId: string;
+    issueId: string;
+    shortCode: string;
+    deduplicated: boolean;
+    isNewIssue: boolean;
+    regressed: boolean;
+};
+
+export type ErrorSource = {
+    id: string;
+    workspaceId: string;
+    projectId: string;
+    projectName: string;
+    projectSlug: string;
+    enabled: boolean;
+    ingestKeyPrefix: string;
+    dailyLimit: number;
+    retentionDays: number;
+    sampleRate: number;
+    notifyOnNew: boolean;
+    notifyOnRegression: boolean;
+    eventsToday: number;
+    droppedToday: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type ErrorSourceList = {
+    items: Array<ErrorSource>;
+};
+
+export type UpsertErrorSourceRequest = {
+    enabled: boolean;
+    dailyLimit?: number;
+    retentionDays?: number;
+    sampleRate?: number;
+    notifyOnNew?: boolean;
+    notifyOnRegression?: boolean;
+};
+
+export type UpsertErrorSourceResponse = {
+    source: ErrorSource;
+    /**
+     * One-time raw project ingest key returned only when newly created or rotated.
+     */
+    ingestKey?: string;
+};
+
+export type ErrorIssueStatus = 'open' | 'in_progress' | 'resolved' | 'ignored' | 'regressed';
+
+export type ErrorIssue = {
+    id: string;
+    workspaceId: string;
+    projectId: string;
+    projectName: string;
+    projectSlug: string;
+    shortCode: string;
+    exceptionType: string;
+    title: string;
+    culprit: string;
+    level: ErrorLevel;
+    platform: ErrorPlatform;
+    environment: string;
+    status: ErrorIssueStatus;
+    isTest: boolean;
+    eventCount: number;
+    affectedUsersKnown: boolean;
+    affectedUsersCount: number;
+    firstRelease: string;
+    lastRelease: string;
+    resolvedRelease: string;
+    linkedWorkItemId?: string | null;
+    linkedCommit: string;
+    notes: string;
+    firstSeenAt: string;
+    lastSeenAt: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type ErrorSummaryStats = {
+    openCount: number;
+    regressedCount: number;
+    events24h: number;
+    droppedToday: number;
+};
+
+export type ErrorIssuePage = {
+    items: Array<ErrorIssue>;
+    total: number;
+    limit: number;
+    offset: number;
+    stats: ErrorSummaryStats;
+};
+
+export type ErrorEvent = {
+    id: string;
+    issueId: string;
+    clientEventId?: string;
+    exceptionType: string;
+    message: string;
+    stackTrace: string;
+    level: ErrorLevel;
+    platform: ErrorPlatform;
+    environment: string;
+    releaseVersion: string;
+    channel: string;
+    tags: {
+        [key: string]: string;
+    };
+    context: {
+        [key: string]: unknown;
+    };
+    isTest: boolean;
+    occurredAt: string;
+    receivedAt: string;
+};
+
+export type ErrorIssueDetail = {
+    issue: ErrorIssue;
+    events: Array<ErrorEvent>;
+};
+
+export type UpdateErrorIssueRequest = {
+    status?: ErrorIssueStatus;
+    resolvedRelease?: string;
+    linkedCommit?: string;
+    notes?: string;
+};
+
+export type ConvertErrorToTaskRequest = {
+    priority?: 'low' | 'medium' | 'high' | 'urgent';
+};
+
 export type TimelineEvent = {
     id: string;
     workspaceId: string;
@@ -6255,6 +6416,410 @@ export type RetryNotificationDeliveryResponses = {
 };
 
 export type RetryNotificationDeliveryResponse = RetryNotificationDeliveryResponses[keyof RetryNotificationDeliveryResponses];
+
+export type IngestErrorEventData = {
+    body: IngestErrorEventRequest;
+    headers: {
+        'X-SoloMast-Error-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingest/errors';
+};
+
+export type IngestErrorEventErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Project daily error event quota reached
+     */
+    429: ErrorResponse;
+};
+
+export type IngestErrorEventError = IngestErrorEventErrors[keyof IngestErrorEventErrors];
+
+export type IngestErrorEventResponses = {
+    /**
+     * Error event accepted and grouped
+     */
+    201: IngestErrorEventResponse;
+};
+
+export type IngestErrorEventResponse2 = IngestErrorEventResponses[keyof IngestErrorEventResponses];
+
+export type ListErrorSourcesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/error-sources';
+};
+
+export type ListErrorSourcesErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListErrorSourcesError = ListErrorSourcesErrors[keyof ListErrorSourcesErrors];
+
+export type ListErrorSourcesResponses = {
+    /**
+     * Project error sources
+     */
+    200: ErrorSourceList;
+};
+
+export type ListErrorSourcesResponse = ListErrorSourcesResponses[keyof ListErrorSourcesResponses];
+
+export type UpsertErrorSourceData = {
+    body: UpsertErrorSourceRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/error-source';
+};
+
+export type UpsertErrorSourceErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpsertErrorSourceError = UpsertErrorSourceErrors[keyof UpsertErrorSourceErrors];
+
+export type UpsertErrorSourceResponses = {
+    /**
+     * Saved error tracking source
+     */
+    200: UpsertErrorSourceResponse;
+};
+
+export type UpsertErrorSourceResponse2 = UpsertErrorSourceResponses[keyof UpsertErrorSourceResponses];
+
+export type RotateErrorSourceKeyData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/error-source/rotate-key';
+};
+
+export type RotateErrorSourceKeyErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type RotateErrorSourceKeyError = RotateErrorSourceKeyErrors[keyof RotateErrorSourceKeyErrors];
+
+export type RotateErrorSourceKeyResponses = {
+    /**
+     * Rotated error tracking source and one-time ingest key
+     */
+    200: UpsertErrorSourceResponse;
+};
+
+export type RotateErrorSourceKeyResponse = RotateErrorSourceKeyResponses[keyof RotateErrorSourceKeyResponses];
+
+export type SendTestErrorEventData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/error-source/test-event';
+};
+
+export type SendTestErrorEventErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type SendTestErrorEventError = SendTestErrorEventErrors[keyof SendTestErrorEventErrors];
+
+export type SendTestErrorEventResponses = {
+    /**
+     * Synthetic test error event recorded
+     */
+    201: IngestErrorEventResponse;
+};
+
+export type SendTestErrorEventResponse = SendTestErrorEventResponses[keyof SendTestErrorEventResponses];
+
+export type ListErrorIssuesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: {
+        projectId?: string;
+        status?: ErrorIssueStatus;
+        level?: ErrorLevel;
+        platform?: ErrorPlatform;
+        environment?: string;
+        release?: string;
+        includeTest?: boolean;
+        q?: string;
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/errors';
+};
+
+export type ListErrorIssuesErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListErrorIssuesError = ListErrorIssuesErrors[keyof ListErrorIssuesErrors];
+
+export type ListErrorIssuesResponses = {
+    /**
+     * Paginated error issues and workspace stats
+     */
+    200: ErrorIssuePage;
+};
+
+export type ListErrorIssuesResponse = ListErrorIssuesResponses[keyof ListErrorIssuesResponses];
+
+export type DeleteErrorIssueData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        issueId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/errors/{issueId}';
+};
+
+export type DeleteErrorIssueErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteErrorIssueError = DeleteErrorIssueErrors[keyof DeleteErrorIssueErrors];
+
+export type DeleteErrorIssueResponses = {
+    /**
+     * Error issue deleted
+     */
+    204: void;
+};
+
+export type DeleteErrorIssueResponse = DeleteErrorIssueResponses[keyof DeleteErrorIssueResponses];
+
+export type GetErrorIssueData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        issueId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/errors/{issueId}';
+};
+
+export type GetErrorIssueErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetErrorIssueError = GetErrorIssueErrors[keyof GetErrorIssueErrors];
+
+export type GetErrorIssueResponses = {
+    /**
+     * Error issue details with recent events
+     */
+    200: ErrorIssueDetail;
+};
+
+export type GetErrorIssueResponse = GetErrorIssueResponses[keyof GetErrorIssueResponses];
+
+export type UpdateErrorIssueData = {
+    body: UpdateErrorIssueRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        issueId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/errors/{issueId}';
+};
+
+export type UpdateErrorIssueErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpdateErrorIssueError = UpdateErrorIssueErrors[keyof UpdateErrorIssueErrors];
+
+export type UpdateErrorIssueResponses = {
+    /**
+     * Updated error issue
+     */
+    200: ErrorIssue;
+};
+
+export type UpdateErrorIssueResponse = UpdateErrorIssueResponses[keyof UpdateErrorIssueResponses];
+
+export type ConvertErrorToTaskData = {
+    body?: ConvertErrorToTaskRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        issueId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/errors/{issueId}/convert-task';
+};
+
+export type ConvertErrorToTaskErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type ConvertErrorToTaskError = ConvertErrorToTaskErrors[keyof ConvertErrorToTaskErrors];
+
+export type ConvertErrorToTaskResponses = {
+    /**
+     * Error issue linked to the newly created project task
+     */
+    200: ErrorIssue;
+};
+
+export type ConvertErrorToTaskResponse = ConvertErrorToTaskResponses[keyof ConvertErrorToTaskResponses];
 
 export type ListTimelineEventsData = {
     body?: never;

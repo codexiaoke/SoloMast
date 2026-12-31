@@ -125,6 +125,23 @@ paths:
   /api/v1/workspaces/{workspaceId}/notification-deliveries/{deliveryId}/retry:
     $ref: "./paths/notify.yaml#/deliveryRetry"
 
+  /api/v1/ingest/errors:
+    $ref: "./paths/errtrack.yaml#/ingest"
+  /api/v1/workspaces/{workspaceId}/error-sources:
+    $ref: "./paths/errtrack.yaml#/sources"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/error-source:
+    $ref: "./paths/errtrack.yaml#/projectSource"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/error-source/rotate-key:
+    $ref: "./paths/errtrack.yaml#/rotateKey"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/error-source/test-event:
+    $ref: "./paths/errtrack.yaml#/testEvent"
+  /api/v1/workspaces/{workspaceId}/errors:
+    $ref: "./paths/errtrack.yaml#/issues"
+  /api/v1/workspaces/{workspaceId}/errors/{issueId}:
+    $ref: "./paths/errtrack.yaml#/issue"
+  /api/v1/workspaces/{workspaceId}/errors/{issueId}/convert-task:
+    $ref: "./paths/errtrack.yaml#/convertTask"
+
   /api/v1/workspaces/{workspaceId}/timeline:
     $ref: "./paths/timeline.yaml#/timeline"
 

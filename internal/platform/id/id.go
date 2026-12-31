@@ -654,3 +654,15 @@ func NewNotifyDelivery() string { return mustGenerate("ndl") }
 
 // ValidNotifyDelivery validates an external notification delivery identifier.
 func ValidNotifyDelivery(value string) bool { return validate(value, "ndl") == nil }
+
+// NewErrorSource allocates a project error tracking source identifier.
+func NewErrorSource() string { return mustGenerate("esrc") }
+
+// NewErrorIssue allocates an aggregated error issue identifier.
+func NewErrorIssue() string { return mustGenerate("eiss") }
+
+// ValidErrorIssue validates an aggregated error issue identifier.
+func ValidErrorIssue(value string) bool { return validate(value, "eiss") == nil }
+
+// NewErrorEvent allocates an individual error event occurrence identifier.
+func NewErrorEvent() string { return mustGenerate("eevt") }

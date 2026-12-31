@@ -108,6 +108,9 @@ export function resolveRouteContext(
   if (pathname.startsWith('/feedback')) {
     return { domain: 'projects', activeKey: 'feedback', title: '用户反馈', subtitle: '项目' };
   }
+  if (pathname.startsWith('/errors')) {
+    return { domain: 'projects', activeKey: 'errors', title: '应用异常', subtitle: '项目' };
+  }
 
   if (pathname.startsWith('/agents')) {
     const aiMap: Record<string, { key: string; title: string }> = {
