@@ -1,135 +1,226 @@
+import {
+  type ConvertFeedbackToTaskRequest,
+  type CreateFeedbackItemRequest,
+  convertFeedbackToTask,
+  createFeedbackItem,
+  deleteFeedbackItem,
+  type FeedbackCategory,
+  type FeedbackSource,
+  type FeedbackStatus,
+  getPublicFeedbackPortal,
+  listFeedbackItems,
+  listFeedbackPortals,
+  listProjects,
+  type SubmitPublicFeedbackRequest,
+  submitPublicFeedback,
+  trackPublicFeedback,
+  type UpdateFeedbackItemRequest,
+  type UpsertFeedbackPortalRequest,
+  updateFeedbackItem,
+  upsertFeedbackPortal,
+  upvotePublicFeedback,
+} from '@solomast/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import {
-  type FeedbackItemRecord,
-  readPlatformV1Dataset,
-  updatePlatformV1Dataset,
-} from '../../../core/platform-store';
-import { updateWorkbenchDataset } from '../../../core/workbench-store';
+import { useApiClient } from '../../../core/api-context';
+import { useToastStore } from '../../../shared/hooks/use-toast';
 import { feedbackKeys } from './query-keys';
 
-export interface PublicFeedbackInput {
-  projectSlug: string;
-  category: FeedbackItemRecord['category'];
-  title: string;
-  detail: string;
-  reporter: string;
+export interface FeedbackListQuery {
+  projectId?: string;
+  status?: FeedbackStatus;
+  category?: FeedbackCategory;
+  source?: FeedbackSource;
+  q?: string;
+  limit?: number;
+  offset?: number;
 }
 
-/** Reads workspace-scoped user feedback items collected from public portals or open API. */
-export function useFeedbackInbox(workspaceId: string) {
-  return useQuery<FeedbackItemRecord[]>({
-    queryKey: feedbackKeys.list(workspaceId),
-    queryFn: async () => readPlatformV1Dataset().feedbacks,
+/** Lists projects in the current workspace for feedback filtering and portal configuration. */
+export function useFeedbackProjects(workspaceId: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: [workspaceId, 'projects', 'feedback-selector'],
+    enabled: Boolean(workspaceId),
+    queryFn: ({ signal }) =>
+      listProjects({ client, path: { workspaceId }, query: { limit: 100 }, signal }),
   });
 }
 
-/** Reads public feedback items for a specific project slug without requiring console login. */
-export function usePublicFeedbackBoard(projectSlug: string) {
-  return useQuery<FeedbackItemRecord[]>({
-    queryKey: feedbackKeys.publicSlug(projectSlug),
-    queryFn: async () =>
-      readPlatformV1Dataset().feedbacks.filter(
-        (item) => item.projectSlug.toLowerCase() === projectSlug.toLowerCase(),
-      ),
+/** Lists project feedback portal configurations for the workspace. */
+export function useFeedbackPortals(workspaceId: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: feedbackKeys.portals(workspaceId),
+    enabled: Boolean(workspaceId),
+    queryFn: ({ signal }) => listFeedbackPortals({ client, path: { workspaceId }, signal }),
   });
 }
 
-/** Converts a user feedback item into an actionable project task and updates its public status. */
+/** Enables or updates a project's opt-in public feedback portal. */
+export function useUpsertFeedbackPortal(workspaceId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToastStore((s) => s.show);
+  return useMutation({
+    mutationFn: ({ projectId, body }: { projectId: string; body: UpsertFeedbackPortalRequest }) =>
+      upsertFeedbackPortal({ client, path: { workspaceId, projectId }, body }),
+    onSuccess: (portal) => {
+      toast(portal.enabled ? '公开反馈页已启用' : '公开反馈页已停用');
+      void queryClient.invalidateQueries({ queryKey: feedbackKeys.portals(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: feedbackKeys.publicPortal(portal.slug) });
+    },
+  });
+}
+
+/** Queries filtered workspace feedback items. */
+export function useFeedbackItems(workspaceId: string, query: FeedbackListQuery) {
+  const client = useApiClient();
+  const normalized = {
+    projectId: query.projectId || undefined,
+    status: query.status || undefined,
+    category: query.category || undefined,
+    source: query.source || undefined,
+    q: query.q?.trim() || undefined,
+    limit: query.limit ?? 50,
+    offset: query.offset ?? 0,
+  };
+  return useQuery({
+    queryKey: feedbackKeys.items(workspaceId, normalized),
+    enabled: Boolean(workspaceId),
+    queryFn: ({ signal }) =>
+      listFeedbackItems({ client, path: { workspaceId }, query: normalized, signal }),
+  });
+}
+
+/** Records a manual or API feedback item inside the workspace. */
+export function useCreateFeedbackItem(workspaceId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToastStore((s) => s.show);
+  return useMutation({
+    mutationFn: (body: CreateFeedbackItemRequest) =>
+      createFeedbackItem({ client, path: { workspaceId }, body }),
+    onSuccess: () => {
+      toast('已录入用户反馈');
+      void queryClient.invalidateQueries({ queryKey: feedbackKeys.all(workspaceId) });
+    },
+  });
+}
+
+/** Updates feedback triage status, public reply, internal notes, release version, or merge target. */
+export function useUpdateFeedbackItem(workspaceId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToastStore((s) => s.show);
+  return useMutation({
+    mutationFn: ({ feedbackId, body }: { feedbackId: string; body: UpdateFeedbackItemRequest }) =>
+      updateFeedbackItem({ client, path: { workspaceId, feedbackId }, body }),
+    onSuccess: () => {
+      toast('反馈已更新');
+      void queryClient.invalidateQueries({ queryKey: feedbackKeys.all(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: ['public', 'feedback'] });
+    },
+  });
+}
+
+/** Converts a feedback item into a linked project work item and refreshes both domains. */
 export function useConvertFeedbackToTask(workspaceId: string) {
+  const client = useApiClient();
   const queryClient = useQueryClient();
+  const toast = useToastStore((s) => s.show);
   return useMutation({
-    mutationFn: async (feedbackId: string) => {
-      let projectId = '';
-      let taskTitle = '';
-      let taskId = '';
-      updatePlatformV1Dataset((draft) => {
-        const item = draft.feedbacks.find((f) => f.id === feedbackId);
-        if (!item || item.linkedTaskId) return;
-        taskId = `t_fbk_${Math.random().toString(36).slice(2, 5)}`;
-        projectId = item.projectId;
-        taskTitle = `[反馈 ${item.trackingCode}] ${item.title}`;
-        item.linkedTaskId = taskId;
-        item.status = 'in_progress';
-        item.publicReply = `已转为开发任务 ${taskId}，新版本发布后将自动更新此查询页进度。`;
-      });
-      if (projectId && taskId) {
-        updateWorkbenchDataset((wb) => {
-          const project = wb.projects.find((p) => p.id === projectId);
-          if (!project) return;
-          project.tasks.unshift({
-            id: taskId,
-            title: taskTitle,
-            status: 'todo',
-            priority: '高',
-            owner: '小克',
-            due: '2026-12-31',
-          });
-          project.totalTasks += 1;
-        });
-      }
-      return { projectId, taskId };
-    },
+    mutationFn: ({
+      feedbackId,
+      body,
+    }: {
+      feedbackId: string;
+      body?: ConvertFeedbackToTaskRequest;
+    }) => convertFeedbackToTask({ client, path: { workspaceId, feedbackId }, body }),
     onSuccess: () => {
-      // Cross-module invalidation updates Project task ledger, Overview metrics, and public board.
-      void queryClient.invalidateQueries({ queryKey: [workspaceId] });
+      toast('已转为项目工作项并关联进度');
+      // Cross-module invalidation keeps feedback inbox, project tasks, and public board aligned.
+      void queryClient.invalidateQueries({ queryKey: feedbackKeys.all(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'projects'] });
+      void queryClient.invalidateQueries({ queryKey: [workspaceId, 'work-items'] });
       void queryClient.invalidateQueries({ queryKey: ['public', 'feedback'] });
     },
   });
 }
 
-/** Marks a feedback item as shipped with a release version so anonymous visitors see progress. */
-export function useMarkFeedbackShipped(workspaceId: string) {
+/** Deletes a feedback item inside the workspace. */
+export function useDeleteFeedbackItem(workspaceId: string) {
+  const client = useApiClient();
   const queryClient = useQueryClient();
+  const toast = useToastStore((s) => s.show);
   return useMutation({
-    mutationFn: async ({ feedbackId, version }: { feedbackId: string; version: string }) => {
-      updatePlatformV1Dataset((draft) => {
-        const item = draft.feedbacks.find((f) => f.id === feedbackId);
-        if (!item) return;
-        item.status = 'shipped';
-        item.shippedVersion = version;
-        item.publicReply = `已随 ${version} 正式发布上线，感谢你的反馈！`;
-      });
-    },
+    mutationFn: (feedbackId: string) =>
+      deleteFeedbackItem({ client, path: { workspaceId, feedbackId } }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: [workspaceId] });
+      toast('已删除反馈');
+      void queryClient.invalidateQueries({ queryKey: feedbackKeys.all(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: ['public', 'feedback'] });
     },
   });
 }
 
-/** Submits anonymous visitor feedback and returns an exclusive login-free tracking code. */
-export function useSubmitPublicFeedback() {
+/** Loads an enabled public feedback portal and its explicitly published roadmap items without login. */
+export function usePublicFeedbackPortal(slug: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: feedbackKeys.publicPortal(slug),
+    enabled: Boolean(slug),
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    meta: { skipAuthRedirect: true },
+    queryFn: ({ signal }) =>
+      getPublicFeedbackPortal({ client, credentials: 'omit', path: { slug }, signal }),
+  });
+}
+
+/** Submits anonymous feedback and returns the one-time tracking token. */
+export function useSubmitPublicFeedback(slug: string) {
+  const client = useApiClient();
+  return useMutation({
+    meta: { skipAuthRedirect: true },
+    mutationFn: (body: SubmitPublicFeedbackRequest) =>
+      submitPublicFeedback({ client, credentials: 'omit', path: { slug }, body }),
+  });
+}
+
+/** Tracks an anonymous submission by its secret tracking token. */
+export function useTrackPublicFeedback(slug: string, token: string) {
+  const client = useApiClient();
+  const clean = token.trim();
+  return useQuery({
+    queryKey: feedbackKeys.publicTrack(slug, clean),
+    enabled: Boolean(slug) && clean.length >= 16,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    meta: { skipAuthRedirect: true },
+    queryFn: ({ signal }) =>
+      trackPublicFeedback({
+        client,
+        credentials: 'omit',
+        path: { slug },
+        query: { token: clean },
+        signal,
+      }),
+  });
+}
+
+/** Toggles an anonymous upvote on a published public feedback item. */
+export function useUpvotePublicFeedback(slug: string) {
+  const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: PublicFeedbackInput) => {
-      const code = `${input.projectSlug.slice(0, 2).toUpperCase()}-2026-${Math.random()
-        .toString(36)
-        .slice(2, 6)
-        .toUpperCase()}`;
-      const record: FeedbackItemRecord = {
-        id: `fbk_01j8${Math.random().toString(36).slice(2, 6)}`,
-        trackingCode: code,
-        projectId: input.projectSlug === 'snapbilling' ? 'prj_01j8s9b' : 'prj_01j8m2p',
-        projectSlug: input.projectSlug,
-        projectName: input.projectSlug === 'snapbilling' ? 'SnapBilling' : 'MailPulse',
-        category: input.category,
-        title: input.title,
-        detail: input.detail,
-        reporter: input.reporter || '匿名访客（独立公开页）',
-        createdAt: '刚刚',
-        status: 'triage',
-        linkedTaskId: null,
-        shippedVersion: null,
-        publicReply: '已收录至开发者反馈中心，你可以随时凭专属查询码回来查看修复与发布进度。',
-      };
-      updatePlatformV1Dataset((draft) => {
-        draft.feedbacks.unshift(record);
-      });
-      return record;
-    },
+    meta: { skipAuthRedirect: true },
+    mutationFn: (feedbackId: string) =>
+      upvotePublicFeedback({ client, credentials: 'omit', path: { slug, feedbackId } }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['public', 'feedback'] });
+      void queryClient.invalidateQueries({ queryKey: feedbackKeys.publicPortal(slug) });
     },
   });
 }

@@ -114,3 +114,15 @@ sql:
         out: "internal/delivery/pgstore/dbgen"
         sql_package: "pgx/v5"
         omit_unused_structs: true
+
+  - engine: "postgresql"
+    queries: "internal/feedback/pgstore/queries.sql"
+    schema: "internal/migrations"
+    gen:
+      go:
+        package: "dbgen"
+        out: "internal/feedback/pgstore/dbgen"
+        sql_package: "pgx/v5"
+        emit_json_tags: false
+        emit_empty_slices: false
+        omit_unused_structs: true

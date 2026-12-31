@@ -17,6 +17,7 @@ import (
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitlocal"
 	"solomast/internal/devices"
+	"solomast/internal/feedback"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/mcp"
@@ -39,6 +40,7 @@ type Deps struct {
 	GitHost           *gitlocal.Client
 	SetupEntry        string
 	Devices           *devices.Service
+	Feedback          *feedback.Service
 	Web               fs.FS
 	Version           string
 	Logger            *slog.Logger
@@ -74,6 +76,7 @@ func NewServer(deps Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(withRequestID)
 	r.Use(withGitBrowseResponse)
+	r.Use(withPublicFeedbackNoStore)
 	r.Use(deviceRequestGuard(deps.TrustProxyHeaders))
 	r.Use(recoverPanic(logger))
 	r.Use(requestLogger(logger))
@@ -97,8 +100,10 @@ func NewServer(deps Deps) http.Handler {
 		gitMirrors:  deps.GitMirrors,
 		gitImports:  deps.GitImports,
 		gitHost:     deps.GitHost,
-		devices:     deps.Devices,
-		version:     version,
+		devices:         deps.Devices,
+		feedback:        deps.Feedback,
+		feedbackLimiter: newFeedbackRateLimiter(),
+		version:         version,
 		db:          deps.DB,
 		clock:       clk,
 		access:      deps.Access,

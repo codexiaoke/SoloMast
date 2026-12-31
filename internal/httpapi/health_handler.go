@@ -11,6 +11,7 @@ import (
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitlocal"
 	"solomast/internal/devices"
+	"solomast/internal/feedback"
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/platform/apperr"
@@ -35,8 +36,10 @@ type apiHandler struct {
 	gitMirrors  *delivery.MirrorService
 	gitImports  *delivery.ImportService
 	gitHost     *gitlocal.Client
-	devices     *devices.Service
-	version     string
+	devices         *devices.Service
+	feedback        *feedback.Service
+	feedbackLimiter *feedbackRateLimiter
+	version         string
 	db          DatabasePinger
 	clock       clock.Clock
 	access      *access.Service

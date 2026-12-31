@@ -65,7 +65,7 @@ export function getDomainSidebarItems(
     return [
       { key: 'projects-all', label: '项目列表', to: '/projects', icon: LayersIcon },
       { key: 'ideas', label: '想法池', to: '/ideas', icon: IdeaIcon },
-      { key: 'feedback', label: '用户反馈', to: '/feedback', icon: MessageIcon, unconnected: true },
+      { key: 'feedback', label: '用户反馈', to: '/feedback', icon: MessageIcon },
     ];
   }
 

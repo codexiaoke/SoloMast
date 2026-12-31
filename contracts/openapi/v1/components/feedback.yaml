@@ -1,0 +1,262 @@
+schemas:
+  FeedbackCategory:
+    type: string
+    enum: [bug, feature, ux, other]
+  FeedbackSource:
+    type: string
+    enum: [public_portal, manual, open_api]
+  FeedbackStatus:
+    type: string
+    enum: [triage, planned, in_progress, shipped, closed, duplicate]
+
+  FeedbackPortal:
+    type: object
+    required:
+      [
+        id,
+        workspaceId,
+        projectId,
+        projectName,
+        projectSlug,
+        slug,
+        enabled,
+        displayName,
+        welcomeMessage,
+        accentColor,
+        allowPublicBoard,
+        createdAt,
+        updatedAt,
+      ]
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      projectId: { type: string }
+      projectName: { type: string }
+      projectSlug: { type: string }
+      slug: { type: string }
+      enabled: { type: boolean }
+      displayName: { type: string }
+      welcomeMessage: { type: string }
+      accentColor: { type: string }
+      allowPublicBoard: { type: boolean }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  FeedbackPortalList:
+    type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/FeedbackPortal" }
+
+  UpsertFeedbackPortalRequest:
+    type: object
+    required: [slug, enabled, allowPublicBoard]
+    properties:
+      slug: { type: string, minLength: 3, maxLength: 64 }
+      enabled: { type: boolean }
+      displayName: { type: string, maxLength: 120 }
+      welcomeMessage: { type: string, maxLength: 600 }
+      accentColor: { type: string, maxLength: 7 }
+      allowPublicBoard: { type: boolean }
+
+  FeedbackItem:
+    type: object
+    required:
+      [
+        id,
+        workspaceId,
+        projectId,
+        projectName,
+        projectSlug,
+        trackingCode,
+        category,
+        source,
+        status,
+        isPublic,
+        title,
+        detail,
+        reporterName,
+        reporterContact,
+        appVersion,
+        publicReply,
+        internalNotes,
+        shippedVersion,
+        upvoteCount,
+        createdAt,
+        updatedAt,
+      ]
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      projectId: { type: string }
+      projectName: { type: string }
+      projectSlug: { type: string }
+      trackingCode: { type: string }
+      category: { $ref: "#/schemas/FeedbackCategory" }
+      source: { $ref: "#/schemas/FeedbackSource" }
+      status: { $ref: "#/schemas/FeedbackStatus" }
+      isPublic: { type: boolean }
+      title: { type: string }
+      detail: { type: string }
+      reporterName: { type: string }
+      reporterContact: { type: string }
+      appVersion: { type: string }
+      publicReply: { type: string }
+      internalNotes: { type: string }
+      linkedWorkItemId: { type: string }
+      mergedIntoId: { type: string }
+      shippedVersion: { type: string }
+      upvoteCount: { type: integer }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  FeedbackItemPage:
+    type: object
+    required: [items, total, limit, offset]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/FeedbackItem" }
+      total: { type: integer, format: int64 }
+      limit: { type: integer }
+      offset: { type: integer }
+
+  CreateFeedbackItemRequest:
+    type: object
+    required: [projectId, category, title]
+    properties:
+      projectId: { type: string }
+      category: { $ref: "#/schemas/FeedbackCategory" }
+      source: { type: string, enum: [manual, open_api] }
+      title: { type: string, minLength: 1, maxLength: 160 }
+      detail: { type: string, maxLength: 10000 }
+      reporterName: { type: string, maxLength: 120 }
+      reporterContact: { type: string, maxLength: 200 }
+      appVersion: { type: string, maxLength: 64 }
+      isPublic: { type: boolean, default: false }
+      publicReply: { type: string, maxLength: 4000 }
+      internalNotes: { type: string, maxLength: 4000 }
+
+  UpdateFeedbackItemRequest:
+    type: object
+    properties:
+      category: { $ref: "#/schemas/FeedbackCategory" }
+      status: { $ref: "#/schemas/FeedbackStatus" }
+      isPublic: { type: boolean }
+      publicReply: { type: string, maxLength: 4000 }
+      internalNotes: { type: string, maxLength: 4000 }
+      shippedVersion: { type: string, maxLength: 64 }
+      mergedIntoId: { type: string }
+      clearMerge: { type: boolean }
+
+  ConvertFeedbackToTaskRequest:
+    type: object
+    properties:
+      priority: { type: string, enum: [low, medium, high, urgent] }
+
+  PublicFeedbackItem:
+    type: object
+    additionalProperties: false
+    required:
+      [
+        id,
+        trackingCode,
+        category,
+        status,
+        title,
+        detail,
+        appVersion,
+        publicReply,
+        shippedVersion,
+        upvoteCount,
+        createdAt,
+        updatedAt,
+      ]
+    properties:
+      id: { type: string }
+      trackingCode: { type: string }
+      category: { $ref: "#/schemas/FeedbackCategory" }
+      status: { $ref: "#/schemas/FeedbackStatus" }
+      title: { type: string }
+      detail: { type: string }
+      appVersion: { type: string }
+      publicReply: { type: string }
+      shippedVersion: { type: string }
+      upvoteCount: { type: integer }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  PublicFeedbackPortal:
+    type: object
+    additionalProperties: false
+    required: [slug, displayName, welcomeMessage, accentColor, allowPublicBoard, items]
+    properties:
+      slug: { type: string }
+      displayName: { type: string }
+      welcomeMessage: { type: string }
+      accentColor: { type: string }
+      allowPublicBoard: { type: boolean }
+      items:
+        type: array
+        items: { $ref: "#/schemas/PublicFeedbackItem" }
+
+  SubmitPublicFeedbackRequest:
+    type: object
+    required: [category, title, detail]
+    properties:
+      category: { $ref: "#/schemas/FeedbackCategory" }
+      title: { type: string, minLength: 1, maxLength: 160 }
+      detail: { type: string, minLength: 1, maxLength: 10000 }
+      reporterName: { type: string, maxLength: 120 }
+      reporterContact: { type: string, maxLength: 200 }
+      appVersion: { type: string, maxLength: 64 }
+
+  TrackedFeedbackItem:
+    type: object
+    additionalProperties: false
+    required:
+      [
+        trackingCode,
+        category,
+        status,
+        title,
+        detail,
+        appVersion,
+        publicReply,
+        shippedVersion,
+        merged,
+        createdAt,
+        updatedAt,
+      ]
+    properties:
+      trackingCode: { type: string }
+      category: { $ref: "#/schemas/FeedbackCategory" }
+      status: { $ref: "#/schemas/FeedbackStatus" }
+      title: { type: string }
+      detail: { type: string }
+      appVersion: { type: string }
+      publicReply: { type: string }
+      shippedVersion: { type: string }
+      merged: { type: boolean }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  SubmitPublicFeedbackResponse:
+    type: object
+    additionalProperties: false
+    required: [item, trackingToken]
+    properties:
+      item: { $ref: "#/schemas/TrackedFeedbackItem" }
+      trackingToken:
+        type: string
+        description: One-time secret token for login-free progress tracking.
+
+  UpvotePublicFeedbackResponse:
+    type: object
+    additionalProperties: false
+    required: [upvoteCount, upvoted]
+    properties:
+      upvoteCount: { type: integer }
+      upvoted: { type: boolean }

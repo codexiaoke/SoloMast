@@ -621,3 +621,12 @@ func NewAppInstance() string { return mustGenerate("app") }
 
 // NewAppSource identifies a workspace catalog independently of its address.
 func NewAppSource() string { return mustGenerate("src") }
+
+// NewFeedbackPortal allocates a project feedback portal identifier.
+func NewFeedbackPortal() string { return mustGenerate("fbp") }
+
+// NewFeedback allocates a feedback item identifier.
+func NewFeedback() string { return mustGenerate("fbk") }
+
+// ValidFeedback validates a feedback item identifier.
+func ValidFeedback(value string) bool { return validate(value, "fbk") == nil }

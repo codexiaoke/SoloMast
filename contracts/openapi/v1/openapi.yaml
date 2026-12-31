@@ -1230,6 +1230,389 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/feedback/portals:
+    get:
+      operationId: listFeedbackPortals
+      summary: List project feedback portal settings in a workspace
+      tags:
+        - feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Workspace feedback portal configurations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackPortalList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/feedback-portal:
+    put:
+      operationId: upsertFeedbackPortal
+      summary: Enable or configure a project's public feedback portal
+      tags:
+        - feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertFeedbackPortalRequest'
+      responses:
+        '200':
+          description: Saved project feedback portal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackPortal'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/feedback:
+    get:
+      operationId: listFeedbackItems
+      summary: List and filter feedback items in a workspace
+      tags:
+        - feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/FeedbackStatus'
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/FeedbackCategory'
+        - name: source
+          in: query
+          schema:
+            $ref: '#/components/schemas/FeedbackSource'
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 120
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Paginated feedback entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackItemPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createFeedbackItem
+      summary: Record a manual or API feedback item inside a workspace
+      tags:
+        - feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFeedbackItemRequest'
+      responses:
+        '201':
+          description: Created feedback item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/feedback/{feedbackId}:
+    get:
+      operationId: getFeedbackItem
+      summary: Read a single feedback item with private triage details
+      tags:
+        - feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: feedbackId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Feedback item detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: updateFeedbackItem
+      summary: Update feedback triage status, public reply, internal notes, release version, or merge target
+      tags:
+        - feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: feedbackId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFeedbackItemRequest'
+      responses:
+        '200':
+          description: Updated feedback item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteFeedbackItem
+      summary: Delete a feedback item
+      tags:
+        - feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: feedbackId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Feedback item deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/feedback/{feedbackId}/convert-task:
+    post:
+      operationId: convertFeedbackToTask
+      summary: Convert a feedback item into a linked project work item
+      tags:
+        - feedback
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: feedbackId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvertFeedbackToTaskRequest'
+      responses:
+        '200':
+          description: Feedback item linked to the project task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/public/feedback/{slug}:
+    get:
+      operationId: getPublicFeedbackPortal
+      summary: Read an enabled public feedback portal and its published roadmap items
+      tags:
+        - feedback
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 64
+      responses:
+        '200':
+          description: Public feedback portal metadata and published items
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicFeedbackPortal'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/public/feedback/{slug}/items:
+    post:
+      operationId: submitPublicFeedback
+      summary: Submit anonymous feedback and receive a one-time tracking token
+      tags:
+        - feedback
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitPublicFeedbackRequest'
+      responses:
+        '201':
+          description: Anonymous feedback recorded
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmitPublicFeedbackResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/public/feedback/{slug}/track:
+    get:
+      operationId: trackPublicFeedback
+      summary: Track an anonymous feedback submission using its secret tracking token
+      tags:
+        - feedback
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 64
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 256
+      responses:
+        '200':
+          description: Tracked feedback progress without internal notes or private contacts
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackedFeedbackItem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/public/feedback/{slug}/items/{feedbackId}/upvote:
+    post:
+      operationId: upvotePublicFeedback
+      summary: Toggle an anonymous upvote on a published feedback item
+      tags:
+        - feedback
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 64
+        - name: feedbackId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Updated public upvote count
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpvotePublicFeedbackResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/workspaces/{workspaceId}/timeline:
     get:
       operationId: listTimelineEvents
@@ -9009,6 +9392,428 @@ components:
           items:
             type: string
             maxLength: 40
+    FeedbackPortal:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - projectId
+        - projectName
+        - projectSlug
+        - slug
+        - enabled
+        - displayName
+        - welcomeMessage
+        - accentColor
+        - allowPublicBoard
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        projectId:
+          type: string
+        projectName:
+          type: string
+        projectSlug:
+          type: string
+        slug:
+          type: string
+        enabled:
+          type: boolean
+        displayName:
+          type: string
+        welcomeMessage:
+          type: string
+        accentColor:
+          type: string
+        allowPublicBoard:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    FeedbackPortalList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeedbackPortal'
+    UpsertFeedbackPortalRequest:
+      type: object
+      required:
+        - slug
+        - enabled
+        - allowPublicBoard
+      properties:
+        slug:
+          type: string
+          minLength: 3
+          maxLength: 64
+        enabled:
+          type: boolean
+        displayName:
+          type: string
+          maxLength: 120
+        welcomeMessage:
+          type: string
+          maxLength: 600
+        accentColor:
+          type: string
+          maxLength: 7
+        allowPublicBoard:
+          type: boolean
+    FeedbackStatus:
+      type: string
+      enum:
+        - triage
+        - planned
+        - in_progress
+        - shipped
+        - closed
+        - duplicate
+    FeedbackCategory:
+      type: string
+      enum:
+        - bug
+        - feature
+        - ux
+        - other
+    FeedbackSource:
+      type: string
+      enum:
+        - public_portal
+        - manual
+        - open_api
+    FeedbackItem:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - projectId
+        - projectName
+        - projectSlug
+        - trackingCode
+        - category
+        - source
+        - status
+        - isPublic
+        - title
+        - detail
+        - reporterName
+        - reporterContact
+        - appVersion
+        - publicReply
+        - internalNotes
+        - shippedVersion
+        - upvoteCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        projectId:
+          type: string
+        projectName:
+          type: string
+        projectSlug:
+          type: string
+        trackingCode:
+          type: string
+        category:
+          $ref: '#/components/schemas/FeedbackCategory'
+        source:
+          $ref: '#/components/schemas/FeedbackSource'
+        status:
+          $ref: '#/components/schemas/FeedbackStatus'
+        isPublic:
+          type: boolean
+        title:
+          type: string
+        detail:
+          type: string
+        reporterName:
+          type: string
+        reporterContact:
+          type: string
+        appVersion:
+          type: string
+        publicReply:
+          type: string
+        internalNotes:
+          type: string
+        linkedWorkItemId:
+          type: string
+        mergedIntoId:
+          type: string
+        shippedVersion:
+          type: string
+        upvoteCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    FeedbackItemPage:
+      type: object
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeedbackItem'
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+    CreateFeedbackItemRequest:
+      type: object
+      required:
+        - projectId
+        - category
+        - title
+      properties:
+        projectId:
+          type: string
+        category:
+          $ref: '#/components/schemas/FeedbackCategory'
+        source:
+          type: string
+          enum:
+            - manual
+            - open_api
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        detail:
+          type: string
+          maxLength: 10000
+        reporterName:
+          type: string
+          maxLength: 120
+        reporterContact:
+          type: string
+          maxLength: 200
+        appVersion:
+          type: string
+          maxLength: 64
+        isPublic:
+          type: boolean
+          default: false
+        publicReply:
+          type: string
+          maxLength: 4000
+        internalNotes:
+          type: string
+          maxLength: 4000
+    UpdateFeedbackItemRequest:
+      type: object
+      properties:
+        category:
+          $ref: '#/components/schemas/FeedbackCategory'
+        status:
+          $ref: '#/components/schemas/FeedbackStatus'
+        isPublic:
+          type: boolean
+        publicReply:
+          type: string
+          maxLength: 4000
+        internalNotes:
+          type: string
+          maxLength: 4000
+        shippedVersion:
+          type: string
+          maxLength: 64
+        mergedIntoId:
+          type: string
+        clearMerge:
+          type: boolean
+    ConvertFeedbackToTaskRequest:
+      type: object
+      properties:
+        priority:
+          type: string
+          enum:
+            - low
+            - medium
+            - high
+            - urgent
+    PublicFeedbackItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - trackingCode
+        - category
+        - status
+        - title
+        - detail
+        - appVersion
+        - publicReply
+        - shippedVersion
+        - upvoteCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        trackingCode:
+          type: string
+        category:
+          $ref: '#/components/schemas/FeedbackCategory'
+        status:
+          $ref: '#/components/schemas/FeedbackStatus'
+        title:
+          type: string
+        detail:
+          type: string
+        appVersion:
+          type: string
+        publicReply:
+          type: string
+        shippedVersion:
+          type: string
+        upvoteCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PublicFeedbackPortal:
+      type: object
+      additionalProperties: false
+      required:
+        - slug
+        - displayName
+        - welcomeMessage
+        - accentColor
+        - allowPublicBoard
+        - items
+      properties:
+        slug:
+          type: string
+        displayName:
+          type: string
+        welcomeMessage:
+          type: string
+        accentColor:
+          type: string
+        allowPublicBoard:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicFeedbackItem'
+    SubmitPublicFeedbackRequest:
+      type: object
+      required:
+        - category
+        - title
+        - detail
+      properties:
+        category:
+          $ref: '#/components/schemas/FeedbackCategory'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        reporterName:
+          type: string
+          maxLength: 120
+        reporterContact:
+          type: string
+          maxLength: 200
+        appVersion:
+          type: string
+          maxLength: 64
+    TrackedFeedbackItem:
+      type: object
+      additionalProperties: false
+      required:
+        - trackingCode
+        - category
+        - status
+        - title
+        - detail
+        - appVersion
+        - publicReply
+        - shippedVersion
+        - merged
+        - createdAt
+        - updatedAt
+      properties:
+        trackingCode:
+          type: string
+        category:
+          $ref: '#/components/schemas/FeedbackCategory'
+        status:
+          $ref: '#/components/schemas/FeedbackStatus'
+        title:
+          type: string
+        detail:
+          type: string
+        appVersion:
+          type: string
+        publicReply:
+          type: string
+        shippedVersion:
+          type: string
+        merged:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SubmitPublicFeedbackResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - item
+        - trackingToken
+      properties:
+        item:
+          $ref: '#/components/schemas/TrackedFeedbackItem'
+        trackingToken:
+          type: string
+          description: One-time secret token for login-free progress tracking.
+    UpvotePublicFeedbackResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - upvoteCount
+        - upvoted
+      properties:
+        upvoteCount:
+          type: integer
+        upvoted:
+          type: boolean
     TimelineEvent:
       type: object
       additionalProperties: false

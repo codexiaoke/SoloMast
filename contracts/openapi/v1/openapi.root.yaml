@@ -87,6 +87,25 @@ paths:
   /api/v1/workspaces/{workspaceId}/work-items/{workItemId}:
     $ref: "./paths/work-items.yaml#/workItemById"
 
+  /api/v1/workspaces/{workspaceId}/feedback/portals:
+    $ref: "./paths/feedback.yaml#/portals"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/feedback-portal:
+    $ref: "./paths/feedback.yaml#/projectPortal"
+  /api/v1/workspaces/{workspaceId}/feedback:
+    $ref: "./paths/feedback.yaml#/items"
+  /api/v1/workspaces/{workspaceId}/feedback/{feedbackId}:
+    $ref: "./paths/feedback.yaml#/item"
+  /api/v1/workspaces/{workspaceId}/feedback/{feedbackId}/convert-task:
+    $ref: "./paths/feedback.yaml#/convertTask"
+  /api/v1/public/feedback/{slug}:
+    $ref: "./paths/feedback.yaml#/publicPortal"
+  /api/v1/public/feedback/{slug}/items:
+    $ref: "./paths/feedback.yaml#/publicSubmit"
+  /api/v1/public/feedback/{slug}/track:
+    $ref: "./paths/feedback.yaml#/publicTrack"
+  /api/v1/public/feedback/{slug}/items/{feedbackId}/upvote:
+    $ref: "./paths/feedback.yaml#/publicUpvote"
+
   /api/v1/workspaces/{workspaceId}/timeline:
     $ref: "./paths/timeline.yaml#/timeline"
 

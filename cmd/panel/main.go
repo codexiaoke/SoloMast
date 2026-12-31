@@ -32,6 +32,8 @@ import (
 	deliverypg "solomast/internal/delivery/pgstore"
 	"solomast/internal/devices"
 	devicespg "solomast/internal/devices/pgstore"
+	"solomast/internal/feedback"
+	feedbackpg "solomast/internal/feedback/pgstore"
 	"solomast/internal/harness"
 	harnesspg "solomast/internal/harness/pgstore"
 	"solomast/internal/httpapi"
@@ -101,6 +103,7 @@ func run(parent context.Context) error {
 		accessSvc   *access.Service
 		agentsSvc   *agents.Service
 		projectsSvc *projects.Service
+		feedbackSvc *feedback.Service
 		systemSvc   *system.Service
 		harnessSvc  *harness.Service
 		mcpGateway  *mcp.Gateway
@@ -235,6 +238,12 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init projects service: %w", err)
 		}
 
+		feedbackStore := feedbackpg.New(pool, accessStore.InsertAuditLogTx)
+		feedbackSvc, err = feedback.New(feedbackStore, accessSvc, &projectsFeedbackAdapter{svc: projectsSvc}, clk)
+		if err != nil {
+			return fmt.Errorf("init feedback service: %w", err)
+		}
+
 		agentsStore := agentspg.New(pool, agentspg.TxHooks{
 			OnTimeline: func(txCtx context.Context, tx pgx.Tx, rec agents.TimelineRecord) error {
 				return systemStore.InsertTimelineEventTx(txCtx, tx, system.TimelineEvent{
@@ -332,6 +341,7 @@ func run(parent context.Context) error {
 		Connections:       links,
 		Apps:              apps,
 		Devices:           deviceSvc,
+		Feedback:          feedbackSvc,
 		SetupEntry:        setupEntry,
 		Version:           panelVersion,
 		Git:               gitSvc,
@@ -528,6 +538,37 @@ func (a *systemResearchQueueAdapter) EnqueueResearchTask(
 		TaskID:      task.ID,
 		OperationID: task.OperationID,
 	}, nil
+}
+
+type projectsFeedbackAdapter struct {
+	svc *projects.Service
+}
+
+func (a *projectsFeedbackAdapter) CreateProjectTask(
+	ctx context.Context,
+	workspaceID id.WorkspaceID,
+	projectID id.ProjectID,
+	actorID id.UserID,
+	title, description, priority string,
+) (id.WorkItemID, error) {
+	prio := projects.WorkItemPriorityMedium
+	if priority != "" {
+		prio = projects.WorkItemPriority(priority)
+	}
+	created, err := a.svc.CreateWorkItem(ctx, projects.CreateWorkItemInput{
+		ActorID:     actorID,
+		WorkspaceID: workspaceID,
+		ProjectID:   projectID,
+		Title:       title,
+		Description: description,
+		Status:      projects.WorkItemStatusTodo,
+		Priority:    prio,
+		Tags:        []string{"feedback"},
+	})
+	if err != nil {
+		return "", err
+	}
+	return created.ID, nil
 }
 
 func (a *systemResearchQueueAdapter) UpdateResearchProgress(

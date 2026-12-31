@@ -851,6 +851,163 @@ export type UpdateWorkItemRequest = {
     tags?: Array<string>;
 };
 
+export type FeedbackPortal = {
+    id: string;
+    workspaceId: string;
+    projectId: string;
+    projectName: string;
+    projectSlug: string;
+    slug: string;
+    enabled: boolean;
+    displayName: string;
+    welcomeMessage: string;
+    accentColor: string;
+    allowPublicBoard: boolean;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type FeedbackPortalList = {
+    items: Array<FeedbackPortal>;
+};
+
+export type UpsertFeedbackPortalRequest = {
+    slug: string;
+    enabled: boolean;
+    displayName?: string;
+    welcomeMessage?: string;
+    accentColor?: string;
+    allowPublicBoard: boolean;
+};
+
+export type FeedbackStatus = 'triage' | 'planned' | 'in_progress' | 'shipped' | 'closed' | 'duplicate';
+
+export type FeedbackCategory = 'bug' | 'feature' | 'ux' | 'other';
+
+export type FeedbackSource = 'public_portal' | 'manual' | 'open_api';
+
+export type FeedbackItem = {
+    id: string;
+    workspaceId: string;
+    projectId: string;
+    projectName: string;
+    projectSlug: string;
+    trackingCode: string;
+    category: FeedbackCategory;
+    source: FeedbackSource;
+    status: FeedbackStatus;
+    isPublic: boolean;
+    title: string;
+    detail: string;
+    reporterName: string;
+    reporterContact: string;
+    appVersion: string;
+    publicReply: string;
+    internalNotes: string;
+    linkedWorkItemId?: string;
+    mergedIntoId?: string;
+    shippedVersion: string;
+    upvoteCount: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type FeedbackItemPage = {
+    items: Array<FeedbackItem>;
+    total: number;
+    limit: number;
+    offset: number;
+};
+
+export type CreateFeedbackItemRequest = {
+    projectId: string;
+    category: FeedbackCategory;
+    source?: 'manual' | 'open_api';
+    title: string;
+    detail?: string;
+    reporterName?: string;
+    reporterContact?: string;
+    appVersion?: string;
+    isPublic?: boolean;
+    publicReply?: string;
+    internalNotes?: string;
+};
+
+export type UpdateFeedbackItemRequest = {
+    category?: FeedbackCategory;
+    status?: FeedbackStatus;
+    isPublic?: boolean;
+    publicReply?: string;
+    internalNotes?: string;
+    shippedVersion?: string;
+    mergedIntoId?: string;
+    clearMerge?: boolean;
+};
+
+export type ConvertFeedbackToTaskRequest = {
+    priority?: 'low' | 'medium' | 'high' | 'urgent';
+};
+
+export type PublicFeedbackItem = {
+    id: string;
+    trackingCode: string;
+    category: FeedbackCategory;
+    status: FeedbackStatus;
+    title: string;
+    detail: string;
+    appVersion: string;
+    publicReply: string;
+    shippedVersion: string;
+    upvoteCount: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type PublicFeedbackPortal = {
+    slug: string;
+    displayName: string;
+    welcomeMessage: string;
+    accentColor: string;
+    allowPublicBoard: boolean;
+    items: Array<PublicFeedbackItem>;
+};
+
+export type SubmitPublicFeedbackRequest = {
+    category: FeedbackCategory;
+    title: string;
+    detail: string;
+    reporterName?: string;
+    reporterContact?: string;
+    appVersion?: string;
+};
+
+export type TrackedFeedbackItem = {
+    trackingCode: string;
+    category: FeedbackCategory;
+    status: FeedbackStatus;
+    title: string;
+    detail: string;
+    appVersion: string;
+    publicReply: string;
+    shippedVersion: string;
+    merged: boolean;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type SubmitPublicFeedbackResponse = {
+    item: TrackedFeedbackItem;
+    /**
+     * One-time secret token for login-free progress tracking.
+     */
+    trackingToken: string;
+};
+
+export type UpvotePublicFeedbackResponse = {
+    upvoteCount: number;
+    upvoted: boolean;
+};
+
 export type TimelineEvent = {
     id: string;
     workspaceId: string;
@@ -5001,6 +5158,472 @@ export type UpdateWorkItemResponses = {
 };
 
 export type UpdateWorkItemResponse = UpdateWorkItemResponses[keyof UpdateWorkItemResponses];
+
+export type ListFeedbackPortalsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/feedback/portals';
+};
+
+export type ListFeedbackPortalsErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListFeedbackPortalsError = ListFeedbackPortalsErrors[keyof ListFeedbackPortalsErrors];
+
+export type ListFeedbackPortalsResponses = {
+    /**
+     * Workspace feedback portal configurations
+     */
+    200: FeedbackPortalList;
+};
+
+export type ListFeedbackPortalsResponse = ListFeedbackPortalsResponses[keyof ListFeedbackPortalsResponses];
+
+export type UpsertFeedbackPortalData = {
+    body: UpsertFeedbackPortalRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        projectId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/projects/{projectId}/feedback-portal';
+};
+
+export type UpsertFeedbackPortalErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type UpsertFeedbackPortalError = UpsertFeedbackPortalErrors[keyof UpsertFeedbackPortalErrors];
+
+export type UpsertFeedbackPortalResponses = {
+    /**
+     * Saved project feedback portal
+     */
+    200: FeedbackPortal;
+};
+
+export type UpsertFeedbackPortalResponse = UpsertFeedbackPortalResponses[keyof UpsertFeedbackPortalResponses];
+
+export type ListFeedbackItemsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: {
+        projectId?: string;
+        status?: FeedbackStatus;
+        category?: FeedbackCategory;
+        source?: FeedbackSource;
+        q?: string;
+        /**
+         * Maximum number of records to return (1-100)
+         */
+        limit?: number;
+        /**
+         * Number of records to skip for offset pagination
+         */
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/feedback';
+};
+
+export type ListFeedbackItemsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListFeedbackItemsError = ListFeedbackItemsErrors[keyof ListFeedbackItemsErrors];
+
+export type ListFeedbackItemsResponses = {
+    /**
+     * Paginated feedback entries
+     */
+    200: FeedbackItemPage;
+};
+
+export type ListFeedbackItemsResponse = ListFeedbackItemsResponses[keyof ListFeedbackItemsResponses];
+
+export type CreateFeedbackItemData = {
+    body: CreateFeedbackItemRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/feedback';
+};
+
+export type CreateFeedbackItemErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type CreateFeedbackItemError = CreateFeedbackItemErrors[keyof CreateFeedbackItemErrors];
+
+export type CreateFeedbackItemResponses = {
+    /**
+     * Created feedback item
+     */
+    201: FeedbackItem;
+};
+
+export type CreateFeedbackItemResponse = CreateFeedbackItemResponses[keyof CreateFeedbackItemResponses];
+
+export type DeleteFeedbackItemData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        feedbackId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/feedback/{feedbackId}';
+};
+
+export type DeleteFeedbackItemErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteFeedbackItemError = DeleteFeedbackItemErrors[keyof DeleteFeedbackItemErrors];
+
+export type DeleteFeedbackItemResponses = {
+    /**
+     * Feedback item deleted
+     */
+    204: void;
+};
+
+export type DeleteFeedbackItemResponse = DeleteFeedbackItemResponses[keyof DeleteFeedbackItemResponses];
+
+export type GetFeedbackItemData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        feedbackId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/feedback/{feedbackId}';
+};
+
+export type GetFeedbackItemErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetFeedbackItemError = GetFeedbackItemErrors[keyof GetFeedbackItemErrors];
+
+export type GetFeedbackItemResponses = {
+    /**
+     * Feedback item detail
+     */
+    200: FeedbackItem;
+};
+
+export type GetFeedbackItemResponse = GetFeedbackItemResponses[keyof GetFeedbackItemResponses];
+
+export type UpdateFeedbackItemData = {
+    body: UpdateFeedbackItemRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        feedbackId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/feedback/{feedbackId}';
+};
+
+export type UpdateFeedbackItemErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type UpdateFeedbackItemError = UpdateFeedbackItemErrors[keyof UpdateFeedbackItemErrors];
+
+export type UpdateFeedbackItemResponses = {
+    /**
+     * Updated feedback item
+     */
+    200: FeedbackItem;
+};
+
+export type UpdateFeedbackItemResponse = UpdateFeedbackItemResponses[keyof UpdateFeedbackItemResponses];
+
+export type ConvertFeedbackToTaskData = {
+    body?: ConvertFeedbackToTaskRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        feedbackId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/feedback/{feedbackId}/convert-task';
+};
+
+export type ConvertFeedbackToTaskErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type ConvertFeedbackToTaskError = ConvertFeedbackToTaskErrors[keyof ConvertFeedbackToTaskErrors];
+
+export type ConvertFeedbackToTaskResponses = {
+    /**
+     * Feedback item linked to the project task
+     */
+    200: FeedbackItem;
+};
+
+export type ConvertFeedbackToTaskResponse = ConvertFeedbackToTaskResponses[keyof ConvertFeedbackToTaskResponses];
+
+export type GetPublicFeedbackPortalData = {
+    body?: never;
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/public/feedback/{slug}';
+};
+
+export type GetPublicFeedbackPortalErrors = {
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetPublicFeedbackPortalError = GetPublicFeedbackPortalErrors[keyof GetPublicFeedbackPortalErrors];
+
+export type GetPublicFeedbackPortalResponses = {
+    /**
+     * Public feedback portal metadata and published items
+     */
+    200: PublicFeedbackPortal;
+};
+
+export type GetPublicFeedbackPortalResponse = GetPublicFeedbackPortalResponses[keyof GetPublicFeedbackPortalResponses];
+
+export type SubmitPublicFeedbackData = {
+    body: SubmitPublicFeedbackRequest;
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/public/feedback/{slug}/items';
+};
+
+export type SubmitPublicFeedbackErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * Request rate limit or brute-force throttle exceeded
+     */
+    429: ErrorResponse;
+};
+
+export type SubmitPublicFeedbackError = SubmitPublicFeedbackErrors[keyof SubmitPublicFeedbackErrors];
+
+export type SubmitPublicFeedbackResponses = {
+    /**
+     * Anonymous feedback recorded
+     */
+    201: SubmitPublicFeedbackResponse;
+};
+
+export type SubmitPublicFeedbackResponse2 = SubmitPublicFeedbackResponses[keyof SubmitPublicFeedbackResponses];
+
+export type TrackPublicFeedbackData = {
+    body?: never;
+    path: {
+        slug: string;
+    };
+    query: {
+        token: string;
+    };
+    url: '/api/v1/public/feedback/{slug}/track';
+};
+
+export type TrackPublicFeedbackErrors = {
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type TrackPublicFeedbackError = TrackPublicFeedbackErrors[keyof TrackPublicFeedbackErrors];
+
+export type TrackPublicFeedbackResponses = {
+    /**
+     * Tracked feedback progress without internal notes or private contacts
+     */
+    200: TrackedFeedbackItem;
+};
+
+export type TrackPublicFeedbackResponse = TrackPublicFeedbackResponses[keyof TrackPublicFeedbackResponses];
+
+export type UpvotePublicFeedbackData = {
+    body?: never;
+    path: {
+        slug: string;
+        feedbackId: string;
+    };
+    query?: never;
+    url: '/api/v1/public/feedback/{slug}/items/{feedbackId}/upvote';
+};
+
+export type UpvotePublicFeedbackErrors = {
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * Request rate limit or brute-force throttle exceeded
+     */
+    429: ErrorResponse;
+};
+
+export type UpvotePublicFeedbackError = UpvotePublicFeedbackErrors[keyof UpvotePublicFeedbackErrors];
+
+export type UpvotePublicFeedbackResponses = {
+    /**
+     * Updated public upvote count
+     */
+    200: UpvotePublicFeedbackResponse;
+};
+
+export type UpvotePublicFeedbackResponse2 = UpvotePublicFeedbackResponses[keyof UpvotePublicFeedbackResponses];
 
 export type ListTimelineEventsData = {
     body?: never;

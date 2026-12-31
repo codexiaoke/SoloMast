@@ -1,0 +1,328 @@
+portals:
+  get:
+    operationId: listFeedbackPortals
+    summary: List project feedback portal settings in a workspace
+    tags: [feedback]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Workspace feedback portal configurations
+        content:
+          application/json:
+            schema: { $ref: "../components/feedback.yaml#/schemas/FeedbackPortalList" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+projectPortal:
+  put:
+    operationId: upsertFeedbackPortal
+    summary: Enable or configure a project's public feedback portal
+    tags: [feedback]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/feedback.yaml#/schemas/UpsertFeedbackPortalRequest" }
+    responses:
+      "200":
+        description: Saved project feedback portal
+        content:
+          application/json:
+            schema: { $ref: "../components/feedback.yaml#/schemas/FeedbackPortal" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+
+items:
+  get:
+    operationId: listFeedbackItems
+    summary: List and filter feedback items in a workspace
+    tags: [feedback]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: query
+        schema: { type: string }
+      - name: status
+        in: query
+        schema: { $ref: "../components/feedback.yaml#/schemas/FeedbackStatus" }
+      - name: category
+        in: query
+        schema: { $ref: "../components/feedback.yaml#/schemas/FeedbackCategory" }
+      - name: source
+        in: query
+        schema: { $ref: "../components/feedback.yaml#/schemas/FeedbackSource" }
+      - name: q
+        in: query
+        schema: { type: string, maxLength: 120 }
+      - $ref: "../components/common.yaml#/parameters/Limit"
+      - $ref: "../components/common.yaml#/parameters/Offset"
+    responses:
+      "200":
+        description: Paginated feedback entries
+        content:
+          application/json:
+            schema: { $ref: "../components/feedback.yaml#/schemas/FeedbackItemPage" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+  post:
+    operationId: createFeedbackItem
+    summary: Record a manual or API feedback item inside a workspace
+    tags: [feedback]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/feedback.yaml#/schemas/CreateFeedbackItemRequest" }
+    responses:
+      "201":
+        description: Created feedback item
+        content:
+          application/json:
+            schema: { $ref: "../components/feedback.yaml#/schemas/FeedbackItem" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+item:
+  get:
+    operationId: getFeedbackItem
+    summary: Read a single feedback item with private triage details
+    tags: [feedback]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: feedbackId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Feedback item detail
+        content:
+          application/json:
+            schema: { $ref: "../components/feedback.yaml#/schemas/FeedbackItem" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+  patch:
+    operationId: updateFeedbackItem
+    summary: Update feedback triage status, public reply, internal notes, release version, or merge target
+    tags: [feedback]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: feedbackId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/feedback.yaml#/schemas/UpdateFeedbackItemRequest" }
+    responses:
+      "200":
+        description: Updated feedback item
+        content:
+          application/json:
+            schema: { $ref: "../components/feedback.yaml#/schemas/FeedbackItem" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "409":
+        $ref: "../components/common.yaml#/responses/Conflict"
+  delete:
+    operationId: deleteFeedbackItem
+    summary: Delete a feedback item
+    tags: [feedback]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: feedbackId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204":
+        description: Feedback item deleted
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+convertTask:
+  post:
+    operationId: convertFeedbackToTask
+    summary: Convert a feedback item into a linked project work item
+    tags: [feedback]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: feedbackId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: "../components/feedback.yaml#/schemas/ConvertFeedbackToTaskRequest" }
+    responses:
+      "200":
+        description: Feedback item linked to the project task
+        content:
+          application/json:
+            schema: { $ref: "../components/feedback.yaml#/schemas/FeedbackItem" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+publicPortal:
+  get:
+    operationId: getPublicFeedbackPortal
+    summary: Read an enabled public feedback portal and its published roadmap items
+    tags: [feedback]
+    security: []
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: { type: string, minLength: 3, maxLength: 64 }
+    responses:
+      "200":
+        description: Public feedback portal metadata and published items
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/feedback.yaml#/schemas/PublicFeedbackPortal" }
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+publicSubmit:
+  post:
+    operationId: submitPublicFeedback
+    summary: Submit anonymous feedback and receive a one-time tracking token
+    tags: [feedback]
+    security: []
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: { type: string, minLength: 3, maxLength: 64 }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/feedback.yaml#/schemas/SubmitPublicFeedbackRequest" }
+    responses:
+      "201":
+        description: Anonymous feedback recorded
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/feedback.yaml#/schemas/SubmitPublicFeedbackResponse" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "429":
+        $ref: "../components/common.yaml#/responses/TooManyRequests"
+
+publicTrack:
+  get:
+    operationId: trackPublicFeedback
+    summary: Track an anonymous feedback submission using its secret tracking token
+    tags: [feedback]
+    security: []
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: { type: string, minLength: 3, maxLength: 64 }
+      - name: token
+        in: query
+        required: true
+        schema: { type: string, minLength: 16, maxLength: 256 }
+    responses:
+      "200":
+        description: Tracked feedback progress without internal notes or private contacts
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/feedback.yaml#/schemas/TrackedFeedbackItem" }
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+publicUpvote:
+  post:
+    operationId: upvotePublicFeedback
+    summary: Toggle an anonymous upvote on a published feedback item
+    tags: [feedback]
+    security: []
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: { type: string, minLength: 3, maxLength: 64 }
+      - name: feedbackId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Updated public upvote count
+        headers:
+          Cache-Control:
+            schema: { type: string, example: no-store }
+        content:
+          application/json:
+            schema: { $ref: "../components/feedback.yaml#/schemas/UpvotePublicFeedbackResponse" }
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+      "429":
+        $ref: "../components/common.yaml#/responses/TooManyRequests"

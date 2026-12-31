@@ -100,6 +100,8 @@ func isPublicOperation(operationID string) bool {
 		"ListPublicGitPullRequests", "GetPublicGitPullRequest", "GetPublicGitPullRequestDiff",
 		"ListPublicGitPRThreads", "ListPublicGitPRReviews", "ListPublicGitReleases", "GetPublicGitRelease", "DownloadPublicGitAttachment":
 		return true
+	case "GetPublicFeedbackPortal", "SubmitPublicFeedback", "TrackPublicFeedback", "UpvotePublicFeedback":
+		return true
 	default:
 		return false
 	}
