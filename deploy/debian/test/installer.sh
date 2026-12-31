@@ -237,3 +237,31 @@ if (set -- --upgrade --panel-host 10.0.0.1 --panel-cert auto --accept-acme-terms
   if grep -q 'CAP_NET_BIND_SERVICE' "$unit_dir/solomast-panel-cert.service.d/source.conf";then exit 1;fi
 )
 echo 'PASS public certificate consent, workspace binding, upgrade and local fallback'
+
+candidate=wks_00000000000000000000000001/web_00000000000000000000000001
+(
+  set -- --upgrade --panel-cert self
+  source ./host.sh
+  configure_web
+)
+(
+  runuser() { echo "$candidate"; }
+  set --
+  source ./host.sh <<< $'2\n\n\n\n2\n\nn' > "$config/suggested"
+  grep -q "$candidate" "$config/suggested"
+  [[ $panel_cert == "$candidate" ]]
+)
+(
+  runuser() { echo "$candidate"; }
+  set --
+  source ./host.sh <<< $'2\n\n\n\n\nn\nn'
+  [[ $panel_cert == self ]]
+)
+(
+  runuser() { echo 'invalid-output'; }
+  set --
+  source ./host.sh <<< $'2\n\n\n\n2\n'"$candidate"$'\nn' > "$config/manual"
+  if grep -q 'invalid-output' "$config/manual";then exit 1;fi
+  [[ $panel_cert == "$candidate" ]]
+)
+echo 'PASS managed certificate suggestion, explicit choice and manual fallback'

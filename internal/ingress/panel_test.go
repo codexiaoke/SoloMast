@@ -144,3 +144,36 @@ func TestPanelGateway(t *testing.T) {
 		})
 	}
 }
+
+func TestPanelCertificateSuggestion(t *testing.T) {
+	t.Parallel()
+	ws := id.NewWorkspace()
+	expired, soon, later := time.Now().Add(-time.Hour), time.Now().Add(time.Hour), time.Now().Add(5*time.Hour)
+	eligible := func(host string, until *time.Time) Record {
+		return Record{ID: id.NewHosting(), State: "saved", TLSExpires: until, Spec: webspec.Spec{
+			Kind: "certificate", Type: "acme", AutoRenew: true, Hosts: []string{host},
+		}}
+	}
+	host := "panel.example.org"
+	busy, manual, upload := eligible(host, &later), eligible(host, &later), eligible(host, &later)
+	busy.Operation = "renew"
+	manual.Spec.AutoRenew = false
+	upload.Spec.Type = "upload"
+	f := &panelHost{all: []Record{busy, manual, upload, eligible(host, &expired), eligible(host, nil), eligible("*.other.org", &later)}}
+	s := Service{Store: f}
+	check := func(host, want string) {
+		t.Helper()
+		got, err := s.SuggestPanelCertificate(t.Context(), ws, host)
+		if err != nil || got != want {
+			t.Fatalf("host %q: got %q, %v; want %q", host, got, err, want)
+		}
+	}
+	check(host, "")
+	wildcard, exact, ip := eligible("*.example.org", &soon), eligible(host, &later), eligible("1.1.1.1", &later)
+	f.all = append(f.all, wildcard, exact, ip)
+	check(host, exact.ID)
+	check("git.example.org", wildcard.ID)
+	check("nested.git.example.org", "")
+	check("1.1.1.1", ip.ID)
+	check("1.0.0.1", "")
+}

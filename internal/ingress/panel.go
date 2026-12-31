@@ -3,8 +3,11 @@ package ingress
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/x509"
 	"errors"
+	"slices"
 	"strconv"
+	"time"
 
 	"solomast/internal/appstore"
 	"solomast/internal/platform/id"
@@ -86,6 +89,35 @@ func (s *Service) WithPanelGateway(ctx context.Context, a appstore.Actor, host s
 	return bundle, err
 }
 
+func (r Record) renewablePanelSource() bool {
+	return r.State == "saved" && r.Operation == "" && r.Spec.Kind == "certificate" && r.Spec.Type == "acme" && r.Spec.AutoRenew
+}
+
+// SuggestPanelCertificate consults only the public index. Binding still requires
+// the operator's selection and verification of the actual published key pair.
+func (s *Service) SuggestPanelCertificate(ctx context.Context, ws id.WorkspaceID, host string) (string, error) {
+	if ws.IsZero() || !webspec.PublicHTTPHost(host) {
+		return "", invalid()
+	}
+	all, err := s.Store.List(ctx, appstore.Actor{Workspace: ws})
+	if err != nil {
+		return "", err
+	}
+	var candidate string
+	until := time.Now()
+	for _, r := range all {
+		if !r.renewablePanelSource() || r.TLSExpires == nil || !r.TLSExpires.After(until) {
+			continue
+		}
+		// IPs need an exact match. DNS wildcards follow the same rules as the final TLS check.
+		names := x509.Certificate{DNSNames: r.Spec.Hosts}
+		if slices.Contains(r.Spec.Hosts, host) || names.VerifyHostname(host) == nil {
+			candidate, until = r.ID, *r.TLSExpires
+		}
+	}
+	return candidate, nil
+}
+
 // PanelCertificate is restricted to an operator-selected, renewable workspace certificate.
 func (s *Service) PanelCertificate(ctx context.Context, ws id.WorkspaceID, key string) ([]byte, error) {
 	a := appstore.Actor{Workspace: ws}
@@ -94,7 +126,7 @@ func (s *Service) PanelCertificate(ctx context.Context, ws id.WorkspaceID, key s
 		return nil, err
 	}
 	cert := find(all, key)
-	if cert.State != "saved" || cert.Operation != "" || cert.Spec.Kind != "certificate" || cert.Spec.Type != "acme" || !cert.Spec.AutoRenew {
+	if !cert.renewablePanelSource() {
 		return nil, linked()
 	}
 	if err := s.hydrate(ctx, a, &cert); err != nil {

@@ -15,6 +15,9 @@ for binary in device helper; do
 done
 cp deploy/debian/{install.sh,host.sh,web.sh,smoke.sh,*.service,*.socket,*.timer} "$stage/$name/"
 cd "$stage/$name"
+# The wizard runs the read-only certificate lookup as the panel user, even
+# when the build machine uses a private umask. The outer staging tree stays private.
+chmod 0755 . panel
 checksum() {
   if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi
 }

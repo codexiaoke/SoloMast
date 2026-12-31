@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/ingress"
 	ingresspg "solomast/internal/ingress/pgstore"
 	"solomast/internal/platform/id"
@@ -133,6 +134,27 @@ func updatePanelCertificate(parent context.Context) error {
 
 func panelRenewalDue(cert *x509.Certificate, now time.Time) bool {
 	return !now.Before(cert.NotAfter.Add(-cert.NotAfter.Sub(cert.NotBefore) / 3))
+}
+
+func suggestPanelCertificate(parent context.Context, host string) error {
+	ctx, cancel := context.WithTimeout(parent, 3*time.Second)
+	defer cancel()
+	pool, err := pgdb.Open(ctx, os.Getenv("SOLOMAST_DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	cfg, err := accesspg.New(pool).GetSystemSettings(ctx)
+	if err != nil {
+		return err
+	}
+	s := ingress.Service{Store: &ingresspg.Store{Pool: pool}}
+	key, err := s.SuggestPanelCertificate(ctx, cfg.DefaultWorkspaceID, host)
+	if err != nil || key == "" {
+		return err
+	}
+	fmt.Printf("%s/%s\n", cfg.DefaultWorkspaceID.String(), key)
+	return nil
 }
 
 func managedPanelCertificate(ctx context.Context, source string) ([]byte, error) {

@@ -63,8 +63,10 @@ web_prompts() {
     *) fail '请选择 1 或 2。' ;;
   esac
 }
+panel_database='host=/var/run/postgresql port=55432 user=solomast dbname=solomast sslmode=disable'
+panel_binding='^wks_[0-9a-hjkmnp-tv-z]{26}/web_[0-9a-hjkmnp-tv-z]{26}$'
 choose_panel_certificate() {
-  local input default=1
+  local input default=1 binding=""
   if [[ $panel_bind == 127.0.0.1 || $panel_host != "$old_host" ]] && [[ $edit_web == 1 ]];then
     cert_previous=self
     panel_cert=self
@@ -80,7 +82,19 @@ choose_panel_certificate() {
     fi
     echo '1. 自动申请并续签（需要公网能访问 80 端口）'
     echo '2. 绑定已有的自动续签证书  3. 自签证书'
-    if [[ $cert_previous == */* ]];then default=2;fi
+    if [[ $cert_previous =~ $panel_binding ]];then
+      binding=$cert_previous
+      default=2
+    elif [[ -f $config/installed ]];then
+      # Older databases may not have hosting resources yet. Keep manual selection available.
+      binding=$(runuser -u solomast -- env -i "SOLOMAST_DATABASE_URL=$panel_database" \
+        "$panel_program" suggest-panel-certificate "$panel_host" 2>/dev/null) || binding=""
+      if [[ $binding =~ $panel_binding ]];then
+        echo "发现匹配的自动续签证书，选 2 可复用  $binding"
+      else
+        binding=""
+      fi
+    fi
     read -rp "面板证书 [$default] " input || fail '安装已取消。'
     case "${input:-$default}" in
       1)
@@ -91,8 +105,8 @@ choose_panel_certificate() {
           if [[ $input == y || $input == Y ]];then accept_acme=1;else panel_cert=self;fi
         fi ;;
       2)
-        read -rp '工作空间 ID/证书 ID（回车沿用已绑定的证书） ' input || fail '安装已取消。'
-        panel_cert=${input:-$cert_previous}
+        read -rp "工作空间 ID/证书 ID${binding:+ [$binding]} " input || fail '安装已取消。'
+        panel_cert=${input:-$binding}
         [[ $panel_cert == */* ]] || fail '请指定已托管的证书。' ;;
       3) panel_cert=self ;;
       *) fail '请选择 1、2 或 3。' ;;
@@ -104,7 +118,7 @@ choose_panel_certificate() {
   if [[ $panel_cert == auto ]];then
     [[ $accept_acme == 1 || $cert_previous == auto ]] || fail '确认订户协议后请指定 --accept-acme-terms。'
   else
-    [[ $panel_cert =~ ^wks_[0-9a-hjkmnp-tv-z]{26}/web_[0-9a-hjkmnp-tv-z]{26}$ ]] ||
+    [[ $panel_cert =~ $panel_binding ]] ||
       fail '请指定 auto、self 或 工作空间 ID/证书 ID。'
   fi
 }
@@ -122,7 +136,7 @@ configure_panel_certificate() {
         echo 'Environment=SOLOMAST_PANEL_ACME_TERMS=1'
         echo 'AmbientCapabilities=CAP_NET_BIND_SERVICE'
       else
-        echo 'Environment="SOLOMAST_DATABASE_URL=host=/var/run/postgresql port=55432 user=solomast dbname=solomast sslmode=disable"'
+        printf 'Environment="SOLOMAST_DATABASE_URL=%s"\n' "$panel_database"
         echo "LoadCredential=master.key:$config/master.key"
         echo 'Environment=SOLOMAST_MASTER_KEY_FILE=%d/master.key'
       fi

@@ -89,6 +89,9 @@ func run(parent context.Context) error {
 		}
 		return nil
 	}
+	if len(os.Args) == 3 && os.Args[1] == "suggest-panel-certificate" {
+		return suggestPanelCertificate(ctx, os.Args[2])
+	}
 	if len(os.Args) == 2 && os.Args[1] == "panel-certificate" {
 		return updatePanelCertificate(ctx)
 	}
