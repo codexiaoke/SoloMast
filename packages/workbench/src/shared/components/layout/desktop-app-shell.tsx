@@ -16,7 +16,7 @@ import { Drawer, ToastViewport } from '../ui/dialog-shells';
 import { PopoverSelect } from '../ui/popover-select';
 import { TopProgressBar } from '../ui/skeleton';
 import { type CommandItem, CommandPalette } from './command-palette';
-import { ActivityRail, type PrimaryDomainId } from './navigation-rails';
+import { ActivityRail, buildPrimaryPillars, type PrimaryDomainId } from './navigation-rails';
 import { SidebarPanel } from './sidebar-panel';
 
 export interface DesktopAppShellProps {
@@ -95,6 +95,10 @@ export function DesktopAppShell({
   onOpenSecurityLogin,
   children,
 }: DesktopAppShellProps) {
+  const { top, settings } = buildPrimaryPillars(pausedTaskCount);
+  const currentDomainTitle =
+    [...top, settings].find((pillar) => pillar.id === activeDomain)?.title ?? '工作台';
+
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--sm-bg-shell)]">
       <header
@@ -102,7 +106,13 @@ export function DesktopAppShell({
         className="sm-desktop-drag flex h-[44px] shrink-0 items-center border-b border-[var(--sm-hairline)] bg-[var(--sm-bg-rail)]"
       >
         {!sidebarCollapsed ? (
-          <div className="hidden h-full w-[268px] shrink-0 items-center justify-end border-r border-[var(--sm-hairline)] px-2 lg:flex">
+          <div className="hidden h-full w-[268px] shrink-0 items-center justify-between gap-2 border-r border-[var(--sm-hairline)] px-3 lg:flex">
+            <div className="flex min-w-0 items-center gap-2">
+              <div aria-hidden="true" data-macos-traffic-spacer="true" className="shrink-0" />
+              <span className="truncate text-[13px] font-semibold text-[var(--sm-text)]">
+                {currentDomainTitle}
+              </span>
+            </div>
             <IconButton label="收起侧边栏" size="sm" onClick={() => onSetSidebarCollapsed(true)}>
               <ChevronIcon direction="left" size={14} />
             </IconButton>
@@ -213,6 +223,7 @@ export function DesktopAppShell({
               devices={devices}
               onSelectDomain={onSelectDomain}
               onNavigate={onNavigate}
+              hideDomainHeader
             />
           </aside>
         ) : null}

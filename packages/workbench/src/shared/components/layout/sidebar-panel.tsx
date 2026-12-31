@@ -33,6 +33,8 @@ export interface SidebarPanelProps {
   onNavigate: (to: string) => void;
   onCollapse?: () => void;
   showDomainSwitcher?: boolean;
+  /** Hides the redundant L2 domain title row when DesktopAppShell renders it in the top bar. */
+  hideDomainHeader?: boolean;
 }
 
 /** Compact Linear-proportioned contextual L2 sidebar with concise menu names and node switcher. */
@@ -52,6 +54,7 @@ export function SidebarPanel({
   onNavigate,
   onCollapse,
   showDomainSwitcher = false,
+  hideDomainHeader = false,
 }: SidebarPanelProps) {
   const desktop = useDesktopBridge();
   const activeProject = activeProjectId
@@ -111,16 +114,18 @@ export function SidebarPanel({
         />
       ) : (
         <>
-          <div className="flex h-[46px] shrink-0 items-center justify-between gap-2 border-b border-[var(--sm-hairline)] px-3">
-            <span className="truncate text-[13px] font-semibold text-[var(--sm-text)]">
-              {currentPillar?.title ?? '工作台'}
-            </span>
-            {onCollapse ? (
-              <IconButton label="收起侧边栏" size="sm" onClick={onCollapse}>
-                <ChevronIcon direction="left" size={13} />
-              </IconButton>
-            ) : null}
-          </div>
+          {!hideDomainHeader ? (
+            <div className="flex h-[46px] shrink-0 items-center justify-between gap-2 border-b border-[var(--sm-hairline)] px-3">
+              <span className="truncate text-[13px] font-semibold text-[var(--sm-text)]">
+                {currentPillar?.title ?? '工作台'}
+              </span>
+              {onCollapse ? (
+                <IconButton label="收起侧边栏" size="sm" onClick={onCollapse}>
+                  <ChevronIcon direction="left" size={13} />
+                </IconButton>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 py-2.5">
             {activeProject && showDomainSwitcher ? (
