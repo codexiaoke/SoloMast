@@ -5,12 +5,14 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -27,6 +29,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	proto "solomast/internal/platform/deviceproto"
+	"solomast/internal/platform/id"
 )
 
 // Daemon owns the device key and one reconnecting outbound session.
@@ -48,6 +51,47 @@ type identity struct {
 	Root        []byte
 	Key         ed25519.PrivateKey
 	Certificate []byte
+}
+
+// IdentitySummary verifies a staged identity before the installer asks for local consent.
+// The operator must compare the issuer fingerprint against the trusted panel.
+func IdentitySummary(source io.Reader) (string, error) {
+	invalid := errors.New("invalid or expired device identity")
+	raw, err := io.ReadAll(io.LimitReader(source, 32769))
+	var i identity
+	if err != nil || len(raw) > 32768 || json.Unmarshal(raw, &i) != nil || len(i.Key) != ed25519.PrivateKeySize {
+		return "", invalid
+	}
+	host, port, err := net.SplitHostPort(i.Address)
+	if err != nil || port != "18443" || host == "" || strings.ContainsAny(host, "/@?#") || strings.IndexFunc(host, func(c rune) bool { return c < 33 || c > 126 }) >= 0 {
+		return "", invalid
+	}
+	issuer, err := x509.ParseCertificate(i.Root)
+	if err != nil || !issuer.IsCA {
+		return "", invalid
+	}
+	cert, err := x509.ParseCertificate(i.Certificate)
+	if err != nil || cert.IsCA || len(cert.Subject.Organization) != 1 {
+		return "", invalid
+	}
+	pub, ok := cert.PublicKey.(ed25519.PublicKey)
+	if !ok || !ed25519.NewKeyFromSeed(i.Key.Seed()).Equal(i.Key) || !pub.Equal(i.Key.Public()) {
+		return "", invalid
+	}
+	device, err := id.ParseDevice(cert.Subject.CommonName)
+	if err != nil {
+		return "", invalid
+	}
+	if _, err := id.ParseWorkspace(cert.Subject.Organization[0]); err != nil {
+		return "", invalid
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(issuer)
+	if _, err = cert.Verify(x509.VerifyOptions{Roots: roots, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
+		return "", invalid
+	}
+	fingerprint := strings.ReplaceAll(fmt.Sprintf("% X", sha256.Sum256(i.Root)), " ", ":")
+	return fmt.Sprintf("Gateway: %s\nDevice ID: %s\nCA SHA-256: %s", i.Address, device.String(), fingerprint), nil
 }
 
 func (i identity) client() (*http.Client, error) {

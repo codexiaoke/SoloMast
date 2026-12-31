@@ -4,8 +4,12 @@ cd "$(dirname "$0")"
 fail() { echo "SoloMast: $*" >&2; exit 1; }
 [[ $EUID == 0 ]] || fail "Run this installer as root."
 . /etc/os-release
-[[ "$ID" == debian && "$VERSION_ID" == 13 && "$(uname -m)" == x86_64 && -d /run/systemd/system ]] ||
-  fail "This build requires Debian 13 amd64 with systemd."
+[[ $(uname -m) == x86_64 && -d /run/systemd/system ]] || fail "This build requires amd64 with systemd."
+case "$ID:$VERSION_ID" in
+  debian:13) device_only=0 ;;
+  ubuntu:22.04) device_only=1 ;;
+  *) fail "Supported hosts: Debian 13 or Ubuntu 22.04 (device only)." ;;
+esac
 sha256sum --check --quiet SHA256SUMS
 exec 9>/run/solomast-install.lock
 flock -n 9 || fail "Another installation is running."
@@ -19,7 +23,7 @@ data=/var/lib/postgresql/17/solomast
 pg_unit=postgresql@17-solomast.service
 pgbin=/usr/lib/postgresql/17/bin
 pg=(runuser -u postgres -- "$pgbin/psql" -X -v ON_ERROR_STOP=1 -h /var/run/postgresql -p 55432 -d postgres -Atq)
-echo "Debian $VERSION_ID $(uname -m), $(nproc) CPUs, $(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo) MiB RAM"
+echo "$PRETTY_NAME $(uname -m), $(nproc) CPUs, $(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo) MiB RAM"
 df -h /opt /var
 for service in nginx caddy apache2 docker postgresql; do
   if systemctl is-active --quiet "$service"; then echo "Existing service: $service"; fi

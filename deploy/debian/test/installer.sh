@@ -46,6 +46,24 @@ reject_input $'3\n1\nn\n'"$pair"$'\nn'
 reject_input $'3\n1\nn\ninvalid\ny'
 reject_input $'3\n1\nn\n'"$pair"$'!\ny'
 reject_input $'3\n1\nn\n'"$(printf '%04100d' 1)"$'\ny'
+# Ubuntu may install a remote device but must never enter the panel installer.
+(
+  device_only=1
+  set -- --mode device --hosting full --allow-root --terminal
+  config=/nonexistent-solomast-test
+  bin=/nonexistent-solomast-test
+  fail() { exit 1; }
+  if ! command -v getent >/dev/null; then getent() { return 2; }; fi
+  source ./host.sh <<< "$pair"$'\ny'
+  [[ $mode == device && $allow_root == 1 && $terminal == 1 ]]
+)
+for invalid in panel both; do
+  if (device_only=1; set -- --mode "$invalid" --panel-host panel.example.org; config=/nonexistent-solomast-test; fail() { exit 1; }; source ./host.sh) >/dev/null 2>&1; then
+    echo 'Ubuntu accepted a panel installation.' >&2
+    exit 1
+  fi
+done
+echo 'PASS Ubuntu device-only installation'
 source ./web.sh
 for invalid in 0.0.0.0 127.0.0.999 'example.com/path' -x 'ok,,bad' 'a..b' 'x:443';do
   if valid_web_host "$invalid";then exit 1;fi

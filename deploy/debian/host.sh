@@ -7,6 +7,8 @@ edit_hosting=0
 mode=
 upgrade=0
 rebind=0
+adopt_identity=0
+device_state=/var/lib/solomast-device
 terminal=
 address=
 panel_host=
@@ -28,6 +30,7 @@ while (( $# )); do
     --allow-root) allow_root=1 ;;
     --upgrade) upgrade=1 ;;
     --rebind) rebind=1 ;;
+    --adopt-identity) adopt_identity=1 ;;
     --terminal) terminal=1 ;;
     --address) address=$2; shift ;;
     --panel-host) panel_host=$2; shift ;;
@@ -42,6 +45,14 @@ while (( $# )); do
 done
 if [[ -z $mode && -e $config/mode ]]; then mode=$(cat "$config/mode"); fi
 if [[ -z $mode && -e $device_config/standalone ]]; then mode=device; fi
+if [[ ${device_only:-0} == 1 ]]; then
+  mode=${mode:-device}
+  [[ $mode == device ]] || fail 'Ubuntu 22.04 仅支持受管设备模式。'
+fi
+if [[ $adopt_identity == 1 ]]; then
+  [[ $mode == device && $rebind == 0 && $upgrade == 0 && ! -e $device_config && ! -e $bin && ! -L $bin && ! -e $config ]] ||
+    fail '仅在首次安装受管设备时可迁移原身份。'
+fi
 if [[ $wizard == 1 ]]; then
   echo
   echo 'SoloMast 安装向导'
@@ -162,7 +173,18 @@ if [[ $mode != panel ]]; then
     echo '切换托管范围将重启设备服务并结束已有终端。'
   fi
 fi
-if [[ $mode == device && ( ! -e $device_config/standalone || $rebind == 1 ) ]]; then
+if [[ $adopt_identity == 1 ]]; then
+  # Only a root-staged copy can be trusted across the confirmation and account creation.
+  identity=$device_state/identity.json
+  [[ -d $device_state && ! -L $device_state && $(stat -c '%u:%a' "$device_state") == 0:700 &&
+     -f $identity && ! -L $identity && $(stat -c '%u:%a:%h' "$identity") == 0:600:1 &&
+     -z $(find "$device_state" -mindepth 1 ! -name identity.json -print -quit) ]] ||
+    fail '请将原身份单独存放在 root 所有的 /var/lib/solomast-device (0700)，文件 identity.json 权限为 0600。'
+  ./device check-identity < "$identity" || fail '无法验证原设备身份。'
+  echo "授权范围  $hosting_label"
+  read -rp '已核对网关、设备 ID 和签发 CA 指纹，确认迁移并授权？[y/N] ' confirm
+  [[ $confirm == y || $confirm == Y ]] || fail 'Cancelled.'
+elif [[ $mode == device && ( ! -e $device_config/standalone || $rebind == 1 ) ]]; then
   [[ $rebind == 1 || ! -e $bin && ! -e $config && ! -e $device_config ]] || fail "Existing installation found."
   command -v python3 >/dev/null || fail 'Please install python3 to verify the destination.'
   read -rsp '请粘贴十分钟内有效的设备接入码 ' pair
@@ -185,7 +207,8 @@ if [[ $mode != panel && ! -f $device_config/config ]]; then
   for account in solomast-device solomast-console; do
     if getent passwd "$account" >/dev/null || getent group "$account" >/dev/null; then fail "Existing account: $account"; fi
   done
-  for target in "$device_config" /srv/solomast /var/lib/solomast-device /etc/systemd/system/solomast-{device.service,helper.socket,terminal.socket,helper@.service,terminal@.service,root-terminal.socket,root-terminal@.service}; do
+  if [[ $adopt_identity == 0 && ( -e $device_state || -L $device_state ) ]]; then fail "Existing host path: $device_state"; fi
+  for target in "$device_config" /srv/solomast /etc/systemd/system/solomast-{device.service,helper.socket,terminal.socket,helper@.service,terminal@.service,root-terminal.socket,root-terminal@.service}; do
     [[ ! -e $target && ! -L $target ]] || fail "Existing host path: $target"
   done
 fi
@@ -256,7 +279,13 @@ install_host() {
       install -m 0644 "$config/issuer.crt" "$device_config/issuer.crt"
       echo "SOLOMAST_LOCAL_ROOT=$device_config/issuer.crt" > "$device_config/config"
     else
-      (umask 077; echo "$pair" > "$device_config/pair")
+      if [[ $adopt_identity == 1 ]]; then
+        # Keep the credential slot for future explicit rebinds without issuing a second identity.
+        install -m 0600 /dev/null "$device_config/pair"
+        chown solomast-device:solomast-device "$identity" "$device_state"
+      else
+        (umask 077; echo "$pair" > "$device_config/pair")
+      fi
       touch "$device_config/standalone" "$device_config/config"
     fi
   fi

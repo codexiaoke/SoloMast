@@ -1,11 +1,13 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"io"
@@ -15,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -373,6 +376,33 @@ func TestHeadlessEdgePairing(t *testing.T) {
 		return ""
 	}
 	device := wait(true, true)
+	raw, err := os.ReadFile(filepath.Join(state, "identity.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var staged map[string]any
+	decodeJSON(t, raw, &staged)
+	staged["Address"] = "panel.example.org:18443"
+	inspect := func() (string, error) {
+		data, err := json.Marshal(staged)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hostagent.IdentitySummary(bytes.NewReader(data))
+	}
+	summary, err := inspect()
+	privateKey, ok := staged["Key"].(string)
+	if err != nil || !ok || !strings.Contains(summary, device) || !strings.Contains(summary, "panel.example.org:18443") || strings.Contains(summary, privateKey) {
+		t.Fatal("unexpected migration prompt")
+	}
+	for _, field := range []string{"Root", "Key", "Certificate", "Address"} {
+		original := staged[field]
+		staged[field] = make([]byte, 64)
+		if _, err := inspect(); err == nil {
+			t.Fatalf("accepted invalid %s", field)
+		}
+		staged[field] = original
+	}
 	var list generated.DeviceInventory
 	cookies := []*http.Cookie{findCookie(boot.Result().Cookies(), httpapi.SessionCookieName)}
 	res := doJSON(t, srv, "GET", "/api/v1/workspaces/"+ws+"/devices", nil, cookies)
