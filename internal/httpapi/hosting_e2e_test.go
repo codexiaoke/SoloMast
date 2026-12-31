@@ -85,10 +85,29 @@ func TestHosting(t *testing.T) {
 	run := func(action, key string, revision, status int) api.HostingResult {
 		return request(m{"action": action, "id": key, "revision": revision}, status)
 	}
+	draft := request(m{"action": "save", "spec": m{"name": "offline", "kind": "site", "type": "static", "hosts": []string{"offline.test"}, "content": "hello"}}, 200)
+	if !strings.Contains(run("preview", draft.Id, 1, 200).Text, "Preview only: OpenResty") {
+		t.Fatal("no draft preview")
+	}
+	run("apply", draft.Id, 1, 409)
+	run("remove", draft.Id, 1, 200)
 	gateway := request(m{"action": "save", "spec": m{"name": "west", "kind": "gateway", "deviceId": host, "engine": "openresty", "port": 80, "httpsPort": 443}}, 200)
 	cert := request(m{"action": "save", "spec": m{"name": "demo", "kind": "certificate", "type": "self", "hosts": []string{"demo.example.com"}}}, 200)
 	site := m{"name": "demo", "kind": "site", "type": "static", "deviceId": host, "hosts": []string{"demo.example.com"}, "tls": "certificate", "certificateId": cert.Id, "content": "<h1>Test</h1>", "username": "test"}
 	saved := request(m{"action": "save", "spec": site, "password": "sample-password"}, 200)
+	workspace, err := id.ParseWorkspace(b.DefaultWorkspace.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	records, err := hosting.Store.List(t.Context(), appstore.Actor{Workspace: workspace})
+	if err != nil || len(records) != 3 {
+		t.Fatalf("list: %v", err)
+	}
+	for _, r := range records {
+		if r.Spec.Content != "" || r.Spec.Pem != "" || r.Secret != "" {
+			t.Fatal("large payload or secret in list")
+		}
+	}
 	run("apply", saved.Id, 1, 409)
 	run("apply", gateway.Id, 1, 200)
 	if !strings.Contains(run("preview", saved.Id, 1, 200).Text, "ssl_certificate") {

@@ -23,9 +23,9 @@ type Store struct {
 	Audit func(context.Context, pgx.Tx, access.AuditEntry) error
 }
 
-// List loads current definitions and only the references needed from previous publications.
+// List excludes file bodies and secrets even when checking publication dependencies.
 func (s *Store) List(ctx context.Context, a appstore.Actor) ([]ingress.Record, error) {
-	rows, e := s.Pool.Query(ctx, `SELECT r.id,r.state,r.revision,r.applied,r.operation,r.updated_at,v.author,v.spec,v.encrypted_key,coalesce(p.spec-'content','{}'::jsonb)
+	rows, e := s.Pool.Query(ctx, `SELECT r.id,r.state,r.revision,r.applied,r.operation,r.updated_at,v.author,v.spec-'content'-'pem',coalesce(p.spec-'content'-'pem','{}'::jsonb)
  FROM ingress.resources r JOIN ingress.versions v ON (v.workspace_id,v.id,v.revision)=(r.workspace_id,r.id,r.revision)
  LEFT JOIN ingress.versions p ON (p.workspace_id,p.id,p.revision)=(r.workspace_id,r.id,r.applied)
  WHERE r.workspace_id=$1 AND r.state<>'removed' ORDER BY r.updated_at DESC,r.id`, a.Workspace)
@@ -34,7 +34,7 @@ func (s *Store) List(ctx context.Context, a appstore.Actor) ([]ingress.Record, e
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ingress.Record, error) {
 		var r ingress.Record
-		e := row.Scan(&r.ID, &r.State, &r.Revision, &r.Applied, &r.Operation, &r.Updated, &r.Author, &r.Spec, &r.Secret, &r.Active)
+		e := row.Scan(&r.ID, &r.State, &r.Revision, &r.Applied, &r.Operation, &r.Updated, &r.Author, &r.Spec, &r.Active)
 		return r, e
 	})
 }

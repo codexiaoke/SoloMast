@@ -16,22 +16,36 @@ import (
 	"solomast/internal/platform/webspec"
 )
 
+func gatewayFor(all []Record, device string) Record {
+	for _, r := range all {
+		if r.Spec.Kind == "gateway" && r.Spec.DeviceID == device {
+			return r
+		}
+	}
+	return Record{}
+}
+
 func (s *Service) plan(ctx context.Context, a appstore.Actor, r Record, all []Record, strict bool) (webspec.Plan, error) {
+	if r.Spec.Kind == "site" {
+		if err := s.hydrate(ctx, a, &r); err != nil {
+			return webspec.Plan{}, err
+		}
+	}
 	v := r.Spec
 	p := webspec.Plan{ID: r.ID, Revision: r.Revision, Spec: v}
 	if v.Kind != "site" {
 		return p, nil
 	}
-	for _, h := range all {
-		if h.Spec.Kind == "gateway" && h.Spec.DeviceID == v.DeviceID {
-			p.Gateway = h.Spec
-			if strict && (h.Applied != h.Revision || h.State != "running") {
-				return p, linked()
-			}
-		}
+	g := gatewayFor(all, v.DeviceID)
+	p.Gateway = g.Spec
+	if strict && g.ID != "" && (g.Applied != g.Revision || g.State != "running") {
+		return p, linked()
 	}
 	if p.Gateway.Kind == "" {
-		return p, apperr.Conflict("HOSTING_GATEWAY", "Configure and start a gateway on this server.")
+		if strict {
+			return p, apperr.Conflict("HOSTING_GATEWAY", "Configure and start a gateway on this server.")
+		}
+		p.Gateway = webspec.Spec{Kind: "gateway", Name: "preview", DeviceID: v.DeviceID, Engine: "openresty", Port: 80, HTTPSPort: 443}
 	}
 	if v.Type == "app" && strict {
 		u, _ := url.Parse(v.Target)
@@ -68,6 +82,9 @@ func (s *Service) plan(ctx context.Context, a appstore.Actor, r Record, all []Re
 		if cert.ID == "" {
 			return p, linked()
 		}
+		if e = s.hydrate(ctx, a, &cert); e != nil {
+			return p, e
+		}
 		p.Certificate = cert.Spec.Pem
 		p.Key, e = s.Cipher.Decrypt(cert.Secret, aad(a, cert.ID))
 		if e != nil {
@@ -94,6 +111,9 @@ func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, 
 			return result, apperr.InvalidArgument("HOSTING_CAPABILITY", "Check gateway capabilities and certificate coverage.")
 		}
 		if action == "preview" {
+			if v.Kind == "site" && gatewayFor(all, v.DeviceID).ID == "" {
+				config = "# Preview only: OpenResty (80/443)\n" + config
+			}
 			if plan.Hash != "" {
 				config = strings.ReplaceAll(config, plan.Hash, "[redacted]")
 			}

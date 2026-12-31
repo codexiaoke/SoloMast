@@ -119,6 +119,19 @@ func checkRefs(all []Record, item Record, remove bool) error {
 	return nil
 }
 
+// Load only the pinned revision so that a concurrent edit cannot change the content being published.
+func (s *Service) hydrate(ctx context.Context, a appstore.Actor, item *Record) error {
+	rows, err := s.Store.Versions(ctx, a, item.ID, item.Revision)
+	if err != nil {
+		return err
+	}
+	if len(rows) != 1 {
+		return Conflict()
+	}
+	item.Spec, item.Secret = rows[0].Spec, rows[0].Secret
+	return nil
+}
+
 // Change validates references at save time and repeats host checks before dispatch.
 func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Result, error) {
 	all, err := s.Store.List(ctx, a)
@@ -193,13 +206,18 @@ func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Resul
 		if item.ID == "" {
 			item.ID = id.NewHosting()
 			item.State = "draft"
-		} else if item.Spec.Kind != v.Kind || item.Applied > 0 && v.DeviceID != item.Spec.DeviceID {
+		} else if item.Spec.Kind != v.Kind || (item.Applied > 0 || item.State == "unknown") && v.DeviceID != item.Spec.DeviceID {
 			return Result{}, invalid()
 		}
 		if v.Validate() != nil {
 			return Result{}, invalid()
 		}
 		if c.Action == "save" {
+			if item.Revision > 0 && v.Username != "" && v.Username == item.Spec.Username && c.Password == "" {
+				if err = s.hydrate(ctx, a, &item); err != nil {
+					return Result{}, err
+				}
+			}
 			if err = s.protect(a, &item, &v, c); err != nil {
 				return Result{}, err
 			}
