@@ -21,6 +21,8 @@ func TestInvalidDeclarations(t *testing.T) {
 		func(s *Spec) { s.Target = "http://169.254.169.254:80" },
 		func(s *Spec) { s.Routes = []Route{{Path: "/api\n}", Target: s.Target}} },
 		func(s *Spec) { s.Allow = "all;" },
+		func(s *Spec) { s.Username = "demo" },
+		func(s *Spec) { s.Username = "demo"; s.TLS = "auto" },
 		func(s *Spec) { s.Type = "static"; s.Directory = "/srv/solomast/../../etc" },
 		func(s *Spec) { s.Type = "redirect"; s.Target = "https://x.com/$remote_addr" },
 	} {

@@ -125,13 +125,29 @@ func (p Plan) caddy() string {
 	var buf strings.Builder
 	put := func(f string, a ...any) { fmt.Fprintf(&buf, f+"\n", a...) }
 	names := []string{}
+	redirects := []string{}
 	for _, host := range v.Hosts {
 		if v.TLS == "auto" || v.TLS == "certificate" {
 			names = append(names, fmt.Sprintf("https://%s:%d", host, g.HTTPSPort))
+			if v.ForceHTTPS {
+				redirects = append(redirects, fmt.Sprintf("http://%s:%d", host, g.Port))
+			}
 		}
 		if v.TLS == "off" || v.TLS == "" || !v.ForceHTTPS {
 			names = append(names, fmt.Sprintf("http://%s:%d", host, g.Port))
 		}
+	}
+	// Caddy assumes the external HTTPS port is 443 even when https_port is customized.
+	if len(redirects) > 0 {
+		port := ""
+		if g.HTTPSPort != 443 {
+			port = fmt.Sprintf(":%d", g.HTTPSPort)
+		}
+		put("%s {", strings.Join(redirects, ", "))
+		if !v.Ipv6 {
+			put("  bind 0.0.0.0")
+		}
+		put("  redir https://{host}%s{uri} 308\n}", port)
 	}
 	put("%s {", strings.Join(names, ", "))
 	if !v.Ipv6 {

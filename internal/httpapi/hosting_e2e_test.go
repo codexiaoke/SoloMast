@@ -99,7 +99,7 @@ func TestHosting(t *testing.T) {
 	run("remove", draft.Id, 1, 200)
 	gateway := request(m{"action": "save", "spec": m{"name": "west", "kind": "gateway", "deviceId": host, "engine": "openresty", "port": 80, "httpsPort": 443}}, 200)
 	cert := request(m{"action": "save", "spec": m{"name": "demo", "kind": "certificate", "type": "self", "hosts": []string{"demo.example.com"}}}, 200)
-	site := m{"name": "demo", "kind": "site", "type": "static", "deviceId": host, "hosts": []string{"demo.example.com"}, "tls": "certificate", "certificateId": cert.Id, "content": "<h1>Test</h1>", "username": "test"}
+	site := m{"name": "demo", "kind": "site", "type": "static", "deviceId": host, "hosts": []string{"demo.example.com"}, "tls": "certificate", "certificateId": cert.Id, "content": "<h1>Test</h1>", "username": "test", "forceHttps": true}
 	saved := request(m{"action": "save", "spec": site, "password": "sample-password"}, 200)
 	workspace, err := id.ParseWorkspace(b.DefaultWorkspace.Id)
 	if err != nil {

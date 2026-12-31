@@ -71,7 +71,7 @@ export function Access(props: EditProps & { secret: string; setSecret: (s: strin
         label="访问用户名"
         value={v.username}
         set={(username) => {
-          patch({ username });
+          patch({ username, forceHttps: username ? true : v.forceHttps });
           if (!username) setSecret('');
         }}
         hint="留空不启用密码访问。"
@@ -89,7 +89,9 @@ export function Access(props: EditProps & { secret: string; setSecret: (s: strin
           }
         />
       )}
-      {v.username && v.tls === 'off' && <p className={warn}>请启用 HTTPS 后再使用密码访问。</p>}
+      {v.username && (!v.forceHttps || !v.tls || v.tls === 'off') && (
+        <p className={warn}>请启用 HTTPS 并开启强制跳转。</p>
+      )}
     </>
   );
 }

@@ -136,6 +136,9 @@ func (s Spec) Validate() error {
 }
 
 func (s Spec) checkSite() error {
+	if s.Username != "" && (!s.ForceHTTPS || s.TLS != "certificate" && s.TLS != "auto" || s.Type == "redirect") {
+		return errInvalid
+	}
 	if len(s.Backends) > 32 || len(s.Routes) > 48 || s.Timeout < 0 || s.Timeout > 3600 || s.RateLimit < 0 || s.RateLimit > 100000 || s.Username != "" && !file.MatchString(s.Username) {
 		return errInvalid
 	}

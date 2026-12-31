@@ -69,8 +69,12 @@ function Form({ item, initial, items, apps, close }: Props) {
       setError(issue);
       return;
     }
-    if (site && v.username && v.tls === 'off') {
-      setError('使用访问密码时请同时启用 HTTPS。');
+    if (
+      site &&
+      v.username &&
+      (!v.tls || v.tls === 'off' || !v.forceHttps || v.type === 'redirect')
+    ) {
+      setError('密码访问需要强制跳转 HTTPS，重定向网站不支持密码访问。');
       return;
     }
     save.mutate(

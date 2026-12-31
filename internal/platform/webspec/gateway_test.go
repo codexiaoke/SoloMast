@@ -1,6 +1,11 @@
 package webspec
 
 import (
+	"crypto/x509"
+	"encoding/pem"
+	"net/http/httptest"
+
+	"golang.org/x/crypto/bcrypt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +19,19 @@ import (
 func TestGatewayContainers(t *testing.T) {
 	if os.Getenv("SOLOMAST_TEST_WEB_GATEWAYS") != "1" || testing.Short() {
 		t.Skip("local gateway images required")
+	}
+	srv := httptest.NewTLSServer(nil)
+	pair := srv.TLS.Certificates[0]
+	srv.Close()
+	der, err := x509.MarshalPKCS8PrivateKey(pair.PrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: pair.Certificate[0]}))
+	key := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
+	hash, err := bcrypt.GenerateFromPassword([]byte("test-passphrase"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
 	}
 	for engine, image := range map[string]string{"nginx": "nginx:alpine", "openresty": "openresty/openresty:alpine", "caddy": "caddy:2-alpine"} {
 		t.Run(engine, func(t *testing.T) {
@@ -42,6 +60,16 @@ func TestGatewayContainers(t *testing.T) {
 			} else {
 				site += "server { listen 8181; return 200 proxied; }\n"
 			}
+			secure := Plan{ID: id.NewHosting(), Revision: 1, Spec: Spec{Name: "secure", Kind: "site", Type: "static", Hosts: []string{"example.com"}, Content: "protected", Username: "demo", TLS: "certificate", CertificateID: id.NewHosting(), ForceHTTPS: true}, Gateway: gateway.Spec, Certificate: chain, Key: key, Hash: string(hash)}
+			secureConfig, err := secure.Render()
+			if err != nil {
+				t.Fatal(err)
+			}
+			write(secure.Folder()+"/chain.pem", chain)
+			write(secure.Folder()+"/private.pem", key)
+			write(secure.Folder()+"/passwd", "demo:"+string(hash)+"\n")
+			write(secure.DocumentRoot()+"/index.html", "protected")
+			write("/sites/secure.conf", secureConfig)
 			write("/sites/site.conf", site)
 			write(p.DocumentRoot()+"/index.html", "working")
 			write("/logs/.empty", "")
@@ -61,8 +89,8 @@ func TestGatewayContainers(t *testing.T) {
 				}
 				write("/sites/test.stream", stream)
 			}
-			command = `set -e; ` + command + `; wget -qO- --header='Host: site.test' http://127.0.0.1:8180/ | grep working; wget -qO- --header='Host: site.test' http://127.0.0.1:8180/api/ | grep proxied`
-			cmd := exec.CommandContext(t.Context(), "docker", "run", "--rm", "--network", "none", "-v", root+":"+Root+":ro", "--tmpfs", Root+"/logs", image, "sh", "-c", command) //nolint:gosec // The test uses a fixed probe and official local images.
+			command = `set -e; ` + command + `; wget -qO- --header='Host: site.test' http://127.0.0.1:8180/ | grep working; wget -qO- --header='Host: site.test' http://127.0.0.1:8180/api/ | grep proxied; wget -S -O- --no-check-certificate http://example.com:8180/ 2>&1 | grep -i 'location: https://example.com:8443/'; wget -S -O- --no-check-certificate https://example.com:8443/ 2>&1 | grep '401'; wget -O- --no-check-certificate --header='Authorization: Basic ZGVtbzp0ZXN0LXBhc3NwaHJhc2U=' https://example.com:8443/ | grep protected`
+			cmd := exec.CommandContext(t.Context(), "docker", "run", "--rm", "--network", "none", "--add-host", "example.com:127.0.0.1", "-v", root+":"+Root+":ro", "--tmpfs", Root+"/logs", image, "sh", "-c", command) //nolint:gosec // The test uses a fixed probe and official local images.
 			if b, e := cmd.CombinedOutput(); e != nil {
 				t.Fatalf("%v %s\n%s", e, b, site)
 			}
