@@ -3,6 +3,7 @@
 ),
 bindings (consumer, provider, relation, source, version, verified_at, manual_id) AS (
     SELECT project_id, id, 'usesService', 'projects', revision, updated_at, '' FROM services
+    UNION ALL SELECT id, device_id, 'configuredOn', 'drift', version, checked_at, '' FROM enrolled
     UNION ALL SELECT id, device_id, 'runsOn', 'appstore', revision, placement_confirmed_at, '' FROM apps
         WHERE placement_confirmed_at IS NOT NULL
     UNION ALL SELECT project_id, id, 'usesResource', 'ingress', applied, now(), ''

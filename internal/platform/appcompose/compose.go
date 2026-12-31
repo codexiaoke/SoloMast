@@ -106,13 +106,14 @@ type project struct {
 
 // Plan contains only normalized Compose input and display-safe resource names.
 type Plan struct {
+	Restart                          map[string]string
 	Content                          string
 	Services, Ports, Volumes, Images []string
 }
 
 // Inspect rebuilds a document from known fields so Docker never parses arbitrary YAML.
 func Inspect(raw string) (Plan, error) {
-	plan := Plan{Services: []string{}, Volumes: []string{}, Ports: []string{}}
+	plan := Plan{Restart: map[string]string{}, Services: []string{}, Volumes: []string{}, Ports: []string{}}
 	if len(raw) > 128<<10 || strings.ContainsAny(raw, "$\x00") {
 		return plan, errInvalid
 	}
@@ -142,6 +143,10 @@ func Inspect(raw string) (Plan, error) {
 		}
 		if !name.MatchString(n) || !image.MatchString(s.Image) || !slices.Contains([]string{"", "always", "no", "unless-stopped", "on-failure"}, s.Restart) {
 			return plan, errInvalid
+		}
+		plan.Restart[n] = s.Restart
+		if s.Restart == "" {
+			plan.Restart[n] = "no"
 		}
 		switch command := s.Command.(type) {
 		case nil, string:

@@ -9,6 +9,7 @@ import (
 
 	"solomast/internal/appstore"
 	"solomast/internal/platform/apperr"
+	"solomast/internal/platform/driftprobe"
 	"solomast/internal/platform/id"
 	"solomast/internal/platform/webspec"
 )
@@ -98,6 +99,7 @@ func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, 
 		return result, invalid()
 	}
 	p := webspec.Plan{ID: r.ID, Revision: r.Revision, Spec: v}
+	var appliedDigest, appliedPorts string
 	if action == "preview" || action == "apply" {
 		plan, e := s.plan(ctx, a, r, all, action == "apply")
 		if e != nil {
@@ -116,6 +118,10 @@ func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, 
 			}
 			result.Text = config
 			return result, nil
+		}
+		if v.Kind == "site" {
+			appliedDigest = driftprobe.Digest([]byte(config))
+			appliedPorts = driftprobe.ListenPorts([]byte(config))
 		}
 		p = plan
 	}
@@ -216,6 +222,7 @@ func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, 
 		r.State = "unknown"
 	}
 	if r.Applied == 0 || action == "apply" && r.State == "running" {
+		r.AppliedDigest, r.AppliedPorts = appliedDigest, appliedPorts
 		r.Info.Installed = ""
 		if r.Applied > 0 && p.Spec.TLS == "certificate" {
 			r.Info.Installed = find(all, p.Spec.CertificateID).Spec.Fingerprint

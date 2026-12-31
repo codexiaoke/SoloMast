@@ -4290,6 +4290,66 @@ export type NetworkDelivery = {
     credential?: string;
 };
 
+export type DriftEvent = {
+    action: string;
+    actor: string;
+    at: string;
+    actual: string;
+    expected: string;
+    version: number;
+};
+
+export type DriftItem = {
+    id: string;
+    name: string;
+    kind: string;
+    actual: string;
+    expected: string;
+    expectedPorts: string;
+    actualPorts: string;
+    confirmed: string;
+    focus: string;
+    environment: string;
+    project: string;
+    state: string;
+    policy: string;
+    startHour: number;
+    endHour: number;
+    failures: number;
+    revision: number;
+    version: number;
+    foundAt: string;
+    checkedAt: string;
+    protected: boolean;
+    writable: boolean;
+    history: Array<DriftEvent>;
+};
+
+export type DriftHost = {
+    deviceId: string;
+    name: string;
+    online: boolean;
+    allowed: boolean;
+    enabled: boolean;
+    checkedAt: string;
+    issue: string;
+    items: Array<DriftItem>;
+};
+
+export type DriftSnapshot = {
+    hosts: Array<DriftHost>;
+};
+
+export type DriftChange = {
+    deviceId: string;
+    action: 'enable' | 'disable' | 'scan' | 'enroll' | 'ignore' | 'adopt' | 'defer' | 'restore' | 'policy';
+    id?: string;
+    revision?: number;
+    policy?: string;
+    startHour?: number;
+    endHour?: number;
+};
+
 export type TopologyNode = {
     id: string;
     kind: string;
@@ -18738,6 +18798,98 @@ export type EnrollVirtualNetworkResponses = {
 };
 
 export type EnrollVirtualNetworkResponse = EnrollVirtualNetworkResponses[keyof EnrollVirtualNetworkResponses];
+
+export type ListDriftData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/drift';
+};
+
+export type ListDriftErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ListDriftError = ListDriftErrors[keyof ListDriftErrors];
+
+export type ListDriftResponses = {
+    /**
+     * Read authorized discovery results and configuration decisions
+     */
+    200: DriftSnapshot;
+};
+
+export type ListDriftResponse = ListDriftResponses[keyof ListDriftResponses];
+
+export type ChangeDriftData = {
+    body: DriftChange;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/drift';
+};
+
+export type ChangeDriftErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ChangeDriftError = ChangeDriftErrors[keyof ChangeDriftErrors];
+
+export type ChangeDriftResponses = {
+    /**
+     * Review a fresh observation or change device discovery
+     */
+    200: DriftSnapshot;
+};
+
+export type ChangeDriftResponse = ChangeDriftResponses[keyof ChangeDriftResponses];
 
 export type ListTopologyData = {
     body?: never;

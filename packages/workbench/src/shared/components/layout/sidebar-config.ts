@@ -140,7 +140,6 @@ export function getDomainSidebarItems(
         label: '配置漂移',
         to: '/infrastructure?tab=drift',
         icon: AlertIcon,
-        unconnected: true,
       },
     ];
   }

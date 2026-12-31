@@ -17,6 +17,7 @@ import (
 
 // Record keeps an editable revision and the last confirmed device version separate.
 type Record struct {
+	AppliedDigest, AppliedPorts          string
 	Info                                 CertificateInfo
 	Schedule                             bool
 	ID, State, Author, Secret, Operation string

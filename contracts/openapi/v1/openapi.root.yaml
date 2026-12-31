@@ -507,6 +507,8 @@ paths:
     $ref: "./paths/mesh.yaml#/networks"
   /api/v1/workspaces/{workspaceId}/virtual-networks/enrollment:
     $ref: "./paths/mesh.yaml#/enrollment"
+  /api/v1/workspaces/{workspaceId}/drift:
+    $ref: "./paths/drift.yaml#/drift"
   /api/v1/workspaces/{workspaceId}/topology:
     $ref: "./paths/topology.yaml#/topology"
   /api/v1/workspaces/{workspaceId}/hosting:

@@ -131,6 +131,7 @@ func run(parent context.Context) error {
 		hosting      *ingress.Service
 		apps         *appstore.Service
 		configStore  configs.Service
+		driftSvc     *configs.DriftService
 		links        *connections.Service
 		deviceSvc    *devices.Service
 		gateway      *http.Server
@@ -169,9 +170,12 @@ func run(parent context.Context) error {
 		}
 
 		accessStore := accesspg.New(pool)
-		configStore = &configpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}
+		configDB := &configpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}
+		configStore = configDB
 		deviceStore := devicespg.New(pool)
 		deviceSvc = &devices.Service{Store: deviceStore}
+		driftSvc = configs.NewDriftService(configDB, deviceSvc)
+		deviceSvc.CheckInventory = driftSvc.Schedule
 		issuers, err := mesh.LoadIssuers(os.Getenv("SOLOMAST_MESH_ISSUERS"))
 		if err != nil {
 			return fmt.Errorf("load network issuers: %w", err)
@@ -560,6 +564,7 @@ func run(parent context.Context) error {
 	handler := httpapi.NewServer(httpapi.Deps{
 		Mesh:              meshSvc,
 		Topology:          topologySvc,
+		Drift:             driftSvc,
 		Web:               bundle,
 		Configs:           configStore,
 		Connections:       links,
@@ -603,6 +608,15 @@ func run(parent context.Context) error {
 	}
 	httpSrv.RegisterOnShutdown(sseBroker.Shutdown)
 
+	if driftSvc != nil {
+		life, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			driftSvc.Run(life, func(err error) { logger.Warn("check configuration drift", "error", err) })
+		}()
+		defer func() { cancel(); <-done }()
+	}
 	workerDone := make(chan error, 1)
 	go func() {
 		workerDone <- bgWorker.Start(ctx)

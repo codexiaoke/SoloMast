@@ -39,6 +39,7 @@ type DatabasePinger interface {
 type apiHandler struct {
 	mesh             *mesh.Service
 	topology         *topology.Service
+	drift            *configs.DriftService
 	hosting          *ingress.Service
 	apps             *appstore.Service
 	configs          configs.Service
