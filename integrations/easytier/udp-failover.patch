@@ -1,0 +1,141 @@
+--- a/easytier-core/src/peers/conn/peer_conn.rs
++++ b/easytier-core/src/peers/conn/peer_conn.rs
+@@ -1767,6 +1767,9 @@
+             self.max_ping_interval(),
+         );
+         pingpong.fast_ping = self.fast_ping.clone();
++        if self.origin == PeerConnectionOrigin::UdpHolePunch {
++            pingpong.enable_udp_failover();
++        }
+
+         let close_event_notifier = self.close_event_notifier.clone();
+         let conn_id = self.conn_id;
+--- a/easytier-core/src/peers/conn/peer_conn_ping.rs
++++ b/easytier-core/src/peers/conn/peer_conn_ping.rs
+@@ -28,6 +28,18 @@
+ enum PingResponse {
+     Pong(u128),
+     LivenessEcho,
++}
++
++const MAX_MISSES: u32 = 5;
++
++// A cold path has no usable estimate. The final probe also keeps the original
++// grace period so a transient delay spike can still supply a liveness echo.
++fn probe_timeout(udp_failover: bool, rtt_us: u32, misses: u32) -> Duration {
++    let grace = Duration::from_secs(2);
++    if !udp_failover || rtt_us == 0 || misses >= MAX_MISSES - 1 {
++        return grace;
++    }
++    (Duration::from_micros(u64::from(rtt_us)) * 4).clamp(Duration::from_millis(700), grace)
+ }
+
+ const QUEUE_RTT_WINDOW: Duration = Duration::from_secs(5 * 60);
+@@ -166,6 +178,7 @@
+
+ pub struct PeerConnPinger {
+     pub(super) fast_ping: Arc<AtomicBool>,
++    udp_failover: bool,
+     my_peer_id: PeerId,
+     peer_id: PeerId,
+     sink: MpscTunnelSender,
+@@ -206,6 +219,7 @@
+         Self {
+             my_peer_id,
+             fast_ping: Arc::new(AtomicBool::new(false)),
++            udp_failover: false,
+             peer_id,
+             sink,
+             latency_stats,
+@@ -219,6 +233,11 @@
+         }
+     }
+
++    pub(super) fn enable_udp_failover(&mut self) {
++        self.udp_failover = true;
++        self.max_interval = Duration::from_secs(1);
++    }
++
+     fn new_ping_packet(my_node_id: PeerId, peer_id: PeerId, seq: u32) -> ZCPacket {
+         let mut packet = ZCPacket::new_with_payload(&seq.to_le_bytes());
+         packet.fill_peer_manager_hdr(my_node_id, peer_id, PacketType::Ping as u8);
+@@ -230,6 +249,7 @@
+         receiver: &mut broadcast::Receiver<ZCPacket>,
+         seq: u32,
+         liveness_token: Option<u8>,
++        response_timeout: Duration,
+     ) -> Result<PingResponse, Error> {
+         let now = Instant::now();
+         // should add seq here. so latency can be calculated more accurately
+@@ -262,7 +282,7 @@
+             }
+             Ok(())
+         };
+-        let resp = timeout(Duration::from_secs(2), async {
++        let resp = timeout(response_timeout, async {
+             if let Some(token) = liveness_token {
+                 tokio::select! {
+                     ret = wait_for_pong => ret.map(|()| PingResponse::Pong(now.elapsed().as_micros())),
+@@ -334,8 +354,13 @@
+                 .then(|| self.liveness.start_probe())
+                 .flatten();
+             let mut receiver = self.ctrl_sender.subscribe();
++            let wait = probe_timeout(
++                self.udp_failover,
++                self.latency_stats.get_latency_us(),
++                loss_counter.load(Ordering::Relaxed),
++            );
+             let ret = self
+-                .do_pingpong_once(&mut receiver, req_seq, liveness_token)
++                .do_pingpong_once(&mut receiver, req_seq, liveness_token, wait)
+                 .await;
+             req_seq = req_seq.wrapping_add(1);
+
+@@ -374,7 +399,7 @@
+                 my_node_id
+             );
+
+-            if loss_counter.load(Ordering::Relaxed) >= 5 {
++            if loss_counter.load(Ordering::Relaxed) >= MAX_MISSES {
+                 tracing::warn!(
+                     ?ret,
+                     ?self,
+@@ -404,6 +429,17 @@
+             Tunnel, filter::TunnelWithFilter, mpsc::MpscTunnel, ring::create_ring_tunnel_pair,
+         },
+     };
++
++    #[test]
++    fn udp_failover_preserves_cold_slow_and_last_chance_probes() {
++        let grace = Duration::from_secs(2);
++        assert_eq!(probe_timeout(false, 1_000, 0), grace);
++        assert_eq!(probe_timeout(true, 0, 0), grace);
++        assert_eq!(probe_timeout(true, 500_000, 3), grace);
++        assert_eq!(probe_timeout(true, 1_000, 4), grace);
++        assert_eq!(probe_timeout(true, 1_000, 0), Duration::from_millis(700));
++        assert_eq!(probe_timeout(true, 300_000, 2), Duration::from_millis(1200));
++    }
+
+     #[test]
+     fn queue_delay_uses_recent_minimum_and_adapts_upward_gradually() {
+@@ -457,7 +493,7 @@
+             PeerConnLiveness::new(),
+             Duration::from_secs(1),
+         );
+-        let probe = pinger.do_pingpong_once(&mut receiver, 1, None);
++        let probe = pinger.do_pingpong_once(&mut receiver, 1, None, Duration::from_secs(2));
+         tokio::pin!(probe);
+         assert!(
+             timeout(Duration::from_millis(50), &mut probe)
+--- a/easytier/src/easytier-core.rs
++++ b/easytier/src/easytier-core.rs
+@@ -33,5 +33,9 @@
+
+ #[tokio::main(flavor = "current_thread")]
+ async fn main() -> std::process::ExitCode {
++    if std::env::args().nth(1).as_deref() == Some("--solomast-client-version") {
++        println!("solomast-udp-failover-v1");
++        return std::process::ExitCode::SUCCESS;
++    }
+     core::main().await
+ }

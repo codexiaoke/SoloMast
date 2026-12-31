@@ -200,42 +200,75 @@ disable_relay_data = false
         cli(n, "connect", key, "--tun" if n == a else "--observe", "--p2p")
 
     def probe():
-        return run(
+        result = run(
             b,
             "bash",
             "-c",
-            "timeout 2 bash -c 'cat </dev/tcp/127.0.0.1/12081'",
+            "timeout 0.8 bash -c 'cat </dev/tcp/127.0.0.1/12081'",
             check=False,
-        ).stdout
+        )
+        return result.returncode == 0 and result.stdout == "10.89.81.3:18181"
 
-    def wait(state, seconds):
-        end = time.monotonic() + seconds
-        last = None
-        while time.monotonic() < end:
-            info = run(b, "/app/solomast", "mesh", "ls")
-            data = probe()
-            v = (
-                info.split("path=")[-1].split(" next-hop")[0].split(" changed")[0],
-                data,
-            )
-            if v != last:
-                print(int(seconds + time.monotonic() - end), v, flush=True)
-                last = v
-            if (
-                f"path={state} hops={1 if state == 'direct' else 2}" in info
-                and data == "10.89.81.3:18181"
-            ):
+    def route():
+        info = run(b, "/app/solomast", "mesh", "ls")
+        for state, hops in (("direct", 1), ("relay", 2)):
+            if f"path={state} hops={hops} " in info:
+                return state
+        return "unknown"
+
+    def wait(phase, state, seconds, require_failure=False):
+        start = time.monotonic()
+        failures = 0
+        restored = None
+        while time.monotonic() - start < seconds:
+            # Count only a successful response after a real outage, independent of the route sampler.
+            ok = probe()
+            if not ok:
+                failures += 1
+                restored = None
+            elif restored is None and (failures or not require_failure):
+                restored = time.monotonic() - start
+            current = route()
+            if phase == "brief" and current != "direct":
+                raise RuntimeError("brief loss displaced the direct connection")
+            if restored is not None and current == state:
+                print(
+                    f"{phase}: {state} payload={restored:.2f}s "
+                    f"confirmed={time.monotonic() - start:.2f}s failed_requests={failures}",
+                    flush=True,
+                )
                 return
-            time.sleep(1)
-        for r in routers:
-            print(run(r, "iptables", "-t", "nat", "-v", "-n", "-L", "POSTROUTING"))
-        raise ValueError("timeout " + state)
+            time.sleep(0.25)
+        raise RuntimeError(f"{phase}: no verified {state} response after {seconds}s")
 
-    wait("direct", 65)
-    run(routers[0], "iptables", "-I", "FORWARD", "-p", "udp", "-j", "DROP")
-    wait("relay", 50)
-    run(routers[0], "iptables", "-D", "FORWARD", "-p", "udp", "-j", "DROP")
-    wait("direct", 95)
+    def block_udp(block):
+        run(
+            routers[0],
+            "iptables",
+            "-I" if block else "-D",
+            "FORWARD",
+            "-p",
+            "udp",
+            "-j",
+            "DROP",
+        )
+
+    wait("start", "direct", 65)
+    block_udp(True)
+    time.sleep(1.5)
+    block_udp(False)
+    wait("brief", "direct", 8)
+    # Give both peers time to receive good probes and reset any pending loss counter.
+    for _ in range(4):
+        time.sleep(1)
+        if not probe() or route() != "direct":
+            raise RuntimeError(
+                "the direct connection did not stay healthy after brief loss"
+            )
+    block_udp(True)
+    wait("outage", "relay", 50, require_failure=True)
+    block_udp(False)
+    wait("return", "direct", 95)
     for n in [a, b]:
         cli(n, "disconnect", instances[n])
     print("PASS")
