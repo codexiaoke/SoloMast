@@ -49,6 +49,7 @@ import (
 	"solomast/internal/platform/id"
 	"solomast/internal/platform/pgdb"
 	"solomast/internal/platform/redact"
+	"solomast/internal/platform/webspec"
 	"solomast/internal/projects"
 	projectspg "solomast/internal/projects/pgstore"
 	"solomast/internal/system"
@@ -163,6 +164,9 @@ func run(parent context.Context) error {
 				Vault: access.NewVault(accessSvc, accessStore),
 				Store: &connectionspg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx, Check: accesspg.RequireVaultSession},
 				Probe: connections.ReadProbe,
+			}
+			hosting.PresentDNS = func(ctx context.Context, a appstore.Actor, v webspec.Spec, rows []webspec.HTTPProof) (func() error, error) {
+				return links.PresentACME(ctx, access.VaultActor{Actor: access.Actor{UserID: a.User}, Workspace: a.Workspace}, v, rows)
 			}
 		}
 

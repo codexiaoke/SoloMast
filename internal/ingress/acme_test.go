@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"golang.org/x/crypto/acme"
 	"math/big"
@@ -17,6 +18,7 @@ import (
 	"slices"
 	"solomast/internal/platform/webspec"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -28,6 +30,8 @@ func TestACMEOrder(t *testing.T) {
 	}
 	v := webspec.Spec{Hosts: []string{"demo.test", "www.demo.test"}, ACMEEmail: "owner@demo.test", ACMETerms: true}
 	var chain []byte
+	var dns atomic.Bool
+	var orders, accepted atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		base := "http://" + r.Host
 		w.Header().Set("Replay-Nonce", "nonce")
@@ -45,6 +49,7 @@ func TestACMEOrder(t *testing.T) {
 			w.Header().Set("Location", base+"/accounts/1")
 			send(201, `{"status":"valid"}`)
 		case "/orders":
+			orders.Add(1)
 			w.Header().Set("Location", base+"/orders/1")
 			send(201, `{"status":"pending","authorizations":["$url/auth/a","$url/auth/b"],"finalize":"$url/finalize"}`)
 		case "/auth/a", "/auth/b":
@@ -52,10 +57,19 @@ func TestACMEOrder(t *testing.T) {
 			if r.URL.Path == "/auth/b" {
 				host, token = v.Hosts[1], "challengeTokenDemoTwo"
 			}
+			if dns.Load() {
+				send(200, fmt.Sprintf(`{"wildcard":%t,"identifier":{"type":"dns","value":"demo.test"},"status":"pending","challenges":[{"type":"dns-01","url":"$url/accept","token":"%s"}]}`, r.URL.Path == "/auth/b", token))
+				return
+			}
 			send(200, fmt.Sprintf(`{"identifier":{"type":"dns","value":"%s"},"status":"pending","challenges":[{"type":"http-01","url":"$url/accept","token":"%s"}]}`, host, token))
 		case "/accept":
+			accepted.Add(1)
 			send(200, `{"type":"http-01","status":"valid"}`)
 		case "/orders/1":
+			if dns.Load() && accepted.Load() == 2 {
+				send(200, `{"status":"pending","authorizations":["$url/auth/a","$url/auth/b"],"finalize":"$url/finalize"}`)
+				return
+			}
 			send(200, `{"status":"ready","finalize":"$url/finalize"}`)
 		case "/finalize":
 			var signed struct{ Payload string }
@@ -99,5 +113,19 @@ func TestACMEOrder(t *testing.T) {
 	})
 	if err != nil || staged != 2 || (webspec.Plan{Spec: v, Certificate: cert, Key: key}).CheckCertificate() != nil {
 		t.Fatalf("issuance: %v (%d proofs)", err, staged)
+	}
+	dns.Store(true)
+	v.Hosts = []string{"demo.test", "*.demo.test"}
+	v.Validation = "manual"
+	info := CertificateInfo{}
+	manual := func() error {
+		_, _, e := requestOrder(ctx, &acme.Client{DirectoryURL: srv.URL + "/directory", Key: account, HTTPClient: srv.Client()}, v, nil, &info)
+		return e
+	}
+	if e := manual(); !errors.Is(e, errAwaitTXT) || len(info.Challenges) != 2 || info.Challenges[0] == info.Challenges[1] || !strings.HasPrefix(info.Challenges[0], "_acme-challenge.demo.test ") || accepted.Load() != 2 {
+		t.Fatalf("unexpected manual challenge %v", e)
+	}
+	if e := manual(); e != nil || orders.Load() != 2 || accepted.Load() != 4 {
+		t.Fatalf("manual resume %v", e)
 	}
 }

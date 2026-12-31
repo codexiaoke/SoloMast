@@ -185,7 +185,7 @@ func runHosting(parent context.Context, in proto.Frame, out *proto.Frame) error 
 		}
 		switch in.Destination {
 		case "proof", "clearProof", "renew":
-			if gateway.ID == "" || gateway.Engine == "caddy" {
+			if gateway.ID == "" || gateway.Engine == "caddy" && in.Destination != "renew" {
 				return ErrActionNotAllowed
 			}
 			if in.Destination == "proof" {

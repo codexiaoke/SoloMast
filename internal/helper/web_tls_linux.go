@@ -47,11 +47,15 @@ func prepareProof(run runner, g, old hosted, p webspec.Plan) error {
 }
 
 func renewSite(run runner, g, old hosted, p webspec.Plan) error {
-	if old.File != "conf" || old.Revision != p.Revision || p.Spec.TLS != "acme" || p.CheckCertificate() != nil {
+	if old.File != "conf" || old.Revision != p.Revision || p.Spec.TLS != "acme" && p.Spec.TLS != "certificate" || g.Engine != p.Gateway.Engine || p.CheckCertificate() != nil {
 		return ErrActionNotAllowed
 	}
 	config, e := os.ReadFile(webRoot + "/sites/" + p.ID + ".conf") //nolint:gosec // Only the active revision may receive a replacement key.
-	if e != nil || !strings.Contains(string(config), "  ssl_certificate "+p.Folder()+"/chain.pem;") {
+	directive := "  ssl_certificate " + p.Folder() + "/chain.pem;"
+	if g.Engine == "caddy" {
+		directive = "  tls " + p.Folder() + "/chain.pem " + p.Folder() + "/private.pem"
+	}
+	if e != nil || !strings.Contains(string(config), directive) {
 		return ErrActionNotAllowed
 	}
 	refresh := func() error { return reload(run, g) }

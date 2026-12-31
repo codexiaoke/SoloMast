@@ -76,6 +76,13 @@ func (h *apiHandler) ChangeHosting(ctx context.Context, req api.ChangeHostingReq
 	}
 	b := req.Body
 	c := ingress.Change{Action: string(b.Action), ID: b.Id, Revision: b.Revision, Version: b.Version, PrivateKey: b.PrivateKey, Password: b.Password}
+	c.UnlockDNS = func() error {
+		actor, err := h.vaultActor(ctx, req.WorkspaceId, true)
+		if err != nil {
+			return err
+		}
+		return h.connections.Vault.RequireUnlocked(ctx, actor)
+	}
 	if b.Spec != nil {
 		raw, err := json.Marshal(b.Spec)
 		if err != nil {

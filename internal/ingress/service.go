@@ -29,6 +29,7 @@ type Record struct {
 
 // Change binds a mutation to the version seen by the operator.
 type Change struct {
+	UnlockDNS                        func() error
 	Action, ID, PrivateKey, Password string
 	Revision, Version                int
 	Spec                             webspec.Spec
@@ -52,10 +53,11 @@ type Store interface {
 
 // Service shares the owner's authorized app devices and credentials cipher.
 type Service struct {
-	Issue  IssueCertificate
-	Store  Store
-	Apps   *appstore.Service
-	Cipher *crypto.EnvelopeCipher
+	PresentDNS func(context.Context, appstore.Actor, webspec.Spec, []webspec.HTTPProof) (func() error, error)
+	Issue      IssueCertificate
+	Store      Store
+	Apps       *appstore.Service
+	Cipher     *crypto.EnvelopeCipher
 }
 
 // Conflict indicates a changed definition, active reservation or duplicate name.
@@ -198,8 +200,22 @@ func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Resul
 	if item.Revision != c.Revision {
 		return Result{}, Conflict()
 	}
-	if item.Operation != "" && (c.Action != "inspect" || time.Since(item.Updated) <= 5*time.Minute) {
+	if item.Operation != "" && (c.Action != "inspect" && (item.Spec.Kind != "certificate" || c.Action != "issue") || time.Since(item.Updated) <= 5*time.Minute) {
 		return Result{}, Conflict()
+	}
+	if item.Spec.Kind == "certificate" {
+		switch c.Action {
+		case "issue", "renew", "verify", "editCertificate", "deployCertificate":
+			if item.Spec.Validation == "dns" && c.Action != "deployCertificate" && (c.Action != "editCertificate" || c.Spec.AutoRenew) {
+				if c.UnlockDNS == nil {
+					return Result{}, invalid()
+				}
+				if err = c.UnlockDNS(); err != nil {
+					return Result{}, err
+				}
+			}
+			return s.manage(ctx, a, c, item, all)
+		}
 	}
 	switch c.Action {
 	case "restore":
@@ -261,7 +277,7 @@ func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Resul
 		if err = checkRefs(all, item, false); err != nil {
 			return Result{}, err
 		}
-		if !isDevice(v) && !(v.Kind == "certificate" && v.Type == "acme") {
+		if !isDevice(v) && (v.Kind != "certificate" || v.Type != "acme") {
 			item.State = "saved"
 		}
 		if isDevice(v) && item.Applied == 0 && item.State != "saved" && item.State != "unknown" {

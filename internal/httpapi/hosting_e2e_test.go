@@ -273,6 +273,34 @@ func TestHosting(t *testing.T) {
 		t.Fatal("renewed a stopped site")
 	}
 	run("remove", web.Id, 2, 200)
+	account = request(m{"action": "save", "spec": m{"name": "LE", "kind": "acmeAccount", "acmeEmail": "web@example.org", "acmeTerms": true, "provider": "letsencrypt"}}, 200)
+	shared := request(m{"action": "save", "spec": m{"name": "shared", "kind": "certificate", "type": "acme", "accountId": account.Id, "validation": "http", "validationDeviceId": host, "hosts": []string{"example.com"}, "autoRenew": true}}, 200)
+	run("issue", shared.Id, 1, 200)
+	sharedSite := m{"kind": "site", "type": "static", "name": "live", "deviceId": host, "hosts": []string{"example.com"}, "content": "live", "tls": "certificate", "certificateId": shared.Id}
+	live := request(m{"action": "save", "spec": sharedSite}, 200)
+	run("apply", live.Id, 1, 200)
+	sharedSite["content"] = "draft"
+	sharedSite["hosts"] = []string{"draft.example.com"}
+	delete(sharedSite, "certificateId")
+	sharedSite["tls"] = "off"
+	request(m{"action": "save", "spec": sharedSite, "id": live.Id, "revision": 1}, 200)
+	run("remove", shared.Id, 2, 409)
+	if err := hosting.RenewDue(t.Context(), workspace, shared.Id, due); err != nil || fleet.last.Destination != "renew" || issueCount != 7 {
+		t.Fatalf("shared renewal failed: %v", err)
+	}
+	fp := run("detail", shared.Id, 3, 200).History[0].Spec.Fingerprint
+	if fp == "" || !strings.Contains(doJSON(t, srv, "GET", address, nil, cookies).Body.String(), `"installedFingerprint":"`+fp+`"`) {
+		t.Fatal("missing deployment receipt")
+	}
+	reject = true
+	run("renew", shared.Id, 3, 409)
+	if run("detail", shared.Id, 3, 200).History[0].Spec.Fingerprint != fp {
+		t.Fatal("failed order replaced the last valid material")
+	}
+	run("stop", live.Id, 2, 200)
+	run("remove", live.Id, 2, 200)
+	run("remove", shared.Id, 3, 200)
+	run("remove", account.Id, 1, 200)
 	run("stop", gateway.Id, 1, 200)
 	run("remove", gateway.Id, 1, 200)
 }

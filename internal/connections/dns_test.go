@@ -1,8 +1,10 @@
 package connections
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"solomast/internal/platform/webspec"
 	"strings"
 	"testing"
 )
@@ -80,9 +82,9 @@ func TestAddDNS(t *testing.T) {
 				var state string
 				var err error
 				if provider == "cloudflare" {
-					state, err = d.cloudflare(t.Context(), "token", tr)
+					state, err = d.cloudflare(t.Context(), "token", tr, "")
 				} else {
-					state, err = d.dnspod(t.Context(), map[string]string{"accessId": "demo", "secret": "demo"}, tr)
+					state, err = d.dnspod(t.Context(), map[string]string{"accessId": "demo", "secret": "demo"}, tr, "")
 				}
 				switch mode {
 				case "new":
@@ -100,5 +102,34 @@ func TestAddDNS(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestACMERecordCleanup(t *testing.T) {
+	v := webspec.Spec{Hosts: []string{"demo.test", "*.demo.test"}, DNSZone: "demo.test"}
+	first, second := strings.Repeat("a", 43), strings.Repeat("b", 43)
+	d := DNSRecord{Zone: v.DNSZone, Host: "_acme-challenge.demo.test", Type: "TXT", Target: first}
+	if state, err := d.existing([]dnsEntry{{Type: "TXT", Content: second}}); err != nil || state != "" {
+		t.Fatal("unrelated TXT rejected")
+	}
+	var deleted int
+	cleanup, err := stageTXT(t.Context(), v, []webspec.HTTPProof{{Host: "demo.test", Value: first}, {Host: "demo.test", Value: second}, {Host: "other.test", Value: first}}, func(_ context.Context, entry DNSRecord, id string) (string, error) {
+		if entry.Host != d.Host || entry.Type != "TXT" {
+			t.Fatal("invalid record")
+		}
+		if id != "" {
+			if id != "owned" || entry.Target != second {
+				t.Fatal("deleted a pre-existing record")
+			}
+			deleted++
+			return "deleted", nil
+		}
+		if entry.Target == first {
+			return "exists", nil
+		}
+		return "owned", nil
+	})
+	if err == nil || cleanup() != nil || deleted != 1 {
+		t.Fatal("failed to clean up after partial write")
 	}
 }

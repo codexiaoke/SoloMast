@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -57,9 +58,22 @@ func (s *Service) AddDNS(ctx context.Context, a access.VaultActor, key string, r
 	if !d.valid() {
 		return "", invalid()
 	}
-	links, err := s.List(ctx, a)
+	if err := s.Vault.RequireUnlocked(ctx, a); err != nil {
+		return "", err
+	}
+	change, err := s.dnsWriter(ctx, a, key, revision)
 	if err != nil {
 		return "", err
+	}
+	return change(ctx, d, "")
+}
+
+type dnsWriter func(context.Context, DNSRecord, string) (string, error)
+
+func (s *Service) dnsWriter(ctx context.Context, a access.VaultActor, key string, revision int) (dnsWriter, error) {
+	links, err := s.Store.List(ctx, a, "")
+	if err != nil {
+		return nil, err
 	}
 	for _, l := range links {
 		if l.ID != key {
@@ -67,24 +81,26 @@ func (s *Service) AddDNS(ctx context.Context, a access.VaultActor, key string, r
 		}
 		capability := map[string]string{"cloudflare": "zones", "tencent": "dnspod"}[l.Provider]
 		if l.Revision != revision || l.Disabled || !valid(l.Settings) || l.ProjectID != "" || l.Environment != "" || capability == "" || !slices.Contains(l.Checks, Check{capability, "ok"}) || !slices.Contains([]string{"cloud", "dns", "dnspod"}, l.Service) {
-			return "", dnsError()
+			return nil, dnsError()
 		}
 		entry, fields, e := s.Vault.ConnectionCredential(ctx, a, l.SecretID, "", "", true)
 		if e != nil {
-			return "", e
+			return nil, e
 		}
 		if entry.Provider != l.Provider || entry.Revision != l.CredentialRevision {
-			return "", dnsError()
+			return nil, dnsError()
 		}
-		op, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
-		tr := boundedTransport{http.DefaultTransport}
-		if l.Provider == "cloudflare" {
-			return d.cloudflare(op, fields["token"], tr)
-		}
-		return d.dnspod(op, fields, tr)
+		return func(ctx context.Context, d DNSRecord, remove string) (string, error) {
+			op, cancel := context.WithTimeout(ctx, 15*time.Second)
+			defer cancel()
+			tr := boundedTransport{http.DefaultTransport}
+			if l.Provider == "cloudflare" {
+				return d.cloudflare(op, fields["token"], tr, remove)
+			}
+			return d.dnspod(op, fields, tr, remove)
+		}, nil
 	}
-	return "", dnsError()
+	return nil, dnsError()
 }
 
 type dnsEntry struct{ Name, Type, Content, Value string }
@@ -98,6 +114,12 @@ func (d DNSRecord) existing(entries []dnsEntry) (string, error) {
 		val := r.Content
 		if val == "" {
 			val = r.Value
+		}
+		if d.Type == "TXT" && r.Type == "TXT" {
+			if strings.Trim(val, "\"") == d.Target {
+				same = true
+			}
+			continue
 		}
 		if r.Type != d.Type || !strings.EqualFold(strings.TrimSuffix(val, "."), d.Target) {
 			a, ea := netip.ParseAddr(val)
@@ -114,7 +136,7 @@ func (d DNSRecord) existing(entries []dnsEntry) (string, error) {
 	return "", nil
 }
 
-func (d DNSRecord) cloudflare(ctx context.Context, token string, tr boundedTransport) (string, error) {
+func (d DNSRecord) cloudflare(ctx context.Context, token string, tr boundedTransport, remove string) (string, error) {
 	client := &http.Client{Timeout: 5 * time.Second, Transport: tr}
 	call := func(method, path, body string, output any) bool {
 		req, err := http.NewRequestWithContext(ctx, method, "https://api.cloudflare.com/client/v4/zones"+path, strings.NewReader(body))
@@ -142,6 +164,13 @@ func (d DNSRecord) cloudflare(ctx context.Context, token string, tr boundedTrans
 		return "", dnsError()
 	}
 	path := "/" + zones[0].ID + "/dns_records"
+	if remove != "" {
+		var deleted struct{ ID string }
+		if d.Type != "TXT" || !accountID.MatchString(remove) || !call("DELETE", path+"/"+remove, "", &deleted) || deleted.ID != remove {
+			return "", dnsError()
+		}
+		return "deleted", nil
+	}
 	var records []dnsEntry
 	if !call("GET", path+"?name="+url.QueryEscape(d.Host), "", &records) || records == nil {
 		return "", dnsError()
@@ -154,10 +183,16 @@ func (d DNSRecord) cloudflare(ctx context.Context, token string, tr boundedTrans
 	if !call("POST", path, string(raw), &created) || created.ID == "" {
 		return "", dnsError()
 	}
+	if d.Type == "TXT" {
+		if !accountID.MatchString(created.ID) {
+			return "", dnsError()
+		}
+		return created.ID, nil
+	}
 	return "created", nil
 }
 
-func (d DNSRecord) dnspod(ctx context.Context, f map[string]string, tr boundedTransport) (string, error) {
+func (d DNSRecord) dnspod(ctx context.Context, f map[string]string, tr boundedTransport, remove string) (string, error) {
 	p := profile.NewClientProfile()
 	p.HttpProfile.ReqTimeout = 6
 	p.HttpProfile.Endpoint = "dnspod.tencentcloudapi.com"
@@ -191,6 +226,14 @@ func (d DNSRecord) dnspod(ctx context.Context, f map[string]string, tr boundedTr
 		}
 		return r, nil
 	}
+	if remove != "" {
+		n, err := strconv.ParseInt(remove, 10, 64)
+		if d.Type != "TXT" || err != nil || n <= 0 {
+			return "", dnsError()
+		}
+		_, err = call("DeleteRecord", map[string]any{"Domain": d.Zone, "RecordId": n})
+		return "deleted", err
+	}
 	sub := "@"
 	if d.Zone != d.Host {
 		sub = strings.TrimSuffix(d.Host, "."+d.Zone)
@@ -206,6 +249,9 @@ func (d DNSRecord) dnspod(ctx context.Context, f map[string]string, tr boundedTr
 	created, err := call("CreateRecord", map[string]any{"Domain": d.Zone, "SubDomain": sub, "RecordType": d.Type, "Value": d.Target, "RecordLine": "默认"})
 	if err != nil || created.Response.RecordID == 0 {
 		return "", dnsError()
+	}
+	if d.Type == "TXT" {
+		return strconv.FormatInt(created.Response.RecordID, 10), nil
 	}
 	return "created", nil
 }
