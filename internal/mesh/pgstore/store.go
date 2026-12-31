@@ -96,6 +96,8 @@ func (s *Store) Remove(ctx context.Context, a mesh.Actor, network string) error 
 			return err
 		}
 		return tx.QueryRow(ctx, `DELETE FROM mesh.networks WHERE workspace_id=$1 AND id=$2
+    AND NOT EXISTS (SELECT FROM mesh.relays WHERE workspace_id=$1 AND network_id=$2
+     AND (enabled OR observed_version<>version OR observed_state<>'stopped'))
     AND NOT EXISTS (SELECT FROM mesh.members WHERE workspace_id=$1 AND network_id=$2
      AND state<>'revoked' AND valid_until>now() AND (state<>'pending' OR invite_until>now())) RETURNING id`, a.Workspace, network).Scan(&network)
 	})

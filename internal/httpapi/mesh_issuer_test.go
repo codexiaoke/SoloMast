@@ -35,6 +35,11 @@ func meshPort(t *testing.T) uint16 {
 }
 
 func (p *meshPanel) startIssuer(index int) mesh.Issuer {
+	i, _ := p.startIssuerWithSecret(index)
+	return i
+}
+
+func (p *meshPanel) startIssuerWithSecret(index int) (mesh.Issuer, string) {
 	t := p.t
 	t.Helper()
 	bin := os.Getenv("SOLOMAST_TEST_EASYTIER_DIR")
@@ -92,11 +97,11 @@ disable_relay_data = true
 	for ctx.Err() == nil {
 		time.Sleep(80 * time.Millisecond)
 		if exec.CommandContext(ctx, p.svc.CLI, "-p", rpc, "-i", i.Instance, "-o", "json", "credential", "list").Run() == nil {
-			return i
+			return i, secret
 		}
 	}
 	t.Fatal("issuer not ready")
-	return i
+	return i, secret
 }
 
 func TestNetworkIssuer(t *testing.T) {

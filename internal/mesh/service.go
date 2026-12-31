@@ -27,6 +27,7 @@ type Actor struct {
 // Network pins the issuer on first approval so a configuration swap cannot reroute grants.
 type Network struct {
 	ID, Name, CIDR, Binding, Destination string
+	Relays                               []RelayStatus
 }
 
 // Member holds only metadata, never the EasyTier secret.
@@ -47,11 +48,15 @@ type Snapshot struct {
 type Change struct {
 	Action, Name, CIDR, NetworkID, RequestCode, MemberID string
 	Hours                                                int
+	RelayID, Binding                                     string
+	Version                                              int
 }
 
 // Store serializes address reservations and compares revisions before accepting a receipt.
 type Store interface {
 	List(context.Context, id.WorkspaceID) (Snapshot, error)
+	Relays(context.Context, id.WorkspaceID, string) ([]RelayStatus, error)
+	SetRelay(context.Context, Actor, Network, RelayStatus) error
 	Create(context.Context, Actor, Network) error
 	Remove(context.Context, Actor, string) error
 	Find(context.Context, id.WorkspaceID, string) (Network, error)
@@ -104,10 +109,16 @@ func (s *Service) List(ctx context.Context, a Actor) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
+	records, err := s.Store.Relays(ctx, a.Workspace, "")
+	if err != nil {
+		return Snapshot{}, err
+	}
 	used := map[string]bool{}
 	for k, n := range v.Networks {
 		used[n.CIDR] = true
-		if i, ok := s.issuer(a.Workspace, n); ok {
+		i, ok := s.issuer(a.Workspace, n)
+		v.Networks[k].Relays = i.statuses(n.ID, records)
+		if ok {
 			v.Networks[k].Destination = i.Destination
 		}
 	}
@@ -134,6 +145,8 @@ func (s *Service) Change(ctx context.Context, a Actor, c Change) (string, error)
 		return "", Invalid()
 	}
 	switch c.Action {
+	case "enableRelay", "disableRelay":
+		return s.changeRelay(ctx, a, c)
 	case "create":
 		if !validCIDR(c.CIDR) {
 			return "", Invalid()
@@ -203,6 +216,7 @@ func (s *Service) revoke(ctx context.Context, a Actor, member string) error {
 type Delivery struct {
 	Label, InstanceID, Address, Network, Peer, Destination, Credential, State string
 	ValidUntil                                                                time.Time
+	Relays                                                                    []RelayStatus
 }
 
 // Enroll never accepts a panel session in place of a device proof.
@@ -222,6 +236,17 @@ func (s *Service) Enroll(ctx context.Context, ws id.WorkspaceID, member, token, 
 	}
 	a := Actor{Workspace: ws, User: m.Owner}
 	d := Delivery{Label: n.Name, InstanceID: m.Instance, Address: m.Address, Network: i.Network, Peer: i.Peer, Destination: i.Destination, ValidUntil: m.ValidUntil, State: m.State}
+	if action == "inspect" || action == "claim" {
+		records, err := s.Store.Relays(ctx, ws, n.ID)
+		if err != nil {
+			return empty, err
+		}
+		for _, r := range i.statuses(n.ID, records) {
+			if r.Enabled && r.State == "listening" {
+				d.Relays = append(d.Relays, r)
+			}
+		}
+	}
 	switch action {
 	case "inspect":
 		return d, nil

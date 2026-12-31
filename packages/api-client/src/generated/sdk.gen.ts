@@ -4638,7 +4638,7 @@ export const listVirtualNetworks = <ThrowOnError extends boolean = true>(options
 });
 
 /**
- * Manage a network or authorize a device request
+ * Manage a network, dedicated relays or a device request
  */
 export const changeVirtualNetwork = <ThrowOnError extends boolean = true>(options: Options<ChangeVirtualNetworkData, ThrowOnError>): RequestResult<ChangeVirtualNetworkResponses, ChangeVirtualNetworkErrors, ThrowOnError, 'data'> => (options.client ?? client).post<ChangeVirtualNetworkResponses, ChangeVirtualNetworkErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',

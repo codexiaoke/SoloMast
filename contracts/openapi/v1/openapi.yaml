@@ -9160,7 +9160,7 @@ paths:
           $ref: '#/components/responses/Conflict'
     post:
       operationId: changeVirtualNetwork
-      summary: Manage a network or authorize a device request
+      summary: Manage a network, dedicated relays or a device request
       tags:
         - mesh
       parameters:
@@ -20596,6 +20596,38 @@ components:
         secret:
           type: string
           x-go-type-skip-optional-pointer: true
+    ManagedRelay:
+      type: object
+      required:
+        - id
+        - peer
+        - state
+        - enabled
+        - version
+        - binding
+      properties:
+        id:
+          type: string
+        peer:
+          type: string
+        state:
+          type: string
+          enum:
+            - stopped
+            - pending
+            - listening
+            - failed
+            - offline
+            - mismatch
+        enabled:
+          type: boolean
+        version:
+          type: integer
+        binding:
+          type: string
+        sampledAt:
+          type: string
+          format: date-time
     VirtualNetwork:
       type: object
       required:
@@ -20604,6 +20636,7 @@ components:
         - cidr
         - destination
         - configured
+        - relays
       properties:
         id:
           type: string
@@ -20615,6 +20648,10 @@ components:
           type: string
         configured:
           type: boolean
+        relays:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManagedRelay'
     NetworkMember:
       type: object
       required:
@@ -20681,6 +20718,8 @@ components:
             - invite
             - revoke
             - remove
+            - enableRelay
+            - disableRelay
         name:
           type: string
           maxLength: 80
@@ -20691,6 +20730,18 @@ components:
           x-go-type-skip-optional-pointer: true
         networkId:
           type: string
+          x-go-type-skip-optional-pointer: true
+        relayId:
+          type: string
+          maxLength: 29
+          x-go-type-skip-optional-pointer: true
+        binding:
+          type: string
+          maxLength: 64
+          x-go-type-skip-optional-pointer: true
+        version:
+          type: integer
+          minimum: 0
           x-go-type-skip-optional-pointer: true
         requestCode:
           type: string
@@ -20725,6 +20776,16 @@ components:
             - confirm
         memberId:
           type: string
+    RelayPeer:
+      type: object
+      required:
+        - id
+        - peer
+      properties:
+        id:
+          type: string
+        peer:
+          type: string
     NetworkDelivery:
       type: object
       required:
@@ -20736,6 +20797,7 @@ components:
         - network
         - peer
         - state
+        - relays
       properties:
         label:
           type: string
@@ -20754,6 +20816,10 @@ components:
           type: string
         state:
           type: string
+        relays:
+          type: array
+          items:
+            $ref: '#/components/schemas/RelayPeer'
         credential:
           type: string
           description: Returned only to the authorized device daemon during a claim.

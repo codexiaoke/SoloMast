@@ -4209,12 +4209,23 @@ export type AppResult = {
     secret?: string;
 };
 
+export type ManagedRelay = {
+    id: string;
+    peer: string;
+    state: 'stopped' | 'pending' | 'listening' | 'failed' | 'offline' | 'mismatch';
+    enabled: boolean;
+    version: number;
+    binding: string;
+    sampledAt?: string;
+};
+
 export type VirtualNetwork = {
     id: string;
     name: string;
     cidr: string;
     destination: string;
     configured: boolean;
+    relays: Array<ManagedRelay>;
 };
 
 export type NetworkMember = {
@@ -4234,10 +4245,13 @@ export type VirtualNetworkList = {
 };
 
 export type NetworkChange = {
-    action: 'create' | 'invite' | 'revoke' | 'remove';
+    action: 'create' | 'invite' | 'revoke' | 'remove' | 'enableRelay' | 'disableRelay';
     name?: string;
     cidr?: string;
     networkId?: string;
+    relayId?: string;
+    binding?: string;
+    version?: number;
     requestCode?: string;
     hours?: number;
     memberId?: string;
@@ -4252,6 +4266,11 @@ export type NetworkEnrollment = {
     memberId: string;
 };
 
+export type RelayPeer = {
+    id: string;
+    peer: string;
+};
+
 export type NetworkDelivery = {
     label: string;
     address: string;
@@ -4261,6 +4280,7 @@ export type NetworkDelivery = {
     network: string;
     peer: string;
     state: string;
+    relays: Array<RelayPeer>;
     /**
      * Returned only to the authorized device daemon during a claim.
      */

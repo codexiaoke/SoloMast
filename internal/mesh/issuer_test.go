@@ -44,3 +44,36 @@ func TestIssuerConfiguration(t *testing.T) {
 		t.Fatal("a dedicated issuer was assigned to two workspaces")
 	}
 }
+
+func TestRelayConfiguration(t *testing.T) {
+	i := Issuer{Workspace: id.NewWorkspace(), Network: "home", CIDR: "10.60.0.0/24", Instance: uuid.NewString(), RPCPort: 15401, Peer: "tcp://direct.example:9888", Destination: "10.60.0.2:8800"}
+	r := Relay{ID: "east", Peer: "tcp://east.example:11010", Listen: "127.0.0.1:11010"}
+	original := i.binding()
+	i.Relays = []Relay{r}
+	if !r.valid(i) || original != i.binding() {
+		t.Fatal("relay configuration changed issuance identity")
+	}
+	for _, invalid := range []func(*Relay){
+		func(r *Relay) { r.Peer = "tcp://user@east.example:11010" },
+		func(r *Relay) { r.Listen = "0.0.0.0:22" },
+		func(r *Relay) { r.Upstream = "file:///untrusted" },
+		func(r *Relay) { r.ID = "east\nwest" },
+		func(r *Relay) { r.Peer = i.Peer },
+		func(r *Relay) { r.Peer = "tcp://east.example:11010/extra" },
+	} {
+		bad := r
+		invalid(&bad)
+		if bad.valid(i) || bad.Binding(i) == r.Binding(i) {
+			t.Fatal("unreviewed relay accepted")
+		}
+	}
+	i.Relays = append(i.Relays, r)
+	raw, _ := json.Marshal([]Issuer{i})
+	path := filepath.Join(t.TempDir(), "relays.json")
+	if os.WriteFile(path, raw, 0600) != nil {
+		t.Fatal("writing fixture")
+	}
+	if _, err := LoadIssuers(path); err == nil {
+		t.Fatal("duplicate relay accepted")
+	}
+}

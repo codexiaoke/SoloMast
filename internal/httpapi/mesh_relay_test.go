@@ -1,0 +1,233 @@
+package httpapi_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	api "solomast/internal/httpapi/generated"
+	"solomast/internal/mesh"
+)
+
+// Only the direct connector uses this switch. Relay upstreams keep reaching the same service.
+func directLink(t *testing.T, addr, target string) func() {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp4", addr)
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			wg.Go(func() {
+				defer func() { _ = c.Close() }()
+				up, err := (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp4", target)
+				if err != nil {
+					return
+				}
+				defer func() { _ = up.Close() }()
+				stop := context.AfterFunc(ctx, func() { _ = up.Close(); _ = c.Close() })
+				defer stop()
+				wg.Go(func() { _, _ = io.Copy(c, up); _ = c.Close() })
+				_, _ = io.Copy(up, c)
+			})
+		}
+	})
+	stop := func() { cancel(); _ = l.Close(); wg.Wait() }
+	t.Cleanup(stop)
+	return stop
+}
+
+func (p *meshPanel) launchRelay(bin string, slot mesh.Relay, secret string) {
+	t := p.t
+	t.Helper()
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "issuer.json")
+	key := filepath.Join(dir, "key")
+	data, err := json.Marshal(p.svc.Issuers)
+	if err != nil || os.WriteFile(cfg, data, 0600) != nil || os.WriteFile(key, []byte(secret), 0600) != nil {
+		t.Fatal("write relay fixture")
+	}
+	dsn, err := url.Parse(os.Getenv("SOLOMAST_TEST_DATABASE_URL"))
+	if err != nil || dsn.Host == "" {
+		t.Fatal("expected a PostgreSQL test URL")
+	}
+	dsn.Path = "/" + p.pool.Config().ConnConfig.Database
+	cmd := exec.CommandContext(context.WithoutCancel(t.Context()), filepath.Join(bin, "mesh-relay"))
+	cmd.Dir = dir
+	cmd.Env = []string{"HOME=" + dir, "TMPDIR=" + dir, "SOLOMAST_DATABASE_URL=" + dsn.String(), "SOLOMAST_MESH_ISSUERS=" + cfg, "SOLOMAST_MESH_RELAY_SECRET_FILE=" + key, "SOLOMAST_MESH_RELAY_ID=" + slot.ID, "SOLOMAST_EASYTIER_CORE=" + filepath.Join(bin, "easytier-core")}
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Signal(os.Interrupt); _ = cmd.Wait() })
+}
+
+func (p *meshPanel) changeRelay(id string, enabled bool, want int) {
+	t := p.t
+	t.Helper()
+	n := p.read().Networks[0]
+	for _, r := range n.Relays {
+		if r.Id != id {
+			continue
+		}
+		op := api.NetworkChange{Action: "disableRelay", NetworkId: n.Id, RelayId: id, Version: r.Version, Binding: r.Binding}
+		if enabled {
+			op.Action = "enableRelay"
+		}
+		p.change(op, want)
+		return
+	}
+	t.Fatal("missing slot", id)
+}
+
+func (p *meshPanel) waitRelay(id, state string) {
+	p.t.Helper()
+	var actual api.ManagedRelayState
+	for deadline := time.Now().Add(12 * time.Second); time.Now().Before(deadline); {
+		for _, r := range p.read().Networks[0].Relays {
+			if r.Id == id {
+				actual = r.State
+				if string(actual) == state {
+					return
+				}
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	p.t.Fatalf("slot %s: expected %s got %s", id, state, actual)
+}
+
+func TestNetworkRelayControl(t *testing.T) {
+	p := newMeshPanel(t)
+	i := &p.svc.Issuers[0]
+	slot := mesh.Relay{ID: "east", Listen: "127.0.0.1:23001", Peer: "tcp://east.example:23001"}
+	i.Relays = []mesh.Relay{slot}
+	n := p.change(api.NetworkChange{Action: "create", Name: "Lab", Cidr: i.CIDR}, 200)
+	op := api.NetworkChange{Action: "enableRelay", NetworkId: n, RelayId: slot.ID, Binding: "unreviewed"}
+	p.change(op, 409)
+	op.Binding = slot.Binding(*i)
+	p.change(op, 200)
+	p.change(op, 409)
+	p.waitRelay("east", "pending")
+	if _, err := p.pool.Exec(t.Context(), `UPDATE mesh.relays SET updated_at=now()-interval '1 minute' WHERE workspace_id=$1`, p.ws); err != nil {
+		t.Fatal(err)
+	}
+	p.waitRelay("east", "offline")
+	i.Relays = nil
+	p.waitRelay("east", "mismatch")
+	p.changeRelay("east", false, 200)
+	p.change(api.NetworkChange{Action: "remove", NetworkId: n}, 409)
+}
+
+func TestNetworkRelayFailover(t *testing.T) {
+	bin := os.Getenv("SOLOMAST_TEST_MESH_CLIENT_DIR")
+	if bin == "" || testing.Short() {
+		t.Skip("set SOLOMAST_TEST_MESH_CLIENT_DIR with the relay, device and CLI binaries")
+	}
+	p := newMeshPanel(t)
+	i, secret := p.startIssuerWithSecret(24)
+	upstream := i.Peer
+	direct := fmt.Sprintf("127.0.0.1:%d", meshPort(t))
+	target := strings.TrimPrefix(upstream, "tcp://")
+	cut := directLink(t, direct, target)
+	i.Peer = "tcp://" + direct
+	for _, id := range []string{"east", "west"} {
+		listen := fmt.Sprintf("127.0.0.1:%d", meshPort(t))
+		i.Relays = append(i.Relays, mesh.Relay{ID: id, Peer: "tcp://" + listen, Listen: listen, Upstream: upstream})
+	}
+	p.svc.Issuers = []mesh.Issuer{i}
+	n := p.change(api.NetworkChange{Action: "create", Name: "Transit", Cidr: i.CIDR}, 200)
+	for _, slot := range i.Relays {
+		p.launchRelay(bin, slot, secret)
+		p.changeRelay(slot.ID, true, 200)
+	}
+	for _, slot := range i.Relays {
+		p.waitRelay(slot.ID, "listening")
+	}
+	p.change(api.NetworkChange{Action: "remove", NetworkId: n}, 409)
+	_, cli := p.startClient(bin)
+	code := strings.Fields(cli(true, "mesh", "request"))[2]
+	m := p.change(api.NetworkChange{Action: "invite", NetworkId: n, Name: "Laptop", RequestCode: code, Hours: 1}, 200)
+	ticket := p.ws + "." + m
+	port := strconv.Itoa(int(meshPort(t)))
+	view := cli(true, "mesh", "inspect", ticket, port)
+	if !strings.Contains(view, "relays=2") {
+		t.Fatal("missing approved relay candidates")
+	}
+	instance := strings.Fields(view)[0]
+	cli(true, "mesh", "join", ticket, port)
+	cli(true, "mesh", "connect", instance, "--observe")
+	client := &http.Client{Timeout: 900 * time.Millisecond, Transport: &http.Transport{DisableKeepAlives: true}}
+	check := func(want string) string {
+		t.Helper()
+		var last string
+		for until := time.Now().Add(32 * time.Second); time.Now().Before(until); {
+			last = cli(true, "mesh", "ls")
+			if strings.Contains(last, "path="+want) {
+				req, _ := http.NewRequestWithContext(t.Context(), "GET", "http://127.0.0.1:"+port, nil)
+				resp, err := client.Do(req)
+				if err != nil && want == "unreachable" {
+					t.Log("no route; service unavailable")
+					return last
+				}
+				if err == nil {
+					data, readErr := io.ReadAll(io.LimitReader(resp.Body, 100))
+					_ = resp.Body.Close()
+					if readErr == nil && string(data) == "mesh-24" && want != "unreachable" && strings.Contains(last, "next-hop=") {
+						t.Log(strings.TrimSpace(strings.Split(last, "\n")[1]), "echo OK")
+						return last
+					}
+				}
+			}
+			time.Sleep(350 * time.Millisecond)
+		}
+		t.Fatalf("expected %s with matching echo, saw %s", want, last)
+		return ""
+	}
+	check("direct")
+	cut()
+	via := check("relay")
+	first, second := "east", "west"
+	if strings.Contains(via, "relay=west") {
+		first, second = second, first
+	}
+	if !strings.Contains(via, "relay="+first) {
+		t.Fatal("unrecognized relay")
+	}
+	p.changeRelay(first, false, 200)
+	p.waitRelay(first, "stopped")
+	check("relay hops=2 relay=" + second)
+	p.changeRelay(second, false, 200)
+	p.waitRelay(second, "stopped")
+	check("unreachable")
+	p.changeRelay(first, true, 200)
+	p.waitRelay(first, "listening")
+	check("relay hops=2 relay=" + first)
+	directLink(t, direct, target)
+	check("direct")
+	p.changeRelay(first, false, 200)
+	p.waitRelay(first, "stopped")
+	check("direct")
+	cli(true, "mesh", "disconnect", instance)
+	p.change(api.NetworkChange{Action: "revoke", MemberId: m}, 200)
+	p.change(api.NetworkChange{Action: "remove", NetworkId: n}, 200)
+}

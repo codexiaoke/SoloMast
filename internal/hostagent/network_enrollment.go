@@ -46,9 +46,12 @@ type NetworkOffer struct {
 	Destination    string    `json:"destination"`
 	ExpiresAt      time.Time `json:"expiresAt"`
 	Confirmed      bool      `json:"confirmed"`
+	RelayCount     int       `json:"relayCount"`
+	candidates     string
 }
 
 type enrollmentReply struct {
+	Relays                                                                    []struct{ ID, Peer string }
 	Label, InstanceID, Address, Destination, Peer, Network, Credential, State string
 	ValidUntil                                                                time.Time
 }
@@ -192,7 +195,12 @@ func (s *LocalControlServer) acceptNetwork(ctx context.Context, p *networkReques
 	if err != nil || key == uuid.Nil || key.String() != d.InstanceID || !d.ValidUntil.After(time.Now()) {
 		return empty, invalid
 	}
-	offer := NetworkOffer{Label: d.Label, InstanceID: d.InstanceID, VirtualAddress: d.Address, Destination: d.Destination, LocalTarget: addr, ExpiresAt: d.ValidUntil.UTC()}
+	if len(d.Relays) > 15 {
+		return empty, invalid
+	}
+	// Refuse to install an endpoint set that changed since the user reviewed this offer.
+	candidates, _ := json.Marshal(d.Relays)
+	offer := NetworkOffer{RelayCount: len(d.Relays), candidates: crypto.HashToken(d.Network + "\x00" + d.Peer + "\x00" + string(candidates)), Label: d.Label, InstanceID: d.InstanceID, VirtualAddress: d.Address, Destination: d.Destination, LocalTarget: addr, ExpiresAt: d.ValidUntil.UTC()}
 	s.mu.Lock()
 	if s.pendingMesh != p || ctx.Err() != nil {
 		s.mu.Unlock()
@@ -204,6 +212,10 @@ func (s *LocalControlServer) acceptNetwork(ctx context.Context, p *networkReques
 		return offer, nil
 	}
 	g := meshGrant{PanelURL: p.panel, InstanceID: d.InstanceID, Network: d.Network, Label: d.Label, Address: d.Address, Credential: d.Credential, Peers: []string{d.Peer}, LocalPort: port, Destination: d.Destination, ValidUntil: d.ValidUntil}
+	for _, r := range d.Relays {
+		g.Peers = append(g.Peers, r.Peer)
+		g.RelayIDs = append(g.RelayIDs, r.ID)
+	}
 	expected := p.preview
 	// The issuer rounds down to whole seconds and cannot extend the approved lifetime.
 	expected.ExpiresAt = offer.ExpiresAt

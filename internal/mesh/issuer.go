@@ -31,11 +31,14 @@ type Issuer struct {
 	RPCPort     uint16         `json:"rpcPort"`
 	Peer        string         `json:"peer"`
 	Destination string         `json:"destination"`
+	Relays      []Relay        `json:"relays,omitempty"`
 }
 
 func (i Issuer) binding() string {
 	// A relocated local RPC listener cannot authorize a different core or target.
 	i.RPCPort = 0
+	// Adding a relay must never break revocation of existing device credentials.
+	i.Relays = nil
 	b, _ := json.Marshal(i)
 	return crypto.HashToken(string(b))
 }
@@ -76,9 +79,21 @@ func LoadIssuers(path string) ([]Issuer, error) {
 		return nil, invalid
 	}
 	seen := map[string]bool{}
+	// Existing issuers may share a discovery address. No managed relay may take that address.
 	for _, i := range list {
-		if !i.valid() {
+		seen["peer:"+i.Peer] = true
+	}
+	for _, i := range list {
+		if !i.valid() || len(i.Relays) > 15 {
 			return nil, invalid
+		}
+		for _, r := range i.Relays {
+			if !r.valid(i) || seen["slot:"+r.ID] || seen["peer:"+r.Peer] || seen["listen:"+r.Listen] {
+				return nil, invalid
+			}
+			seen["slot:"+r.ID] = true
+			seen["peer:"+r.Peer] = true
+			seen["listen:"+r.Listen] = true
 		}
 		for _, key := range []string{"instance:" + i.Instance, "name:" + i.Network, i.Workspace.String() + ":" + i.CIDR} {
 			if seen[key] {

@@ -23,7 +23,7 @@ networks:
         $ref: "../components/common.yaml#/responses/Conflict"
   post:
     operationId: changeVirtualNetwork
-    summary: Manage a network or authorize a device request
+    summary: Manage a network, dedicated relays or a device request
     tags: [mesh]
     parameters:
       - $ref: "../components/common.yaml#/parameters/WorkspaceId"

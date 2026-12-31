@@ -76,8 +76,15 @@ func (p *meshPanel) change(c api.NetworkChange, want int) string {
 func (p *meshPanel) read() api.VirtualNetworkList {
 	p.t.Helper()
 	r := doJSON(p.t, p.api, "GET", p.url, nil, p.cookies)
-	for _, private := range []string{"credential", "proof", "rpcPort", "instanceId", "requestCode", "127.0.0.1"} {
-		if strings.Contains(r.Body.String(), private) {
+	inventory := r.Body.String()
+	// Only advertised addresses are owner-visible. Relay fixture endpoints also use loopback.
+	for _, i := range p.svc.Issuers {
+		for _, r := range i.Relays {
+			inventory = strings.ReplaceAll(inventory, `"peer":"`+r.Peer+`"`, "")
+		}
+	}
+	for _, private := range []string{"credential", "proof", "rpcPort", "instanceId", "requestCode", "127.0.0.1", "upstream", `"listen"`} {
+		if strings.Contains(inventory, private) {
 			p.t.Fatal("private field in inventory", private)
 		}
 	}

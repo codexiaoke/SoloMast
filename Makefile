@@ -55,6 +55,7 @@ build-go:
 	mkdir -p bin
 	go build -o bin/panel ./cmd/panel
 	go build -o bin/device ./cmd/device
+	go build -o bin/mesh-relay ./cmd/mesh-relay
 	go build -o bin/helper ./cmd/helper
 	go build -o bin/solomast ./cmd/solomast
 

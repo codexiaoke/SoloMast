@@ -34,7 +34,7 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 		if err != nil || status != http.StatusOK {
 			return errors.New("check the network request, issuer, port and panel trust; inspect the same invitation and port before joining")
 		}
-		_, _ = fmt.Fprintf(out, "%s  %s  %s  %s -> %s  expires %s\n", offer.InstanceID, offer.Label, offer.VirtualAddress, offer.LocalTarget, offer.Destination, offer.ExpiresAt.Format(time.RFC3339))
+		_, _ = fmt.Fprintf(out, "%s  %s  %s  %s -> %s  relays=%d  expires %s\n", offer.InstanceID, offer.Label, offer.VirtualAddress, offer.LocalTarget, offer.Destination, offer.RelayCount, offer.ExpiresAt.Format(time.RFC3339))
 		if args[0] == "join" {
 			_, _ = fmt.Fprintf(out, "Saved locally, panel confirmed=%v. Run solomast mesh connect %s to start.\n", offer.Confirmed, offer.InstanceID)
 		}

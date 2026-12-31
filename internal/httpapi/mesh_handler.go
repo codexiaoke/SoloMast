@@ -38,7 +38,11 @@ func (h *apiHandler) ListVirtualNetworks(ctx context.Context, r api.ListVirtualN
 	}
 	out := api.ListVirtualNetworks200JSONResponse{Networks: []api.VirtualNetwork{}, Members: []api.NetworkMember{}, AvailableCidrs: v.Available}
 	for _, n := range v.Networks {
-		out.Networks = append(out.Networks, api.VirtualNetwork{Id: n.ID, Name: n.Name, Cidr: n.CIDR, Destination: n.Destination, Configured: n.Destination != ""})
+		relays := make([]api.ManagedRelay, 0, len(n.Relays))
+		for _, r := range n.Relays {
+			relays = append(relays, api.ManagedRelay{Id: r.ID, Peer: r.Peer, Binding: r.Binding, Version: r.Version, Enabled: r.Enabled, State: api.ManagedRelayState(r.State), SampledAt: r.SampledAt})
+		}
+		out.Networks = append(out.Networks, api.VirtualNetwork{Relays: relays, Id: n.ID, Name: n.Name, Cidr: n.CIDR, Destination: n.Destination, Configured: n.Destination != ""})
 	}
 	for _, m := range v.Members {
 		out.Members = append(out.Members, api.NetworkMember{Id: m.ID, NetworkId: m.NetworkID, DeviceName: m.DeviceName, State: api.NetworkMemberState(m.State), Address: m.Address, InviteUntil: m.InviteUntil, ValidUntil: m.ValidUntil})
@@ -56,7 +60,7 @@ func (h *apiHandler) ChangeVirtualNetwork(ctx context.Context, r api.ChangeVirtu
 	if b == nil {
 		return nil, mesh.Invalid()
 	}
-	key, err := h.mesh.Change(ctx, a, mesh.Change{Action: string(b.Action), Name: b.Name, NetworkID: b.NetworkId, CIDR: b.Cidr, MemberID: b.MemberId, RequestCode: b.RequestCode, Hours: b.Hours})
+	key, err := h.mesh.Change(ctx, a, mesh.Change{Action: string(b.Action), Name: b.Name, NetworkID: b.NetworkId, CIDR: b.Cidr, MemberID: b.MemberId, RequestCode: b.RequestCode, Hours: b.Hours, RelayID: b.RelayId, Binding: b.Binding, Version: b.Version})
 	if err != nil {
 		return nil, err
 	}
@@ -78,5 +82,9 @@ func (h *apiHandler) EnrollVirtualNetwork(ctx context.Context, r api.EnrollVirtu
 	if err != nil {
 		return nil, err
 	}
-	return api.EnrollVirtualNetwork200JSONResponse{InstanceId: d.InstanceID, Label: d.Label, Network: d.Network, Peer: d.Peer, Address: d.Address, Destination: d.Destination, Credential: d.Credential, ValidUntil: d.ValidUntil, State: d.State}, nil
+	relays := make([]api.RelayPeer, 0, len(d.Relays))
+	for _, r := range d.Relays {
+		relays = append(relays, api.RelayPeer{Id: r.ID, Peer: r.Peer})
+	}
+	return api.EnrollVirtualNetwork200JSONResponse{Relays: relays, InstanceId: d.InstanceID, Label: d.Label, Network: d.Network, Peer: d.Peer, Address: d.Address, Destination: d.Destination, Credential: d.Credential, ValidUntil: d.ValidUntil, State: d.State}, nil
 }

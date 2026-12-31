@@ -27,50 +27,7 @@ func TestNetworkDeviceRoundTrip(t *testing.T) {
 	}
 	p := newMeshPanel(t)
 	p.svc.Issuers = []mesh.Issuer{p.startIssuer(21), p.startIssuer(22)}
-	panel := httptest.NewTLSServer(p.api)
-	defer panel.Close()
-	cfg := map[string]any{"panelUrl": panel.URL, "hostRole": "dev_channel", "trustedFingerprints": map[string]string{panel.Listener.Addr().String(): crypto.LeafFingerprint(panel.Certificate().Raw)}}
-	data, err := json.Marshal(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir, err := os.MkdirTemp("/tmp", "sm-net-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = os.RemoveAll(dir) }()
-	if err := os.WriteFile(filepath.Join(dir, "connection.json"), data, 0600); err != nil {
-		t.Fatal(err)
-	}
-	env := []string{"HOME=" + dir, "TMPDIR=" + dir, "SOLOMAST_CONFIG_DIR=" + dir}
-	daemon := exec.CommandContext(t.Context(), filepath.Join(bin, "device"))
-	daemon.Env = env
-	if err := daemon.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = daemon.Process.Signal(os.Interrupt); _ = daemon.Wait() }()
-	deadline := time.Now().Add(6 * time.Second)
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "device.sock")); err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("device socket not ready")
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	cli := func(success bool, args ...string) string {
-		t.Helper()
-		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-		defer cancel()
-		command := exec.CommandContext(ctx, filepath.Join(bin, "solomast"), args...)
-		command.Env = env
-		out, err := command.CombinedOutput()
-		if success != (err == nil) {
-			t.Fatalf("unexpected CLI result for %s: %v %.145s", args[1], err, out)
-		}
-		return string(out)
-	}
+	dir, cli := p.startClient(bin)
 	var localPorts, instances, members []string
 	for index, issuer := range p.svc.Issuers {
 		name := fmt.Sprintf("Network-%d", index)
@@ -132,4 +89,53 @@ func TestNetworkDeviceRoundTrip(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "device-state", "network-grants")); !os.IsNotExist(err) {
 		t.Fatal("grants survived unbind")
 	}
+}
+
+func (p *meshPanel) startClient(bin string) (string, func(bool, ...string) string) {
+	t := p.t
+	panel := httptest.NewTLSServer(p.api)
+	t.Cleanup(panel.Close)
+	cfg := map[string]any{"panelUrl": panel.URL, "hostRole": "dev_channel", "trustedFingerprints": map[string]string{panel.Listener.Addr().String(): crypto.LeafFingerprint(panel.Certificate().Raw)}}
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.MkdirTemp("/tmp", "sm-net-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	if err := os.WriteFile(filepath.Join(dir, "connection.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"HOME=" + dir, "TMPDIR=" + dir, "SOLOMAST_CONFIG_DIR=" + dir}
+	daemon := exec.CommandContext(context.WithoutCancel(t.Context()), filepath.Join(bin, "device"))
+	daemon.Env = env
+	if err := daemon.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = daemon.Process.Signal(os.Interrupt); _ = daemon.Wait() })
+	deadline := time.Now().Add(6 * time.Second)
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "device.sock")); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("device socket not ready")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	cli := func(success bool, args ...string) string {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		defer cancel()
+		command := exec.CommandContext(ctx, filepath.Join(bin, "solomast"), args...)
+		command.Env = env
+		out, err := command.CombinedOutput()
+		if success != (err == nil) {
+			t.Fatalf("unexpected CLI result for %s: %v %.145s", args[1], err, out)
+		}
+		return string(out)
+	}
+	return dir, cli
 }
