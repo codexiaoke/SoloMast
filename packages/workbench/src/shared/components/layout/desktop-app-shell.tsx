@@ -112,12 +112,15 @@ export function DesktopAppShell({
         <div
           data-desktop-title-row="true"
           data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}
-          className={cn(
-            'flex h-full min-w-0 flex-1 items-center justify-between gap-2 bg-[var(--sm-bg-stage)] px-3 sm:px-4',
-            sidebarCollapsed && 'pl-[84px]',
-          )}
+          className="flex h-full min-w-0 flex-1 items-center justify-between gap-2 bg-[var(--sm-bg-stage)] px-3 sm:px-4"
         >
           <div className="flex min-w-0 items-center gap-2">
+            {/* Explicit spacer prevents responsive px-* classes from ever letting content overlap macOS traffic lights. */}
+            <div
+              aria-hidden="true"
+              data-macos-traffic-spacer="true"
+              className={cn('shrink-0', sidebarCollapsed ? 'block' : 'block lg:hidden')}
+            />
             <IconButton
               label="打开当前域导航"
               size="sm"
