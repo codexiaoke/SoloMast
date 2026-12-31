@@ -7,13 +7,15 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/unix"
+
+	"solomast/internal/platform/meshspec"
 )
 
 const tunSupported = true
 
 func canCreateTun(g meshGrant) bool {
-	prefix, err := netip.ParsePrefix(g.Address)
-	if err != nil || !prefix.Addr().Is4() || !prefix.Addr().IsPrivate() || prefix.Bits() != 24 || prefix.Addr().As4()[3] == 0 || prefix.Addr().As4()[3] == 255 {
+	prefix, ok := meshspec.Grant(g).TunnelPrefix()
+	if !ok {
 		return false
 	}
 	if info, err := os.Stat("/dev/net/tun"); err != nil || info.Mode()&os.ModeCharDevice == 0 {
@@ -24,7 +26,7 @@ func canCreateTun(g meshGrant) bool {
 		return false
 	}
 	for _, iface := range interfaces {
-		if iface.Name == g.interfaceName() {
+		if iface.Name == meshspec.Grant(g).InterfaceName() {
 			return false
 		}
 		addrs, err := iface.Addrs()

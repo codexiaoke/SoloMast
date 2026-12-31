@@ -224,7 +224,7 @@ func (s *LocalControlServer) acceptNetwork(ctx context.Context, p *networkReques
 	expected := p.preview
 	// The issuer rounds down to whole seconds and cannot extend the approved lifetime.
 	expected.ExpiresAt = offer.ExpiresAt
-	if offer != expected || offer.ExpiresAt.After(p.preview.ExpiresAt) || d.State != "issued" || !g.valid() {
+	if offer != expected || offer.ExpiresAt.After(p.preview.ExpiresAt) || d.State != "issued" || !meshspec.Grant(g).Valid() {
 		s.mu.Unlock()
 		return empty, invalid
 	}

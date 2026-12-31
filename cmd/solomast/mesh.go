@@ -39,7 +39,7 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 			_, _ = fmt.Fprintln(out, "Optional UDP discovery (--p2p):", offer.STUN)
 		}
 		if offer.AllowTun {
-			_, _ = fmt.Fprintln(out, "Linux --tun approved. Connecting with --tun exposes local services to this network.")
+			_, _ = fmt.Fprintln(out, "Virtual interface (--tun) approved. Connecting with --tun exposes local services to this network.")
 		}
 		if args[0] == "join" {
 			_, _ = fmt.Fprintf(out, "Saved locally, panel confirmed=%v. Run solomast mesh connect %s to start.\n", offer.Confirmed, offer.InstanceID)

@@ -4,8 +4,9 @@ import (
 	"context"
 	"net"
 	"net/netip"
-	"strings"
 	"time"
+
+	"solomast/internal/platform/meshspec"
 )
 
 func networkReadyState(tun bool) string {
@@ -21,12 +22,8 @@ func sameSubnet(first, second string) bool {
 	return err == nil && e == nil && a.Overlaps(b)
 }
 
-func (g meshGrant) interfaceName() string {
-	return "sm" + strings.ReplaceAll(g.InstanceID, "-", "")[:12]
-}
-
 func (g meshGrant) interfaceReady() bool {
-	iface, err := net.InterfaceByName(g.interfaceName())
+	iface, err := net.InterfaceByName(meshspec.Grant(g).InterfaceName())
 	if err != nil || iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagPointToPoint == 0 {
 		return false
 	}

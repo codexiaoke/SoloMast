@@ -243,7 +243,7 @@ export function NetworkDialog({
                 checked={allowTun}
                 onChange={(e) => setAllowTun(e.target.checked)}
               />
-              允许设备使用 Linux 虚拟网卡。设备用户开启后可与同网设备互访，请核对防火墙。
+              允许设备使用虚拟网卡。设备用户开启后可与同网设备互访，请核对防火墙。
             </label>
             <NumberField
               label="授权时长（小时）"

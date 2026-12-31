@@ -69,7 +69,7 @@ export function LocalConnections({
         input.kind === 'preview' && input.publish
           ? '未能确认发布。请检查端口授权和有效期、本机服务、frpc 与 HTTPS 网关。'
           : input.kind === 'connect' && input.tun
-            ? '无法启用虚拟网卡，请检查 Linux TUN 权限、设备授权和路由冲突。'
+            ? '无法启用虚拟网卡，请检查 本机网卡服务、设备授权和路由冲突。'
             : failure[input.kind],
       ),
     onSettled: () => client.invalidateQueries({ queryKey: [workspace.id, 'daemon'] }),

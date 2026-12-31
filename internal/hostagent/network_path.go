@@ -7,9 +7,10 @@ import (
 	"net/netip"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"time"
+
+	"solomast/internal/platform/meshspec"
 )
 
 // NetworkPath describes a route to a single virtual destination, not application health.
@@ -30,9 +31,6 @@ type coreRoute struct {
 	Latency  float64 `json:"next_hop_lat"`
 }
 
-// EasyTier caps hostnames at 32 bytes. Preserve all UUID bits in a compact form.
-func (g meshGrant) hostname() string { return strings.ReplaceAll(g.InstanceID, "-", "") }
-
 func (g meshGrant) route(rows []coreRoute) NetworkPath {
 	unknown := NetworkPath{State: "unknown"}
 	dst, err := netip.ParseAddrPort(g.Destination)
@@ -46,7 +44,7 @@ func (g meshGrant) route(rows []coreRoute) NetworkPath {
 			return unknown
 		}
 		if *r.Hops == 0 {
-			if self || r.Hostname != g.hostname() || r.IPv4 != g.Address {
+			if self || r.Hostname != meshspec.Grant(g).Hostname() || r.IPv4 != g.Address {
 				return unknown
 			}
 			self = true

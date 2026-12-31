@@ -17,18 +17,18 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"solomast/internal/platform/meshspec"
 )
 
 func saveMeshGrant(t *testing.T, dir string, g meshGrant) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Join(dir, "network-grants"), 0700); err != nil {
+	path := filepath.Join(dir, "network-grants", "mesh-"+g.InstanceID+".json")
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	data, err := json.Marshal(g)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "network-grants", "mesh-"+g.InstanceID+".json"), data, 0600); err != nil {
+	s := &LocalControlServer{stateDir: dir}
+	if err := s.installGrant(g); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -254,7 +254,7 @@ func TestRouteProjections(t *testing.T) {
 	g := testGrant(t)
 	g.RelayIDs = []string{"east"}
 	zero, one, two := 0, 1, 2
-	self := coreRoute{Hops: &zero, Hostname: g.hostname(), IPv4: g.Address}
+	self := coreRoute{Hops: &zero, Hostname: meshspec.Grant(g).Hostname(), IPv4: g.Address}
 	relay := coreRoute{Hops: &two, IPv4: "10.65.0.2/24", Next: "sm-east", Latency: 5.6}
 	direct := coreRoute{Hops: &one, IPv4: relay.IPv4, Next: "DIRECT"}
 	other := relay
@@ -294,17 +294,17 @@ func TestNetworkDiscoveryOptIn(t *testing.T) {
 	previewRequest(t, s.Handler(), "POST", "/v1/networks/"+g.InstanceID+"/connection", `{"p2p":true}`, 403)
 	for _, endpoint := range []string{"127.0.0.1:3478", "10.1.1.2:3478", "169.254.169.254:80", "example.org:3478", "192.0.2.1:0", "224.0.0.1:3478"} {
 		g.STUNServers = []string{"10.1.1.2:3478", endpoint}
-		if g.valid() {
+		if meshspec.Grant(g).Valid() {
 			t.Fatalf("accepted invalid STUN server %s", endpoint)
 		}
 	}
 	g.STUNServers = []string{"192.0.2.1:3478", "192.0.2.2:3478"}
-	if !g.valid() {
+	if !meshspec.Grant(g).Valid() {
 		t.Fatal("rejected valid servers")
 	}
 	for _, enabled := range []bool{false, true} {
-		g.p2p = enabled
-		raw, err := g.config()
+
+		raw, err := meshspec.Grant(g).Config(false, enabled)
 		if err != nil || strings.Contains(string(raw), "192.0.2.1:3478") != enabled || strings.Contains(string(raw), "disable_udp_hole_punching = true") == enabled || !strings.Contains(string(raw), "disable_tcp_hole_punching = true") {
 			t.Fatal("unexpected discovery settings")
 		}
@@ -323,13 +323,13 @@ func TestTunRequiresSeparateApproval(t *testing.T) {
 	g.AllowTun = true
 	saveMeshGrant(t, dir, g)
 	previewRequest(t, h, "POST", path, `{"tun":true,"observe":true}`, 403)
-	plain, err := g.config()
+	plain, err := meshspec.Grant(g).Config(false, false)
 	if err != nil || !strings.Contains(string(plain), "no_tun = true") || !strings.Contains(string(plain), "port_forward") {
 		t.Fatal("approval silently enabled a TUN device")
 	}
-	g.tun = true
-	raw, err := g.config()
-	if err != nil || !strings.Contains(string(raw), "no_tun = false") || !strings.Contains(string(raw), "routes = []") || !strings.Contains(string(raw), g.interfaceName()) || strings.Contains(string(raw), "port_forward") {
+
+	raw, err := meshspec.Grant(g).Config(true, false)
+	if err != nil || !strings.Contains(string(raw), "no_tun = false") || !strings.Contains(string(raw), "routes = []") || !strings.Contains(string(raw), meshspec.Grant(g).InterfaceName()) || strings.Contains(string(raw), "port_forward") {
 		t.Fatal("incorrect TUN config")
 	}
 	if !sameSubnet(g.Address, "10.65.0.8/24") || !sameSubnet(g.Address, "10.0.0.0/8") || sameSubnet(g.Address, "10.65.1.0/24") {

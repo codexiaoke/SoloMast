@@ -34,7 +34,7 @@ export function NetworkList({
       <SectionHeader
         title="虚拟组网"
         badge={<Badge>EasyTier</Badge>}
-        subtitle="可同时连接多张网。默认转发指定的 TCP 服务，获准的 Linux 设备也可选择虚拟网卡。"
+        subtitle="可同时连接多张网。默认转发指定的 TCP 服务，获准的设备也可选择虚拟网卡。"
       />
       {failed ? (
         <p role="alert">读取网络失败，请检查设备后台版本和本机授权目录。</p>

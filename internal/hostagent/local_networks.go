@@ -2,29 +2,22 @@ package hostagent
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
-	"unicode"
 
 	"github.com/google/uuid"
-	"github.com/pelletier/go-toml/v2"
-	"solomast/internal/platform/meshspec"
 
-	"solomast/internal/platform/webspec"
+	"solomast/internal/platform/meshspec"
 )
 
 // LocalNetwork reports local forwarding readiness separately from peer reachability.
@@ -36,23 +29,7 @@ type LocalNetwork struct {
 	Path     *NetworkPath `json:"path,omitempty"`
 }
 
-type meshGrant struct {
-	STUNServers []string `json:"stunServers,omitempty"`
-	p2p         bool
-	AllowTun    bool `json:"allowTun,omitempty"`
-	tun         bool
-	PanelURL    string    `json:"panelUrl"`
-	InstanceID  string    `json:"instanceId"`
-	Network     string    `json:"network"`
-	Label       string    `json:"label"`
-	Address     string    `json:"address"`
-	Credential  string    `json:"credential"`
-	Peers       []string  `json:"peers"`
-	RelayIDs    []string  `json:"relayIds,omitempty"`
-	LocalPort   uint16    `json:"localPort"`
-	Destination string    `json:"destination"`
-	ValidUntil  time.Time `json:"validUntil"`
-}
+type meshGrant meshspec.Grant
 
 func (s *LocalControlServer) networkProfile(instance, panel string) (meshGrant, bool) {
 	var g meshGrant
@@ -63,43 +40,12 @@ func (s *LocalControlServer) networkProfile(instance, panel string) (meshGrant, 
 	if readPrivateProfile(s.stateDir, "mesh-"+instance+".json", &g) != nil || g.PanelURL != panel || g.InstanceID != instance {
 		return g, false
 	}
-	return g, g.valid()
-}
-
-func (g meshGrant) valid() bool {
-	src, err := netip.ParsePrefix(g.Address)
-	dst, e := netip.ParseAddrPort(g.Destination)
-	credential, decodeErr := base64.StdEncoding.DecodeString(g.Credential)
-	if err != nil || e != nil || !src.Addr().Is4() || !src.Addr().IsPrivate() || !src.Masked().Addr().IsPrivate() || !dst.Addr().IsPrivate() || !src.Contains(dst.Addr()) || dst.Addr() == src.Addr() || dst.Port() == 0 ||
-		decodeErr != nil || len(credential) != 32 || g.LocalPort < 1024 || g.ValidUntil.IsZero() ||
-		strings.TrimSpace(g.Label) == "" || len(g.Label) > 100 || strings.IndexFunc(g.Label, unicode.IsControl) >= 0 ||
-		!webspec.Hostname(g.Network) || len(g.Peers) == 0 || len(g.Peers) > 16 {
-		return false
-	}
-	if len(g.RelayIDs) > len(g.Peers) || !meshspec.ValidSTUN(g.STUNServers) {
-		return false
-	}
-	for _, name := range g.RelayIDs {
-		if len(name) > 29 || !webspec.Hostname(name) || strings.Contains(name, ".") {
-			return false
-		}
-	}
-	for _, peer := range g.Peers {
-		u, err := url.Parse(peer)
-		if err != nil || (u.Scheme != "tcp" && u.Scheme != "udp") || peer != u.Scheme+"://"+u.Host || !webspec.Hostname(u.Hostname()) {
-			return false
-		}
-		port, err := strconv.ParseUint(u.Port(), 10, 16)
-		if err != nil || port == 0 {
-			return false
-		}
-	}
-	return true
+	return g, meshspec.Grant(g).Valid()
 }
 
 func (g meshGrant) share() LocalShare {
 	expiry := g.ValidUntil.UTC().Format(time.RFC3339)
-	return LocalShare{ID: g.InstanceID, Kind: "mesh", Label: g.Label, LocalTarget: fmt.Sprintf("127.0.0.1:%d", g.LocalPort), Destination: g.Destination, VirtualAddress: g.Address, ExpiresAt: &expiry, CreatedBy: "cli"}
+	return LocalShare{ID: g.InstanceID, Kind: "mesh", Label: g.Label, LocalTarget: meshspec.Grant(g).LocalTarget(), Destination: g.Destination, VirtualAddress: g.Address, ExpiresAt: &expiry, CreatedBy: "cli"}
 }
 
 func (s *LocalControlServer) handleNetworks(w http.ResponseWriter, _ *http.Request) {
@@ -179,7 +125,7 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 		writeLocalJSON(w, 403, map[string]string{"error": "no approved STUN servers for this network"})
 		return
 	}
-	grant.p2p = options.P2P
+
 	local := grant.share()
 	if options.Tun {
 		if !grant.AllowTun || options.Observe {
@@ -187,11 +133,11 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 			return
 		}
 		if !canCreateTun(grant) {
-			writeLocalJSON(w, http.StatusConflict, map[string]string{"error": "check Linux TUN support, network privileges and conflicting routes"})
+			writeLocalJSON(w, http.StatusConflict, map[string]string{"error": "check virtual interface permissions and conflicting routes"})
 			return
 		}
-		grant.tun, local.tun = true, true
-		local.LocalTarget = grant.interfaceName()
+		local.tun = true
+		local.LocalTarget = meshspec.Grant(grant).InterfaceName()
 	}
 	if options.Observe {
 		cli := filepath.Join(filepath.Dir(s.meshPath), "easytier-cli"+exeSuffix)
@@ -206,7 +152,7 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 		local.CreatedBy = "desktop"
 	}
 	share, err := s.startShare(r.Context(), local, epoch, grant.ValidUntil, func(ctx context.Context, ready chan<- struct{}) {
-		s.runNetwork(ctx, grant, ready, local.path)
+		s.runNetwork(ctx, grant, ready, local.path, options.Tun, options.P2P)
 	})
 	if err != nil {
 		writeLocalJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
@@ -215,44 +161,15 @@ func (s *LocalControlServer) handleConnectNetwork(w http.ResponseWriter, r *http
 	writeLocalJSON(w, http.StatusCreated, LocalNetwork{LocalShare: share, State: networkReadyState(share.tun)})
 }
 
-func (g meshGrant) config() ([]byte, error) {
-	peers := make([]map[string]string, 0, len(g.Peers))
-	for _, uri := range g.Peers {
-		peers = append(peers, map[string]string{"uri": uri})
+func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready chan<- struct{}, sample *atomic.Pointer[NetworkPath], tun, p2p bool) {
+	if tun && (runtime.GOOS == "darwin" || runtime.GOOS == "windows") {
+		s.runDesktopTunnel(ctx, g, p2p, ready)
+		return
 	}
-	flags := map[string]any{"no_tun": true, "bind_device": false, "enable_ipv6": false, "disable_upnp": true, "disable_p2p": false, "p2p_only": false, "latency_first": false, "disable_relay_data": true, "relay_network_whitelist": "", "private_mode": true}
-	// Empty port whitelists leave inbound traffic unrestricted in this core version.
-	cfg := map[string]any{
-		"instance_id": g.InstanceID, "instance_name": g.InstanceID, "hostname": g.hostname(),
-		"ipv4": g.Address, "listeners": []string{}, "stun_servers": []string{}, "stun_servers_v6": []string{}, "tcp_stun_servers": []string{},
-		"network_identity": map[string]string{"network_name": g.Network},
-		"secure_mode":      map[string]any{"enabled": true, "local_private_key": g.Credential},
-		"tcp_whitelist":    []string{"0"}, "udp_whitelist": []string{"0"},
-		"flags": flags,
-		"peer":  peers, "port_forward": []map[string]string{{"proto": "tcp", "bind_addr": g.share().LocalTarget, "dst_addr": g.Destination}},
-	}
-	// Never inherit public discovery servers or enable TCP traversal implicitly.
-	flags["disable_tcp_hole_punching"] = true
-	flags["disable_udp_hole_punching"] = !g.p2p
-	if g.p2p {
-		cfg["stun_servers"] = g.STUNServers
-	}
-	if g.tun {
-		delete(cfg, "tcp_whitelist")
-		delete(cfg, "udp_whitelist")
-		delete(cfg, "port_forward")
-		// An explicit empty list opts out of routes advertised by peers.
-		cfg["routes"] = []string{}
-		flags["no_tun"], flags["dev_name"] = false, g.interfaceName()
-	}
-	return toml.Marshal(cfg)
-}
-
-func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready chan<- struct{}, sample *atomic.Pointer[NetworkPath]) {
 	addr := g.share().LocalTarget
 	var lc net.ListenConfig
 	var reservation net.Listener
-	if !g.tun {
+	if !tun {
 		var err error
 		reservation, err = lc.Listen(ctx, "tcp", addr)
 		if err != nil {
@@ -265,7 +182,7 @@ func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready 
 		return
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	cfg, err := g.config()
+	cfg, err := meshspec.Grant(g).Config(tun, p2p)
 	path := filepath.Join(dir, "network.toml")
 	if err != nil || os.WriteFile(path, cfg, 0600) != nil {
 		return
@@ -307,7 +224,7 @@ func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready 
 		case <-timeout.C:
 			return
 		case <-tick.C:
-			if g.tun {
+			if tun {
 				if !g.interfaceReady() {
 					continue
 				}
