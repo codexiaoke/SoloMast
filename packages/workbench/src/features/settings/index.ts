@@ -8,3 +8,5 @@ export {
   type SettingsHubPageProps,
   type SettingsTab,
 } from './pages/settings-hub';
+/** Allows application forms to request a single password with explicit selection. */
+export { VaultPasswordPicker } from './pages/settings-hub/dialogs/vault-password-picker';

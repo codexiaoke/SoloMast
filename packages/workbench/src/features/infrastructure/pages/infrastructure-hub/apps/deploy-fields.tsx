@@ -1,102 +1,11 @@
-import type { AppDevice, AppParameter, AppRelease, AppResult } from '@solomast/api-client';
-import { useState } from 'react';
-import { Button } from '../../../../../shared/components/ui/button';
+import type { AppParameter, AppRelease, AppResult } from '@solomast/api-client';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
-import { field, hostIssue, muted, size } from './store';
-import { PickSecret } from './vault';
-
-export function DeviceInfo({ device, release }: { device?: AppDevice; release: AppRelease }) {
-  const issue = hostIssue(device);
-  return (
-    <div className="flex flex-col justify-center gap-0.5 text-xs leading-5 break-words">
-      {device && (
-        <p>
-          {device.online ? '在线' : '离线'} · {device.system} · 可用内存{' '}
-          {size(device.available / 1048576)} · 剩余磁盘 {size(device.free / 1048576)}
-        </p>
-      )}
-      {(release.memoryMB > 0 || release.diskMB > 0) && (
-        <p className={muted}>
-          建议预留 {size(release.memoryMB)} 内存和 {size(release.diskMB)} 磁盘空间
-        </p>
-      )}
-      {issue && <p className="text-[var(--sm-tint-amber-fg)]">{issue}</p>}
-    </div>
-  );
-}
-
-function Password({
-  id,
-  label,
-  value,
-  fill,
-  existing,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  fill: (value: string) => void;
-  existing: boolean;
-}) {
-  const [visible, show] = useState(false);
-  return (
-    <>
-      <div className="relative">
-        <input
-          id={id}
-          type={visible ? 'text' : 'password'}
-          className={`${field} pr-14`}
-          value={value}
-          autoComplete="new-password"
-          placeholder={existing ? '沿用当前密码' : '留空自动生成'}
-          onChange={(e) => fill(e.target.value)}
-          readOnly={existing}
-        />
-        {!existing && (
-          <button
-            type="button"
-            className="absolute inset-y-0 right-0 cursor-pointer px-3 text-xs text-[var(--sm-tint-indigo-fg)] disabled:cursor-default disabled:text-[var(--sm-text-muted)]"
-            disabled={!value}
-            aria-label={visible ? '隐藏密码' : '显示密码'}
-            onClick={() => show(!visible)}
-          >
-            {visible ? '隐藏' : '显示'}
-          </button>
-        )}
-      </div>
-      {!existing && (
-        <div className="-ml-2 flex flex-wrap items-start gap-0.5">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              const bytes = crypto.getRandomValues(new Uint8Array(18));
-              fill(
-                btoa(String.fromCharCode(...bytes))
-                  .replaceAll('+', '-')
-                  .replaceAll('/', '_'),
-              );
-              show(false);
-            }}
-          >
-            随机生成
-          </Button>
-          <PickSecret
-            label={label}
-            fill={(v) => {
-              show(false);
-              fill(v);
-            }}
-          />
-        </div>
-      )}
-    </>
-  );
-}
+import { Password, passwordPattern } from './deploy-password';
+import { field, muted } from './store';
 
 function invalid(p: AppParameter, value: string) {
   if (p.type === 'secret') {
-    if (value && !/^[A-Za-z0-9_./@+-]{8,160}$/.test(value))
+    if (value && !passwordPattern.test(value))
       return '请输入 8 至 160 位字母、数字或 _ - @ + . /。';
   } else if (p.type === 'port') {
     if (!/^[1-9]\d{0,4}$/.test(value) || Number(value) > 65535)
@@ -138,10 +47,17 @@ export function Parameters({
           const update = (v: string) => set(p.key, v);
           const id = `app-${p.key}`;
           return (
-            <div key={p.key} className="min-w-0 space-y-1.5">
+            <div key={p.key} className="flex min-w-0 flex-col gap-1.5">
               <label htmlFor={id}>{p.label}</label>
               {p.type === 'secret' ? (
-                <Password id={id} label={p.label} value={value} fill={update} existing={existing} />
+                <Password
+                  id={id}
+                  label={p.label}
+                  error={error}
+                  value={value}
+                  fill={update}
+                  existing={existing}
+                />
               ) : options.length ? (
                 <PopoverSelect
                   fullWidth
@@ -162,7 +78,7 @@ export function Parameters({
                   onChange={(e) => update(e.target.value)}
                 />
               )}
-              {error ? (
+              {p.type === 'secret' ? null : error ? (
                 <p role="alert" className="text-xs text-[var(--sm-tint-coral-fg)]">
                   {error}
                 </p>
