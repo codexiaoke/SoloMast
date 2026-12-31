@@ -111,7 +111,12 @@ func runStatus(ctx context.Context, out io.Writer) error {
 }
 
 func runLogin(ctx context.Context, args []string, out io.Writer) error {
+	return runLoginWithIO(ctx, args, newCLIIO(nil, out, out, false))
+}
+
+func runLoginWithIO(ctx context.Context, args []string, ioCtx *cliIO) error {
 	flags := flag.NewFlagSet("login", flag.ContinueOnError)
+	flags.SetOutput(ioCtx.errOut)
 	panel := flags.String("panel", "", "SoloMast panel URL (http:// or https://)")
 	fingerprint := flags.String("fingerprint", "", "Trusted SHA-256 TLS fingerprint for a self-signed panel")
 	trustSelfSigned := flags.Bool("trust-self-signed", false, "Accept and pin the presented self-signed TLS fingerprint (TOFU)")
@@ -119,15 +124,6 @@ func runLogin(ctx context.Context, args []string, out io.Writer) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	target := strings.TrimSpace(*panel)
-	if target == "" {
-		return errors.New("usage: solomast login --panel <http(s)://panel-url> [--fingerprint <sha256> | --trust-self-signed]")
-	}
-	parsed, err := url.Parse(target)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return errors.New("panel URL must use http:// or https:// with a valid host")
-	}
-	normalized := strings.TrimRight(parsed.String(), "/")
 
 	cfg, err := readClientConnection()
 	if err != nil {
@@ -136,6 +132,22 @@ func runLogin(ctx context.Context, args []string, out io.Writer) error {
 	if cfg.TrustedFingerprints == nil {
 		cfg.TrustedFingerprints = make(map[string]string)
 	}
+
+	target := strings.TrimSpace(*panel)
+	if target == "" {
+		if !ioCtx.interactive {
+			return errors.New("usage: solomast login --panel <http(s)://panel-url> [--fingerprint <sha256> | --trust-self-signed]")
+		}
+		target, err = ioCtx.promptLine("SoloMast 主面板地址 (例如 https://panel.example.com 或 http://127.0.0.1:8080)", cfg.PanelURL)
+		if err != nil {
+			return err
+		}
+	}
+	parsed, err := url.Parse(target)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return errors.New("panel URL must use http:// or https:// with a valid host")
+	}
+	normalized := strings.TrimRight(parsed.String(), "/")
 
 	pinnedFP := normalizeFingerprint(*fingerprint)
 	if pinnedFP == "" {
@@ -148,18 +160,29 @@ func runLogin(ctx context.Context, args []string, out io.Writer) error {
 			return err
 		}
 		if res.UntrustedCert && res.CertificateInfo != nil {
-			if *trustSelfSigned {
+			accepted := *trustSelfSigned
+			if !accepted && ioCtx.interactive {
+				_, _ = fmt.Fprintf(ioCtx.out, "\n检测到自签 HTTPS 证书 (%s)\n", res.CertificateInfo.Host)
+				_, _ = fmt.Fprintf(ioCtx.out, "  Subject:     %s\n", res.CertificateInfo.Subject)
+				_, _ = fmt.Fprintf(ioCtx.out, "  Valid Until: %s\n", res.CertificateInfo.ValidTo)
+				_, _ = fmt.Fprintf(ioCtx.out, "  SHA-256:     %s\n", res.CertificateInfo.Fingerprint256)
+				accepted, err = ioCtx.promptConfirm("是否信任并固定该证书指纹 (TOFU)？", false)
+				if err != nil {
+					return err
+				}
+			}
+			if accepted {
 				pinnedFP = res.CertificateInfo.Fingerprint256
 				res, err = probePanel(ctx, normalized, pinnedFP)
 				if err != nil {
 					return err
 				}
 			} else {
-				_, _ = fmt.Fprintf(out, "Untrusted TLS certificate from %s\n", res.CertificateInfo.Host)
-				_, _ = fmt.Fprintf(out, "  Subject:     %s\n", res.CertificateInfo.Subject)
-				_, _ = fmt.Fprintf(out, "  Valid Until: %s\n", res.CertificateInfo.ValidTo)
-				_, _ = fmt.Fprintf(out, "  SHA-256:     %s\n", res.CertificateInfo.Fingerprint256)
-				_, _ = fmt.Fprintf(out, "Re-run to trust and pin this certificate:\n  solomast login --panel %s --fingerprint %s\n",
+				_, _ = fmt.Fprintf(ioCtx.out, "Untrusted TLS certificate from %s\n", res.CertificateInfo.Host)
+				_, _ = fmt.Fprintf(ioCtx.out, "  Subject:     %s\n", res.CertificateInfo.Subject)
+				_, _ = fmt.Fprintf(ioCtx.out, "  Valid Until: %s\n", res.CertificateInfo.ValidTo)
+				_, _ = fmt.Fprintf(ioCtx.out, "  SHA-256:     %s\n", res.CertificateInfo.Fingerprint256)
+				_, _ = fmt.Fprintf(ioCtx.out, "Re-run to trust and pin this certificate:\n  solomast login --panel %s --fingerprint %s\n",
 					normalized, res.CertificateInfo.Fingerprint256)
 				return errors.New("untrusted TLS certificate requires explicit TOFU confirmation")
 			}
@@ -169,7 +192,7 @@ func runLogin(ctx context.Context, args []string, out io.Writer) error {
 		}
 		normalized = res.NormalizedURL
 		if res.PanelVersion != "" {
-			_, _ = fmt.Fprintf(out, "Connected to SoloMast panel %s (v%s)\n", normalized, res.PanelVersion)
+			_, _ = fmt.Fprintf(ioCtx.out, "Connected to SoloMast panel %s (v%s)\n", normalized, res.PanelVersion)
 		}
 	}
 
@@ -181,7 +204,7 @@ func runLogin(ctx context.Context, args []string, out io.Writer) error {
 	if err := writeClientConnection(cfg); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(out, "Saved SoloMast primary panel: %s\n", normalized)
+	_, _ = fmt.Fprintf(ioCtx.out, "Saved SoloMast primary panel: %s\n", normalized)
 	return nil
 }
 
@@ -224,10 +247,11 @@ func runLink(args []string, out io.Writer) error {
 }
 
 func runPreview(ctx context.Context, args []string, out io.Writer) error {
-	if len(args) == 0 {
+	first := firstArg(args)
+	if first == "" {
 		return errors.New("usage: solomast preview <port> [--ttl 2h] [--label name] | ls | stop <id>")
 	}
-	switch args[0] {
+	switch first {
 	case "ls":
 		var status hostagent.LocalControlStatus
 		code, err := callLocalDaemon(ctx, http.MethodGet, "/v1/status", nil, &status)
@@ -264,14 +288,14 @@ func runPreview(ctx context.Context, args []string, out io.Writer) error {
 		_, _ = fmt.Fprintf(out, "Preview %s stopped=%v\n", args[1], res.Stopped)
 		return nil
 	default:
-		port, err := strconv.Atoi(args[0])
+		port, err := strconv.Atoi(first)
 		if err != nil || port < 1 || port > 65535 {
 			return errors.New("usage: solomast preview <port> [--ttl 2h] [--label name]")
 		}
 		flags := flag.NewFlagSet("preview", flag.ContinueOnError)
 		ttl := flags.Duration("ttl", 2*time.Hour, "Preview lifetime (e.g. 2h, 30m)")
 		label := flags.String("label", "", "Preview display label")
-		if err := flags.Parse(args[1:]); err != nil {
+		if err := flags.Parse(subArgs(args)); err != nil {
 			return err
 		}
 		ttlMin := max(int(ttl.Minutes()), 5)
@@ -296,8 +320,10 @@ func runPreview(ctx context.Context, args []string, out io.Writer) error {
 	}
 }
 
-func runDevice(ctx context.Context, args []string, out io.Writer) error {
-	if len(args) == 0 || args[0] == "status" {
+func runDeviceWithIO(ctx context.Context, args []string, ioCtx *cliIO) error {
+	out := ioCtx.out
+	subcmd := firstArg(args)
+	if subcmd == "" || subcmd == "status" {
 		var status hostagent.LocalControlStatus
 		code, err := callLocalDaemon(ctx, http.MethodGet, "/v1/status", nil, &status)
 		if err != nil || code != http.StatusOK {
@@ -313,11 +339,15 @@ func runDevice(ctx context.Context, args []string, out io.Writer) error {
 		return nil
 	}
 
-	switch args[0] {
+	rest := subArgs(args)
+	switch subcmd {
 	case "install":
-		return runDeviceServiceInstall(ctx, args[1:], out)
+		if len(rest) == 0 && ioCtx.interactive {
+			return runDeviceInstallInteractive(ctx, ioCtx)
+		}
+		return runDeviceServiceInstall(ctx, rest, out)
 	case "uninstall":
-		return runDeviceServiceUninstall(ctx, args[1:], out)
+		return runDeviceServiceUninstall(ctx, rest, out)
 	case "start":
 		systemWide := len(args) > 1 && args[1] == "--system"
 		if err := runSystemctl(ctx, systemWide, "start", "solomast-device.service"); err != nil {
@@ -334,28 +364,14 @@ func runDevice(ctx context.Context, args []string, out io.Writer) error {
 		return nil
 	case "mode":
 		if len(args) < 2 {
+			if ioCtx.interactive {
+				return runDeviceModeInteractive(ctx, ioCtx)
+			}
 			return errors.New("usage: solomast device mode <client_only|dev_channel|edge_node>")
 		}
-		role := hostagent.HostRole(args[1])
-		if role != hostagent.HostRoleClientOnly && role != hostagent.HostRoleDevChannel && role != hostagent.HostRoleEdgeNode {
-			return errors.New("role must be client_only, dev_channel, or edge_node")
-		}
-		cfg, err := readClientConnection()
-		if err != nil {
-			return err
-		}
-		cfg.HostRole = string(role)
-		if err := writeClientConnection(cfg); err != nil {
-			return err
-		}
-		_, _ = callLocalDaemon(ctx, http.MethodPost, "/v1/mode", map[string]any{
-			"role":     role,
-			"panelUrl": cfg.PanelURL,
-		}, nil)
-		_, _ = fmt.Fprintf(out, "Local host role updated to %s\n", role)
-		return nil
+		return applyHostRole(ctx, hostagent.HostRole(args[1]), out)
 	case "pause", "resume":
-		paused := args[0] == "pause"
+		paused := subcmd == "pause"
 		cfg, err := readClientConnection()
 		if err != nil {
 			return err
@@ -393,7 +409,7 @@ func runAgent(args []string, out io.Writer) error {
 		endpoint := flags.String("endpoint", "", "SoloMast MCP URL (defaults to <panelUrl>/mcp)")
 		token := flags.String("token", "", "Agent bearer token (omit or use --use-env to reference SOLOMAST_AGENT_TOKEN)")
 		useEnv := flags.Bool("use-env", false, "Reference SOLOMAST_AGENT_TOKEN environment variable instead of writing literal token")
-		if err := flags.Parse(args[1:]); err != nil {
+		if err := flags.Parse(subArgs(args)); err != nil {
 			return err
 		}
 		if err := syncAgentSkills(out); err != nil {

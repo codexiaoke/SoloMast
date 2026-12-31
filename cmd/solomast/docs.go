@@ -24,12 +24,12 @@ type docsClient struct {
 }
 
 func runDocs(ctx context.Context, args []string) error {
-	if len(args) == 0 || args[0] != "sync" {
+	if len(args) < 1 || args[0] != "sync" {
 		return errors.New("usage: solomast docs sync --project <id>")
 	}
 	flags := flag.NewFlagSet("docs sync", flag.ContinueOnError)
 	project := flags.String("project", "", "Authorized SoloMast project ID")
-	if err := flags.Parse(args[1:]); err != nil {
+	if err := flags.Parse(subArgs(args)); err != nil {
 		return err
 	}
 	projectID := strings.TrimSpace(*project)

@@ -57,9 +57,31 @@ sudo ./install.sh --system --panel https://panel.example.com --role edge_node --
 
 ---
 
-## 4. 常用命令速查
+## 4. 交互式与非交互式双模式使用
+
+`solomast` CLI 同时原生支持 **交互模式**（面向人工 SSH 终端）与 **非交互模式**（面向自动化脚本、CI、Ansible 与 AI Agent），按 TTY 与参数自动判断：
+
+### 4.1 交互模式（人工操作推荐）
+
+- 在真实终端（TTY）下直接运行 `solomast`（不带参数），打开**交互式主菜单**（实时展示连接状态、本机身份、后台守护进程与当前目录绑定，按编号选择操作）。
+- 运行 `solomast init` 启动**四步初始化向导**：
+  1. 输入主面板地址并实时探活（遇到自签 HTTPS 证书直接展示 SHA-256 指纹并交互确认 `y/N` 固定）；
+  2. 选择本机身份模式（`client_only` / `dev_channel` / `edge_node`）；
+  3. 一键同步官方 Skill，并可选交互写入 MCP 配置（支持引用 `SOLOMAST_AGENT_TOKEN` 环境变量或隐藏回显输入明文令牌）；
+  4. Linux 上若启用了后台角色，可交互选择安装 `systemd --user` 或 `--system` 服务。
+- 常用子命令省略必填参数或附加 `-i` / `--interactive` 也会进入交互引导：
+  - `solomast login`、`solomast device mode`、`solomast device -i`、`solomast agent sync -i`、`solomast preview`、`solomast link`。
+
+### 4.2 非交互模式（脚本 / CI / AI Agent）
+
+传入 `--non-interactive`（或 `-y` / `--yes`），或在非 TTY 管道、`CI=true`、`SOLOMAST_NON_INTERACTIVE=1` 环境下，所有命令严格禁止阻塞等待输入，全部通过参数确定性执行：
 
 ```bash
+# 一条命令完成非交互初始化（适合 Ansible / cloud-init / CI）
+solomast init --non-interactive \
+  --panel https://panel.example.com --trust-self-signed \
+  --role dev_channel --sync-skill --sync-mcp --use-env
+
 # 查看主面板连接、本机身份、后台状态与当前目录绑定项目
 solomast status
 

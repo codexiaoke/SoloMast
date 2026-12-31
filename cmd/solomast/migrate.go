@@ -14,7 +14,8 @@ import (
 )
 
 func runMigrate(ctx context.Context, args []string) error {
-	if len(args) == 0 || (args[0] != "up" && args[0] != "status") {
+	action := firstArg(args)
+	if action != "up" && action != "status" {
 		return errors.New("usage: solomast migrate [up|status]")
 	}
 	dsn := strings.TrimSpace(os.Getenv("SOLOMAST_DATABASE_URL"))
@@ -31,7 +32,7 @@ func runMigrate(ctx context.Context, args []string) error {
 	stdDB := pgdb.OpenStdDB(pool)
 	defer func() { _ = stdDB.Close() }()
 
-	if args[0] == "up" {
+	if action == "up" {
 		if err := migrations.Up(ctx, stdDB); err != nil {
 			return err
 		}

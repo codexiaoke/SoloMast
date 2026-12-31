@@ -16,13 +16,13 @@ import (
 )
 
 func runConfig(ctx context.Context, args []string) error {
-	if len(args) == 0 || args[0] != "pull" {
+	if len(args) < 1 || args[0] != "pull" {
 		return errors.New("usage: solomast config pull --out <new directory> [--bindings <private JSON file>]")
 	}
 	flags := flag.NewFlagSet("config pull", flag.ContinueOnError)
 	dir := flags.String("out", "", "new directory for this snapshot")
 	aliases := flags.String("bindings", "", "local JSON map of allowed reference values")
-	if err := flags.Parse(args[1:]); err != nil {
+	if err := flags.Parse(subArgs(args)); err != nil {
 		return err
 	}
 	if *dir == "" || flags.NArg() != 0 {
