@@ -36,3 +36,28 @@ volumes:
 		}
 	}
 }
+
+func TestServiceRuntimeSettings(t *testing.T) {
+	const base = "services:\n  cache:\n    image: redis:7\n    container_name: cache-dev\n    cpus: 0.5\n    mem_limit: 256m\n"
+	plan, err := Inspect(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"container_name":"cache-dev"`, `"cpus":"0.5"`, `"mem_limit":"256m"`} {
+		if !strings.Contains(plan.Content, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if next, err := Inspect(plan.Content); err != nil || next.Content != plan.Content {
+		t.Fatal("device round-trip", err)
+	}
+	for _, edit := range [][2]string{
+		{"cache-dev", "--help"}, {"cache-dev", "../cache"}, {"0.5", "0"}, {"0.5", "0.001"},
+		{"0.5", "1025"}, {"0.5", ".inf"}, {"256m", "5m"}, {"256m", "256"}, {"256m", "1.2g"},
+		{"256m", "256m\n  other: {image: 'nginx:1', container_name: cache-dev}"},
+	} {
+		if _, err := Inspect(strings.Replace(base, edit[0], edit[1], 1)); err == nil {
+			t.Errorf("accepted %s", edit[1])
+		}
+	}
+}

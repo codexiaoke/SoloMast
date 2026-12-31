@@ -14,23 +14,49 @@ import (
 )
 
 var (
-	name       = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
-	image      = regexp.MustCompile(`^[a-z0-9][a-z0-9._:/-]{0,192}(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[a-f0-9]{64})$`)
-	port       = regexp.MustCompile(`^(?:(127\.0\.0\.1|0\.0\.0\.0):)?([1-9][0-9]{0,4}):([1-9][0-9]{0,4})(?:/(tcp|udp))?$`)
-	mount      = regexp.MustCompile(`^([a-z0-9][a-z0-9_-]{0,62}):(/[a-zA-Z0-9_./-]+)(?::ro)?$`)
-	key        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
-	errInvalid = errors.New("invalid or unsupported Compose configuration")
+	name        = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
+	image       = regexp.MustCompile(`^[a-z0-9][a-z0-9._:/-]{0,192}(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[a-f0-9]{64})$`)
+	port        = regexp.MustCompile(`^(?:(127\.0\.0\.1|0\.0\.0\.0):)?([1-9][0-9]{0,4}):([1-9][0-9]{0,4})(?:/(tcp|udp))?$`)
+	mount       = regexp.MustCompile(`^([a-z0-9][a-z0-9_-]{0,62}):(/[a-zA-Z0-9_./-]+)(?::ro)?$`)
+	key         = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+	cpuLimit    = regexp.MustCompile(`^(0|[1-9][0-9]{0,3})(\.[0-9]{1,3})?$`)
+	memoryLimit = regexp.MustCompile(`(?i)^([1-9][0-9]{0,6})([mg])b?$`)
+	errInvalid  = errors.New("invalid or unsupported Compose configuration")
 )
 
 type service struct {
-	Image       string      `yaml:"image" json:"image"`
-	Restart     string      `yaml:"restart" json:"restart,omitempty"`
-	Ports       []string    `yaml:"ports" json:"ports,omitempty"`
-	Volumes     []string    `yaml:"volumes" json:"volumes,omitempty"`
-	Environment environment `yaml:"environment" json:"environment,omitempty"`
-	Command     any         `yaml:"command" json:"command,omitempty"`
-	Needs       []string    `yaml:"depends_on" json:"depends_on,omitempty"`
-	Health      *health     `yaml:"healthcheck" json:"healthcheck,omitempty"`
+	ContainerName string      `yaml:"container_name" json:"container_name,omitempty"`
+	CPUs          string      `yaml:"cpus" json:"cpus,omitempty"`
+	Memory        string      `yaml:"mem_limit" json:"mem_limit,omitempty"`
+	Image         string      `yaml:"image" json:"image"`
+	Restart       string      `yaml:"restart" json:"restart,omitempty"`
+	Ports         []string    `yaml:"ports" json:"ports,omitempty"`
+	Volumes       []string    `yaml:"volumes" json:"volumes,omitempty"`
+	Environment   environment `yaml:"environment" json:"environment,omitempty"`
+	Command       any         `yaml:"command" json:"command,omitempty"`
+	Needs         []string    `yaml:"depends_on" json:"depends_on,omitempty"`
+	Health        *health     `yaml:"healthcheck" json:"healthcheck,omitempty"`
+}
+
+func (s service) validLimits() bool {
+	if s.CPUs != "" {
+		n, err := strconv.ParseFloat(s.CPUs, 64)
+		if err != nil || !cpuLimit.MatchString(s.CPUs) || n < 0.01 || n > 1024 {
+			return false
+		}
+	}
+	if s.Memory == "" {
+		return true
+	}
+	m := memoryLimit.FindStringSubmatch(s.Memory)
+	if m == nil {
+		return false
+	}
+	n, _ := strconv.ParseInt(m[1], 10, 64)
+	if strings.EqualFold(m[2], "g") {
+		n *= 1024
+	}
+	return n >= 6 && n <= 1<<20
 }
 
 type environment map[string]string
@@ -103,7 +129,17 @@ func Inspect(raw string) (Plan, error) {
 		plan.Volumes = append(plan.Volumes, v)
 	}
 	seen := map[string]bool{}
+	containers := map[string]bool{}
 	for n, s := range p.Services {
+		if !s.validLimits() {
+			return plan, errInvalid
+		}
+		if c := s.ContainerName; c != "" {
+			if !name.MatchString(c) || containers[c] {
+				return plan, errInvalid
+			}
+			containers[c] = true
+		}
 		if !name.MatchString(n) || !image.MatchString(s.Image) || !slices.Contains([]string{"", "always", "no", "unless-stopped", "on-failure"}, s.Restart) {
 			return plan, errInvalid
 		}

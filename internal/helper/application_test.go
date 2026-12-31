@@ -34,9 +34,13 @@ func TestLocalApplicationLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	container := "cache-" + id.NewAppInstance()
 	in := proto.Frame{Target: id.NewAppInstance(), Content: `services:
   db:
     image: redis:7.4-alpine
+    container_name: ` + container + `
+    cpus: 0.5
+    mem_limit: 128m
     volumes: [data:/data]
 volumes:
   data: {}
@@ -51,6 +55,12 @@ volumes:
 		in.Destination = step[0]
 		var out proto.Frame
 		err := runApplication(t.Context(), in, &out, docker, os.Environ())
+		if step[0] == "deploy" && out.Content == "running" {
+			got, err := exec.CommandContext(t.Context(), docker, "inspect", "--format", "{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}", container).Output()
+			if err != nil || strings.TrimSpace(string(got)) != "500000000 134217728" {
+				t.Fatalf("runtime limits: %s %v", got, err)
+			}
+		}
 		if err != nil || out.Content != step[1] {
 			t.Fatalf("%s: got %q, %v", step[0], out.Content, err)
 		}
