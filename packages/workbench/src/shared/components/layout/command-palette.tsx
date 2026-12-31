@@ -105,7 +105,7 @@ export function CommandPalette({ open, onClose, items }: CommandPaletteProps) {
               setQuery(event.target.value);
               setActiveIndex(0);
             }}
-            placeholder="跳转项目、想法、审批单、时间线或切换主题…"
+            placeholder="跳转项目、想法、后台任务、时间线或切换主题…"
             aria-label="搜索命令与对象"
             className="min-h-[26px] w-full text-[13px] text-[var(--sm-text)] placeholder:text-[var(--sm-text-muted)]"
           />

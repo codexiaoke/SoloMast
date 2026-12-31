@@ -1,36 +1,23 @@
 import { formatApiError } from '@solomast/api-client';
-import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
 import { useWorkspace } from '../../../../core/workspace-context';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
 import { useBackgroundTasks, useCancelBackgroundTask } from '../../api/use-operations';
 
-export type OperationsTab = 'approvals' | 'tasks';
-
 /** Orchestrates real background tasks (with live updates and cancel) for Operations Center. */
-export function useOperationsPage(initialTab: OperationsTab = 'tasks', initialSelectedId?: string) {
+export function useOperationsPage(initialSelectedId?: string) {
   const { workspace } = useWorkspace();
-  const navigate = useNavigate();
   const showToast = useToastStore((s) => s.show);
 
-  const [tab, setTabState] = useState<OperationsTab>(initialTab);
-  const [selectedTaskId, setSelectedTaskId] = useState<string>(
-    initialTab === 'tasks' && initialSelectedId ? initialSelectedId : '',
-  );
+  const [selectedTaskId, setSelectedTaskId] = useState<string>(initialSelectedId ?? '');
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
   useEffect(() => {
-    setTabState(initialTab);
-    if (initialSelectedId && initialTab === 'tasks') {
+    if (initialSelectedId) {
       setSelectedTaskId(initialSelectedId);
     }
-  }, [initialTab, initialSelectedId]);
-
-  const setTab = (next: OperationsTab) => {
-    setTabState(next);
-    void navigate({ to: '/operations', search: { tab: next }, replace: true });
-  };
+  }, [initialSelectedId]);
 
   const tasksQuery = useBackgroundTasks(workspace.id);
   const cancelTask = useCancelBackgroundTask(workspace.id);
@@ -51,8 +38,6 @@ export function useOperationsPage(initialTab: OperationsTab = 'tasks', initialSe
   };
 
   return {
-    tab,
-    setTab,
     tasks,
     loadingTasks: tasksQuery.isLoading,
     cancelingTask: cancelTask.isPending,

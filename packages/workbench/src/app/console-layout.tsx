@@ -57,7 +57,6 @@ export function ConsoleLayout() {
           ? '采集中'
           : `CPU ${d.cpu.toFixed(0)}%`,
   }));
-  const approvals = summary.data?.approvals ?? [];
   const tasks = summary.data?.tasks ?? [];
 
   const ctx = resolveRouteContext(location.pathname, location.searchStr, projects);
@@ -115,7 +114,7 @@ export function ConsoleLayout() {
       if (pathPart === '/operations') {
         void navigate({
           to: '/operations',
-          search: { tab: tab === 'approvals' ? 'approvals' : 'tasks', selectedId },
+          search: { selectedId },
         });
         return;
       }
@@ -216,12 +215,11 @@ export function ConsoleLayout() {
         projects,
         repos,
         gitHost,
-        approvals,
         tasks,
         onNavigateTarget: navigateTarget,
         onToggleTheme: toggleTheme,
       }),
-    [approvals, navigateTarget, projects, tasks, toggleTheme, repos, gitHost],
+    [navigateTarget, projects, tasks, toggleTheme, repos, gitHost],
   );
 
   if (isAuthPage || isPublicPage) {
@@ -247,7 +245,6 @@ export function ConsoleLayout() {
       topbarTitle={currentRepo?.name ?? ctx.title}
       topbarSubtitle={ctx.subtitle}
       topbarExtra={<NotificationBell workspaceId={workspace.id} onNavigate={navigateTarget} />}
-      pendingApprovalCount={summary.data?.pendingApprovalCount ?? 0}
       pausedTaskCount={summary.data?.pausedTaskCount ?? 0}
       projects={projects}
       devices={devices}

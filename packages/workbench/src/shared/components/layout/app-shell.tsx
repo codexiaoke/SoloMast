@@ -34,7 +34,6 @@ export interface AppShellProps {
   topbarTitle: string;
   topbarSubtitle?: string;
   topbarExtra?: ReactNode;
-  pendingApprovalCount: number;
   pausedTaskCount: number;
   projects: readonly ProjectRecord[];
   devices: readonly DeviceNode[];
@@ -60,7 +59,6 @@ export function AppShell({
   topbarTitle,
   topbarSubtitle,
   topbarExtra,
-  pendingApprovalCount,
   pausedTaskCount,
   projects,
   devices,
@@ -76,7 +74,7 @@ export function AppShell({
   const { mode, setMode } = useRefreshModeStore();
   const { theme, toggleTheme } = useThemeModeStore();
   const fetchingCount = useIsFetching();
-  const alertTotal = pendingApprovalCount + pausedTaskCount;
+  const alertTotal = pausedTaskCount;
 
   // Bind Cmd/Ctrl+K for global command palette and '[' for collapsing the L2 contextual sidebar.
   useEffect(() => {
@@ -130,7 +128,6 @@ export function AppShell({
             gitHost={gitHost}
             activeProjectId={activeProjectId}
             activeProjectTab={activeProjectTab}
-            pendingApprovalCount={pendingApprovalCount}
             pausedTaskCount={pausedTaskCount}
             projects={projects}
             devices={devices}
@@ -242,7 +239,6 @@ export function AppShell({
             gitHost={gitHost}
             activeProjectId={activeProjectId}
             activeProjectTab={activeProjectTab}
-            pendingApprovalCount={pendingApprovalCount}
             pausedTaskCount={pausedTaskCount}
             projects={projects}
             devices={devices}

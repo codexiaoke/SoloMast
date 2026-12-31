@@ -13,11 +13,8 @@ export const workspaceSummaryKeys = {
 
 export interface WorkspaceSummary {
   projects: WorkbenchDataset['projects'];
-
-  approvals: WorkbenchDataset['approvals'];
   tasks: WorkbenchDataset['tasks'];
   ideaCount: number;
-  pendingApprovalCount: number;
   pausedTaskCount: number;
 }
 
@@ -38,11 +35,8 @@ export function useWorkspaceSummary(workspaceId: string) {
 
       return {
         projects,
-
-        approvals: [],
         tasks,
         ideaCount: ideasRes.total,
-        pendingApprovalCount: 0,
         pausedTaskCount: tasks.filter((t) => t.status === 'paused_error').length,
       };
     },

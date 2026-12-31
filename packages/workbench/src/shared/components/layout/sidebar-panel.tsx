@@ -25,7 +25,6 @@ export interface SidebarPanelProps {
   gitHost?: GitHostSidebarStatus;
   activeProjectId?: string;
   activeProjectTab?: ProjectModuleKey;
-  pendingApprovalCount: number;
   pausedTaskCount: number;
   projects: readonly ProjectRecord[];
   devices: readonly DeviceNode[];
@@ -45,7 +44,6 @@ export function SidebarPanel({
   gitHost,
   activeProjectId,
   activeProjectTab = 'overview',
-  pendingApprovalCount,
   pausedTaskCount,
   projects,
   devices,
@@ -70,10 +68,10 @@ export function SidebarPanel({
     );
   }
 
-  const { top, settings } = buildPrimaryPillars(pendingApprovalCount + pausedTaskCount);
+  const { top, settings } = buildPrimaryPillars(pausedTaskCount);
   const allPillars = [...top, settings];
   const currentPillar = allPillars.find((p) => p.id === activeDomain) ?? top[0];
-  const items = getDomainSidebarItems(activeDomain, pendingApprovalCount, pausedTaskCount);
+  const items = getDomainSidebarItems(activeDomain, pausedTaskCount);
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--sm-bg-sidebar)] text-[var(--sm-text)]">
       {showDomainSwitcher ? (

@@ -35,11 +35,10 @@ export function resolveRouteContext(
     return { domain: 'workspace', activeKey: 'my-work', title: '我的日程', subtitle: '工作台' };
   }
   if (pathname.startsWith('/operations')) {
-    const isApprovals = tab === 'approvals';
     return {
       domain: 'workspace',
-      activeKey: isApprovals ? 'approvals' : 'tasks',
-      title: isApprovals ? '审批中心' : '后台任务',
+      activeKey: 'tasks',
+      title: '后台任务',
       subtitle: '工作台',
     };
   }

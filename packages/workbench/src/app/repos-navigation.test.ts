@@ -16,9 +16,9 @@ describe('repository navigation', () => {
     expect(top.map((p) => p.id)).toEqual(['workspace', 'projects', 'repos', 'ai', 'ops']);
     expect(settings.id).toBe('settings');
     expect(top[2]?.defaultPath).toBe('/repos');
-    const items = getDomainSidebarItems('repos', 0, 0);
+    const items = getDomainSidebarItems('repos', 0);
     expect(items.map((i) => i.to)).toEqual(['/repos', '/repos/pulls', '/repos/imports']);
-    expect(getDomainSidebarItems('projects', 0, 0).some((i) => i.to.startsWith('/repos'))).toBe(
+    expect(getDomainSidebarItems('projects', 0).some((i) => i.to.startsWith('/repos'))).toBe(
       false,
     );
     for (const item of items) {
@@ -64,7 +64,6 @@ describe('repository navigation', () => {
     const onNavigateTarget = vi.fn();
     const commands = buildCommandItems({
       projects: [],
-      approvals: [],
       tasks: [],
       repos: [
         {

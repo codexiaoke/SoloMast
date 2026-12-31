@@ -1,7 +1,6 @@
-import type { ApprovalRecord, BackgroundTaskRecord } from '../../../../../core/workbench-store';
+import type { BackgroundTaskRecord } from '../../../../../core/workbench-store';
 import { type SemanticTone, StatusDot } from '../../../../../shared/components/ui/badge';
 import { cn } from '../../../../../shared/lib/cn';
-import type { OperationsTab } from '../use-operations-page';
 
 const TASK_STATUS_TONES: Record<BackgroundTaskRecord['status'], SemanticTone> = {
   paused_error: 'warn',
@@ -12,12 +11,8 @@ const TASK_STATUS_TONES: Record<BackgroundTaskRecord['status'], SemanticTone> = 
 };
 
 export interface OperationsListSectionProps {
-  tab: OperationsTab;
-  approvals: readonly ApprovalRecord[];
   tasks: readonly BackgroundTaskRecord[];
-  selectedApprovalId: string | undefined;
   selectedTaskId: string | undefined;
-  onSelectApproval: (id: string) => void;
   onSelectTask: (id: string) => void;
 }
 

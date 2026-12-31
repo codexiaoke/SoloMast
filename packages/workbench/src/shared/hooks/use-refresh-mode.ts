@@ -23,7 +23,7 @@ export const REFRESH_MODE_OPTIONS: readonly RefreshModeOption[] = [
   {
     id: 'background',
     label: '后台',
-    description: '切后台暂停拉取，仅保留关键审批提醒',
+    description: '切后台暂停拉取，仅保留重要消息提醒',
     tone: 'neutral',
   },
   { id: 'manual', label: '手动', description: '仅在手动点击刷新时更新列表', tone: 'neutral' },

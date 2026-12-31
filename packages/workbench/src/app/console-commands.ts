@@ -4,13 +4,12 @@ import {
   gitHostLabel,
   type RepoSidebarItem,
 } from '../core/repo-space-types';
-import type { ApprovalRecord, BackgroundTaskRecord, ProjectRecord } from '../core/workbench-store';
+import type { BackgroundTaskRecord, ProjectRecord } from '../core/workbench-store';
 import type { CommandItem } from '../shared/components/layout/command-palette';
 export interface BuildCommandItemsInput {
   repos?: readonly RepoSidebarItem[];
   gitHost?: GitHostSidebarStatus;
   projects: readonly ProjectRecord[];
-  approvals: readonly ApprovalRecord[];
   tasks: readonly BackgroundTaskRecord[];
   onNavigateTarget: (to: string) => void;
   onToggleTheme: () => void;
@@ -21,7 +20,6 @@ export function buildCommandItems({
   repos = [],
   gitHost,
   projects,
-  approvals,
   tasks,
   onNavigateTarget,
   onToggleTheme,
@@ -48,7 +46,7 @@ export function buildCommandItems({
       group: '工作台',
       title: '后台任务',
       subtitle: '查看队列执行进度与取消后台任务',
-      onSelect: () => onNavigateTarget('/operations?tab=tasks'),
+      onSelect: () => onNavigateTarget('/operations'),
     },
     {
       id: 'nav-timeline',
@@ -72,6 +70,13 @@ export function buildCommandItems({
       subtitle: '记录灵感、后台调研与一键立项',
       shortcut: 'G I',
       onSelect: () => onNavigateTarget('/ideas'),
+    },
+    {
+      id: 'nav-feedback',
+      group: '项目',
+      title: '用户反馈',
+      subtitle: '管理公开反馈页、分诊进度与一键转任务',
+      onSelect: () => onNavigateTarget('/feedback'),
     },
     {
       id: 'nav-import',
@@ -114,6 +119,13 @@ export function buildCommandItems({
       title: 'Agent 凭证',
       subtitle: '本机 Agent 的 MCP 接入、令牌和授权范围',
       onSelect: () => onNavigateTarget('/settings?tab=agent-credentials'),
+    },
+    {
+      id: 'nav-notifications',
+      group: '设置',
+      title: '通知渠道',
+      subtitle: '配置飞书、Webhook、Resend 与 SMTP 外部推送',
+      onSelect: () => onNavigateTarget('/settings?tab=notifications'),
     },
     {
       id: 'act-theme',
@@ -161,17 +173,6 @@ export function buildCommandItems({
     });
   }
 
-  for (const approval of approvals.filter((a) => a.status === 'pending')) {
-    items.push({
-      id: `apr-${approval.id}`,
-      group: '待审批',
-      title: approval.title,
-      subtitle: `${approval.projectName} · ${approval.riskLabel}`,
-      keywords: approval.id,
-      onSelect: () => onNavigateTarget(`/operations?tab=approvals&selectedId=${approval.id}`),
-    });
-  }
-
   for (const task of tasks.filter((t) => t.status === 'paused_error')) {
     items.push({
       id: `tsk-${task.id}`,
@@ -179,7 +180,7 @@ export function buildCommandItems({
       title: task.title,
       subtitle: task.statusLabel,
       keywords: task.id,
-      onSelect: () => onNavigateTarget(`/operations?tab=tasks&selectedId=${task.id}`),
+      onSelect: () => onNavigateTarget(`/operations?selectedId=${task.id}`),
     });
   }
 

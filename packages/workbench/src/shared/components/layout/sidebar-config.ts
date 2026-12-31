@@ -34,7 +34,6 @@ export interface SidebarLeafItem {
 /** Returns crisp L2 menu items for the active L1 pillar with clear unconnected status hints. */
 export function getDomainSidebarItems(
   domain: PrimaryDomainId,
-  pendingApprovalCount: number,
   pausedTaskCount: number,
 ): readonly SidebarLeafItem[] {
   if (domain === 'workspace') {
@@ -44,21 +43,12 @@ export function getDomainSidebarItems(
       {
         key: 'tasks',
         label: '后台任务',
-        to: '/operations?tab=tasks',
+        to: '/operations',
         icon: ClockIcon,
         badge: pausedTaskCount,
         badgeTone: pausedTaskCount > 0 ? 'alert' : 'neutral',
       },
       { key: 'timeline', label: '操作时间线', to: '/timeline', icon: TimelineIcon },
-      {
-        key: 'approvals',
-        label: '审批中心',
-        to: '/operations?tab=approvals',
-        icon: ShieldIcon,
-        badge: pendingApprovalCount,
-        badgeTone: 'alert',
-        unconnected: true,
-      },
     ];
   }
 
