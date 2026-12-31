@@ -1,4 +1,4 @@
-// Command mesh-relay supervises a single operator-provisioned EasyTier relay independently of the panel.
+// Command mesh-relay supervises operator-provisioned EasyTier relays independently of the panel.
 package main
 
 import (
@@ -12,6 +12,7 @@ import (
 
 	"solomast/internal/mesh"
 	"solomast/internal/mesh/pgstore"
+	"solomast/internal/platform/id"
 	"solomast/internal/platform/pgdb"
 )
 
@@ -27,26 +28,45 @@ func run(parent context.Context) error {
 	defer stop()
 	slots, err := mesh.LoadIssuers(os.Getenv("SOLOMAST_MESH_ISSUERS"))
 	core, secret, dsn := os.Getenv("SOLOMAST_EASYTIER_CORE"), os.Getenv("SOLOMAST_MESH_RELAY_SECRET_FILE"), os.Getenv("SOLOMAST_DATABASE_URL")
-	if err != nil || dsn == "" || !filepath.IsAbs(core) || !filepath.IsAbs(secret) {
+	node, slot, dir := os.Getenv("SOLOMAST_MESH_NODE"), os.Getenv("SOLOMAST_MESH_RELAY_ID"), os.Getenv("SOLOMAST_MESH_RELAY_SECRETS_DIR")
+	if err != nil || dsn == "" || !filepath.IsAbs(core) || (slot == "") == (node == "") {
 		return errors.New("check issuer configuration, database and relay component paths")
 	}
+	if node != "" {
+		info, err := os.Lstat(dir) //nolint:gosec // G703: The service unit selects this directory, never the management API.
+		if secret != "" || !filepath.IsAbs(dir) || err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+			return errors.New("expected a private node secret directory")
+		}
+	} else if !filepath.IsAbs(secret) || dir != "" {
+		return errors.New("expected a single relay secret file")
+	}
+	var workers []pgstore.RelayWorker
+	var ws id.WorkspaceID
 	for _, i := range slots {
 		for _, r := range i.Relays {
-			if r.ID != os.Getenv("SOLOMAST_MESH_RELAY_ID") {
+			if r.Node != node || slot != "" && slot != r.ID {
 				continue
 			}
-			pool, err := pgdb.Open(ctx, dsn)
-			if err != nil {
-				return errors.New("relay database unavailable")
+			key := secret
+			if node != "" {
+				key = filepath.Join(dir, i.Instance+".key")
 			}
-			defer pool.Close()
-			proc := &relayProcess{ctx: ctx, issuer: i, slot: r, core: core, secretFile: secret}
-			store := &pgstore.Store{Pool: pool}
-			if err := store.Supervise(ctx, i, r, proc.apply); err != nil && ctx.Err() == nil {
-				return errors.New("relay control session lost or already in use")
-			}
-			return nil
+			ws = i.Workspace
+			proc := &relayProcess{ctx: ctx, issuer: i, slot: r, core: core, secretFile: key}
+			workers = append(workers, pgstore.RelayWorker{Slot: r.ID, Binding: r.Binding(i), Apply: proc.apply})
 		}
 	}
-	return errors.New("unknown managed relay")
+	if len(workers) == 0 {
+		return errors.New("unknown managed relay")
+	}
+	pool, err := pgdb.Open(ctx, dsn)
+	if err != nil {
+		return errors.New("relay database unavailable")
+	}
+	defer pool.Close()
+	store := &pgstore.Store{Pool: pool}
+	if err := store.Supervise(ctx, ws, node, workers); err != nil && ctx.Err() == nil {
+		return errors.New("relay control session lost or already in use")
+	}
+	return nil
 }

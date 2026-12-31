@@ -4211,6 +4211,7 @@ export type AppResult = {
 
 export type ManagedRelay = {
     id: string;
+    node?: string;
     peer: string;
     state: 'stopped' | 'pending' | 'listening' | 'failed' | 'offline' | 'mismatch';
     enabled: boolean;

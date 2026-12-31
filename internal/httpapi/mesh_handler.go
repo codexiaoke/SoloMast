@@ -40,7 +40,7 @@ func (h *apiHandler) ListVirtualNetworks(ctx context.Context, r api.ListVirtualN
 	for _, n := range v.Networks {
 		relays := make([]api.ManagedRelay, 0, len(n.Relays))
 		for _, r := range n.Relays {
-			relays = append(relays, api.ManagedRelay{Id: r.ID, Peer: r.Peer, Binding: r.Binding, Version: r.Version, Enabled: r.Enabled, State: api.ManagedRelayState(r.State), SampledAt: r.SampledAt})
+			relays = append(relays, api.ManagedRelay{Node: r.Node, Id: r.ID, Peer: r.Peer, Binding: r.Binding, Version: r.Version, Enabled: r.Enabled, State: api.ManagedRelayState(r.State), SampledAt: r.SampledAt})
 		}
 		out.Networks = append(out.Networks, api.VirtualNetwork{Relays: relays, Id: n.ID, Name: n.Name, Cidr: n.CIDR, Destination: n.Destination, Configured: n.Destination != ""})
 	}

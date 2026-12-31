@@ -55,6 +55,7 @@ func TestRelayConfiguration(t *testing.T) {
 	}
 	for _, invalid := range []func(*Relay){
 		func(r *Relay) { r.Peer = "tcp://user@east.example:11010" },
+		func(r *Relay) { r.Node = "../east" },
 		func(r *Relay) { r.Listen = "0.0.0.0:22" },
 		func(r *Relay) { r.Upstream = "file:///untrusted" },
 		func(r *Relay) { r.ID = "east\nwest" },

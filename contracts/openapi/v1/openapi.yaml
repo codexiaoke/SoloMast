@@ -20663,6 +20663,9 @@ components:
       properties:
         id:
           type: string
+        node:
+          type: string
+          x-go-type-skip-optional-pointer: true
         peer:
           type: string
         state:

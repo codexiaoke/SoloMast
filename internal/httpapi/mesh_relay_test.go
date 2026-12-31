@@ -66,6 +66,12 @@ func (p *meshPanel) launchRelay(bin string, slot mesh.Relay, secret string) {
 	if err != nil || os.WriteFile(cfg, data, 0600) != nil || os.WriteFile(key, []byte(secret), 0600) != nil {
 		t.Fatal("write relay fixture")
 	}
+	p.runRelay(bin, dir, cfg, "SOLOMAST_MESH_RELAY_SECRET_FILE="+key, "SOLOMAST_MESH_RELAY_ID="+slot.ID)
+}
+
+func (p *meshPanel) runRelay(bin, dir, cfg string, options ...string) {
+	t := p.t
+	t.Helper()
 	dsn, err := url.Parse(os.Getenv("SOLOMAST_TEST_DATABASE_URL"))
 	if err != nil || dsn.Host == "" {
 		t.Fatal("expected a PostgreSQL test URL")
@@ -73,7 +79,7 @@ func (p *meshPanel) launchRelay(bin string, slot mesh.Relay, secret string) {
 	dsn.Path = "/" + p.pool.Config().ConnConfig.Database
 	cmd := exec.CommandContext(context.WithoutCancel(t.Context()), filepath.Join(bin, "mesh-relay"))
 	cmd.Dir = dir
-	cmd.Env = []string{"HOME=" + dir, "TMPDIR=" + dir, "SOLOMAST_DATABASE_URL=" + dsn.String(), "SOLOMAST_MESH_ISSUERS=" + cfg, "SOLOMAST_MESH_RELAY_SECRET_FILE=" + key, "SOLOMAST_MESH_RELAY_ID=" + slot.ID, "SOLOMAST_EASYTIER_CORE=" + filepath.Join(bin, "easytier-core")}
+	cmd.Env = append([]string{"HOME=" + dir, "TMPDIR=" + dir, "SOLOMAST_DATABASE_URL=" + dsn.String(), "SOLOMAST_MESH_ISSUERS=" + cfg, "SOLOMAST_EASYTIER_CORE=" + filepath.Join(bin, "easytier-core")}, options...)
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -84,17 +90,18 @@ func (p *meshPanel) launchRelay(bin string, slot mesh.Relay, secret string) {
 func (p *meshPanel) changeRelay(id string, enabled bool, want int) {
 	t := p.t
 	t.Helper()
-	n := p.read().Networks[0]
-	for _, r := range n.Relays {
-		if r.Id != id {
-			continue
+	for _, n := range p.read().Networks {
+		for _, r := range n.Relays {
+			if r.Id != id {
+				continue
+			}
+			op := api.NetworkChange{Action: "disableRelay", NetworkId: n.Id, RelayId: id, Version: r.Version, Binding: r.Binding}
+			if enabled {
+				op.Action = "enableRelay"
+			}
+			p.change(op, want)
+			return
 		}
-		op := api.NetworkChange{Action: "disableRelay", NetworkId: n.Id, RelayId: id, Version: r.Version, Binding: r.Binding}
-		if enabled {
-			op.Action = "enableRelay"
-		}
-		p.change(op, want)
-		return
 	}
 	t.Fatal("missing slot", id)
 }
@@ -103,11 +110,13 @@ func (p *meshPanel) waitRelay(id, state string) {
 	p.t.Helper()
 	var actual api.ManagedRelayState
 	for deadline := time.Now().Add(12 * time.Second); time.Now().Before(deadline); {
-		for _, r := range p.read().Networks[0].Relays {
-			if r.Id == id {
-				actual = r.State
-				if string(actual) == state {
-					return
+		for _, n := range p.read().Networks {
+			for _, r := range n.Relays {
+				if r.Id == id {
+					actual = r.State
+					if string(actual) == state {
+						return
+					}
 				}
 			}
 		}
@@ -230,4 +239,55 @@ func TestNetworkRelayFailover(t *testing.T) {
 	cli(true, "mesh", "disconnect", instance)
 	p.change(api.NetworkChange{Action: "revoke", MemberId: m}, 200)
 	p.change(api.NetworkChange{Action: "remove", NetworkId: n}, 200)
+}
+
+func TestNetworkRelayNode(t *testing.T) {
+	bin := os.Getenv("SOLOMAST_TEST_MESH_CLIENT_DIR")
+	if bin == "" || testing.Short() {
+		t.Skip("set SOLOMAST_TEST_MESH_CLIENT_DIR for managed relay processes")
+	}
+	p := newMeshPanel(t)
+	dir := t.TempDir()
+	keys := filepath.Join(dir, "keys")
+	if err := os.Mkdir(keys, 0700); err != nil {
+		t.Fatal(err)
+	}
+	p.svc.Issuers = nil
+	for k, name := range []string{"home", "office"} {
+		i, secret := p.startIssuerWithSecret(25 + k)
+		listen := fmt.Sprintf("127.0.0.1:%d", meshPort(t))
+		i.Relays = []mesh.Relay{{ID: name, Node: "east", Listen: listen, Peer: "tcp://" + listen}}
+		p.svc.Issuers = append(p.svc.Issuers, i)
+		if os.WriteFile(filepath.Join(keys, i.Instance+".key"), []byte(secret), 0600) != nil {
+			t.Fatal("write fixture")
+		}
+		p.change(api.NetworkChange{Action: "create", Name: name, Cidr: i.CIDR}, 200)
+	}
+	cfg := filepath.Join(dir, "issuers.json")
+	data, err := json.Marshal(p.svc.Issuers)
+	if err != nil || os.WriteFile(cfg, data, 0600) != nil {
+		t.Fatal("write node fixture")
+	}
+	p.runRelay(bin, dir, cfg, "SOLOMAST_MESH_NODE=east", "SOLOMAST_MESH_RELAY_SECRETS_DIR="+keys)
+	for _, n := range p.read().Networks {
+		if len(n.Relays) != 1 || n.Relays[0].Node != "east" {
+			t.Fatal("wrong node")
+		}
+		p.changeRelay(n.Relays[0].Id, true, 200)
+	}
+	p.waitRelay("home", "listening")
+	p.waitRelay("office", "listening")
+	p.changeRelay("office", false, 200)
+	p.waitRelay("office", "stopped")
+	for k, i := range p.svc.Issuers {
+		c, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", i.Relays[0].Listen)
+		if err == nil {
+			_ = c.Close()
+		}
+		if (err == nil) != (k == 0) {
+			t.Fatal("wrong listener after stopping office")
+		}
+	}
+	p.changeRelay("home", false, 200)
+	p.waitRelay("home", "stopped")
 }

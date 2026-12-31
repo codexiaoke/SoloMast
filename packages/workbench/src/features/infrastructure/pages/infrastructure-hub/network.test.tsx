@@ -32,6 +32,7 @@ function render(desktop: DesktopBridge | null, owner = true) {
   const networks: unknown[] = [];
   const relay = {
     id: 'east',
+    node: 'edge',
     peer: 'tcp://east.example:10001',
     binding: 'approved',
     version: 0,
@@ -303,7 +304,8 @@ it('confirms relay changes with the reviewed version and waits for the stop rece
   await click('创建网络');
   await vi.waitFor(() => fill('网络名称', '开发网'));
   await click('保存网络');
-  await click('启用中继 east');
+  await click('部署中继 east');
+  await vi.waitFor(() => expect(document.body.textContent).toContain('节点 edge 将部署'));
   await click('确认启用中继');
   await click('停用中继 east');
   await vi.waitFor(() =>

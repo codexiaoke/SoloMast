@@ -15,6 +15,7 @@ import (
 
 // Relay is a deployment-owned slot. Only the advertised peer is shown to the owner.
 type Relay struct {
+	Node     string `json:"node,omitempty"`
 	ID       string `json:"id"`
 	Peer     string `json:"peer"`
 	Listen   string `json:"listen"`
@@ -23,10 +24,10 @@ type Relay struct {
 
 // RelayStatus keeps requested state separate from the last worker receipt.
 type RelayStatus struct {
-	NetworkID, ID, Binding, State, Peer string
-	Enabled                             bool
-	Version                             int
-	SampledAt                           *time.Time
+	NetworkID, ID, Binding, State, Peer, Node string
+	Enabled                                   bool
+	Version                                   int
+	SampledAt                                 *time.Time
 }
 
 func validEndpoint(raw string) bool {
@@ -38,10 +39,14 @@ func validEndpoint(raw string) bool {
 	return err == nil && port > 0 && raw == "tcp://"+u.Host
 }
 
+func validSlot(value string) bool {
+	return len(value) <= 29 && webspec.Hostname(value) && !strings.Contains(value, ".") && strings.ToLower(value) == value
+}
+
 func (r Relay) valid(i Issuer) bool {
 	addr, err := netip.ParseAddrPort(r.Listen)
 	return err == nil && addr.Addr().Is4() && !addr.Addr().IsMulticast() && addr.Port() >= 1024 &&
-		len(r.ID) <= 29 && webspec.Hostname(r.ID) && !strings.Contains(r.ID, ".") && strings.ToLower(r.ID) == r.ID &&
+		validSlot(r.ID) && (r.Node == "" || validSlot(r.Node)) &&
 		validEndpoint(r.Peer) && r.Peer != i.Peer && r.Upstream != r.Peer &&
 		(r.Upstream == "" || validEndpoint(r.Upstream))
 }
@@ -55,7 +60,7 @@ func (r Relay) Binding(i Issuer) string {
 func (i Issuer) statuses(network string, records []RelayStatus) []RelayStatus {
 	slots := make(map[string]RelayStatus)
 	for _, r := range i.Relays {
-		slots[r.ID] = RelayStatus{NetworkID: network, ID: r.ID, Binding: r.Binding(i), State: "stopped", Peer: r.Peer}
+		slots[r.ID] = RelayStatus{NetworkID: network, ID: r.ID, Binding: r.Binding(i), State: "stopped", Peer: r.Peer, Node: r.Node}
 	}
 	var out []RelayStatus
 	for _, m := range records {
@@ -66,7 +71,7 @@ func (i Issuer) statuses(network string, records []RelayStatus) []RelayStatus {
 		delete(slots, m.ID)
 		switch {
 		case ok && cfg.Binding == m.Binding:
-			m.Peer = cfg.Peer
+			m.Peer, m.Node = cfg.Peer, cfg.Node
 		case !m.Enabled && m.State == "stopped":
 			if !ok {
 				continue

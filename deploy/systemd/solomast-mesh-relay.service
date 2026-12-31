@@ -1,0 +1,17 @@
+[Unit]
+Description=SoloMast managed network relay
+After=network-online.target
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/mesh-relay
+EnvironmentFile=%h/.config/solomast/mesh-relay.env
+UMask=0077
+NoNewPrivileges=true
+KillMode=control-group
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=15s
+
+[Install]
+WantedBy=default.target

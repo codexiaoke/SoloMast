@@ -3,6 +3,7 @@ package pgstore
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -55,56 +56,102 @@ func (s *Store) SetRelay(ctx context.Context, a mesh.Actor, n mesh.Network, r me
 	})
 }
 
-// Supervise owns a single session lock. Process operations never run inside a transaction.
-func (s *Store) Supervise(ctx context.Context, i mesh.Issuer, r mesh.Relay, apply func(bool) string) error {
+// RelayWorker binds a reviewed deployment to the process running outside database transactions.
+type RelayWorker struct {
+	Slot, Binding string
+	Apply         func(bool) string
+}
+
+// Supervise holds all node and slot locks on one dedicated session, regardless of network count.
+func (s *Store) Supervise(ctx context.Context, ws id.WorkspaceID, node string, workers []RelayWorker) error {
 	conn, err := s.Pool.Acquire(ctx)
 	if err != nil {
 		return err
 	}
 	defer conn.Release()
-	// Never return the advisory lock to a pooled connection, even after cancellation.
+	// Never return session locks to the pool after shutdown or a partial acquisition.
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
 		_ = conn.Conn().Close(cleanup)
 	}()
-	var locked bool
-	if err := conn.QueryRow(ctx, "SELECT pg_try_advisory_lock(hashtextextended($1,0))", "mesh/"+i.Workspace.String()+"/"+r.ID).Scan(&locked); err != nil {
-		return err
+	slots := make([]string, 0, len(workers)+1)
+	for _, w := range workers {
+		slots = append(slots, w.Slot)
 	}
-	if !locked {
-		return errors.New("relay already supervised")
+	keys := slots
+	if node != "" {
+		keys = append(keys, "node/"+node)
 	}
-	defer apply(false)
+	for _, key := range keys {
+		var locked bool
+		if err := conn.QueryRow(ctx, "SELECT pg_try_advisory_lock(hashtextextended($1,0))", "mesh/"+ws.String()+"/"+key).Scan(&locked); err != nil {
+			return err
+		}
+		if !locked {
+			return errors.New("relay already supervised")
+		}
+	}
+	defer func() {
+		for _, w := range workers {
+			w.Apply(false)
+		}
+	}()
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
+	type intent struct {
+		network, slot, binding, state string
+		version, observed             int
+		enabled                       bool
+	}
 	for {
-		var network, binding string
-		var version, observed int
-		var enabled bool
 		read, cancel := context.WithTimeout(ctx, 3*time.Second)
-		err := conn.QueryRow(read, `SELECT network_id,binding,version,enabled,observed_version
-   FROM mesh.relays WHERE workspace_id=$1 AND slot=$2`, i.Workspace, r.ID).Scan(&network, &binding, &version, &enabled, &observed)
-		cancel()
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			apply(false)
-		case err != nil:
+		rows, err := conn.Query(read, `SELECT network_id,slot,binding,version,enabled,observed_version
+   FROM mesh.relays WHERE workspace_id=$1 AND slot=ANY($2::text[])`, ws, slots)
+		if err != nil {
+			cancel()
 			return err
-		default:
-			match := binding == r.Binding(i)
-			state := apply(enabled && match)
-			if enabled && !match {
-				state = "mismatch"
-			}
-			if enabled || observed != version {
-				write, cancel := context.WithTimeout(ctx, 3*time.Second)
-				_, err = conn.Exec(write, `UPDATE mesh.relays SET observed_version=$4, observed_state=$5,sampled_at=clock_timestamp()
-     WHERE workspace_id=$1 AND network_id=$2 AND slot=$3 AND version=$4`, i.Workspace, network, r.ID, version, state)
-				cancel()
-				if err != nil {
-					return err
+		}
+		list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*intent, error) {
+			v := new(intent)
+			err := row.Scan(&v.network, &v.slot, &v.binding, &v.version, &v.enabled, &v.observed)
+			return v, err
+		})
+		cancel()
+		if err != nil {
+			return err
+		}
+		desired := make(map[string]*intent, len(list))
+		for _, v := range list {
+			desired[v.slot] = v
+		}
+		// A slow startup on one network must not delay stopping another network.
+		var wg sync.WaitGroup
+		for _, w := range workers {
+			v := desired[w.Slot]
+			wg.Go(func() {
+				if v == nil {
+					w.Apply(false)
+					return
 				}
+				match := v.binding == w.Binding
+				v.state = w.Apply(v.enabled && match)
+				if v.enabled && !match {
+					v.state = "mismatch"
+				}
+			})
+		}
+		wg.Wait()
+		for _, v := range list {
+			if !v.enabled && v.observed == v.version {
+				continue
+			}
+			write, cancel := context.WithTimeout(ctx, 3*time.Second)
+			_, err = conn.Exec(write, `UPDATE mesh.relays SET observed_version=$4,observed_state=$5,sampled_at=clock_timestamp()
+    WHERE workspace_id=$1 AND network_id=$2 AND slot=$3 AND version=$4`, ws, v.network, v.slot, v.version, v.state)
+			cancel()
+			if err != nil {
+				return err
 			}
 		}
 		select {

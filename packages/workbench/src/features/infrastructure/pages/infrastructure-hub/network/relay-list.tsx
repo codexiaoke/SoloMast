@@ -43,7 +43,7 @@ export function RelayList({
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <strong>{r.id}</strong>
+                <strong>{r.node ? `节点 ${r.node} · ${r.id}` : r.id}</strong>
                 <Badge
                   tone={
                     r.state === 'listening' ? 'accent' : r.state === 'stopped' ? 'neutral' : 'warn'
@@ -64,12 +64,12 @@ export function RelayList({
               size="sm"
               variant="secondary"
               disabled={waiting}
-              aria-label={`${r.enabled ? '停用' : '启用'}中继 ${r.id}`}
+              aria-label={`${r.enabled ? '停用' : r.node ? '部署' : '启用'}中继 ${r.id}`}
               onClick={() =>
                 edit({ network, relay: r, action: r.enabled ? 'disableRelay' : 'enableRelay' })
               }
             >
-              {waiting ? '待确认' : r.enabled ? '停用' : '启用'}
+              {waiting ? '待确认' : r.enabled ? '停用' : r.node ? '部署' : '启用'}
             </Button>
           </div>
         );
@@ -84,6 +84,11 @@ export function RelayImpact({ relay, network }: { relay: ManagedRelay; network: 
   );
   return (
     <div className="space-y-2 text-sm">
+      {relay.node && (
+        <p>
+          节点 {relay.node} 将{relay.enabled ? '停止' : '部署'}此网络的中继，其他网络保持运行。
+        </p>
+      )}
       <p className="break-all">
         {network.name} · {relay.id} {relay.peer}
       </p>

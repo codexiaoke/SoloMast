@@ -4,6 +4,7 @@ schemas:
     required: [id, peer, state, enabled, version, binding]
     properties:
       id: { type: string }
+      node: { type: string, x-go-type-skip-optional-pointer: true }
       peer: { type: string }
       state: { type: string, enum: [stopped, pending, listening, failed, offline, mismatch] }
       enabled: { type: boolean }
