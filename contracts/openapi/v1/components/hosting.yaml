@@ -30,7 +30,10 @@ schemas:
       index: { type: string, x-go-type-skip-optional-pointer: true }
       entry: { type: string, x-go-type-skip-optional-pointer: true }
       version: { type: string, x-go-type-skip-optional-pointer: true }
-      accountId: { type: string, x-go-type-skip-optional-pointer: true }
+      accountId:
+        type: string
+        description: Omit for the workspace-managed Let's Encrypt account, or specify an existing ACME account ID.
+        x-go-type-skip-optional-pointer: true
       authorityId: { type: string, x-go-type-skip-optional-pointer: true }
       validation: { type: string, x-go-type-skip-optional-pointer: true }
       validationDeviceId: { type: string, x-go-type-skip-optional-pointer: true }
@@ -44,7 +47,10 @@ schemas:
       http3: { type: boolean, x-go-type-skip-optional-pointer: true }
       tlsPolicy: { type: string, x-go-type-skip-optional-pointer: true }
       acmeEmail: { type: string, x-go-type-skip-optional-pointer: true }
-      acmeTerms: { type: boolean, x-go-type-skip-optional-pointer: true }
+      acmeTerms:
+        type: boolean
+        description: Confirms acceptance of the CA terms. Required for managed ACME certificates and new custom accounts.
+        x-go-type-skip-optional-pointer: true
       autoRenew: { type: boolean, x-go-type-skip-optional-pointer: true }
       tls: { type: string, x-go-type-skip-optional-pointer: true }
       content: { type: string, x-go-type-skip-optional-pointer: true }

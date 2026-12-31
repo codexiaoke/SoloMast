@@ -1,6 +1,12 @@
 import type { Item, Spec } from './hosting';
 import { domainError, expiryText, splitLines } from './website-model';
 
+export const managedLabel = 'SoloMast 托管';
+export function issuerName(v: Spec, items: Item[]) {
+  if (v.type !== 'acme') return undefined;
+  if (!v.accountId) return managedLabel;
+  return items.find((item) => item.id === v.accountId)?.spec.name ?? '账户不可用';
+}
 export const algorithms = { ec256: 'ECDSA P-256', ec384: 'ECDSA P-384' };
 export const methods: Record<string, string> = {
   http: 'HTTP 验证',

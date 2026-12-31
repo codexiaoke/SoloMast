@@ -3769,6 +3769,9 @@ export type HostingSpec = {
     index?: string;
     entry?: string;
     version?: string;
+    /**
+     * Omit for the workspace-managed Let's Encrypt account, or specify an existing ACME account ID.
+     */
     accountId?: string;
     authorityId?: string;
     validation?: string;
@@ -3783,6 +3786,9 @@ export type HostingSpec = {
     http3?: boolean;
     tlsPolicy?: string;
     acmeEmail?: string;
+    /**
+     * Confirms acceptance of the CA terms. Required for managed ACME certificates and new custom accounts.
+     */
     acmeTerms?: boolean;
     autoRenew?: boolean;
     tls?: string;

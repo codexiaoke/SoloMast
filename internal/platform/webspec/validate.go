@@ -233,7 +233,7 @@ func (s Spec) checkSite() error {
 }
 
 func (s Spec) checkCertificate() error {
-	if !slices.Contains([]string{"upload", "self", "acme", "ca"}, s.Type) || len(s.Pem) > 64<<10 || len(s.Hosts) > 64 || len(s.Hosts) == 0 && s.Type != "upload" || (s.Type == "ca") != (s.AuthorityID != "") || (s.Type == "acme") != (s.AccountID != "") {
+	if !slices.Contains([]string{"upload", "self", "acme", "ca"}, s.Type) || len(s.Pem) > 64<<10 || len(s.Hosts) > 64 || len(s.Hosts) == 0 && s.Type != "upload" || (s.Type == "ca") != (s.AuthorityID != "") || s.Type != "acme" && s.AccountID != "" {
 		return errInvalid
 	}
 	if s.Type != "upload" && s.Algorithm != "" && s.Algorithm != "ec256" && s.Algorithm != "ec384" {
@@ -253,6 +253,10 @@ func (s Spec) checkCertificate() error {
 			return errInvalid
 		}
 		return nil
+	}
+	// A managed order has no separate account record to attest to acceptance.
+	if s.AccountID == "" && (!s.ACMETerms || s.ACMEEmail != "") {
+		return errInvalid
 	}
 	switch s.Validation {
 	case "http":

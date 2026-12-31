@@ -70,7 +70,11 @@ func requestOrder(ctx context.Context, client *acme.Client, v webspec.Spec, serv
 	if !v.ACMETerms || len(v.Hosts) == 0 {
 		return "", "", errIssue
 	}
-	_, err := client.Register(ctx, &acme.Account{Contact: []string{"mailto:" + v.ACMEEmail}}, acme.AcceptTOS)
+	registration := &acme.Account{}
+	if v.ACMEEmail != "" {
+		registration.Contact = []string{"mailto:" + v.ACMEEmail}
+	}
+	_, err := client.Register(ctx, registration, acme.AcceptTOS)
 	if err != nil && !errors.Is(err, acme.ErrAccountAlreadyExists) {
 		return "", "", errIssue
 	}
@@ -182,6 +186,16 @@ func marshalKey(key *ecdsa.PrivateKey) (string, error) {
 		return "", err
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})), nil
+}
+
+func (s *Service) orderAccount(ctx context.Context, a appstore.Actor, account Record, v *webspec.Spec) (*ecdsa.PrivateKey, error) {
+	if v.AccountID == "" {
+		// Legacy site accounts require a valid email, so the empty slot is reserved per workspace.
+		return s.acmeKey(ctx, a, "")
+	}
+	v.ACMEEmail, v.ACMETerms = account.Spec.ACMEEmail, account.Spec.ACMETerms
+	key, _, err := s.signer(ctx, a, account)
+	return key, err
 }
 
 func (s *Service) acmeKey(ctx context.Context, a appstore.Actor, email string) (*ecdsa.PrivateKey, error) {

@@ -1,6 +1,6 @@
 import type { AppStoreIndex } from '@solomast/api-client';
 import { useState } from 'react';
-import { KeyIcon, PlusIcon, ShieldIcon } from '../../../../../shared/components/icons/glyphs';
+import { PlusIcon, ShieldIcon, SlidersIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
@@ -9,7 +9,7 @@ import { field, muted } from '../apps/store';
 import { AccountList, DNSAccounts } from './certificate-accounts';
 import { CertificateDetail } from './certificate-detail';
 import { UploadCertificate } from './certificate-material';
-import { bindings, certificateState, methods, source } from './certificate-model';
+import { bindings, certificateState, issuerName, methods, source } from './certificate-model';
 import { CertificateRequest } from './certificate-request';
 import { Toggle, warn } from './fields';
 import { type Item, problem, useChange } from './hosting';
@@ -64,7 +64,7 @@ export function CertificateCenter({ items, apps, openSite }: Props) {
       (r.tlsExpires || r.activeTls === 'auto' || r.activeTls === 'acme'),
   );
   const matches = (text: string) => text.toLowerCase().includes(search.trim().toLowerCase());
-  const account = (r: Item) => items.find((a) => a.id === r.spec.accountId)?.spec.name;
+  const account = (r: Item) => issuerName(r.spec, items);
   const rows = certs.filter(
     (r) =>
       (!type || r.spec.type === type || (type === 'ca' && r.spec.type === 'self')) &&
@@ -99,8 +99,8 @@ export function CertificateCenter({ items, apps, openSite }: Props) {
             本地 CA
           </Button>
           <Button variant="ghost" onClick={() => set('accounts')}>
-            <KeyIcon size={14} />
-            ACME 账户
+            <SlidersIcon size={14} />
+            高级设置
           </Button>
           <Button variant="ghost" onClick={() => set('dns')}>
             DNS 账户

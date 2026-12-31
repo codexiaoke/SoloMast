@@ -18362,6 +18362,7 @@ components:
           x-go-type-skip-optional-pointer: true
         accountId:
           type: string
+          description: Omit for the workspace-managed Let's Encrypt account, or specify an existing ACME account ID.
           x-go-type-skip-optional-pointer: true
         authorityId:
           type: string
@@ -18404,6 +18405,7 @@ components:
           x-go-type-skip-optional-pointer: true
         acmeTerms:
           type: boolean
+          description: Confirms acceptance of the CA terms. Required for managed ACME certificates and new custom accounts.
           x-go-type-skip-optional-pointer: true
         autoRenew:
           type: boolean

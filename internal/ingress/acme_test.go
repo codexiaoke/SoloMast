@@ -46,6 +46,18 @@ func TestACMEOrder(t *testing.T) {
 		case "/nonce":
 			w.WriteHeader(http.StatusOK)
 		case "/account":
+			var signed struct{ Payload string }
+			var body struct{ Contact []string }
+			if json.NewDecoder(r.Body).Decode(&signed) != nil {
+				t.Error("missing account request")
+			}
+			raw, e := base64.RawURLEncoding.DecodeString(signed.Payload)
+			if e != nil || json.Unmarshal(raw, &body) != nil {
+				t.Error("invalid account request")
+			}
+			if dns.Load() && len(body.Contact) > 0 || !dns.Load() && !slices.Equal(body.Contact, []string{"mailto:owner@demo.test"}) {
+				t.Error("incorrect contact for account mode")
+			}
 			w.Header().Set("Location", base+"/accounts/1")
 			send(201, `{"status":"valid"}`)
 		case "/orders":
@@ -115,6 +127,7 @@ func TestACMEOrder(t *testing.T) {
 		t.Fatalf("issuance: %v (%d proofs)", err, staged)
 	}
 	dns.Store(true)
+	v.ACMEEmail = ""
 	v.Hosts = []string{"demo.test", "*.demo.test"}
 	v.Validation = "manual"
 	info := CertificateInfo{}

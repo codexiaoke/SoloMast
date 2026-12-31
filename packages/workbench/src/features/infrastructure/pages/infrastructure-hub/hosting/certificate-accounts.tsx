@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from '../../../../../shared/components/ui/button';
 import { Drawer } from '../../../../../shared/components/ui/dialog-shells';
 import { muted } from '../apps/store';
-import { algorithms, downloadPEM } from './certificate-model';
+import { algorithms, downloadPEM, managedLabel } from './certificate-model';
 import { useDNSLinks } from './dns-dialog';
 import { grid, Input, line, Pick, Toggle, warn } from './fields';
 import { type Item, problem, type Spec, toOptions, useChange } from './hosting';
@@ -92,18 +92,38 @@ export function AccountList({
   const change = useChange();
   const rows = items.filter((r) => r.spec.kind === v.kind);
   const title = ca ? '本地 CA' : 'ACME 账户';
+  const [creating, create] = useState(ca);
+  const managed = items.filter(
+    (r) => r.spec.kind === 'certificate' && r.spec.type === 'acme' && !r.spec.accountId,
+  );
   return (
     <Drawer
       open
-      title={title}
-      subtitle={ca ? '签发内部网站证书' : 'Let’s Encrypt'}
+      title={ca ? title : '高级设置'}
+      subtitle={ca ? '签发内部网站证书' : 'ACME 账户 · Let’s Encrypt'}
       onClose={() => {
         if (!change.isPending) close();
       }}
     >
       <div className="space-y-5 text-[13px]">
         <div className="divide-y divide-[var(--sm-hairline)]">
-          {rows.length === 0 && <p className={muted}>暂无{title}</p>}
+          {!ca && (
+            <div className="space-y-1 pb-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-semibold">{managedLabel}</h3>
+                <span className={muted}>默认账户</span>
+              </div>
+              <p className={muted}>
+                首次申请时自动创建，当前工作空间的证书可共用此账户。无需填写邮箱。
+              </p>
+              {!!managed.length && (
+                <p className={`${muted} break-all`}>
+                  关联 {managed.map((r) => r.spec.name).join('、')}
+                </p>
+              )}
+            </div>
+          )}
+          {ca && rows.length === 0 && <p className={muted}>暂无{title}</p>}
           {rows.map((r) => {
             const used = items.filter(
               (i) => i.spec.accountId === r.id || i.spec.authorityId === r.id,
@@ -160,31 +180,48 @@ export function AccountList({
             );
           })}
         </div>
-        <section className={`${line} space-y-4`}>
-          <h3 className="font-semibold">新建{title}</h3>
-          <AccountFields
-            v={v}
-            set={(next) => {
-              set(next);
-              fail('');
-            }}
-          />
-          {(error || change.error) && (
-            <p role="alert" className={warn}>
-              {error || problem(change.error)}
-            </p>
-          )}
-          <Button
-            disabled={change.isPending}
-            onClick={() => {
-              const issue = accountError(v);
-              if (issue) return fail(issue);
-              change.mutate({ action: 'save', spec: v }, { onSuccess: () => set(accountSpec(ca)) });
-            }}
-          >
-            创建{title}
-          </Button>
-        </section>
+        {!creating ? (
+          <>
+            <Button variant="secondary" onClick={() => create(true)}>
+              新建自定义账户
+            </Button>
+            {change.error && <p className={warn}>{problem(change.error)}</p>}
+          </>
+        ) : (
+          <section className={`${line} space-y-4`}>
+            <h3 className="font-semibold">新建{title}</h3>
+            <AccountFields
+              v={v}
+              set={(next) => {
+                set(next);
+                fail('');
+              }}
+            />
+            {(error || change.error) && (
+              <p role="alert" className={warn}>
+                {error || problem(change.error)}
+              </p>
+            )}
+            <Button
+              disabled={change.isPending}
+              onClick={() => {
+                const issue = accountError(v);
+                if (issue) return fail(issue);
+                change.mutate(
+                  { action: 'save', spec: v },
+                  {
+                    onSuccess: () => {
+                      set(accountSpec(ca));
+                      create(ca);
+                    },
+                  },
+                );
+              }}
+            >
+              创建{title}
+            </Button>
+          </section>
+        )}
       </div>
     </Drawer>
   );

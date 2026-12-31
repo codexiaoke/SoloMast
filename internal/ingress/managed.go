@@ -56,7 +56,7 @@ func (s *Service) manage(ctx context.Context, a appstore.Actor, c Change, r Reco
 	}
 	v := r.Spec
 	account := find(all, v.AccountID)
-	if v.Type != "acme" || account.Spec.Kind != "acmeAccount" || v.Validate() != nil || c.Action == "verify" && (v.Validation != "manual" || r.Info.Order == "") {
+	if v.Type != "acme" || v.AccountID != "" && account.Spec.Kind != "acmeAccount" || v.Validate() != nil || c.Action == "verify" && (v.Validation != "manual" || r.Info.Order == "") {
 		return result, invalid()
 	}
 	if c.Action != "verify" {
@@ -127,12 +127,11 @@ func activateCertificate(r *Record, a appstore.Actor, raw string) error {
 }
 
 func (s *Service) orderManaged(ctx context.Context, a appstore.Actor, r *Record, account Record, all []Record) error {
-	key, _, err := s.signer(ctx, a, account)
+	v := r.Spec
+	key, err := s.orderAccount(ctx, a, account, &v)
 	if err != nil {
 		return err
 	}
-	v := r.Spec
-	v.ACMEEmail, v.ACMETerms = account.Spec.ACMEEmail, account.Spec.ACMETerms
 	order, cancel := context.WithTimeout(ctx, 150*time.Second)
 	defer cancel()
 	var cleanup func() error

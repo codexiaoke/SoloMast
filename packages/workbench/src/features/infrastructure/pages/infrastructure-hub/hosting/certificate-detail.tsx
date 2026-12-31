@@ -10,6 +10,7 @@ import {
   certificateState,
   downloadPEM,
   events,
+  issuerName,
   methods,
   source,
 } from './certificate-model';
@@ -68,7 +69,7 @@ export function CertificateDetail({
     ['来源', source[v.type ?? '']],
     ['签发机构', v.issuer],
     ['有效期至', v.expires],
-    ['ACME 账户', items.find((r) => r.id === v.accountId)?.spec.name],
+    ['ACME 账户', issuerName(v, items)],
     ['验证方式', methods[v.validation ?? '']],
     ['解析区域', v.dnsZone],
     ['自动续签', acme ? (v.autoRenew ? '已开启' : '已关闭') : ''],

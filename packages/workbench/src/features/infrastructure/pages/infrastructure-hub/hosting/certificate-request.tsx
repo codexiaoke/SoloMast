@@ -5,11 +5,12 @@ import { Button } from '../../../../../shared/components/ui/button';
 import { Drawer } from '../../../../../shared/components/ui/dialog-shells';
 import { SegmentedControl } from '../../../../../shared/components/ui/surface-card';
 import { muted } from '../apps/store';
-import { AccountFields, accountError, accountSpec } from './certificate-accounts';
-import { algorithms, hostList, orderError } from './certificate-model';
+import { accountError, accountSpec } from './certificate-accounts';
+import { IssuerOptions, managedChoice } from './certificate-issuer';
+import { hostList, orderError } from './certificate-model';
 import { useDNSLinks } from './dns-dialog';
 import { Field, grid, Input, line, Pick, Toggle, warn } from './fields';
-import { type Item, problem, resourceOptions, type Spec, toOptions, useChange } from './hosting';
+import { type Item, problem, type Spec, useChange } from './hosting';
 
 interface Props {
   items: Item[];
@@ -23,7 +24,7 @@ interface Props {
 
 export function CertificateRequest({ items, apps, close, done, hosts, device, ca = false }: Props) {
   const accounts = items.filter((r) => r.spec.kind === (ca ? 'authority' : 'acmeAccount'));
-  const [account, choose] = useState(accounts[0]?.id ?? '');
+  const [account, choose] = useState(ca ? (accounts[0]?.id ?? '') : managedChoice);
   const [newAccount, setAccount] = useState(() => accountSpec(ca));
   const [name, setName] = useState('');
   const [primary, setPrimary] = useState(hosts?.[0] ?? '');
@@ -52,7 +53,8 @@ export function CertificateRequest({ items, apps, close, done, hosts, device, ca
   const pending = save.isPending || issue.isPending;
   const names = hostList(`${primary} ${other}`);
   const [saved, remember] = useState('');
-  const label = ca ? '签发证书' : '提交申请';
+  const managed = !ca && account === managedChoice;
+  const label = ca ? '签发证书' : managed ? '同意并申请' : '提交申请';
   async function submit() {
     fail('');
     if (saved) {
@@ -86,7 +88,7 @@ export function CertificateRequest({ items, apps, close, done, hosts, device, ca
         ? { type: 'ca', authorityId: accountId }
         : {
             type: 'acme',
-            accountId,
+            ...(managed ? { acmeTerms: true } : { accountId }),
             validation: method,
             autoRenew: method !== 'manual' && renew,
             validationDeviceId: method === 'http' ? gateway : undefined,
@@ -107,7 +109,6 @@ export function CertificateRequest({ items, apps, close, done, hosts, device, ca
     const result = await issue.mutateAsync({ action: 'issue', id, revision: 1 });
     done(id, result.state);
   }
-  const accountLabel = ca ? '签发机构' : 'ACME 账户';
   return createPortal(
     <Drawer
       open
@@ -119,6 +120,16 @@ export function CertificateRequest({ items, apps, close, done, hosts, device, ca
       }}
       footer={
         <>
+          {managed && !saved && (
+            <a
+              className={`${muted} mr-auto underline underline-offset-4`}
+              href="https://letsencrypt.org/repository/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Let’s Encrypt 服务条款
+            </a>
+          )}
           <Button variant="ghost" disabled={pending} onClick={close}>
             {saved ? '关闭' : '取消'}
           </Button>
@@ -182,34 +193,6 @@ export function CertificateRequest({ items, apps, close, done, hosts, device, ca
               />
             </>
           )}
-          <Input
-            label="证书名称"
-            value={name}
-            set={setName}
-            placeholder={primary || '默认使用主域名'}
-          />
-          <Pick
-            label="证书密钥算法"
-            value={algorithm}
-            set={setAlgo}
-            options={toOptions(algorithms)}
-          />
-        </div>
-        <div className={`${line} space-y-4`}>
-          {accounts.length > 0 ? (
-            <Pick
-              label={accountLabel}
-              value={account}
-              set={choose}
-              options={[
-                ...resourceOptions(accounts),
-                { id: '', label: ca ? '新建本地 CA' : '新建 ACME 账户' },
-              ]}
-            />
-          ) : (
-            <h3 className="font-semibold">{accountLabel}</h3>
-          )}
-          {!account && <AccountFields v={newAccount} set={setAccount} />}
         </div>
         {!ca && (
           <div className={`${line} space-y-4`}>
@@ -273,6 +256,21 @@ export function CertificateRequest({ items, apps, close, done, hosts, device, ca
             {method !== 'manual' && <Toggle label="自动续签" value={renew} set={setRenew} />}
           </div>
         )}
+        <IssuerOptions
+          {...{
+            ca,
+            accounts,
+            primary,
+            name,
+            setName,
+            algorithm,
+            setAlgo,
+            account,
+            choose,
+            newAccount,
+            setAccount,
+          }}
+        />
       </fieldset>
       {(error || save.error || issue.error) && (
         <p role="alert" className={warn}>

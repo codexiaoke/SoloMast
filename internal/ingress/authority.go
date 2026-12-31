@@ -116,6 +116,9 @@ func (s *Service) localCertificate(ctx context.Context, a appstore.Actor, v webs
 
 func clearOrder(v *webspec.Spec) {
 	v.Pem, v.Issuer, v.Fingerprint, v.Expires = "", "", "", ""
-	v.ACMEEmail, v.ACMETerms = "", false
+	v.ACMEEmail = ""
+	if v.AccountID != "" {
+		v.ACMETerms = false
+	}
 	v.DNSZone = strings.ToLower(strings.TrimSpace(v.DNSZone))
 }

@@ -354,6 +354,54 @@ func TestHosting(t *testing.T) {
 	}
 	run("remove", shared.Id, 4, 200)
 	run("remove", account.Id, 1, 200)
+	reject = false
+	issuer := hosting.Issue
+	var keys []*ecdsa.PrivateKey
+	hosting.Issue = func(ctx context.Context, k *ecdsa.PrivateKey, v webspec.Spec, stage func([]webspec.HTTPProof) error) (string, string, error) {
+		if !v.ACMETerms || v.ACMEEmail != "" || v.AccountID != "" {
+			t.Fatal("unexpected managed account metadata")
+		}
+		keys = append(keys, k)
+		return issuer(ctx, k, v, stage)
+	}
+	managed := m{"kind": "certificate", "name": "managed", "type": "acme", "validation": "http", "validationDeviceId": host, "hosts": []string{"example.com"}, "autoRenew": true}
+	request(m{"action": "save", "spec": managed}, 400)
+	managed["acmeTerms"] = true
+	managed["acmeEmail"] = "unexpected@example.org"
+	request(m{"action": "save", "spec": managed}, 400)
+	delete(managed, "acmeEmail")
+	first := request(m{"action": "save", "spec": managed}, 200)
+	var count int
+	if e := pool.QueryRow(t.Context(), "SELECT count(*) FROM ingress.acme_accounts WHERE workspace_id=$1 AND email=''", workspace).Scan(&count); e != nil || count != 0 || len(keys) != 0 {
+		t.Fatal("created account before issuance")
+	}
+	run("issue", first.Id, 1, 200)
+	if e := hosting.RenewDue(t.Context(), workspace, first.Id, due); e != nil {
+		t.Fatal(e)
+	}
+	managed["name"] = "another"
+	second := request(m{"action": "save", "spec": managed}, 200)
+	run("issue", second.Id, 1, 200)
+	if len(keys) != 3 || !keys[0].Equal(keys[1]) || !keys[0].Equal(keys[2]) {
+		t.Fatal("managed certificates did not reuse the workspace key")
+	}
+	run("remove", first.Id, 3, 200)
+	run("remove", second.Id, 2, 200)
 	run("stop", gateway.Id, 1, 200)
 	run("remove", gateway.Id, 1, 200)
+	team := doJSON(t, srv, "POST", "https://example.com/api/v1/workspaces", m{"name": "Hosting Team"}, cookies)
+	if team.Code != http.StatusCreated {
+		t.Fatalf("create workspace: %d", team.Code)
+	}
+	var secondWS struct{ ID string }
+	decodeJSON(t, team.Body.Bytes(), &secondWS)
+	address = "https://example.com/api/v1/workspaces/" + secondWS.ID + "/hosting"
+	otherGateway := request(m{"action": "save", "spec": m{"name": "other", "kind": "gateway", "deviceId": host, "engine": "openresty", "port": 80, "httpsPort": 443}}, 200)
+	fleet.ports = nil
+	run("apply", otherGateway.Id, 1, 200)
+	other := request(m{"action": "save", "spec": managed}, 200)
+	run("issue", other.Id, 1, 200)
+	if len(keys) != 4 || keys[0].Equal(keys[3]) {
+		t.Fatal("managed accounts shared a key across workspaces")
+	}
 }
