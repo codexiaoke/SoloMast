@@ -14,6 +14,7 @@ import (
 	"solomast/internal/analytics"
 	"solomast/internal/appstore"
 	"solomast/internal/artifacts"
+	"solomast/internal/backups"
 	"solomast/internal/configs"
 	"solomast/internal/connections"
 	"solomast/internal/delivery"
@@ -53,6 +54,7 @@ type Deps struct {
 	Artifacts         *artifacts.Service
 	Analytics         *analytics.Service
 	LogCenter         *logcenter.Service
+	Backups           *backups.Service
 	Web               fs.FS
 	Version           string
 	Logger            *slog.Logger
@@ -127,6 +129,7 @@ func NewServer(deps Deps) http.Handler {
 		analyticsLimiter: newFeedbackRateLimiter(),
 		logcenter:        deps.LogCenter,
 		logcenterLimiter: newFeedbackRateLimiter(),
+		backups:          deps.Backups,
 		version:         version,
 		db:              deps.DB,
 		clock:           clk,
@@ -192,6 +195,14 @@ func NewServer(deps Deps) http.Handler {
 		r.Get(
 			"/api/v1/public/distributions/{slug}/files/{fileId}/download",
 			handleDownloadPublicDistributionFile(deps.Artifacts, logger),
+		)
+	}
+
+	// Workspace backup streaming archive download endpoint (requires authenticated session).
+	if deps.Backups != nil && deps.Access != nil {
+		r.With(requireSessionHTTP(deps.Access, logger)).Get(
+			"/api/v1/workspaces/{workspaceId}/backups/{backupId}/download",
+			handleDownloadWorkspaceBackup(deps.Backups, logger),
 		)
 	}
 

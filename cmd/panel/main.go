@@ -27,6 +27,8 @@ import (
 	apppg "solomast/internal/appstore/pgstore"
 	"solomast/internal/artifacts"
 	artifactspg "solomast/internal/artifacts/pgstore"
+	"solomast/internal/backups"
+	backupspg "solomast/internal/backups/pgstore"
 	"solomast/internal/configs"
 	configpg "solomast/internal/configs/pgstore"
 	"solomast/internal/connections"
@@ -123,6 +125,7 @@ func run(parent context.Context) error {
 		artifactsSvc *artifacts.Service
 		analyticsSvc *analytics.Service
 		logcenterSvc *logcenter.Service
+		backupsSvc   *backups.Service
 		systemSvc   *system.Service
 		harnessSvc  *harness.Service
 		mcpGateway  *mcp.Gateway
@@ -349,6 +352,19 @@ func run(parent context.Context) error {
 		if err != nil {
 			return fmt.Errorf("init logcenter service: %w", err)
 		}
+
+		backupsDir := strings.TrimSpace(os.Getenv("SOLOMAST_BACKUPS_DIR"))
+		if backupsDir == "" {
+			backupsDir = "/tmp/solomast-backups"
+		}
+		backupsDisk, err := backups.NewDiskArchiveStorage(backupsDir)
+		if err != nil {
+			return fmt.Errorf("init backups storage: %w", err)
+		}
+		backupsSvc, err = backups.New(backupspg.New(pool), accessSvc, backupsDisk, newRedactedBackupProvider(pool), clk)
+		if err != nil {
+			return fmt.Errorf("init backups service: %w", err)
+		}
 		// Wire read-only cross-domain error and feedback counts at the composition root.
 		analyticsSvc.SetHealthLinkProvider(func(hctx context.Context, wsID id.WorkspaceID) (map[id.ProjectID]analytics.ProjectHealthCounts, error) {
 			out := make(map[id.ProjectID]analytics.ProjectHealthCounts)
@@ -515,6 +531,7 @@ func run(parent context.Context) error {
 		Artifacts:         artifactsSvc,
 		Analytics:         analyticsSvc,
 		LogCenter:         logcenterSvc,
+		Backups:           backupsSvc,
 		SetupEntry:        setupEntry,
 		Version:           panelVersion,
 		Git:               gitSvc,

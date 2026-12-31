@@ -3868,6 +3868,170 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/backups:
+    get:
+      operationId: ListWorkspaceBackups
+      summary: List redacted workspace and project backup snapshots
+      tags:
+        - backups
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Workspace backup snapshots.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceBackupListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: CreateWorkspaceBackup
+      summary: Create a redacted .tar.gz backup snapshot with SHA-256 checksum
+      tags:
+        - backups
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkspaceBackupRequest'
+      responses:
+        '201':
+          description: Created backup snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceBackupSnapshot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/backups/{backupId}:
+    delete:
+      operationId: DeleteWorkspaceBackup
+      summary: Delete a backup snapshot record and its archive file
+      tags:
+        - backups
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: backupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/backups/{backupId}/verify:
+    post:
+      operationId: VerifyWorkspaceBackup
+      summary: Recompute SHA-256 and verify tar.gz archive structure
+      tags:
+        - backups
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: backupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Integrity verification outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyWorkspaceBackupResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/backups/{backupId}/restore-preview:
+    post:
+      operationId: PreviewWorkspaceBackupRestore
+      summary: Preview archive contents and live record differences without mutating workspace data
+      tags:
+        - backups
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: backupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Non-destructive restore dry-run preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceBackupRestorePreviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/backup-schedule:
+    get:
+      operationId: GetWorkspaceBackupSchedule
+      summary: Get the workspace recurring backup policy
+      tags:
+        - backups
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Recurring backup schedule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceBackupSchedule'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      operationId: UpdateWorkspaceBackupSchedule
+      summary: Update the workspace recurring backup schedule and retention count
+      tags:
+        - backups
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkspaceBackupScheduleRequest'
+      responses:
+        '200':
+          description: Updated schedule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceBackupSchedule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/workspaces/{workspaceId}/timeline:
     get:
       operationId: listTimelineEvents
@@ -14757,6 +14921,201 @@ components:
           type: integer
         offset:
           type: integer
+    WorkspaceBackupScope:
+      type: string
+      enum:
+        - workspace
+        - project
+    WorkspaceBackupStatus:
+      type: string
+      enum:
+        - ready
+        - verified
+        - corrupted
+    WorkspaceBackupSnapshot:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - scope
+        - label
+        - includedSections
+        - status
+        - sizeBytes
+        - sha256
+        - sectionCounts
+        - redacted
+        - downloadUrl
+        - createdBy
+        - createdAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        scope:
+          $ref: '#/components/schemas/WorkspaceBackupScope'
+        projectId:
+          type: string
+        label:
+          type: string
+        includedSections:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: '#/components/schemas/WorkspaceBackupStatus'
+        sizeBytes:
+          type: integer
+          format: int64
+        sha256:
+          type: string
+        sectionCounts:
+          type: object
+          additionalProperties:
+            type: integer
+        redacted:
+          type: boolean
+        downloadUrl:
+          type: string
+        verifiedAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    WorkspaceBackupListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceBackupSnapshot'
+    CreateWorkspaceBackupRequest:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/WorkspaceBackupScope'
+        projectId:
+          type: string
+        label:
+          type: string
+          maxLength: 120
+        includedSections:
+          type: array
+          items:
+            type: string
+    VerifyWorkspaceBackupResponse:
+      type: object
+      required:
+        - snapshot
+        - valid
+        - computedSha256
+      properties:
+        snapshot:
+          $ref: '#/components/schemas/WorkspaceBackupSnapshot'
+        valid:
+          type: boolean
+        computedSha256:
+          type: string
+        errorMessage:
+          type: string
+    RestoreSectionPreviewItem:
+      type: object
+      required:
+        - section
+        - archiveCount
+        - liveCount
+      properties:
+        section:
+          type: string
+        archiveCount:
+          type: integer
+        liveCount:
+          type: integer
+    WorkspaceBackupRestorePreviewResponse:
+      type: object
+      required:
+        - backupId
+        - integrityOk
+        - scope
+        - redacted
+        - sections
+        - warnings
+        - archiveSha256
+      properties:
+        backupId:
+          type: string
+        integrityOk:
+          type: boolean
+        scope:
+          $ref: '#/components/schemas/WorkspaceBackupScope'
+        redacted:
+          type: boolean
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/RestoreSectionPreviewItem'
+        warnings:
+          type: array
+          items:
+            type: string
+        archiveSha256:
+          type: string
+    WorkspaceBackupSchedule:
+      type: object
+      required:
+        - workspaceId
+        - enabled
+        - intervalHours
+        - retentionCount
+        - includedSections
+        - updatedAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        enabled:
+          type: boolean
+        intervalHours:
+          type: integer
+        retentionCount:
+          type: integer
+        includedSections:
+          type: array
+          items:
+            type: string
+        lastRunAt:
+          type: string
+          format: date-time
+        nextRunAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    UpdateWorkspaceBackupScheduleRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        intervalHours:
+          type: integer
+          minimum: 1
+          maximum: 720
+        retentionCount:
+          type: integer
+          minimum: 1
+          maximum: 365
+        includedSections:
+          type: array
+          items:
+            type: string
     TimelineEvent:
       type: object
       additionalProperties: false

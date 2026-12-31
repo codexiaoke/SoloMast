@@ -8,6 +8,7 @@ import (
 	"solomast/internal/analytics"
 	"solomast/internal/appstore"
 	"solomast/internal/artifacts"
+	"solomast/internal/backups"
 	"solomast/internal/configs"
 	"solomast/internal/connections"
 	"solomast/internal/delivery"
@@ -54,6 +55,7 @@ type apiHandler struct {
 	analyticsLimiter *feedbackRateLimiter
 	logcenter        *logcenter.Service
 	logcenterLimiter *feedbackRateLimiter
+	backups          *backups.Service
 	version         string
 	db              DatabasePinger
 	clock           clock.Clock

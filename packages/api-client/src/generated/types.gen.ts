@@ -2013,6 +2013,83 @@ export type LogQueryResponse = {
     offset: number;
 };
 
+export type WorkspaceBackupScope = 'workspace' | 'project';
+
+export type WorkspaceBackupStatus = 'ready' | 'verified' | 'corrupted';
+
+export type WorkspaceBackupSnapshot = {
+    id: string;
+    workspaceId: string;
+    scope: WorkspaceBackupScope;
+    projectId?: string;
+    label: string;
+    includedSections: Array<string>;
+    status: WorkspaceBackupStatus;
+    sizeBytes: number;
+    sha256: string;
+    sectionCounts: {
+        [key: string]: number;
+    };
+    redacted: boolean;
+    downloadUrl: string;
+    verifiedAt?: string;
+    createdBy: string;
+    createdAt: string;
+};
+
+export type WorkspaceBackupListResponse = {
+    items: Array<WorkspaceBackupSnapshot>;
+};
+
+export type CreateWorkspaceBackupRequest = {
+    scope?: WorkspaceBackupScope;
+    projectId?: string;
+    label?: string;
+    includedSections?: Array<string>;
+};
+
+export type VerifyWorkspaceBackupResponse = {
+    snapshot: WorkspaceBackupSnapshot;
+    valid: boolean;
+    computedSha256: string;
+    errorMessage?: string;
+};
+
+export type RestoreSectionPreviewItem = {
+    section: string;
+    archiveCount: number;
+    liveCount: number;
+};
+
+export type WorkspaceBackupRestorePreviewResponse = {
+    backupId: string;
+    integrityOk: boolean;
+    scope: WorkspaceBackupScope;
+    redacted: boolean;
+    sections: Array<RestoreSectionPreviewItem>;
+    warnings: Array<string>;
+    archiveSha256: string;
+};
+
+export type WorkspaceBackupSchedule = {
+    id?: string;
+    workspaceId: string;
+    enabled: boolean;
+    intervalHours: number;
+    retentionCount: number;
+    includedSections: Array<string>;
+    lastRunAt?: string;
+    nextRunAt?: string;
+    updatedAt: string;
+};
+
+export type UpdateWorkspaceBackupScheduleRequest = {
+    enabled?: boolean;
+    intervalHours?: number;
+    retentionCount?: number;
+    includedSections?: Array<string>;
+};
+
 export type TimelineEvent = {
     id: string;
     workspaceId: string;
@@ -9833,6 +9910,267 @@ export type QueryWorkspaceLogsResponses = {
 };
 
 export type QueryWorkspaceLogsResponse = QueryWorkspaceLogsResponses[keyof QueryWorkspaceLogsResponses];
+
+export type ListWorkspaceBackupsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/backups';
+};
+
+export type ListWorkspaceBackupsErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListWorkspaceBackupsError = ListWorkspaceBackupsErrors[keyof ListWorkspaceBackupsErrors];
+
+export type ListWorkspaceBackupsResponses = {
+    /**
+     * Workspace backup snapshots.
+     */
+    200: WorkspaceBackupListResponse;
+};
+
+export type ListWorkspaceBackupsResponse = ListWorkspaceBackupsResponses[keyof ListWorkspaceBackupsResponses];
+
+export type CreateWorkspaceBackupData = {
+    body: CreateWorkspaceBackupRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/backups';
+};
+
+export type CreateWorkspaceBackupErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type CreateWorkspaceBackupError = CreateWorkspaceBackupErrors[keyof CreateWorkspaceBackupErrors];
+
+export type CreateWorkspaceBackupResponses = {
+    /**
+     * Created backup snapshot.
+     */
+    201: WorkspaceBackupSnapshot;
+};
+
+export type CreateWorkspaceBackupResponse = CreateWorkspaceBackupResponses[keyof CreateWorkspaceBackupResponses];
+
+export type DeleteWorkspaceBackupData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        backupId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/backups/{backupId}';
+};
+
+export type DeleteWorkspaceBackupErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteWorkspaceBackupError = DeleteWorkspaceBackupErrors[keyof DeleteWorkspaceBackupErrors];
+
+export type DeleteWorkspaceBackupResponses = {
+    /**
+     * Deleted.
+     */
+    204: void;
+};
+
+export type DeleteWorkspaceBackupResponse = DeleteWorkspaceBackupResponses[keyof DeleteWorkspaceBackupResponses];
+
+export type VerifyWorkspaceBackupData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        backupId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/backups/{backupId}/verify';
+};
+
+export type VerifyWorkspaceBackupErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type VerifyWorkspaceBackupError = VerifyWorkspaceBackupErrors[keyof VerifyWorkspaceBackupErrors];
+
+export type VerifyWorkspaceBackupResponses = {
+    /**
+     * Integrity verification outcome.
+     */
+    200: VerifyWorkspaceBackupResponse;
+};
+
+export type VerifyWorkspaceBackupResponse2 = VerifyWorkspaceBackupResponses[keyof VerifyWorkspaceBackupResponses];
+
+export type PreviewWorkspaceBackupRestoreData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        backupId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/backups/{backupId}/restore-preview';
+};
+
+export type PreviewWorkspaceBackupRestoreErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type PreviewWorkspaceBackupRestoreError = PreviewWorkspaceBackupRestoreErrors[keyof PreviewWorkspaceBackupRestoreErrors];
+
+export type PreviewWorkspaceBackupRestoreResponses = {
+    /**
+     * Non-destructive restore dry-run preview.
+     */
+    200: WorkspaceBackupRestorePreviewResponse;
+};
+
+export type PreviewWorkspaceBackupRestoreResponse = PreviewWorkspaceBackupRestoreResponses[keyof PreviewWorkspaceBackupRestoreResponses];
+
+export type GetWorkspaceBackupScheduleData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/backup-schedule';
+};
+
+export type GetWorkspaceBackupScheduleErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type GetWorkspaceBackupScheduleError = GetWorkspaceBackupScheduleErrors[keyof GetWorkspaceBackupScheduleErrors];
+
+export type GetWorkspaceBackupScheduleResponses = {
+    /**
+     * Recurring backup schedule.
+     */
+    200: WorkspaceBackupSchedule;
+};
+
+export type GetWorkspaceBackupScheduleResponse = GetWorkspaceBackupScheduleResponses[keyof GetWorkspaceBackupScheduleResponses];
+
+export type UpdateWorkspaceBackupScheduleData = {
+    body: UpdateWorkspaceBackupScheduleRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/backup-schedule';
+};
+
+export type UpdateWorkspaceBackupScheduleErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type UpdateWorkspaceBackupScheduleError = UpdateWorkspaceBackupScheduleErrors[keyof UpdateWorkspaceBackupScheduleErrors];
+
+export type UpdateWorkspaceBackupScheduleResponses = {
+    /**
+     * Updated schedule.
+     */
+    200: WorkspaceBackupSchedule;
+};
+
+export type UpdateWorkspaceBackupScheduleResponse = UpdateWorkspaceBackupScheduleResponses[keyof UpdateWorkspaceBackupScheduleResponses];
 
 export type ListTimelineEventsData = {
     body?: never;

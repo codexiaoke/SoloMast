@@ -1,0 +1,139 @@
+snapshots:
+  get:
+    operationId: ListWorkspaceBackups
+    summary: List redacted workspace and project backup snapshots
+    tags: [backups]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Workspace backup snapshots.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/backups.yaml#/schemas/WorkspaceBackupListResponse"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+  post:
+    operationId: CreateWorkspaceBackup
+    summary: Create a redacted .tar.gz backup snapshot with SHA-256 checksum
+    tags: [backups]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/backups.yaml#/schemas/CreateWorkspaceBackupRequest"
+    responses:
+      "201":
+        description: Created backup snapshot.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/backups.yaml#/schemas/WorkspaceBackupSnapshot"
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+
+snapshotById:
+  delete:
+    operationId: DeleteWorkspaceBackup
+    summary: Delete a backup snapshot record and its archive file
+    tags: [backups]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: backupId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204":
+        description: Deleted.
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+verify:
+  post:
+    operationId: VerifyWorkspaceBackup
+    summary: Recompute SHA-256 and verify tar.gz archive structure
+    tags: [backups]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: backupId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Integrity verification outcome.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/backups.yaml#/schemas/VerifyWorkspaceBackupResponse"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+restorePreview:
+  post:
+    operationId: PreviewWorkspaceBackupRestore
+    summary: Preview archive contents and live record differences without mutating workspace data
+    tags: [backups]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: backupId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Non-destructive restore dry-run preview.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/backups.yaml#/schemas/WorkspaceBackupRestorePreviewResponse"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+schedule:
+  get:
+    operationId: GetWorkspaceBackupSchedule
+    summary: Get the workspace recurring backup policy
+    tags: [backups]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Recurring backup schedule.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/backups.yaml#/schemas/WorkspaceBackupSchedule"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+  put:
+    operationId: UpdateWorkspaceBackupSchedule
+    summary: Update the workspace recurring backup schedule and retention count
+    tags: [backups]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/backups.yaml#/schemas/UpdateWorkspaceBackupScheduleRequest"
+    responses:
+      "200":
+        description: Updated schedule.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/backups.yaml#/schemas/WorkspaceBackupSchedule"
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }

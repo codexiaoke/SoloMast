@@ -135,7 +135,6 @@ export function getDomainSidebarItems(
         label: '备份恢复',
         to: '/observability?tab=backups',
         icon: ShieldIcon,
-        unconnected: true,
       },
       {
         key: 'ops-drift',

@@ -1,0 +1,130 @@
+schemas:
+  WorkspaceBackupScope:
+    type: string
+    enum: [workspace, project]
+
+  WorkspaceBackupStatus:
+    type: string
+    enum: [ready, verified, corrupted]
+
+  WorkspaceBackupSnapshot:
+    type: object
+    required:
+      - id
+      - workspaceId
+      - scope
+      - label
+      - includedSections
+      - status
+      - sizeBytes
+      - sha256
+      - sectionCounts
+      - redacted
+      - downloadUrl
+      - createdBy
+      - createdAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      scope:
+        $ref: "#/schemas/WorkspaceBackupScope"
+      projectId: { type: string }
+      label: { type: string }
+      includedSections:
+        type: array
+        items: { type: string }
+      status:
+        $ref: "#/schemas/WorkspaceBackupStatus"
+      sizeBytes: { type: integer, format: int64 }
+      sha256: { type: string }
+      sectionCounts:
+        type: object
+        additionalProperties:
+          type: integer
+      redacted: { type: boolean }
+      downloadUrl: { type: string }
+      verifiedAt: { type: string, format: date-time }
+      createdBy: { type: string }
+      createdAt: { type: string, format: date-time }
+
+  WorkspaceBackupListResponse:
+    type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/schemas/WorkspaceBackupSnapshot"
+
+  CreateWorkspaceBackupRequest:
+    type: object
+    properties:
+      scope:
+        $ref: "#/schemas/WorkspaceBackupScope"
+      projectId: { type: string }
+      label: { type: string, maxLength: 120 }
+      includedSections:
+        type: array
+        items: { type: string }
+
+  VerifyWorkspaceBackupResponse:
+    type: object
+    required: [snapshot, valid, computedSha256]
+    properties:
+      snapshot:
+        $ref: "#/schemas/WorkspaceBackupSnapshot"
+      valid: { type: boolean }
+      computedSha256: { type: string }
+      errorMessage: { type: string }
+
+  RestoreSectionPreviewItem:
+    type: object
+    required: [section, archiveCount, liveCount]
+    properties:
+      section: { type: string }
+      archiveCount: { type: integer }
+      liveCount: { type: integer }
+
+  WorkspaceBackupRestorePreviewResponse:
+    type: object
+    required: [backupId, integrityOk, scope, redacted, sections, warnings, archiveSha256]
+    properties:
+      backupId: { type: string }
+      integrityOk: { type: boolean }
+      scope:
+        $ref: "#/schemas/WorkspaceBackupScope"
+      redacted: { type: boolean }
+      sections:
+        type: array
+        items:
+          $ref: "#/schemas/RestoreSectionPreviewItem"
+      warnings:
+        type: array
+        items: { type: string }
+      archiveSha256: { type: string }
+
+  WorkspaceBackupSchedule:
+    type: object
+    required: [workspaceId, enabled, intervalHours, retentionCount, includedSections, updatedAt]
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      enabled: { type: boolean }
+      intervalHours: { type: integer }
+      retentionCount: { type: integer }
+      includedSections:
+        type: array
+        items: { type: string }
+      lastRunAt: { type: string, format: date-time }
+      nextRunAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  UpdateWorkspaceBackupScheduleRequest:
+    type: object
+    properties:
+      enabled: { type: boolean }
+      intervalHours: { type: integer, minimum: 1, maximum: 720 }
+      retentionCount: { type: integer, minimum: 1, maximum: 365 }
+      includedSections:
+        type: array
+        items: { type: string }

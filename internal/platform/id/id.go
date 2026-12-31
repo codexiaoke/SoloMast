@@ -732,3 +732,15 @@ func NewLogEntry() string { return mustGenerate("log") }
 
 // ValidLogEntry validates a structured log entry identifier.
 func ValidLogEntry(value string) bool { return validate(value, "log") == nil }
+
+// NewWorkspaceBackup allocates a workspace backup snapshot identifier.
+func NewWorkspaceBackup() string { return mustGenerate("wbkp") }
+
+// ValidWorkspaceBackup validates a workspace backup snapshot identifier.
+func ValidWorkspaceBackup(value string) bool { return validate(value, "wbkp") == nil }
+
+// NewBackupSchedule allocates a workspace backup schedule identifier.
+func NewBackupSchedule() string { return mustGenerate("bsch") }
+
+// ValidBackupSchedule validates a workspace backup schedule identifier.
+func ValidBackupSchedule(value string) bool { return validate(value, "bsch") == nil }
