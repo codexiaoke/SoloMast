@@ -1,7 +1,7 @@
 import { createRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 
-import { AgentCredentialsPage, SettingsHubPage } from '../features/settings';
+import { AgentCredentialsPage, ConfigurationPage, SettingsHubPage } from '../features/settings';
 import { rootRoute } from './__root';
 
 const settingsSearchSchema = z.object({
@@ -9,6 +9,7 @@ const settingsSearchSchema = z.object({
     .enum(['connections', 'secrets', 'agent-credentials', 'configs'])
     .optional()
     .default('secrets'),
+  configScope: z.string().optional().catch(undefined),
   projectId: z.string().optional().catch(undefined),
 });
 
@@ -18,8 +19,10 @@ export const settingsRoute = createRoute({
   path: '/settings',
   validateSearch: (search) => settingsSearchSchema.parse(search),
   component: function SettingsRoutePage() {
-    const { tab, projectId } = settingsRoute.useSearch();
+    const { tab, projectId, configScope } = settingsRoute.useSearch();
     if (tab === 'agent-credentials') return <AgentCredentialsPage projectId={projectId} />;
+    if (tab === 'configs')
+      return <ConfigurationPage projectId={projectId ?? ''} selected={configScope ?? 'project'} />;
     return <SettingsHubPage initialTab={tab} />;
   },
 });

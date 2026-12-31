@@ -34,6 +34,8 @@ func run(ctx context.Context, args []string) error {
 		return nil
 	case "git":
 		return runGit(ctx, args[1:])
+	case "config":
+		return runConfig(ctx, args[1:])
 	case "docs":
 		return runDocs(ctx, args[1:])
 	case "migrate":
@@ -88,6 +90,7 @@ func runMigrate(ctx context.Context, args []string) error {
 
 func printUsage() {
 	fmt.Println("Usage: solomast <command>")
+	fmt.Println("  config pull --out <dir>  Download service files and variables")
 	fmt.Println("  docs sync --project <id>  Sync tracked Markdown from HEAD via MCP")
 	fmt.Println("  version          Print SoloMast version")
 	fmt.Println("  git init|serve    Initialize or serve local Git storage")

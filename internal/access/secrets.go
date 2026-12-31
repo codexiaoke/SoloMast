@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -92,7 +93,7 @@ func (s *Service) CreateSecret(ctx context.Context, in CreateSecretInput) (Secre
 	if len(desc) > maxSecretDescriptionLen {
 		return SecretSummary{}, apperr.InvalidArgument("INVALID_SECRET_DESCRIPTION", "Secret description must be at most 500 characters.")
 	}
-	if !isValidSecretScope(in.Scope) {
+	if in.Scope != SecretScopePersonal && in.Scope != SecretScopeWorkspace {
 		return SecretSummary{}, apperr.InvalidArgument("INVALID_SECRET_SCOPE", "Unsupported secret scope.")
 	}
 	if !isValidSecretKind(in.Kind) {
@@ -177,7 +178,9 @@ func (s *Service) ListSecrets(ctx context.Context, actorID id.UserID, workspaceI
 	if err != nil {
 		return nil, fmt.Errorf("list secrets: %w", err)
 	}
-	return items, nil
+	return slices.DeleteFunc(items, func(i SecretSummary) bool {
+		return (i.Scope == SecretScopeProject || i.Scope == SecretScopeEnvironment) && i.CreatedBy != actorID
+	}), nil
 }
 
 // CanUseSecret verifies that secretID exists in workspaceID and is accessible to
@@ -211,6 +214,9 @@ func (s *Service) DeleteSecret(ctx context.Context, actorID id.UserID, workspace
 		return err
 	}
 
+	if rec.CreatedBy != actorID {
+		return apperr.Forbidden("SECRET_OWNER_REQUIRED", "Only the creator can delete this secret.")
+	}
 	return s.store.InTx(ctx, func(tx Tx) error {
 		deleted, txErr := tx.DeleteSecret(ctx, workspaceID, secretID)
 		if txErr != nil {
@@ -253,7 +259,10 @@ func (s *Service) loadAuthorizedSecret(ctx context.Context, actorID id.UserID, w
 		}
 		return SecretRecord{}, fmt.Errorf("load secret: %w", err)
 	}
-	// Personal secrets are strictly private to their owner even inside team workspaces.
+	// Older unbound project and environment records cannot imply workspace-wide permission.
+	if (rec.Scope == SecretScopeProject || rec.Scope == SecretScopeEnvironment) && rec.CreatedBy != actorID {
+		return SecretRecord{}, apperr.NotFound("SECRET_NOT_FOUND", "Secret not found in this workspace.")
+	}
 	if rec.Scope == SecretScopePersonal && rec.OwnerUserID != actorID {
 		return SecretRecord{}, apperr.NotFound("SECRET_NOT_FOUND", "Secret not found in this workspace.")
 	}

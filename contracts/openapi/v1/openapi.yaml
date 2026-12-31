@@ -9,6 +9,170 @@ servers:
 security:
   - sessionCookie: []
 paths:
+  /api/v1/workspaces/{workspaceId}/configurations:
+    get:
+      operationId: listConfigurations
+      summary: Read workspace policies and selected project configuration
+      tags:
+        - configurations
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Read workspace policies and selected project configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigIndex'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    post:
+      operationId: changeConfiguration
+      summary: Preview, publish or review a configuration change
+      tags:
+        - configurations
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigChange'
+      responses:
+        '200':
+          description: Preview, publish or review a configuration change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigPreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/configurations/history:
+    get:
+      operationId: configurationHistory
+      summary: List the latest revisions at an exact configuration scope
+      tags:
+        - configurations
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: query
+          schema:
+            type: string
+        - name: environment
+          in: query
+          schema:
+            type: string
+        - name: serviceId
+          in: query
+          schema:
+            type: string
+        - name: name
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List the latest revisions at an exact configuration scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigHistory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/configurations/clients:
+    post:
+      operationId: configurationCredential
+      summary: Issue or revoke one service reader token
+      tags:
+        - configurations
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigCredential'
+      responses:
+        '200':
+          description: Issue or revoke one service reader token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigIssued'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/config-runtime:
+    post:
+      operationId: readRuntimeConfig
+      summary: Fetch the current service snapshot or report its use
+      tags:
+        - configurations
+      security:
+        - configBearer: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigReport'
+      responses:
+        '200':
+          description: Fetch the current service snapshot or report its use
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigBundle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/workspaces/{workspaceId}/devices:
     get:
       operationId: listDevices
@@ -1121,6 +1285,179 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/vault:
+    get:
+      operationId: getVault
+      summary: Read session and unlocked vault metadata
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Read session and unlocked vault metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultInventory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/vault/session:
+    post:
+      operationId: updateVaultSession
+      summary: Manage the independent vault lock
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultSessionChange'
+      responses:
+        '200':
+          description: Manage the independent vault lock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/vault/entries:
+    post:
+      operationId: changeVaultEntry
+      summary: Manage an encrypted entry or rotate its value
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultChange'
+      responses:
+        '200':
+          description: Manage an encrypted entry or rotate its value
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/vault/reveal:
+    post:
+      operationId: revealVaultEntry
+      summary: Read one permitted entry after unlocking
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultReveal'
+      responses:
+        '200':
+          description: Read one permitted entry after unlocking
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultContents'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/connections:
+    get:
+      operationId: listServiceLinks
+      summary: List authorized service connections
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: List authorized service connections
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceInventory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    post:
+      operationId: changeServiceLink
+      summary: Manage or check one service connection
+      tags:
+        - secrets
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceLinkChange'
+      responses:
+        '200':
+          description: Manage or check one service connection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/workspaces/{workspaceId}/secrets:
     get:
       operationId: listSecrets
@@ -5845,6 +6182,9 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
 components:
   securitySchemes:
+    configBearer:
+      type: http
+      scheme: bearer
     sessionCookie:
       type: apiKey
       in: cookie
@@ -6203,6 +6543,334 @@ components:
         format: int32
         minimum: 1
   schemas:
+    ConfigProject:
+      type: object
+      required:
+        - id
+        - name
+        - environments
+        - pending
+      properties:
+        environments:
+          type: array
+          items:
+            type: string
+        pending:
+          type: integer
+        id:
+          type: string
+        name:
+          type: string
+    ConfigTarget:
+      type: object
+      required:
+        - id
+        - environment
+        - service
+        - version
+        - pollSeconds
+        - tokenDays
+        - directWrites
+      properties:
+        id:
+          type: string
+        environment:
+          type: string
+        service:
+          type: string
+        version:
+          type: string
+        pollSeconds:
+          type: integer
+        tokenDays:
+          type: integer
+        directWrites:
+          type: boolean
+    ConfigEntry:
+      type: object
+      required:
+        - projectId
+        - environment
+        - serviceId
+        - name
+        - format
+        - content
+        - removed
+      properties:
+        projectId:
+          type: string
+        environment:
+          type: string
+        serviceId:
+          type: string
+        name:
+          type: string
+        format:
+          type: string
+        content:
+          type: string
+          maxLength: 65536
+        removed:
+          type: boolean
+    ConfigRevision:
+      type: object
+      required:
+        - id
+        - entry
+        - revision
+        - state
+        - author
+        - reviewer
+        - createdAt
+      properties:
+        id:
+          type: string
+        entry:
+          $ref: '#/components/schemas/ConfigEntry'
+        revision:
+          type: integer
+        state:
+          type: string
+        author:
+          type: string
+        reviewer:
+          type: string
+        createdAt:
+          type: string
+    ConfigConsumer:
+      type: object
+      required:
+        - id
+        - serviceId
+        - environment
+        - service
+        - label
+        - expiresAt
+        - lastSeen
+        - applied
+        - appliedAt
+        - reported
+        - result
+        - reportedAt
+      properties:
+        id:
+          type: string
+        serviceId:
+          type: string
+        environment:
+          type: string
+        service:
+          type: string
+        label:
+          type: string
+        expiresAt:
+          type: string
+        lastSeen:
+          type: string
+        applied:
+          type: string
+        appliedAt:
+          type: string
+        reported:
+          type: string
+        result:
+          type: string
+        reportedAt:
+          type: string
+    ConfigIndex:
+      type: object
+      required:
+        - projects
+        - targets
+        - entries
+        - pending
+        - clients
+        - canManage
+      properties:
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigProject'
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigTarget'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigRevision'
+        pending:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigRevision'
+        clients:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigConsumer'
+        canManage:
+          type: boolean
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - requestId
+        - retryable
+      properties:
+        code:
+          type: string
+          example: INTERNAL_ERROR
+        message:
+          type: string
+          example: An unexpected error occurred.
+        requestId:
+          type: string
+          example: req_01h42ve5p67asdfghjklqwerty
+        retryable:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true
+    ConfigChange:
+      type: object
+      required:
+        - action
+        - entry
+        - baseRevision
+        - preview
+        - reviewId
+      properties:
+        action:
+          type: string
+        entry:
+          $ref: '#/components/schemas/ConfigEntry'
+        baseRevision:
+          type: integer
+        preview:
+          type: string
+        reviewId:
+          type: string
+    ConfigImpact:
+      type: object
+      required:
+        - serviceId
+        - environment
+        - service
+        - changed
+      properties:
+        serviceId:
+          type: string
+        environment:
+          type: string
+        service:
+          type: string
+        changed:
+          type: boolean
+    ConfigPreview:
+      type: object
+      required:
+        - preview
+        - approval
+        - impacts
+        - state
+      properties:
+        preview:
+          type: string
+        approval:
+          type: boolean
+        impacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigImpact'
+        state:
+          type: string
+    ConfigHistory:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigRevision'
+    ConfigCredential:
+      type: object
+      required:
+        - action
+        - projectId
+        - serviceId
+        - environment
+        - label
+        - clientId
+      properties:
+        action:
+          type: string
+        projectId:
+          type: string
+        serviceId:
+          type: string
+        environment:
+          type: string
+        label:
+          type: string
+        clientId:
+          type: string
+    ConfigIssued:
+      type: object
+      required:
+        - token
+        - id
+        - expiresAt
+      properties:
+        token:
+          type: string
+          readOnly: true
+        id:
+          type: string
+        expiresAt:
+          type: string
+    ConfigReport:
+      type: object
+      required:
+        - action
+        - version
+      properties:
+        action:
+          type: string
+        version:
+          type: string
+    ConfigFile:
+      type: object
+      required:
+        - name
+        - format
+        - content
+      properties:
+        name:
+          type: string
+        format:
+          type: string
+        content:
+          type: string
+    ConfigBundle:
+      type: object
+      required:
+        - version
+        - unchanged
+        - pollSeconds
+        - files
+      properties:
+        version:
+          type: string
+        unchanged:
+          type: boolean
+        pollSeconds:
+          type: integer
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigFile'
     DeviceSample:
       type: object
       required:
@@ -6327,29 +6995,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DeviceHost'
-    ErrorResponse:
-      type: object
-      additionalProperties: false
-      required:
-        - code
-        - message
-        - requestId
-        - retryable
-      properties:
-        code:
-          type: string
-          example: INTERNAL_ERROR
-        message:
-          type: string
-          example: An unexpected error occurred.
-        requestId:
-          type: string
-          example: req_01h42ve5p67asdfghjklqwerty
-        retryable:
-          type: boolean
-        details:
-          type: object
-          additionalProperties: true
     DeviceInvitation:
       type: object
       required:
@@ -8280,6 +8925,377 @@ components:
           type: integer
         offset:
           type: integer
+    VaultSession:
+      type: object
+      additionalProperties: false
+      required:
+        - configured
+        - unlocked
+      properties:
+        configured:
+          type: boolean
+        unlocked:
+          type: boolean
+        expires:
+          type: string
+    VaultGrant:
+      type: object
+      additionalProperties: false
+      required:
+        - userId
+        - view
+        - use
+        - manage
+      properties:
+        userId:
+          type: string
+        view:
+          type: boolean
+        use:
+          type: boolean
+        manage:
+          type: boolean
+    VaultEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+        - actor
+        - time
+      properties:
+        action:
+          type: string
+        actor:
+          type: string
+        time:
+          type: string
+    VaultItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - kind
+        - scope
+        - ownerId
+        - revision
+        - folder
+        - favorite
+        - disabled
+        - trashed
+        - canView
+        - canManage
+        - canUse
+        - revealable
+        - provider
+        - projectId
+        - environment
+        - expires
+        - updated
+        - usage
+        - grants
+        - history
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        scope:
+          type: string
+        ownerId:
+          type: string
+        revision:
+          type: integer
+        folder:
+          type: string
+        favorite:
+          type: boolean
+        disabled:
+          type: boolean
+        trashed:
+          type: boolean
+        canView:
+          type: boolean
+        canManage:
+          type: boolean
+        canUse:
+          type: boolean
+        revealable:
+          type: boolean
+        provider:
+          type: string
+        projectId:
+          type: string
+        environment:
+          type: string
+        expires:
+          type: string
+        updated:
+          type: string
+        usage:
+          type: array
+          items:
+            type: string
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultGrant'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultEvent'
+    VaultTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - environments
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        environments:
+          type: array
+          items:
+            type: string
+    VaultMember:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    VaultInventory:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - entries
+        - targets
+        - members
+      properties:
+        session:
+          $ref: '#/components/schemas/VaultSession'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultItem'
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultTarget'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultMember'
+    VaultSessionChange:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - setup
+            - unlock
+            - lock
+            - change
+            - touch
+        password:
+          type: string
+        currentPassword:
+          type: string
+        loginPassword:
+          type: string
+    VaultChange:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - create
+            - edit
+            - rotate
+            - trash
+            - restore
+            - disable
+            - enable
+            - purge
+            - grant
+            - favorite
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        kind:
+          type: string
+        scope:
+          type: string
+        projectId:
+          type: string
+        environment:
+          type: string
+        folder:
+          type: string
+        expires:
+          type: string
+        provider:
+          type: string
+        revealable:
+          type: boolean
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultGrant'
+    VaultReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: string
+    VaultReveal:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - revision
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+    VaultContents:
+      type: object
+      additionalProperties: false
+      required:
+        - fields
+      properties:
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+    ServiceCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - capability
+        - state
+      properties:
+        capability:
+          type: string
+        state:
+          type: string
+    ServiceLink:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - secretId
+        - ownerId
+        - provider
+        - service
+        - target
+        - projectId
+        - environment
+        - disabled
+        - revision
+        - checked
+        - checks
+        - history
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        secretId:
+          type: string
+        ownerId:
+          type: string
+        provider:
+          type: string
+        service:
+          type: string
+        target:
+          type: string
+        projectId:
+          type: string
+        environment:
+          type: string
+        disabled:
+          type: boolean
+        revision:
+          type: integer
+        checked:
+          type: string
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceCheck'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultEvent'
+    ServiceInventory:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceLink'
+    ServiceLinkChange:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - save
+            - check
+            - enable
+            - disable
+            - remove
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        secretId:
+          type: string
+        service:
+          type: string
+        target:
+          type: string
+        projectId:
+          type: string
+        environment:
+          type: string
     SecretKind:
       type: string
       enum:
@@ -8359,7 +9375,11 @@ components:
           minLength: 1
           maxLength: 80
         scope:
-          $ref: '#/components/schemas/SecretScope'
+          type: string
+          enum:
+            - personal
+            - workspace
+          description: Project and environment bindings require a vault entry with a concrete target.
         kind:
           $ref: '#/components/schemas/SecretKind'
         description:

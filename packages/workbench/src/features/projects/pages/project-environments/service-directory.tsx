@@ -122,6 +122,13 @@ function ServiceRow({ projectId, row }: { projectId: string; row: EnvironmentSer
         className="space-y-3 bg-[var(--sm-bg-well)] px-4 py-3"
       >
         <ServiceDetails location={row} commit={row.commit} />
+        <Link
+          to="/settings"
+          search={{ tab: 'configs', projectId, configScope: row.id }}
+          className="inline-flex text-xs text-[var(--sm-tint-indigo-fg)] hover:underline"
+        >
+          查看服务配置
+        </Link>
         <p className="text-xs text-[var(--sm-text-muted)]">
           最近回报 · {row.agentName} · {reportTime(row.updatedAt)}
         </p>

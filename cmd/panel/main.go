@@ -21,6 +21,10 @@ import (
 	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/agents"
 	agentspg "solomast/internal/agents/pgstore"
+	"solomast/internal/configs"
+	configpg "solomast/internal/configs/pgstore"
+	"solomast/internal/connections"
+	connectionspg "solomast/internal/connections/pgstore"
 	"solomast/internal/delivery"
 	"solomast/internal/delivery/gitlocal"
 	deliverypg "solomast/internal/delivery/pgstore"
@@ -86,6 +90,8 @@ func run(parent context.Context) error {
 	}
 
 	var (
+		configStore configs.Service
+		links       *connections.Service
 		deviceSvc   *devices.Service
 		gateway     *http.Server
 		pinger      httpapi.DatabasePinger
@@ -116,6 +122,7 @@ func run(parent context.Context) error {
 		}
 
 		accessStore := accesspg.New(pool)
+		configStore = &configpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}
 		deviceSvc = &devices.Service{Store: devicespg.New(pool)}
 		if addr := os.Getenv("SOLOMAST_DEVICE_LISTEN"); addr != "" {
 			deviceSvc.Address = os.Getenv("SOLOMAST_DEVICE_ADDRESS")
@@ -131,6 +138,14 @@ func run(parent context.Context) error {
 		})
 		if err != nil {
 			return fmt.Errorf("init access service: %w", err)
+		}
+		// Refuse to put reusable credentials behind a key that disappears on restart.
+		if strings.TrimSpace(os.Getenv("SOLOMAST_MASTER_KEY")) != "" || strings.TrimSpace(os.Getenv("SOLOMAST_MASTER_KEY_FILE")) != "" {
+			links = &connections.Service{
+				Vault: access.NewVault(accessSvc, accessStore),
+				Store: &connectionspg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx, Check: accesspg.RequireVaultSession},
+				Probe: connections.ReadProbe,
+			}
 		}
 
 		gitStore := deliverypg.New(pool, accessStore.InsertAuditLogTx)
@@ -253,6 +268,7 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init agents service: %w", err)
 		}
 		mcpGateway = mcp.NewGateway(mcp.Config{
+			Configs: configStore,
 			OnAgentReport: func(wsID id.WorkspaceID) {
 				sseBroker.PublishWorkspaceEvent(wsID, "agent.reported", struct{}{})
 			},
@@ -308,6 +324,8 @@ func run(parent context.Context) error {
 	}
 	handler := httpapi.NewServer(httpapi.Deps{
 		Web:               bundle,
+		Configs:           configStore,
+		Connections:       links,
 		Devices:           deviceSvc,
 		SetupEntry:        setupEntry,
 		Version:           panelVersion,

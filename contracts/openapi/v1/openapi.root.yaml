@@ -9,6 +9,14 @@ servers:
 security:
   - sessionCookie: []
 paths:
+  /api/v1/workspaces/{workspaceId}/configurations:
+    $ref: "./paths/configs.yaml#/configurations"
+  /api/v1/workspaces/{workspaceId}/configurations/history:
+    $ref: "./paths/configs.yaml#/configurationshistory"
+  /api/v1/workspaces/{workspaceId}/configurations/clients:
+    $ref: "./paths/configs.yaml#/configurationsclients"
+  /api/v1/workspaces/{workspaceId}/config-runtime:
+    $ref: "./paths/configs.yaml#/configruntime"
   /api/v1/workspaces/{workspaceId}/devices:
     $ref: "./paths/devices.yaml#/listDevices"
   /api/v1/workspaces/{workspaceId}/devices/invitations:
@@ -82,6 +90,16 @@ paths:
   /api/v1/workspaces/{workspaceId}/timeline:
     $ref: "./paths/timeline.yaml#/timeline"
 
+  /api/v1/workspaces/{workspaceId}/vault:
+    $ref: "./paths/vault.yaml#/getVault"
+  /api/v1/workspaces/{workspaceId}/vault/session:
+    $ref: "./paths/vault.yaml#/updateVaultSession"
+  /api/v1/workspaces/{workspaceId}/vault/entries:
+    $ref: "./paths/vault.yaml#/changeVaultEntry"
+  /api/v1/workspaces/{workspaceId}/vault/reveal:
+    $ref: "./paths/vault.yaml#/revealVaultEntry"
+  /api/v1/workspaces/{workspaceId}/connections:
+    $ref: "./paths/vault.yaml#/listServiceLinks"
   /api/v1/workspaces/{workspaceId}/secrets:
     $ref: "./paths/secrets.yaml#/secrets"
   /api/v1/workspaces/{workspaceId}/secrets/{secretId}:
@@ -327,6 +345,9 @@ paths:
 
 components:
   securitySchemes:
+    configBearer:
+      type: http
+      scheme: bearer
     sessionCookie:
       type: apiKey
       in: cookie

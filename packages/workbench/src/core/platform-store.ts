@@ -134,26 +134,6 @@ export interface SecretRefRecord {
   lastUsedAt: string;
 }
 
-export interface ServiceConnectionRecord {
-  id: string;
-  name: string;
-  provider: 'Cloudflare' | '阿里云 DNS' | 'S3 兼容存储' | '飞书' | 'SMTP / Resend' | 'Webhook';
-  accountLabel: string;
-  status: 'healthy' | 'warn' | 'disabled';
-  dependentResources: string[];
-  lastCallAt: string;
-}
-
-export interface LayeredConfigRecord {
-  id: string;
-  key: string;
-  scopeLevel: '全局默认' | '设备覆盖' | '项目覆盖';
-  effectiveValue: string;
-  inheritedFrom: string;
-  impactedServices: string[];
-  description: string;
-}
-
 export interface ImportCandidateRecord {
   id: string;
   sourceKind: '本地目录' | 'Git 仓库' | '运行中容器';
@@ -179,8 +159,6 @@ export interface PlatformV1Dataset {
   adaptiveGuardPct: number;
   feedbacks: FeedbackItemRecord[];
   secrets: SecretRefRecord[];
-  connections: ServiceConnectionRecord[];
-  layeredConfigs: LayeredConfigRecord[];
   importCandidates: ImportCandidateRecord[];
 }
 
@@ -677,82 +655,6 @@ const INITIAL_PLATFORM_DATA: PlatformV1Dataset = {
       scopeProjects: ['全局审批与告警'],
       updatedAt: '12-01',
       lastUsedAt: '3 分钟前',
-    },
-  ],
-  connections: [
-    {
-      id: 'conn_cf',
-      name: 'Cloudflare DNS（主账户）',
-      provider: 'Cloudflare',
-      accountLabel: 'xiaoke.dev 域托管',
-      status: 'healthy',
-      dependentResources: ['mailpulse.xiaoke.dev', 'docusnap.xiaoke.dev', 'dev-billing.xiaoke.dev'],
-      lastCallAt: '14 分钟前',
-    },
-    {
-      id: 'conn_ali',
-      name: '阿里云 DNS（国内备用域）',
-      provider: '阿里云 DNS',
-      accountLabel: 'RAM 受限仅 DNS 解析权限',
-      status: 'healthy',
-      dependentResources: ['status.xiaoke.dev'],
-      lastCallAt: '3 天前',
-    },
-    {
-      id: 'conn_s3',
-      name: 'Cloudflare R2 / S3 备份桶',
-      provider: 'S3 兼容存储',
-      accountLabel: 's3://solomast-backups',
-      status: 'healthy',
-      dependentResources: ['PG 17 每日全量备份', 'MailPulse 增量归档'],
-      lastCallAt: '刚刚',
-    },
-    {
-      id: 'conn_feishu',
-      name: '飞书审批与告警机器人',
-      provider: '飞书',
-      accountLabel: '独立开发者运维群',
-      status: 'healthy',
-      dependentResources: ['高危审批提醒', '节点离线告警', '备份失败通知'],
-      lastCallAt: '3 分钟前',
-    },
-    {
-      id: 'conn_resend',
-      name: 'Resend / SMTP 邮件通知',
-      provider: 'SMTP / Resend',
-      accountLabel: 'alerts@xiaoke.dev',
-      status: 'warn',
-      dependentResources: ['每周系统巡检汇总'],
-      lastCallAt: '昨天 08:00',
-    },
-  ],
-  layeredConfigs: [
-    {
-      id: 'cfg_1',
-      key: 'telemetry.collection_mode',
-      scopeLevel: '全局默认',
-      effectiveValue: 'standard（15s 采样 / 80% 自适应降级）',
-      inheritedFrom: '系统安全基线',
-      impactedServices: ['hk-vps-01', 'home-mac-mini'],
-      description: '控制主机指标采集频率与高负载自动保护阈值。',
-    },
-    {
-      id: 'cfg_2',
-      key: 'frp.offline_page.enabled',
-      scopeLevel: '设备覆盖',
-      effectiveValue: 'true（断线 5 秒自动展示自定义离线页）',
-      inheritedFrom: '覆盖全局默认（false）',
-      impactedServices: ['home-docs.xiaoke.dev', 'dev-mailpulse.xiaoke.dev'],
-      description: '家庭主机休眠或重连期间对外展示友好提示页而非 502。',
-    },
-    {
-      id: 'cfg_3',
-      key: 'deploy.approval.require_totp',
-      scopeLevel: '项目覆盖',
-      effectiveValue: 'true（生产环境强制 6 位 TOTP 核验）',
-      inheritedFrom: 'MailPulse 安全策略',
-      impactedServices: ['MailPulse 生产发布'],
-      description: '高风险生产发布与数据库迁移必须经人工 TOTP 复核。',
     },
   ],
   importCandidates: [

@@ -606,3 +606,12 @@ func ParseDocumentReview(value string) (DocumentReviewID, error) {
 	}
 	return DocumentReviewID(value), nil
 }
+
+// NewConnection generates a service connection identifier.
+func NewConnection() string { return mustGenerate("con") }
+
+// NewConfigChange identifies a publication or a pending review.
+func NewConfigChange() string { return mustGenerate("cfg") }
+
+// NewConfigClient identifies one runtime reader independently of its bearer.
+func NewConfigClient() string { return mustGenerate("cfr") }

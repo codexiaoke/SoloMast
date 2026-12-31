@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useProjectSpaceConfig } from '../../../../core/project-space-store';
 import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { Button } from '../../../../shared/components/ui/button';
@@ -45,17 +45,26 @@ export function ProjectEnvironmentsPage({ projectId, search }: Props) {
     <PageShell
       title="环境与发布"
       actions={
-        history || data?.services.length ? (
-          <SegmentedControl
-            ariaLabel="环境与发布视图"
-            value={history ? 'history' : 'services'}
-            options={[
-              { id: 'services', label: '环境概览' },
-              { id: 'history', label: '发布记录' },
-            ]}
-            onChange={(tab) => open(tab === 'services' ? undefined : 'all')}
-          />
-        ) : null
+        <>
+          <Link
+            to="/settings"
+            search={{ tab: 'configs', projectId }}
+            className="text-xs text-[var(--sm-text-muted)] hover:text-[var(--sm-text)]"
+          >
+            项目配置
+          </Link>
+          {history || data?.services.length ? (
+            <SegmentedControl
+              ariaLabel="环境与发布视图"
+              value={history ? 'history' : 'services'}
+              options={[
+                { id: 'services', label: '环境概览' },
+                { id: 'history', label: '发布记录' },
+              ]}
+              onChange={(tab) => open(tab === 'services' ? undefined : 'all')}
+            />
+          ) : null}
+        </>
       }
     >
       {isError ? (
