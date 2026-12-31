@@ -6,9 +6,11 @@ export const HostRoleSchema = z.enum(['client_only', 'dev_channel', 'edge_node']
 /** Active local share managed by the independent Go solomast-device daemon. */
 export const ActiveLocalShareSchema = z.object({
   id: z.string().min(1).max(128),
-  kind: z.enum(['preview', 'db_tunnel', 'frp_service']),
+  kind: z.enum(['preview', 'db_tunnel', 'frp_service', 'mesh']),
   label: z.string().min(1),
   localTarget: z.string().min(1),
+  virtualAddress: z.string().optional(),
+  destination: z.string().optional(),
   publicUrl: z.string().nullable(),
   expiresAt: z.string().nullable(),
   createdBy: z.enum(['desktop', 'cli', 'mcp', 'panel']),

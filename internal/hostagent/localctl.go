@@ -33,15 +33,18 @@ const (
 
 // LocalShare describes one active local tunnel or time-limited development preview.
 type LocalShare struct {
-	ID          string  `json:"id"`
-	Kind        string  `json:"kind"`
-	Label       string  `json:"label"`
-	LocalTarget string  `json:"localTarget"`
-	PublicURL   *string `json:"publicUrl"`
-	ExpiresAt   *string `json:"expiresAt"`
-	CreatedBy   string  `json:"createdBy"`
-	expiry      *time.Timer
-	run         *previewRun
+	ID             string  `json:"id"`
+	Kind           string  `json:"kind"`
+	Label          string  `json:"label"`
+	LocalTarget    string  `json:"localTarget"`
+	PublicURL      *string `json:"publicUrl"`
+	ExpiresAt      *string `json:"expiresAt"`
+	CreatedBy      string  `json:"createdBy"`
+	expiry         *time.Timer
+	run            *shareRun
+	ready          bool
+	VirtualAddress string `json:"virtualAddress,omitempty"`
+	Destination    string `json:"destination,omitempty"`
 }
 
 // LocalControlStatus is returned by GET /v1/status to both Electron desktop and solomast CLI.
@@ -74,6 +77,7 @@ type LocalControlServer struct {
 	panelURL   string
 	shares     map[string]LocalShare
 	frpcPath   string
+	meshPath   string
 	grantEpoch uint64
 	closed     bool
 	edge       *Daemon
@@ -94,12 +98,14 @@ func NewLocalControlServer(
 		initialRole = HostRoleClientOnly
 	}
 	exe, _ := os.Executable()
-	frpc := ""
+	frpc, mesh := "", ""
 	if filepath.IsAbs(exe) {
 		frpc = filepath.Join(filepath.Dir(exe), "frpc")
+		mesh = filepath.Join(filepath.Dir(exe), "easytier-core")
 	}
 	return &LocalControlServer{
 		frpcPath:   frpc,
+		meshPath:   mesh,
 		logger:     logger,
 		policies:   policies,
 		socketPath: socketPath,
@@ -171,6 +177,8 @@ func (s *LocalControlServer) Handler() http.Handler {
 	if s.edge != nil {
 		mux.HandleFunc("POST /v1/pair", s.handlePair)
 	}
+	mux.HandleFunc("GET /v1/networks", s.handleNetworks)
+	mux.HandleFunc("POST /v1/networks/{id}/connection", s.handleConnectNetwork)
 	mux.HandleFunc("POST /v1/previews", s.handleCreatePreview)
 	mux.HandleFunc("POST /v1/previews/publish", s.handleCreatePreview)
 	mux.HandleFunc("DELETE /v1/previews/{id}", s.handleDeleteShare)
@@ -185,7 +193,7 @@ func (s *LocalControlServer) snapshotStatus() LocalControlStatus {
 
 	list := make([]LocalShare, 0, len(s.shares))
 	for _, share := range s.shares {
-		if share.run == nil || share.PublicURL != nil {
+		if share.run == nil || share.ready {
 			list = append(list, share)
 		}
 	}

@@ -1,0 +1,222 @@
+package hostagent
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+func saveMeshGrant(t *testing.T, dir string, g meshGrant) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(dir, "network-grants"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "network-grants", "mesh-"+g.InstanceID+".json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func testGrant(t *testing.T) meshGrant {
+	t.Helper()
+	return meshGrant{PanelURL: "https://panel.test", InstanceID: uuid.NewString(), Label: "Development", Network: "development", Address: "10.65.0.1/24",
+		Credential: base64.StdEncoding.EncodeToString([]byte(randomHex(16))), Peers: []string{"tcp://127.0.0.1:12000"}, LocalPort: 12001, Destination: "10.65.0.2:8080", ValidUntil: time.Now().Add(time.Hour)}
+}
+
+func TestNetworkGrantScopeAndRedaction(t *testing.T) {
+	dir := t.TempDir()
+	g := testGrant(t)
+	s := NewLocalControlServer(nil, NewPolicyStore(PolicySnapshot{}), "", dir, "test", HostRoleDevChannel)
+	s.SetInitialPanelURL(g.PanelURL)
+	h := s.Handler()
+	saveMeshGrant(t, dir, g)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), "GET", "/v1/networks", nil))
+	if !strings.Contains(w.Body.String(), g.InstanceID) || strings.Contains(w.Body.String(), g.Credential) || strings.Contains(w.Body.String(), g.Peers[0]) {
+		t.Fatal("missing profile or sensitive data in network listing")
+	}
+	for _, change := range []func(*meshGrant){
+		func(v *meshGrant) { v.PanelURL = "https://other.test" },
+		func(v *meshGrant) { v.ValidUntil = time.Now().Add(-time.Second) },
+		func(v *meshGrant) { v.Peers = []string{"file:///tmp/untrusted"} },
+		func(v *meshGrant) { v.Credential = "invalid" },
+		func(v *meshGrant) { v.Destination = "10.100.1.1:3000" },
+		func(v *meshGrant) { v.Destination = "127.0.0.1:3000" },
+		func(v *meshGrant) { v.LocalPort = 1 },
+	} {
+		v := g
+		change(&v)
+		saveMeshGrant(t, dir, v)
+		previewRequest(t, h, "POST", "/v1/networks/"+g.InstanceID+"/connection", "", 403)
+	}
+	if _, ok := s.networkProfile("../invalid", g.PanelURL); ok {
+		t.Fatal("accepted invalid instance")
+	}
+}
+
+func TestNetworkWorkerExpiryAndStaleSession(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := NewLocalControlServer(nil, NewPolicyStore(PolicySnapshot{}), "", "", "test", HostRoleDevChannel)
+		worker := func(ctx context.Context, ready chan<- struct{}) { ready <- struct{}{}; <-ctx.Done() }
+		a := LocalShare{ID: "a", Kind: "mesh", LocalTarget: "127.0.0.1:12200"}
+		b := LocalShare{ID: "b", Kind: "mesh", LocalTarget: "127.0.0.1:12201"}
+		old, err := s.startShare(t.Context(), a, 0, time.Now().Add(time.Minute), worker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.startShare(t.Context(), b, 0, time.Now().Add(time.Hour), worker); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if got := s.snapshotStatus(); got.ActiveShares != 1 || got.Shares[0].ID != "b" {
+			t.Fatalf("wrong shares after expiry: %v", got.Shares)
+		}
+		if _, err := s.startShare(t.Context(), a, 0, time.Now().Add(time.Hour), worker); err != nil {
+			t.Fatal(err)
+		}
+		s.removeFinished(a.ID, old.run)
+		if s.snapshotStatus().ActiveShares != 2 {
+			t.Fatal("old completion removed the new connection")
+		}
+		s.stopShares()
+		if s.snapshotStatus().ActiveShares != 0 {
+			t.Fatal("shares survived daemon shutdown")
+		}
+	})
+}
+
+func startMeshPeer(t *testing.T, dir, bin string, index int) meshGrant {
+	t.Helper()
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprintf(w, "network-%d", index) }))
+	t.Cleanup(app.Close)
+	g := testGrant(t)
+	g.Network = fmt.Sprintf("lab-%d", index)
+	g.Address = fmt.Sprintf("10.198.%d.1/24", index)
+	g.Destination = fmt.Sprintf("10.198.%d.2:%d", index, tcpPort(t, app.Listener.Addr()))
+	g.LocalPort = uint16(loopbackPort(t))
+	g.Peers = []string{fmt.Sprintf("tcp://127.0.0.1:%d", loopbackPort(t))}
+	rpc := fmt.Sprintf("127.0.0.1:%d", loopbackPort(t))
+	cfg := fmt.Sprintf(`instance_id = "%s"
+listeners = ["%s"]
+ipv4 = "10.198.%d.2/24"
+stun_servers = []
+stun_servers_v6 = []
+tcp_stun_servers = []
+tcp_whitelist = ["%d"]
+udp_whitelist = ["0"]
+credential_file = "%s"
+[network_identity]
+network_name = "%s"
+network_secret = "%s"
+[secure_mode]
+enabled = true
+[flags]
+no_tun = true
+bind_device = false
+enable_ipv6 = false
+disable_upnp = true
+disable_p2p = true
+disable_udp_hole_punching = true
+disable_tcp_hole_punching = true
+disable_relay_data = true
+`, uuid.NewString(), g.Peers[0], index, tcpPort(t, app.Listener.Addr()), filepath.Join(dir, "members.json"), g.Network, randomHex(32))
+	path := filepath.Join(dir, "server.toml")
+	if err := os.WriteFile(path, []byte(cfg), 0600); err != nil {
+		t.Fatal(err)
+	}
+	core := exec.CommandContext(t.Context(), filepath.Join(bin, "easytier-core"), "--state-dir", dir, "--rpc-portal", rpc, "--rpc-portal-whitelist", "127.0.0.1/32", "-c", path)
+	core.Env = []string{"HOME=" + dir, "TMPDIR=" + dir}
+	core.Dir = dir
+	if err := core.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = core.Process.Kill(); _ = core.Wait() })
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+	defer cancel()
+	for ctx.Err() == nil {
+		time.Sleep(100 * time.Millisecond)
+		cli := exec.CommandContext(ctx, filepath.Join(bin, "easytier-cli"), "-p", rpc, "-o", "json", "credential", "generate", "--ttl", "120", "--reusable", "false")
+		cli.Env = core.Env
+		var result struct {
+			Credential string `json:"credential_secret"`
+		}
+		if data, err := cli.Output(); err == nil && json.Unmarshal(data, &result) == nil && result.Credential != "" {
+			g.Credential = result.Credential
+			g.ValidUntil = time.Now().Add(100 * time.Second)
+			return g
+		}
+	}
+	t.Fatal("test peer did not issue a credential")
+	return g
+}
+
+func TestTwoNetworksWithRealEasyTier(t *testing.T) {
+	bin := os.Getenv("SOLOMAST_TEST_EASYTIER_DIR")
+	if testing.Short() || bin == "" {
+		t.Skip("set SOLOMAST_TEST_EASYTIER_DIR to the EasyTier binary directory")
+	}
+	dir := t.TempDir()
+	s := NewLocalControlServer(nil, NewPolicyStore(PolicySnapshot{}), "", dir, "test", HostRoleDevChannel)
+	s.meshPath = filepath.Join(bin, "easytier-core")
+	s.SetInitialPanelURL("https://panel.test")
+	defer s.stopShares()
+	h := s.Handler()
+	var networks []meshGrant
+	for i := 21; i <= 22; i++ {
+		g := startMeshPeer(t, t.TempDir(), bin, i)
+		saveMeshGrant(t, dir, g)
+		networks = append(networks, g)
+		previewRequest(t, h, "POST", "/v1/networks/"+g.InstanceID+"/connection", "", 201)
+	}
+	check := func(i int, want bool) {
+		t.Helper()
+		client := &http.Client{Timeout: time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
+		ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+		defer cancel()
+		for ctx.Err() == nil {
+			r, _ := http.NewRequestWithContext(ctx, "GET", "http://"+networks[i].share().LocalTarget, nil)
+			res, err := client.Do(r)
+			if err == nil {
+				data, e := io.ReadAll(io.LimitReader(res.Body, 128))
+				_ = res.Body.Close()
+				if !want || e != nil || string(data) != fmt.Sprintf("network-%d", 21+i) {
+					t.Fatal("unexpected service or stale connection")
+				}
+				return
+			}
+			if !want {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		t.Fatalf("unreachable network %d", i)
+	}
+	check(0, true)
+	check(1, true)
+	previewRequest(t, h, "POST", "/v1/networks/"+networks[0].InstanceID+"/connection", "", 409)
+	previewRequest(t, h, "DELETE", "/v1/shares/"+networks[0].InstanceID, "", 200)
+	check(0, false)
+	check(1, true)
+	previewRequest(t, h, "POST", "/v1/networks/"+networks[0].InstanceID+"/connection", "", 201)
+	check(0, true)
+	previewRequest(t, h, "POST", "/v1/emergency/unbind", "", 200)
+	check(0, false)
+	check(1, false)
+}

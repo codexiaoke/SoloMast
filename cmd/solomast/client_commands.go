@@ -58,7 +58,7 @@ func callLocalDaemon(ctx context.Context, method, path string, body any, out any
 		req.Header.Set("Content-Type", "application/json")
 	}
 	client := daemonSocketClient(socketPath)
-	if path == "/v1/pair" || path == "/v1/previews/publish" {
+	if path == "/v1/pair" || path == "/v1/previews/publish" || strings.HasPrefix(path, "/v1/networks/") {
 		// Pairing and HTTPS route verification wait on a remote endpoint.
 		client.Timeout = 15 * time.Second
 	}

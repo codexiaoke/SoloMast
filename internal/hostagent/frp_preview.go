@@ -39,37 +39,6 @@ type previewGrant struct {
 	ValidUntil     time.Time `json:"validUntil"`
 }
 
-type previewRun struct {
-	cancel context.CancelFunc
-	done   chan struct{}
-}
-
-func readPrivateProfile(stateDir, name string, dst any) error {
-	if stateDir == "" {
-		return errors.New("missing device state")
-	}
-	root, err := os.OpenRoot(stateDir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = root.Close() }()
-	f, err := root.Open(filepath.Join("network-grants", name))
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 64<<10 {
-		return errors.New("expected a private profile")
-	}
-	d := json.NewDecoder(io.LimitReader(f, 64<<10))
-	d.DisallowUnknownFields()
-	if d.Decode(dst) != nil || d.Decode(new(any)) != io.EOF {
-		return errors.New("invalid profile")
-	}
-	return nil
-}
-
 func (g previewGrant) valid(port int, panel string, expires time.Time) bool {
 	u, err := url.Parse(g.PublicURL)
 	digest, e := hex.DecodeString(g.AccessCodeHash)
@@ -214,47 +183,8 @@ func (s *LocalControlServer) publish(ctx context.Context, share LocalShare, port
 	if readPrivateProfile(s.stateDir, fmt.Sprintf("preview-%d.json", port), &grant) != nil || !grant.valid(port, panel, expires) {
 		return share, errors.New("no valid private preview grant for this panel, port and lifetime")
 	}
-	s.mu.Lock()
-	if s.hostRole == HostRoleClientOnly || epoch != s.grantEpoch || panel != s.panelURL || s.closed || s.frpcPath == "" {
-		s.mu.Unlock()
-		return share, errors.New("enable the local development channel first")
-	}
-	for _, v := range s.shares {
-		if v.run != nil && v.LocalTarget == share.LocalTarget {
-			s.mu.Unlock()
-			return share, errors.New("this port is already being published")
-		}
-	}
-	// Keep the share alive after the caller disconnects, bounded by the grant and daemon lifecycle.
-	life, cancel := context.WithDeadline(context.Background(), expires)
-	run := &previewRun{cancel: cancel, done: make(chan struct{})}
-	share.run = run
-	s.shares[share.ID] = share
-	s.mu.Unlock()
-	ready := make(chan struct{}, 1)
-	go func() {
-		defer s.stopShare(share.ID)
-		defer close(run.done)
-		defer cancel()
-		s.runPreview(life, share, grant, expires, ready)
-	}()
-	select {
-	case <-ctx.Done():
-	case <-run.done:
-	case <-ready:
-		s.mu.Lock()
-		current, ok := s.shares[share.ID]
-		if ok && current.run == run && life.Err() == nil && ctx.Err() == nil {
-			current.PublicURL = &grant.PublicURL
-			s.shares[share.ID] = current
-			s.mu.Unlock()
-			return current, nil
-		}
-		s.mu.Unlock()
-	}
-	cancel()
-	<-run.done
-	return share, errors.New("unable to verify the HTTPS route, frpc or local service")
+	share.PublicURL = &grant.PublicURL
+	return s.startShare(ctx, share, epoch, expires, func(life context.Context, ready chan<- struct{}) { s.runPreview(life, share, grant, expires, ready) })
 }
 
 func (s *LocalControlServer) runPreview(ctx context.Context, share LocalShare, g previewGrant, end time.Time, ready chan<- struct{}) {
