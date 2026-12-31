@@ -33,6 +33,7 @@ export interface AppShellProps {
   activeProjectTab?: ProjectModuleKey;
   topbarTitle: string;
   topbarSubtitle?: string;
+  topbarExtra?: ReactNode;
   pendingApprovalCount: number;
   pausedTaskCount: number;
   projects: readonly ProjectRecord[];
@@ -58,6 +59,7 @@ export function AppShell({
   activeProjectTab,
   topbarTitle,
   topbarSubtitle,
+  topbarExtra,
   pendingApprovalCount,
   pausedTaskCount,
   projects,
@@ -185,6 +187,8 @@ export function AppShell({
                 <span className="hidden sm:inline">跳转或操作…</span>
                 <KbdKey className="hidden sm:inline-flex">⌘K</KbdKey>
               </button>
+
+              {topbarExtra}
 
               <PopoverSelect
                 ariaLabel="切换本设备实时刷新策略"

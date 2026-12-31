@@ -1008,6 +1008,124 @@ export type UpvotePublicFeedbackResponse = {
     upvoted: boolean;
 };
 
+export type NotificationCategory = 'feedback' | 'git' | 'project' | 'system' | 'security';
+
+export type NotificationSeverity = 'info' | 'warn' | 'critical';
+
+export type NotificationMessage = {
+    id: string;
+    workspaceId: string;
+    workspaceName: string;
+    category: NotificationCategory;
+    eventType: string;
+    severity: NotificationSeverity;
+    title: string;
+    body: string;
+    linkPath: string;
+    resourceType: string;
+    resourceId: string;
+    readAt?: string | null;
+    acknowledgedAt?: string | null;
+    createdAt: string;
+};
+
+export type NotificationPage = {
+    items: Array<NotificationMessage>;
+    total: number;
+    unreadCount: number;
+    limit: number;
+    offset: number;
+};
+
+export type MarkAllNotificationsReadRequest = {
+    workspaceId?: string;
+};
+
+export type MarkAllNotificationsReadResponse = {
+    updated: number;
+};
+
+export type NotificationChannelKind = 'feishu' | 'webhook' | 'email_resend' | 'email_smtp';
+
+export type NotificationChannel = {
+    id: string;
+    workspaceId: string;
+    name: string;
+    kind: NotificationChannelKind;
+    enabled: boolean;
+    events: Array<string>;
+    minSeverity: NotificationSeverity;
+    targetSummary: string;
+    lastStatus: string;
+    lastError: string;
+    lastTestedAt?: string | null;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type NotificationChannelList = {
+    items: Array<NotificationChannel>;
+};
+
+/**
+ * Write-only transport credentials sealed by the panel envelope cipher.
+ */
+export type NotificationChannelConfigInput = {
+    webhookUrl?: string;
+    signingSecret?: string;
+    apiKey?: string;
+    fromEmail?: string;
+    toEmails?: Array<string>;
+    smtpHost?: string;
+    smtpPort?: number;
+    smtpUsername?: string;
+    smtpPassword?: string;
+    smtpUseTls?: boolean;
+};
+
+export type CreateNotificationChannelRequest = {
+    name: string;
+    kind: NotificationChannelKind;
+    enabled?: boolean;
+    events?: Array<string>;
+    minSeverity?: NotificationSeverity;
+    config: NotificationChannelConfigInput;
+};
+
+export type UpdateNotificationChannelRequest = {
+    name?: string;
+    enabled?: boolean;
+    events?: Array<string>;
+    minSeverity?: NotificationSeverity;
+    config?: NotificationChannelConfigInput;
+};
+
+export type NotificationDeliveryStatus = 'queued' | 'succeeded' | 'failed';
+
+export type NotificationDelivery = {
+    id: string;
+    workspaceId: string;
+    channelId: string;
+    channelName: string;
+    channelKind: NotificationChannelKind;
+    messageId: string;
+    eventType: string;
+    title: string;
+    status: NotificationDeliveryStatus;
+    attemptCount: number;
+    httpStatus: number;
+    errorMessage: string;
+    createdAt: string;
+    deliveredAt?: string | null;
+};
+
+export type NotificationDeliveryPage = {
+    items: Array<NotificationDelivery>;
+    total: number;
+    limit: number;
+    offset: number;
+};
+
 export type TimelineEvent = {
     id: string;
     workspaceId: string;
@@ -5719,6 +5837,415 @@ export type UpvotePublicFeedbackResponses = {
 };
 
 export type UpvotePublicFeedbackResponse2 = UpvotePublicFeedbackResponses[keyof UpvotePublicFeedbackResponses];
+
+export type ListNotificationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        workspaceId?: string;
+        category?: NotificationCategory;
+        unreadOnly?: boolean;
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/notifications';
+};
+
+export type ListNotificationsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListNotificationsError = ListNotificationsErrors[keyof ListNotificationsErrors];
+
+export type ListNotificationsResponses = {
+    /**
+     * Unified in-app notification inbox
+     */
+    200: NotificationPage;
+};
+
+export type ListNotificationsResponse = ListNotificationsResponses[keyof ListNotificationsResponses];
+
+export type MarkAllNotificationsReadData = {
+    body?: MarkAllNotificationsReadRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notifications/read-all';
+};
+
+export type MarkAllNotificationsReadErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type MarkAllNotificationsReadError = MarkAllNotificationsReadErrors[keyof MarkAllNotificationsReadErrors];
+
+export type MarkAllNotificationsReadResponses = {
+    /**
+     * Count of updated unread notifications
+     */
+    200: MarkAllNotificationsReadResponse;
+};
+
+export type MarkAllNotificationsReadResponse2 = MarkAllNotificationsReadResponses[keyof MarkAllNotificationsReadResponses];
+
+export type MarkNotificationReadData = {
+    body?: never;
+    path: {
+        notificationId: string;
+    };
+    query?: never;
+    url: '/api/v1/notifications/{notificationId}/read';
+};
+
+export type MarkNotificationReadErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type MarkNotificationReadError = MarkNotificationReadErrors[keyof MarkNotificationReadErrors];
+
+export type MarkNotificationReadResponses = {
+    /**
+     * Updated notification message
+     */
+    200: NotificationMessage;
+};
+
+export type MarkNotificationReadResponse = MarkNotificationReadResponses[keyof MarkNotificationReadResponses];
+
+export type AcknowledgeNotificationData = {
+    body?: never;
+    path: {
+        notificationId: string;
+    };
+    query?: never;
+    url: '/api/v1/notifications/{notificationId}/acknowledge';
+};
+
+export type AcknowledgeNotificationErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type AcknowledgeNotificationError = AcknowledgeNotificationErrors[keyof AcknowledgeNotificationErrors];
+
+export type AcknowledgeNotificationResponses = {
+    /**
+     * Acknowledged notification message
+     */
+    200: NotificationMessage;
+};
+
+export type AcknowledgeNotificationResponse = AcknowledgeNotificationResponses[keyof AcknowledgeNotificationResponses];
+
+export type ListNotificationChannelsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/notification-channels';
+};
+
+export type ListNotificationChannelsErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListNotificationChannelsError = ListNotificationChannelsErrors[keyof ListNotificationChannelsErrors];
+
+export type ListNotificationChannelsResponses = {
+    /**
+     * Workspace notification channels (credentials redacted)
+     */
+    200: NotificationChannelList;
+};
+
+export type ListNotificationChannelsResponse = ListNotificationChannelsResponses[keyof ListNotificationChannelsResponses];
+
+export type CreateNotificationChannelData = {
+    body: CreateNotificationChannelRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/notification-channels';
+};
+
+export type CreateNotificationChannelErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type CreateNotificationChannelError = CreateNotificationChannelErrors[keyof CreateNotificationChannelErrors];
+
+export type CreateNotificationChannelResponses = {
+    /**
+     * Created notification channel
+     */
+    201: NotificationChannel;
+};
+
+export type CreateNotificationChannelResponse = CreateNotificationChannelResponses[keyof CreateNotificationChannelResponses];
+
+export type DeleteNotificationChannelData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        channelId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/notification-channels/{channelId}';
+};
+
+export type DeleteNotificationChannelErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteNotificationChannelError = DeleteNotificationChannelErrors[keyof DeleteNotificationChannelErrors];
+
+export type DeleteNotificationChannelResponses = {
+    /**
+     * Notification channel deleted
+     */
+    204: void;
+};
+
+export type DeleteNotificationChannelResponse = DeleteNotificationChannelResponses[keyof DeleteNotificationChannelResponses];
+
+export type UpdateNotificationChannelData = {
+    body: UpdateNotificationChannelRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        channelId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/notification-channels/{channelId}';
+};
+
+export type UpdateNotificationChannelErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpdateNotificationChannelError = UpdateNotificationChannelErrors[keyof UpdateNotificationChannelErrors];
+
+export type UpdateNotificationChannelResponses = {
+    /**
+     * Updated notification channel
+     */
+    200: NotificationChannel;
+};
+
+export type UpdateNotificationChannelResponse = UpdateNotificationChannelResponses[keyof UpdateNotificationChannelResponses];
+
+export type TestNotificationChannelData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        channelId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/notification-channels/{channelId}/test';
+};
+
+export type TestNotificationChannelErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type TestNotificationChannelError = TestNotificationChannelErrors[keyof TestNotificationChannelErrors];
+
+export type TestNotificationChannelResponses = {
+    /**
+     * Connectivity test delivery result
+     */
+    200: NotificationDelivery;
+};
+
+export type TestNotificationChannelResponse = TestNotificationChannelResponses[keyof TestNotificationChannelResponses];
+
+export type ListNotificationDeliveriesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: {
+        channelId?: string;
+        status?: NotificationDeliveryStatus;
+        limit?: number;
+        offset?: number;
+    };
+    url: '/api/v1/workspaces/{workspaceId}/notification-deliveries';
+};
+
+export type ListNotificationDeliveriesErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListNotificationDeliveriesError = ListNotificationDeliveriesErrors[keyof ListNotificationDeliveriesErrors];
+
+export type ListNotificationDeliveriesResponses = {
+    /**
+     * Paginated notification delivery history
+     */
+    200: NotificationDeliveryPage;
+};
+
+export type ListNotificationDeliveriesResponse = ListNotificationDeliveriesResponses[keyof ListNotificationDeliveriesResponses];
+
+export type RetryNotificationDeliveryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        deliveryId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/notification-deliveries/{deliveryId}/retry';
+};
+
+export type RetryNotificationDeliveryErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type RetryNotificationDeliveryError = RetryNotificationDeliveryErrors[keyof RetryNotificationDeliveryErrors];
+
+export type RetryNotificationDeliveryResponses = {
+    /**
+     * Re-enqueued delivery record
+     */
+    200: NotificationDelivery;
+};
+
+export type RetryNotificationDeliveryResponse = RetryNotificationDeliveryResponses[keyof RetryNotificationDeliveryResponses];
 
 export type ListTimelineEventsData = {
     body?: never;

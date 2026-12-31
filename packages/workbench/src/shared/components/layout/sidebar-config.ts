@@ -1,5 +1,6 @@
 import {
   AlertIcon,
+  BellIcon,
   BranchIcon,
   CalendarIcon,
   ClockIcon,
@@ -173,6 +174,12 @@ export function getDomainSidebarItems(
       label: '配置中心',
       to: '/settings?tab=configs',
       icon: SlidersIcon,
+    },
+    {
+      key: 'settings-notifications',
+      label: '通知渠道',
+      to: '/settings?tab=notifications',
+      icon: BellIcon,
     },
     { key: 'settings-login', label: '退出登录', to: '/login', icon: LockIcon },
   ];

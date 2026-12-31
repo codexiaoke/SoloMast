@@ -28,7 +28,8 @@ export type WorkspaceSseEvent =
   | { type: 'task.completed'; payload: TaskEventPayload }
   | { type: 'task.failed'; payload: TaskEventPayload }
   | { type: 'task.canceled'; payload: TaskEventPayload }
-  | { type: 'harness.delta'; payload: HarnessDeltaPayload };
+  | { type: 'harness.delta'; payload: HarnessDeltaPayload }
+  | { type: 'notification.created'; payload: Record<string, unknown> };
 
 export interface SubscribeWorkspaceEventsOptions {
   baseUrl: string;
@@ -50,6 +51,7 @@ const KNOWN_EVENT_TYPES: readonly WorkspaceSseEvent['type'][] = [
   'task.failed',
   'task.canceled',
   'harness.delta',
+  'notification.created',
 ];
 
 /**

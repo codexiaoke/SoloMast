@@ -1,0 +1,271 @@
+notifications:
+  get:
+    operationId: listNotifications
+    summary: List cross-workspace in-app notifications for the signed-in user
+    tags: [notifications]
+    parameters:
+      - name: workspaceId
+        in: query
+        schema: { type: string }
+      - name: category
+        in: query
+        schema: { $ref: "../components/notify.yaml#/schemas/NotificationCategory" }
+      - name: unreadOnly
+        in: query
+        schema: { type: boolean }
+      - name: limit
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 100 }
+      - name: offset
+        in: query
+        schema: { type: integer, minimum: 0 }
+    responses:
+      "200":
+        description: Unified in-app notification inbox
+        content:
+          application/json:
+            schema: { $ref: "../components/notify.yaml#/schemas/NotificationPage" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+readAll:
+  post:
+    operationId: markAllNotificationsRead
+    summary: Mark all unread notifications for the signed-in user as read
+    tags: [notifications]
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: "../components/notify.yaml#/schemas/MarkAllNotificationsReadRequest" }
+    responses:
+      "200":
+        description: Count of updated unread notifications
+        content:
+          application/json:
+            schema: { $ref: "../components/notify.yaml#/schemas/MarkAllNotificationsReadResponse" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+readOne:
+  post:
+    operationId: markNotificationRead
+    summary: Mark a single notification as read
+    tags: [notifications]
+    parameters:
+      - name: notificationId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Updated notification message
+        content:
+          application/json:
+            schema: { $ref: "../components/notify.yaml#/schemas/NotificationMessage" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+acknowledgeOne:
+  post:
+    operationId: acknowledgeNotification
+    summary: Acknowledge a notification message
+    tags: [notifications]
+    parameters:
+      - name: notificationId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Acknowledged notification message
+        content:
+          application/json:
+            schema: { $ref: "../components/notify.yaml#/schemas/NotificationMessage" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+channels:
+  get:
+    operationId: listNotificationChannels
+    summary: List external notification channels configured for a workspace
+    tags: [notifications]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Workspace notification channels (credentials redacted)
+        content:
+          application/json:
+            schema: { $ref: "../components/notify.yaml#/schemas/NotificationChannelList" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+  post:
+    operationId: createNotificationChannel
+    summary: Create an encrypted external notification channel in a workspace
+    tags: [notifications]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/notify.yaml#/schemas/CreateNotificationChannelRequest" }
+    responses:
+      "201":
+        description: Created notification channel
+        content:
+          application/json:
+            schema: { $ref: "../components/notify.yaml#/schemas/NotificationChannel" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+channel:
+  patch:
+    operationId: updateNotificationChannel
+    summary: Update a workspace notification channel
+    tags: [notifications]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: channelId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/notify.yaml#/schemas/UpdateNotificationChannelRequest" }
+    responses:
+      "200":
+        description: Updated notification channel
+        content:
+          application/json:
+            schema: { $ref: "../components/notify.yaml#/schemas/NotificationChannel" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+  delete:
+    operationId: deleteNotificationChannel
+    summary: Delete a workspace notification channel
+    tags: [notifications]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: channelId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204":
+        description: Notification channel deleted
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+channelTest:
+  post:
+    operationId: testNotificationChannel
+    summary: Send a synchronous connectivity test through a notification channel
+    tags: [notifications]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: channelId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Connectivity test delivery result
+        content:
+          application/json:
+            schema: { $ref: "../components/notify.yaml#/schemas/NotificationDelivery" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"
+
+deliveries:
+  get:
+    operationId: listNotificationDeliveries
+    summary: List external notification delivery history for a workspace
+    tags: [notifications]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: channelId
+        in: query
+        schema: { type: string }
+      - name: status
+        in: query
+        schema: { $ref: "../components/notify.yaml#/schemas/NotificationDeliveryStatus" }
+      - name: limit
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 100 }
+      - name: offset
+        in: query
+        schema: { type: integer, minimum: 0 }
+    responses:
+      "200":
+        description: Paginated notification delivery history
+        content:
+          application/json:
+            schema: { $ref: "../components/notify.yaml#/schemas/NotificationDeliveryPage" }
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+
+deliveryRetry:
+  post:
+    operationId: retryNotificationDelivery
+    summary: Re-enqueue a failed external notification delivery
+    tags: [notifications]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: deliveryId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Re-enqueued delivery record
+        content:
+          application/json:
+            schema: { $ref: "../components/notify.yaml#/schemas/NotificationDelivery" }
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"

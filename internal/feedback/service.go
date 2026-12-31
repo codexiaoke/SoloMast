@@ -48,10 +48,16 @@ var ErrNotFound = errors.New("feedback resource not found")
 
 // Service coordinates workspace feedback triage and anonymous public portal access.
 type Service struct {
-	store  Store
-	access AccessChecker
-	tasks  ProjectTaskCreator
-	clock  clock.Clock
+	store             Store
+	access            AccessChecker
+	tasks             ProjectTaskCreator
+	clock             clock.Clock
+	onPublicSubmitted func(ctx context.Context, portal Portal, item Item)
+}
+
+// SetOnPublicSubmitted registers a best-effort callback invoked after an anonymous feedback submission commits.
+func (s *Service) SetOnPublicSubmitted(fn func(ctx context.Context, portal Portal, item Item)) {
+	s.onPublicSubmitted = fn
 }
 
 // New constructs a feedback Service with explicit dependencies.
@@ -529,6 +535,9 @@ func (s *Service) SubmitPublic(ctx context.Context, in SubmitPublicInput) (Submi
 	}, crypto.HashToken(rawToken), nil)
 	if err != nil {
 		return SubmitPublicResult{}, fmt.Errorf("submit public feedback: %w", err)
+	}
+	if s.onPublicSubmitted != nil {
+		s.onPublicSubmitted(ctx, portal, created)
 	}
 	return SubmitPublicResult{
 		Item:          toTrackedItem(created, nil),

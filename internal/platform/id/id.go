@@ -636,3 +636,21 @@ func NewHosting() string { return mustGenerate("web") }
 
 // ValidHosting limits identifiers used in device paths to canonical TypeIDs.
 func ValidHosting(s string) bool { return validate(s, "web") == nil }
+
+// NewNotification allocates an in-app notification message identifier.
+func NewNotification() string { return mustGenerate("ntf") }
+
+// ValidNotification validates an in-app notification message identifier.
+func ValidNotification(value string) bool { return validate(value, "ntf") == nil }
+
+// NewNotifyChannel allocates a workspace notification channel identifier.
+func NewNotifyChannel() string { return mustGenerate("nch") }
+
+// ValidNotifyChannel validates a workspace notification channel identifier.
+func ValidNotifyChannel(value string) bool { return validate(value, "nch") == nil }
+
+// NewNotifyDelivery allocates an external notification delivery identifier.
+func NewNotifyDelivery() string { return mustGenerate("ndl") }
+
+// ValidNotifyDelivery validates an external notification delivery identifier.
+func ValidNotifyDelivery(value string) bool { return validate(value, "ndl") == nil }

@@ -276,6 +276,16 @@ export function MessageIcon(props: IconProps) {
   );
 }
 
+/** Notification bell glyph for the unified message center and channel settings. */
+export function BellIcon(props: IconProps) {
+  return (
+    <svg aria-hidden="true" {...baseProps(props.size ?? 15, props)}>
+      <path d="M8 2.2a3.6 3.6 0 0 0-3.6 3.6v2.3c0 .8-.3 1.5-.9 2.1l-.5.5h10l-.5-.5a3 3 0 0 1-.9-2.1V5.8A3.6 3.6 0 0 0 8 2.2z" />
+      <path d="M6.4 12.6a1.7 1.7 0 0 0 3.2 0" />
+    </svg>
+  );
+}
+
 /** Settings sliders glyph for governance, secrets, and connections. */
 export function SlidersIcon(props: IconProps) {
   return (

@@ -9,6 +9,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"solomast/internal/delivery"
+	"solomast/internal/notify"
 	"solomast/internal/platform/id"
 	"solomast/internal/system"
 )
@@ -23,13 +24,14 @@ const (
 
 // Job kind identifiers persisted in River's job table.
 const (
-	KindResearch   = "research"
-	KindNotify     = "notify"
-	KindTask       = "task"
-	KindGitBackup  = "git.backup"
-	KindGitMirror  = "git.mirror"
-	KindGitImport  = "git.import"
-	KindGitWebhook = "git.webhook"
+	KindResearch       = "research"
+	KindNotify         = "notify"
+	KindNotifyDelivery = "notify.delivery"
+	KindTask           = "task"
+	KindGitBackup      = "git.backup"
+	KindGitMirror      = "git.mirror"
+	KindGitImport      = "git.import"
+	KindGitWebhook     = "git.webhook"
 )
 
 // TaskHandler executes the domain workload for a tracked background task.
@@ -374,6 +376,39 @@ func (w *gitWebhookOutboxWorker) Work(ctx context.Context, job *river.Job[gitWeb
 	}
 	if w.delivery.service == nil || w.delivery.service.DispatchOutbox(ctx, args.WorkspaceID, args.OutboxID) != nil {
 		return errors.New("webhook dispatch unavailable")
+	}
+	return nil
+}
+
+// NotifyDeliveryJobArgs routes one external channel delivery without carrying secrets.
+type NotifyDeliveryJobArgs struct {
+	WorkspaceID string `json:"workspaceId"`
+	DeliveryID  string `json:"deliveryId"`
+}
+
+// Kind identifies external notification channel delivery jobs in River.
+func (NotifyDeliveryJobArgs) Kind() string { return KindNotifyDelivery }
+
+// InsertOpts pins external notification deliveries to the notify queue with bounded retries.
+func (NotifyDeliveryJobArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: QueueNotify, MaxAttempts: 3}
+}
+
+type notifyDeliveryWorker struct {
+	river.WorkerDefaults[NotifyDeliveryJobArgs]
+	service *notify.Service
+}
+
+func (w *notifyDeliveryWorker) Work(ctx context.Context, job *river.Job[NotifyDeliveryJobArgs]) error {
+	wsID, err := id.ParseWorkspace(job.Args.WorkspaceID)
+	if err != nil || !id.ValidNotifyDelivery(job.Args.DeliveryID) {
+		return river.JobCancel(errors.New("invalid notify delivery job"))
+	}
+	if w.service == nil {
+		return errors.New("notify service unavailable")
+	}
+	if err := w.service.ExecuteDelivery(ctx, wsID, job.Args.DeliveryID); err != nil {
+		return errors.New("notify delivery attempt unsuccessful")
 	}
 	return nil
 }

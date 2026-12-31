@@ -1613,6 +1613,312 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /api/v1/notifications:
+    get:
+      operationId: listNotifications
+      summary: List cross-workspace in-app notifications for the signed-in user
+      tags:
+        - notifications
+      parameters:
+        - name: workspaceId
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/NotificationCategory'
+        - name: unreadOnly
+          in: query
+          schema:
+            type: boolean
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Unified in-app notification inbox
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      summary: Mark all unread notifications for the signed-in user as read
+      tags:
+        - notifications
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkAllNotificationsReadRequest'
+      responses:
+        '200':
+          description: Count of updated unread notifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkAllNotificationsReadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/notifications/{notificationId}/read:
+    post:
+      operationId: markNotificationRead
+      summary: Mark a single notification as read
+      tags:
+        - notifications
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Updated notification message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationMessage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/notifications/{notificationId}/acknowledge:
+    post:
+      operationId: acknowledgeNotification
+      summary: Acknowledge a notification message
+      tags:
+        - notifications
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Acknowledged notification message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationMessage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/notification-channels:
+    get:
+      operationId: listNotificationChannels
+      summary: List external notification channels configured for a workspace
+      tags:
+        - notifications
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Workspace notification channels (credentials redacted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationChannelList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createNotificationChannel
+      summary: Create an encrypted external notification channel in a workspace
+      tags:
+        - notifications
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNotificationChannelRequest'
+      responses:
+        '201':
+          description: Created notification channel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationChannel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/notification-channels/{channelId}:
+    patch:
+      operationId: updateNotificationChannel
+      summary: Update a workspace notification channel
+      tags:
+        - notifications
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateNotificationChannelRequest'
+      responses:
+        '200':
+          description: Updated notification channel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationChannel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteNotificationChannel
+      summary: Delete a workspace notification channel
+      tags:
+        - notifications
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Notification channel deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/notification-channels/{channelId}/test:
+    post:
+      operationId: testNotificationChannel
+      summary: Send a synchronous connectivity test through a notification channel
+      tags:
+        - notifications
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Connectivity test delivery result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationDelivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/notification-deliveries:
+    get:
+      operationId: listNotificationDeliveries
+      summary: List external notification delivery history for a workspace
+      tags:
+        - notifications
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: channelId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/NotificationDeliveryStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Paginated notification delivery history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationDeliveryPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/notification-deliveries/{deliveryId}/retry:
+    post:
+      operationId: retryNotificationDelivery
+      summary: Re-enqueue a failed external notification delivery
+      tags:
+        - notifications
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: deliveryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Re-enqueued delivery record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationDelivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/workspaces/{workspaceId}/timeline:
     get:
       operationId: listTimelineEvents
@@ -9869,6 +10175,322 @@ components:
           type: integer
         upvoted:
           type: boolean
+    NotificationCategory:
+      type: string
+      enum:
+        - feedback
+        - git
+        - project
+        - system
+        - security
+    NotificationSeverity:
+      type: string
+      enum:
+        - info
+        - warn
+        - critical
+    NotificationMessage:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - workspaceName
+        - category
+        - eventType
+        - severity
+        - title
+        - body
+        - linkPath
+        - resourceType
+        - resourceId
+        - createdAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        workspaceName:
+          type: string
+        category:
+          $ref: '#/components/schemas/NotificationCategory'
+        eventType:
+          type: string
+        severity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        title:
+          type: string
+        body:
+          type: string
+        linkPath:
+          type: string
+        resourceType:
+          type: string
+        resourceId:
+          type: string
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        acknowledgedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    NotificationPage:
+      type: object
+      required:
+        - items
+        - total
+        - unreadCount
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationMessage'
+        total:
+          type: integer
+          format: int64
+        unreadCount:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+    MarkAllNotificationsReadRequest:
+      type: object
+      properties:
+        workspaceId:
+          type: string
+    MarkAllNotificationsReadResponse:
+      type: object
+      required:
+        - updated
+      properties:
+        updated:
+          type: integer
+          format: int64
+    NotificationChannelKind:
+      type: string
+      enum:
+        - feishu
+        - webhook
+        - email_resend
+        - email_smtp
+    NotificationChannel:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - name
+        - kind
+        - enabled
+        - events
+        - minSeverity
+        - targetSummary
+        - lastStatus
+        - lastError
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/NotificationChannelKind'
+        enabled:
+          type: boolean
+        events:
+          type: array
+          items:
+            type: string
+        minSeverity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        targetSummary:
+          type: string
+        lastStatus:
+          type: string
+        lastError:
+          type: string
+        lastTestedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    NotificationChannelList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationChannel'
+    NotificationChannelConfigInput:
+      type: object
+      description: Write-only transport credentials sealed by the panel envelope cipher.
+      properties:
+        webhookUrl:
+          type: string
+          maxLength: 1024
+        signingSecret:
+          type: string
+          maxLength: 512
+        apiKey:
+          type: string
+          maxLength: 512
+        fromEmail:
+          type: string
+          maxLength: 200
+        toEmails:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 200
+        smtpHost:
+          type: string
+          maxLength: 255
+        smtpPort:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        smtpUsername:
+          type: string
+          maxLength: 200
+        smtpPassword:
+          type: string
+          maxLength: 512
+        smtpUseTls:
+          type: boolean
+    CreateNotificationChannelRequest:
+      type: object
+      required:
+        - name
+        - kind
+        - config
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind:
+          $ref: '#/components/schemas/NotificationChannelKind'
+        enabled:
+          type: boolean
+          default: true
+        events:
+          type: array
+          maxItems: 32
+          items:
+            type: string
+        minSeverity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        config:
+          $ref: '#/components/schemas/NotificationChannelConfigInput'
+    UpdateNotificationChannelRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        enabled:
+          type: boolean
+        events:
+          type: array
+          maxItems: 32
+          items:
+            type: string
+        minSeverity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        config:
+          $ref: '#/components/schemas/NotificationChannelConfigInput'
+    NotificationDeliveryStatus:
+      type: string
+      enum:
+        - queued
+        - succeeded
+        - failed
+    NotificationDelivery:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - channelId
+        - channelName
+        - channelKind
+        - messageId
+        - eventType
+        - title
+        - status
+        - attemptCount
+        - httpStatus
+        - errorMessage
+        - createdAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        channelId:
+          type: string
+        channelName:
+          type: string
+        channelKind:
+          $ref: '#/components/schemas/NotificationChannelKind'
+        messageId:
+          type: string
+        eventType:
+          type: string
+        title:
+          type: string
+        status:
+          $ref: '#/components/schemas/NotificationDeliveryStatus'
+        attemptCount:
+          type: integer
+        httpStatus:
+          type: integer
+        errorMessage:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        deliveredAt:
+          type: string
+          format: date-time
+          nullable: true
+    NotificationDeliveryPage:
+      type: object
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationDelivery'
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
     TimelineEvent:
       type: object
       additionalProperties: false

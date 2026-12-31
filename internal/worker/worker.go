@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
 	"solomast/internal/delivery"
+	"solomast/internal/notify"
 	"solomast/internal/platform/id"
 	"solomast/internal/system"
 )
@@ -47,10 +48,11 @@ type Runner struct {
 	notifyWorkers   *notifyWorker
 	genericWorkers  *genericTaskWorker
 	gitWorker       *gitImportWorker
-	backupWorker    *gitBackupWorker
-	mirrorWorker    *gitMirrorWorker
-	webhookWorker   *gitWebhookWorker
-	reserveImport   func(context.Context, pgx.Tx, delivery.RepositoryImport, string) error
+	backupWorker         *gitBackupWorker
+	mirrorWorker         *gitMirrorWorker
+	webhookWorker        *gitWebhookWorker
+	notifyDeliveryWorker *notifyDeliveryWorker
+	reserveImport        func(context.Context, pgx.Tx, delivery.RepositoryImport, string) error
 }
 
 // New constructs a River-backed Runner when cfg.Pool is provided, or an idle
@@ -90,6 +92,8 @@ func New(cfg Config) (*Runner, error) {
 	webhookWorker := &gitWebhookWorker{}
 	river.AddWorker(workers, webhookWorker)
 	river.AddWorker(workers, &gitWebhookOutboxWorker{delivery: webhookWorker})
+	notifyDelWorker := &notifyDeliveryWorker{}
+	river.AddWorker(workers, notifyDelWorker)
 	river.AddWorker(workers, gitWorker)
 	river.AddWorker(workers, rWorker)
 	river.AddWorker(workers, nWorker)
@@ -117,9 +121,10 @@ func New(cfg Config) (*Runner, error) {
 		notifyWorkers:   nWorker,
 		genericWorkers:  gWorker,
 		gitWorker:       gitWorker,
-		backupWorker:    backupWorker,
-		mirrorWorker:    mirrorWorker,
-		webhookWorker:   webhookWorker,
+		backupWorker:         backupWorker,
+		mirrorWorker:         mirrorWorker,
+		webhookWorker:        webhookWorker,
+		notifyDeliveryWorker: notifyDelWorker,
 	}, nil
 }
 
@@ -326,6 +331,27 @@ func (r *Runner) EnqueueGitBackupTx(ctx context.Context, tx pgx.Tx, t delivery.B
 	opts.ScheduledAt = at
 	if _, err := r.client.InsertTx(ctx, tx, args, &opts); err != nil {
 		return fmt.Errorf("insert backup job: %w", err)
+	}
+	return nil
+}
+
+// BindNotifyDeliveryHandler connects the notification service before the worker pool starts.
+func (r *Runner) BindNotifyDeliveryHandler(service *notify.Service) {
+	if r.notifyDeliveryWorker != nil {
+		r.notifyDeliveryWorker.service = service
+	}
+}
+
+// EnqueueNotifyDeliveryTx enqueues an external notification channel delivery inside the caller's transaction.
+func (r *Runner) EnqueueNotifyDeliveryTx(ctx context.Context, tx pgx.Tx, workspaceID id.WorkspaceID, deliveryID string) error {
+	if r.client == nil || r.notifyDeliveryWorker == nil {
+		return nil
+	}
+	if _, err := r.client.InsertTx(ctx, tx, NotifyDeliveryJobArgs{
+		WorkspaceID: workspaceID.String(),
+		DeliveryID:  deliveryID,
+	}, nil); err != nil {
+		return fmt.Errorf("insert notify delivery job: %w", err)
 	}
 	return nil
 }

@@ -1,0 +1,197 @@
+schemas:
+  NotificationCategory:
+    type: string
+    enum: [feedback, git, project, system, security]
+
+  NotificationSeverity:
+    type: string
+    enum: [info, warn, critical]
+
+  NotificationChannelKind:
+    type: string
+    enum: [feishu, webhook, email_resend, email_smtp]
+
+  NotificationDeliveryStatus:
+    type: string
+    enum: [queued, succeeded, failed]
+
+  NotificationMessage:
+    type: object
+    required:
+      - id
+      - workspaceId
+      - workspaceName
+      - category
+      - eventType
+      - severity
+      - title
+      - body
+      - linkPath
+      - resourceType
+      - resourceId
+      - createdAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      workspaceName: { type: string }
+      category: { $ref: "#/schemas/NotificationCategory" }
+      eventType: { type: string }
+      severity: { $ref: "#/schemas/NotificationSeverity" }
+      title: { type: string }
+      body: { type: string }
+      linkPath: { type: string }
+      resourceType: { type: string }
+      resourceId: { type: string }
+      readAt: { type: string, format: date-time, nullable: true }
+      acknowledgedAt: { type: string, format: date-time, nullable: true }
+      createdAt: { type: string, format: date-time }
+
+  NotificationPage:
+    type: object
+    required: [items, total, unreadCount, limit, offset]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/NotificationMessage" }
+      total: { type: integer, format: int64 }
+      unreadCount: { type: integer, format: int64 }
+      limit: { type: integer }
+      offset: { type: integer }
+
+  MarkAllNotificationsReadRequest:
+    type: object
+    properties:
+      workspaceId: { type: string }
+
+  MarkAllNotificationsReadResponse:
+    type: object
+    required: [updated]
+    properties:
+      updated: { type: integer, format: int64 }
+
+  NotificationChannelConfigInput:
+    type: object
+    description: Write-only transport credentials sealed by the panel envelope cipher.
+    properties:
+      webhookUrl: { type: string, maxLength: 1024 }
+      signingSecret: { type: string, maxLength: 512 }
+      apiKey: { type: string, maxLength: 512 }
+      fromEmail: { type: string, maxLength: 200 }
+      toEmails:
+        type: array
+        maxItems: 20
+        items: { type: string, maxLength: 200 }
+      smtpHost: { type: string, maxLength: 255 }
+      smtpPort: { type: integer, minimum: 1, maximum: 65535 }
+      smtpUsername: { type: string, maxLength: 200 }
+      smtpPassword: { type: string, maxLength: 512 }
+      smtpUseTls: { type: boolean }
+
+  NotificationChannel:
+    type: object
+    required:
+      - id
+      - workspaceId
+      - name
+      - kind
+      - enabled
+      - events
+      - minSeverity
+      - targetSummary
+      - lastStatus
+      - lastError
+      - createdAt
+      - updatedAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      name: { type: string }
+      kind: { $ref: "#/schemas/NotificationChannelKind" }
+      enabled: { type: boolean }
+      events:
+        type: array
+        items: { type: string }
+      minSeverity: { $ref: "#/schemas/NotificationSeverity" }
+      targetSummary: { type: string }
+      lastStatus: { type: string }
+      lastError: { type: string }
+      lastTestedAt: { type: string, format: date-time, nullable: true }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  NotificationChannelList:
+    type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/NotificationChannel" }
+
+  CreateNotificationChannelRequest:
+    type: object
+    required: [name, kind, config]
+    properties:
+      name: { type: string, minLength: 1, maxLength: 100 }
+      kind: { $ref: "#/schemas/NotificationChannelKind" }
+      enabled: { type: boolean, default: true }
+      events:
+        type: array
+        maxItems: 32
+        items: { type: string }
+      minSeverity: { $ref: "#/schemas/NotificationSeverity" }
+      config: { $ref: "#/schemas/NotificationChannelConfigInput" }
+
+  UpdateNotificationChannelRequest:
+    type: object
+    properties:
+      name: { type: string, minLength: 1, maxLength: 100 }
+      enabled: { type: boolean }
+      events:
+        type: array
+        maxItems: 32
+        items: { type: string }
+      minSeverity: { $ref: "#/schemas/NotificationSeverity" }
+      config: { $ref: "#/schemas/NotificationChannelConfigInput" }
+
+  NotificationDelivery:
+    type: object
+    required:
+      - id
+      - workspaceId
+      - channelId
+      - channelName
+      - channelKind
+      - messageId
+      - eventType
+      - title
+      - status
+      - attemptCount
+      - httpStatus
+      - errorMessage
+      - createdAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      channelId: { type: string }
+      channelName: { type: string }
+      channelKind: { $ref: "#/schemas/NotificationChannelKind" }
+      messageId: { type: string }
+      eventType: { type: string }
+      title: { type: string }
+      status: { $ref: "#/schemas/NotificationDeliveryStatus" }
+      attemptCount: { type: integer }
+      httpStatus: { type: integer }
+      errorMessage: { type: string }
+      createdAt: { type: string, format: date-time }
+      deliveredAt: { type: string, format: date-time, nullable: true }
+
+  NotificationDeliveryPage:
+    type: object
+    required: [items, total, limit, offset]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/NotificationDelivery" }
+      total: { type: integer, format: int64 }
+      limit: { type: integer }
+      offset: { type: integer }

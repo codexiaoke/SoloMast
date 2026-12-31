@@ -15,6 +15,7 @@ import (
 	"solomast/internal/harness"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/ingress"
+	"solomast/internal/notify"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
 	"solomast/internal/projects"
@@ -41,6 +42,7 @@ type apiHandler struct {
 	devices         *devices.Service
 	feedback        *feedback.Service
 	feedbackLimiter *feedbackRateLimiter
+	notify          *notify.Service
 	version         string
 	db              DatabasePinger
 	clock           clock.Clock

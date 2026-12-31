@@ -7,6 +7,7 @@ import { useWorkspaceSummary } from '../core/use-workspace-summary';
 import type { DeviceNode } from '../core/workbench-store';
 import { useWorkspace } from '../core/workspace-context';
 import { useDeviceInventory } from '../features/devices';
+import { NotificationBell } from '../features/notifications';
 import { useReposSidebarSummary } from '../features/repos';
 import { AppShell } from '../shared/components/layout/app-shell';
 import {
@@ -150,7 +151,10 @@ export function ConsoleLayout() {
       }
       if (pathPart === '/settings') {
         const validTab =
-          tab === 'connections' || tab === 'configs' || tab === 'agent-credentials'
+          tab === 'connections' ||
+          tab === 'configs' ||
+          tab === 'agent-credentials' ||
+          tab === 'notifications'
             ? tab
             : 'secrets';
         void navigate({ to: '/settings', search: { tab: validTab } });
@@ -242,6 +246,7 @@ export function ConsoleLayout() {
       activeProjectTab={ctx.activeProjectTab}
       topbarTitle={currentRepo?.name ?? ctx.title}
       topbarSubtitle={ctx.subtitle}
+      topbarExtra={<NotificationBell workspaceId={workspace.id} onNavigate={navigateTarget} />}
       pendingApprovalCount={summary.data?.pendingApprovalCount ?? 0}
       pausedTaskCount={summary.data?.pausedTaskCount ?? 0}
       projects={projects}

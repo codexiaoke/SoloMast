@@ -43,6 +43,7 @@ export function useWorkspaceEvents(workspaceId: string, enabled: boolean): void 
           void queryClient.invalidateQueries({ queryKey: [workspaceId, 'operations'] });
           void queryClient.invalidateQueries({ queryKey: [workspaceId, 'ideas'] });
           void queryClient.invalidateQueries({ queryKey: [workspaceId, 'shell'] });
+          void queryClient.invalidateQueries({ queryKey: [workspaceId, 'notifications'] });
         }
       },
       onEvent: (event) => {
@@ -90,6 +91,9 @@ export function useWorkspaceEvents(workspaceId: string, enabled: boolean): void 
             void queryClient.invalidateQueries({ queryKey: [workspaceId, 'timeline'] });
             void queryClient.invalidateQueries({ queryKey: [workspaceId, 'agents'] });
             void queryClient.invalidateQueries({ queryKey: [workspaceId, 'shell'] });
+            return;
+          case 'notification.created':
+            void queryClient.invalidateQueries({ queryKey: [workspaceId, 'notifications'] });
             return;
           case 'ready':
             return;

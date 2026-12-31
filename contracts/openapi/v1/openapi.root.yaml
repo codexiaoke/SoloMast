@@ -106,6 +106,25 @@ paths:
   /api/v1/public/feedback/{slug}/items/{feedbackId}/upvote:
     $ref: "./paths/feedback.yaml#/publicUpvote"
 
+  /api/v1/notifications:
+    $ref: "./paths/notify.yaml#/notifications"
+  /api/v1/notifications/read-all:
+    $ref: "./paths/notify.yaml#/readAll"
+  /api/v1/notifications/{notificationId}/read:
+    $ref: "./paths/notify.yaml#/readOne"
+  /api/v1/notifications/{notificationId}/acknowledge:
+    $ref: "./paths/notify.yaml#/acknowledgeOne"
+  /api/v1/workspaces/{workspaceId}/notification-channels:
+    $ref: "./paths/notify.yaml#/channels"
+  /api/v1/workspaces/{workspaceId}/notification-channels/{channelId}:
+    $ref: "./paths/notify.yaml#/channel"
+  /api/v1/workspaces/{workspaceId}/notification-channels/{channelId}/test:
+    $ref: "./paths/notify.yaml#/channelTest"
+  /api/v1/workspaces/{workspaceId}/notification-deliveries:
+    $ref: "./paths/notify.yaml#/deliveries"
+  /api/v1/workspaces/{workspaceId}/notification-deliveries/{deliveryId}/retry:
+    $ref: "./paths/notify.yaml#/deliveryRetry"
+
   /api/v1/workspaces/{workspaceId}/timeline:
     $ref: "./paths/timeline.yaml#/timeline"
 

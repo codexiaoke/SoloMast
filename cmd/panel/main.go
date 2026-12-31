@@ -40,6 +40,8 @@ import (
 	"solomast/internal/ingress"
 	ingresspg "solomast/internal/ingress/pgstore"
 	"solomast/internal/mcp"
+	"solomast/internal/notify"
+	notifypg "solomast/internal/notify/pgstore"
 	"solomast/internal/platform/clock"
 	"solomast/internal/platform/crypto"
 	"solomast/internal/platform/id"
@@ -107,6 +109,7 @@ func run(parent context.Context) error {
 		agentsSvc   *agents.Service
 		projectsSvc *projects.Service
 		feedbackSvc *feedback.Service
+		notifySvc   *notify.Service
 		systemSvc   *system.Service
 		harnessSvc  *harness.Service
 		mcpGateway  *mcp.Gateway
@@ -248,6 +251,33 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init feedback service: %w", err)
 		}
 
+		notifyStore := notifypg.New(pool, accessStore.InsertAuditLogTx, bgWorker.EnqueueNotifyDeliveryTx)
+		notifySvc, err = notify.New(notifyStore, accessSvc, cipher, clk, notify.WithEventSink(sseBroker))
+		if err != nil {
+			return fmt.Errorf("init notify service: %w", err)
+		}
+		bgWorker.BindNotifyDeliveryHandler(notifySvc)
+		feedbackSvc.SetOnPublicSubmitted(func(hookCtx context.Context, portal feedback.Portal, item feedback.Item) {
+			portalName := portal.DisplayName
+			if portalName == "" {
+				portalName = portal.ProjectName
+			}
+			_, nErr := notifySvc.Dispatch(hookCtx, notify.DispatchInput{
+				WorkspaceID:  item.WorkspaceID,
+				Category:     notify.CategoryFeedback,
+				EventType:    "feedback.submitted",
+				Severity:     notify.SeverityInfo,
+				Title:        fmt.Sprintf("[%s] 收到新用户反馈：%s", portalName, item.Title),
+				Body:         item.Detail,
+				LinkPath:     fmt.Sprintf("/feedback?feedbackId=%s", item.ID),
+				ResourceType: "feedback_item",
+				ResourceID:   item.ID,
+			})
+			if nErr != nil {
+				logger.Warn("dispatch public feedback notification failed", "feedback_id", item.ID, "err", nErr)
+			}
+		})
+
 		agentsStore := agentspg.New(pool, agentspg.TxHooks{
 			OnTimeline: func(txCtx context.Context, tx pgx.Tx, rec agents.TimelineRecord) error {
 				return systemStore.InsertTimelineEventTx(txCtx, tx, system.TimelineEvent{
@@ -347,6 +377,7 @@ func run(parent context.Context) error {
 		Apps:              apps,
 		Devices:           deviceSvc,
 		Feedback:          feedbackSvc,
+		Notify:            notifySvc,
 		SetupEntry:        setupEntry,
 		Version:           panelVersion,
 		Git:               gitSvc,

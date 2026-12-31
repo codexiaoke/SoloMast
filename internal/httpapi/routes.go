@@ -22,6 +22,7 @@ import (
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/ingress"
 	"solomast/internal/mcp"
+	"solomast/internal/notify"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/clock"
 	"solomast/internal/platform/id"
@@ -43,6 +44,7 @@ type Deps struct {
 	SetupEntry        string
 	Devices           *devices.Service
 	Feedback          *feedback.Service
+	Notify            *notify.Service
 	Web               fs.FS
 	Version           string
 	Logger            *slog.Logger
@@ -106,6 +108,7 @@ func NewServer(deps Deps) http.Handler {
 		devices:         deps.Devices,
 		feedback:        deps.Feedback,
 		feedbackLimiter: newFeedbackRateLimiter(),
+		notify:          deps.Notify,
 		version:         version,
 		db:              deps.DB,
 		clock:           clk,
