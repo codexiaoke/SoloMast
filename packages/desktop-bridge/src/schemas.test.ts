@@ -5,6 +5,7 @@ import {
   CloneRepositoryInputSchema,
   ConnectNetworkInputSchema,
   CreateLocalPreviewInputSchema,
+  NetworkInvitationInputSchema,
   OpenExternalUrlInputSchema,
   PanelUrlSchema,
   ShowNotificationInputSchema,
@@ -46,6 +47,22 @@ describe('desktop-bridge domain schemas', () => {
       CloneRepositoryInputSchema.safeParse({
         cloneUrl: 'https://git.solomast.dev/acme/web.git',
         repoName: '../escape',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('binds an enrollment to typed IDs and a nonprivileged port', () => {
+    const invitation = 'wks_01mb6b8s1gfm2bnhrx0f4r0t0b.vnm_01mb6b8s1gfm2bnhrx0f4r0t0c';
+    expect(NetworkInvitationInputSchema.safeParse({ invitation, port: 18080 }).success).toBe(true);
+    expect(NetworkInvitationInputSchema.safeParse({ invitation, port: 80 }).success).toBe(false);
+    expect(
+      NetworkInvitationInputSchema.safeParse({ invitation: '../invalid', port: 18080 }).success,
+    ).toBe(false);
+    expect(
+      NetworkInvitationInputSchema.safeParse({
+        invitation,
+        port: 18080,
+        panelUrl: 'https://example.test',
       }).success,
     ).toBe(false);
   });

@@ -7,6 +7,7 @@ import type {
   CreateLocalPreviewInput,
   DaemonStatus,
   DesktopBridge,
+  NetworkInvitationInput,
   OpenExternalUrlInput,
   OpenProjectInToolInput,
   ProbePanelInput,
@@ -49,6 +50,11 @@ const bridge: DesktopBridge = {
       ipcRenderer.invoke(DESKTOP_CHANNELS.setHostRole, input),
     setRemotePaused: (input: SetRemotePausedInput) =>
       ipcRenderer.invoke(DESKTOP_CHANNELS.setRemotePaused, input),
+    requestNetwork: () => ipcRenderer.invoke(DESKTOP_CHANNELS.requestNetwork),
+    inspectNetwork: (input: NetworkInvitationInput) =>
+      ipcRenderer.invoke(DESKTOP_CHANNELS.inspectNetwork, input),
+    joinNetwork: (input: NetworkInvitationInput) =>
+      ipcRenderer.invoke(DESKTOP_CHANNELS.joinNetwork, input),
     listNetworks: () => ipcRenderer.invoke(DESKTOP_CHANNELS.listNetworks),
     connectNetwork: (input: ConnectNetworkInput) =>
       ipcRenderer.invoke(DESKTOP_CHANNELS.connectNetwork, input),

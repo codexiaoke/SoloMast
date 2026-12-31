@@ -3,6 +3,7 @@ import {
   CreateLocalPreviewInputSchema,
   DESKTOP_CHANNELS,
   EmptyInputSchema,
+  NetworkInvitationInputSchema,
   SetHostRoleInputSchema,
   SetRemotePausedInputSchema,
   StopLocalShareInputSchema,
@@ -31,6 +32,15 @@ export function registerDaemonHandlers({ daemon, notifier }: DaemonHandlerDeps):
     daemon.setRemotePaused(input.paused),
   );
 
+  registerVerifiedIpc(DESKTOP_CHANNELS.requestNetwork, EmptyInputSchema, () =>
+    daemon.requestNetwork(),
+  );
+  registerVerifiedIpc(DESKTOP_CHANNELS.inspectNetwork, NetworkInvitationInputSchema, (input) =>
+    daemon.reviewNetwork('inspect', input),
+  );
+  registerVerifiedIpc(DESKTOP_CHANNELS.joinNetwork, NetworkInvitationInputSchema, (input) =>
+    daemon.reviewNetwork('join', input),
+  );
   registerVerifiedIpc(DESKTOP_CHANNELS.listNetworks, EmptyInputSchema, () => daemon.listNetworks());
   registerVerifiedIpc(DESKTOP_CHANNELS.connectNetwork, ConnectNetworkInputSchema, (input) =>
     daemon.connectNetwork(input),

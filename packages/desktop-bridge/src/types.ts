@@ -18,6 +18,9 @@ import type {
   CreateLocalPreviewInput,
   DaemonStatus,
   LocalNetwork,
+  NetworkInvitationInput,
+  NetworkOffer,
+  NetworkRequestCode,
   SetHostRoleInput,
   SetRemotePausedInput,
   StopLocalShareInput,
@@ -65,6 +68,9 @@ export interface DesktopBridge {
     getStatus(): Promise<DaemonStatus>;
     setHostRole(input: SetHostRoleInput): Promise<DaemonStatus>;
     setRemotePaused(input: SetRemotePausedInput): Promise<DaemonStatus>;
+    requestNetwork(): Promise<NetworkRequestCode>;
+    inspectNetwork(input: NetworkInvitationInput): Promise<NetworkOffer>;
+    joinNetwork(input: NetworkInvitationInput): Promise<NetworkOffer>;
     listNetworks(): Promise<LocalNetwork[]>;
     connectNetwork(input: ConnectNetworkInput): Promise<LocalNetwork>;
     createLocalPreview(input: CreateLocalPreviewInput): Promise<ActiveLocalShare>;

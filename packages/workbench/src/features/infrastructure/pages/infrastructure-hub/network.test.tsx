@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
+import { createApiClient, type NetworkChange } from '@solomast/api-client';
 import type { DesktopBridge } from '@solomast/desktop-bridge';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
+import { ApiClientProvider } from '../../../../core/api-context';
 import { DesktopBridgeProvider } from '../../../../core/desktop-context';
 import { InfrastructureHubPage } from './index';
 
 vi.mock('../../../../core/workspace-context', () => ({
-  useWorkspace: () => ({ workspace: { id: 'w' } }),
+  useWorkspace: () => ({ workspace: { id: 'wks_01mb6b8s1gfm2bnhrx0f4r0t0b' } }),
 }));
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
@@ -17,7 +19,55 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 let cleanup: () => void;
 afterEach(() => cleanup());
 
-function render(desktop: DesktopBridge | null) {
+const memberId = 'vnm_01mb6b8s1gfm2bnhrx0f4r0t0c';
+const workspaceId = 'wks_01mb6b8s1gfm2bnhrx0f4r0t0b';
+const netId = 'vnet_01mb6b8s1gfm2bnhrx0f4r0t0d';
+const cidr = '10.89.21.0/24';
+const destination = '10.89.21.2:8080';
+const expiresAt = new Date(Date.now() + 600000).toISOString();
+function render(desktop: DesktopBridge | null, owner = true) {
+  const api = createApiClient('https://panel.example');
+  const commands: NetworkChange[] = [];
+  const members: unknown[] = [];
+  const networks: unknown[] = [];
+  api.setConfig({
+    fetch: async (input, init) => {
+      const req = new Request(input, init);
+      expect(req.url).toContain(`/workspaces/${workspaceId}/virtual-networks`);
+      if (!owner)
+        return Response.json(
+          { code: 'DEVICE_OWNER_REQUIRED', message: 'Forbidden' },
+          { status: 403 },
+        );
+      if (req.method === 'POST') {
+        const op = await req.json();
+        commands.push(op);
+        if (op.action === 'create')
+          networks.push({ name: op.name, id: netId, cidr, configured: true, destination });
+        if (op.action === 'invite')
+          members.push({
+            networkId: netId,
+            id: memberId,
+            deviceName: op.name,
+            state: 'pending',
+            address: '10.89.21.3',
+            inviteUntil: expiresAt,
+            validUntil: expiresAt,
+          });
+        if (op.action === 'revoke') members.length = 0;
+        return Response.json({ id: op.action === 'invite' ? memberId : netId });
+      }
+      return Response.json({ networks, members, availableCidrs: [cidr] });
+    },
+  });
+  const dialog = HTMLDialogElement.prototype;
+  const { showModal, close } = dialog;
+  dialog.showModal = function () {
+    this.open = true;
+  };
+  dialog.close = function () {
+    this.open = false;
+  };
   const client = new QueryClient();
   const parent = document.createElement('div');
   document.body.appendChild(parent);
@@ -26,14 +76,18 @@ function render(desktop: DesktopBridge | null) {
     root.unmount();
     client.clear();
     parent.remove();
+    Object.assign(dialog, { showModal, close });
   };
   root.render(
-    <QueryClientProvider client={client}>
-      <DesktopBridgeProvider value={desktop}>
-        <InfrastructureHubPage initialTab="frp" />
-      </DesktopBridgeProvider>
-    </QueryClientProvider>,
+    <ApiClientProvider client={api} baseUrl="https://panel.example">
+      <QueryClientProvider client={client}>
+        <DesktopBridgeProvider value={desktop}>
+          <InfrastructureHubPage initialTab="frp" />
+        </DesktopBridgeProvider>
+      </QueryClientProvider>
+    </ApiClientProvider>,
   );
+  return commands;
 }
 
 function button(text: string) {
@@ -51,8 +105,9 @@ async function click(text: string) {
 
 it('keeps the web route free of desktop controls', async () => {
   render(null);
-  await vi.waitFor(() => expect(document.body.textContent).toContain('请在桌面端管理本机连接'));
-  expect(document.querySelector('button')).toBeNull();
+  await vi.waitFor(() => expect(button('创建网络')).toBeDefined());
+  expect(document.body.textContent).not.toContain('生成本机申请码');
+  expect(document.body.textContent).not.toContain('登记本机预览');
 });
 
 it('defaults to local registration, publishes explicitly and controls only the selected network', async () => {
@@ -117,4 +172,80 @@ it('defaults to local registration, publishes explicitly and controls only the s
   await vi.waitFor(() =>
     expect(daemon.stopLocalShare.mock.calls).toEqual([[{ shareId: 'first' }]]),
   );
+});
+
+function fill(label: string, value: string) {
+  const el = document.querySelector(`input[aria-label="${label}"]`);
+  if (!el) throw Error(`Missing ${label}`);
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(el, value);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+it('hides workspace administration when access is denied', async () => {
+  render(null, false);
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('仅工作空间所有者兼面板超级管理员'),
+  );
+  expect(document.body.textContent).not.toContain('创建网络');
+});
+
+it('approves this device, rechecks a changed port and installs without connecting', async () => {
+  const code = 'a'.repeat(64);
+  const daemon = {
+    getStatus: async () => ({ connected: true, hostRole: 'dev_channel', shares: [] }),
+    listNetworks: async () => [
+      {
+        id: 'saved',
+        label: '开发网',
+        state: 'disconnected',
+        localTarget: '127.0.0.1:18080',
+        expiresAt,
+      },
+      { id: 'old', label: '旧网', state: 'expired', localTarget: '127.0.0.1:18081', expiresAt },
+    ],
+    requestNetwork: async () => ({ code, expiresAt }),
+    inspectNetwork: vi.fn(async ({ port }: { port: number }) => ({
+      label: '家庭网',
+      virtualAddress: '10.89.21.3/24',
+      localTarget: `127.0.0.1:${port}`,
+      destination,
+      expiresAt,
+    })),
+    joinNetwork: vi.fn(async () => ({ confirmed: true })),
+    connectNetwork: vi.fn(),
+  };
+  const commands = render({
+    daemon,
+    events: { onDaemonStatusChanged: () => () => {} },
+  } as unknown as DesktopBridge);
+  await click('创建网络');
+  await vi.waitFor(() => fill('网络名称', '家庭网'));
+  await click('保存网络');
+  await click('生成本机申请码');
+  await click('邀请设备');
+  await click('使用本机申请码');
+  fill('设备备注', '工作笔记本');
+  await click('批准申请');
+  await click('核对邀请');
+  const invitation = `${workspaceId}.${memberId}`;
+  await vi.waitFor(() => expect(button('确认加入')).toBeDefined());
+  expect(commands).toEqual([
+    { action: 'create', name: '家庭网', cidr },
+    { action: 'invite', name: '工作笔记本', networkId: netId, requestCode: code, hours: 24 },
+  ]);
+  expect(daemon.inspectNetwork).toHaveBeenCalledWith({ invitation, port: 18081 });
+  expect(document.body.textContent).toContain(`127.0.0.1:18081 → ${destination}`);
+  fill('本机端口', '18080');
+  await vi.waitFor(() => expect(document.body.textContent).toContain('已有网络使用这个端口'));
+  fill('本机端口', '18888');
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain('确认加入'));
+  await click('核对邀请');
+  await click('确认加入');
+  await vi.waitFor(() =>
+    expect(daemon.joinNetwork).toHaveBeenCalledWith({ invitation, port: 18888 }),
+  );
+  expect(daemon.connectNetwork).not.toHaveBeenCalled();
+  await click('撤销授权');
+  await click('确认撤销授权');
+  await vi.waitFor(() => expect(commands.at(-1)).toEqual({ action: 'revoke', memberId }));
 });

@@ -104,7 +104,6 @@ export function getDomainSidebarItems(
         label: '内网穿透',
         to: '/infrastructure?tab=frp',
         icon: GlobeIcon,
-        unconnected: true,
       },
       {
         key: 'ops-runtimes',

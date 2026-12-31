@@ -1,5 +1,6 @@
-import type { DaemonStatus, DesktopBridge } from '@solomast/desktop-bridge';
+import type { DaemonStatus, DesktopBridge, LocalNetwork } from '@solomast/desktop-bridge';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { useWorkspace } from '../../../../core/workspace-context';
 import { SurfaceCard } from '../../../../shared/components/ui/surface-card';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
@@ -22,10 +23,12 @@ export function LocalConnections({
   desktop,
   status,
   busy = false,
+  enrollment,
 }: {
   desktop: DesktopBridge;
   status: DaemonStatus | null | undefined;
   busy?: boolean;
+  enrollment?: (profiles: LocalNetwork[]) => ReactNode;
 }) {
   const { workspace } = useWorkspace();
   const client = useQueryClient();
@@ -73,6 +76,7 @@ export function LocalConnections({
           在客户端设置中启用开发机通道或边缘设备，后台在线后才能发布预览或连接虚拟网络。
         </SurfaceCard>
       )}
+      {enabled && enrollment?.(networks.data ?? [])}
       <PreviewPanel
         shares={status?.shares.filter((s) => s.kind !== 'mesh') ?? []}
         busy={blocked}

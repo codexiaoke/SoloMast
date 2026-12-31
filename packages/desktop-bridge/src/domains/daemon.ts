@@ -31,6 +31,37 @@ export const LocalNetworkSchema = ActiveLocalShareSchema.extend({
 /** The daemon resolves the approved destination for an existing instance. */
 export const ConnectNetworkInputSchema = z.object({ instanceId: z.string().uuid() }).strict();
 
+/** The request digest is safe to relay to the approving owner. */
+export const NetworkRequestCodeSchema = z.object({
+  code: z.string().regex(/^[a-f0-9]{64}$/),
+  expiresAt: z.string().datetime(),
+});
+
+/** The destination, credential and panel URL are exclusively resolved by the device. */
+export const NetworkInvitationInputSchema = z
+  .object({
+    invitation: z
+      .string()
+      .regex(/^wks_[0-7][0-9a-hjkmnp-tv-z]{25}\.vnm_[0-7][0-9a-hjkmnp-tv-z]{25}$/),
+    port: z.number().int().min(1024).max(65535),
+  })
+  .strict();
+
+/** Renderer-safe projection used at review and after private installation. */
+export const NetworkOfferSchema = z.object({
+  label: z.string().min(1).max(100),
+  instanceId: z.string().uuid(),
+  virtualAddress: z.string().min(1),
+  localTarget: z.string().regex(/^127\.0\.0\.1:\d+$/),
+  destination: z.string().min(1),
+  expiresAt: z.string().datetime(),
+  confirmed: z.boolean(),
+});
+
+export type NetworkRequestCode = z.infer<typeof NetworkRequestCodeSchema>;
+export type NetworkInvitationInput = z.infer<typeof NetworkInvitationInputSchema>;
+export type NetworkOffer = z.infer<typeof NetworkOfferSchema>;
+
 /** Summary of the independent Go device background service over local IPC. */
 export const DaemonStatusSchema = z.object({
   connected: z.boolean(),

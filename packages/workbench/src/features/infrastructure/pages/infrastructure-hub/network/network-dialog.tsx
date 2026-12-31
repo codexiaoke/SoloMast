@@ -1,0 +1,224 @@
+import {
+  changeVirtualNetwork,
+  isApiClientError,
+  type NetworkChange,
+  type NetworkMember,
+  type VirtualNetwork,
+} from '@solomast/api-client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useApiClient } from '../../../../../core/api-context';
+import { useWorkspace } from '../../../../../core/workspace-context';
+import { Button } from '../../../../../shared/components/ui/button';
+import { Modal } from '../../../../../shared/components/ui/dialog-shells';
+import { useToastStore } from '../../../../../shared/hooks/use-toast';
+import { muted } from '../apps/store';
+import { Input, NumberField, warn } from '../hosting/fields';
+
+export type Edit =
+  | { action: 'create' }
+  | { action: 'invite' | 'remove'; network: VirtualNetwork }
+  | { action: 'revoke'; member: NetworkMember };
+const titles = { create: '创建网络', invite: '邀请设备', revoke: '撤销授权', remove: '移除网络' };
+function reason(err: unknown) {
+  if (isApiClientError(err)) {
+    if (err.code === 'MESH_INVALID') return '请检查名称、私有 /24 网段、申请码和授权时长。';
+    if (err.code === 'MESH_ISSUER')
+      return '签发端不可用或配置已变更。请检查绑定，撤销待确认时可稍后重试。';
+    if (err.code === 'MESH_CONFLICT')
+      return '名称、网段或申请码可能已占用，或当前状态已变化。请刷新后核对。';
+    if (err.status === 403) return '当前账号没有权限，或授权范围已经变化。';
+  }
+  return '暂时无法确认操作结果，请刷新后核对。';
+}
+
+export function NetworkDialog({
+  edit,
+  close,
+  available,
+  requestCode,
+  select,
+  approved,
+}: {
+  edit: Edit;
+  close: () => void;
+  available: string[];
+  requestCode?: string;
+  select: (id: string) => void;
+  approved: (ticket: string) => void;
+}) {
+  const { workspace } = useWorkspace();
+  const client = useApiClient();
+  const cache = useQueryClient();
+  const show = useToastStore((s) => s.show);
+  const [name, setName] = useState('');
+  const [cidr, setCidr] = useState(available[0] ?? '');
+  const [code, setCode] = useState('');
+  const [hours, setHours] = useState(24);
+  const { action } = edit;
+  const mutation = useMutation({
+    mutationFn: (body: NetworkChange) =>
+      changeVirtualNetwork({ client, path: { workspaceId: workspace.id }, body }),
+    onSuccess: (result) => {
+      if (action === 'create') select(result.id);
+      if (action === 'invite' && code.trim() === requestCode)
+        approved(`${workspace.id}.${result.id}`);
+      show(
+        {
+          create: '已创建网络。',
+          invite: '已批准申请，邀请编号可在设备列表中复制。',
+          revoke: '授权已撤销，请单独核实已有连接。',
+          remove: '已移除网络。',
+        }[action],
+      );
+      close();
+    },
+    onSettled: () => cache.invalidateQueries({ queryKey: [workspace.id, 'mesh'] }),
+    retry: false,
+  });
+  function body(): NetworkChange {
+    switch (edit.action) {
+      case 'create':
+        return { action, name: name.trim(), cidr: cidr.trim() };
+      case 'invite':
+        return {
+          action,
+          networkId: edit.network.id,
+          name: name.trim(),
+          hours,
+          requestCode: code.trim(),
+        };
+      case 'remove':
+        return { action, networkId: edit.network.id };
+      case 'revoke':
+        return { action, memberId: edit.member.id };
+    }
+  }
+  const dangerous = action === 'remove' || action === 'revoke';
+  const disabled =
+    mutation.isPending ||
+    (!dangerous && !name.trim()) ||
+    (action === 'create' && !cidr.trim()) ||
+    (action === 'invite' &&
+      (!/^[a-f0-9]{64}$/.test(code.trim()) ||
+        !Number.isInteger(hours) ||
+        hours < 1 ||
+        hours > 168));
+  return (
+    <Modal
+      open
+      title={titles[action]}
+      onClose={() => {
+        if (!mutation.isPending) close();
+      }}
+      footer={
+        <>
+          <Button variant="ghost" disabled={mutation.isPending} onClick={close}>
+            取消
+          </Button>
+          <Button
+            variant={dangerous ? 'danger-outline' : 'primary'}
+            disabled={disabled}
+            type="submit"
+            form="network-change"
+          >
+            {mutation.isPending
+              ? '正在提交…'
+              : action === 'invite'
+                ? '批准申请'
+                : action === 'create'
+                  ? '保存网络'
+                  : `确认${titles[action]}`}
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="space-y-4"
+        id="network-change"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!disabled) mutation.mutate(body());
+        }}
+      >
+        {edit.action === 'create' && (
+          <>
+            <Input label="网络名称" value={name} set={setName} placeholder="例如 家庭网" required />
+            <Input
+              label="虚拟网段"
+              value={cidr}
+              set={setCidr}
+              required
+              placeholder="10.89.21.0/24"
+              hint="使用私有 IPv4 /24 网段，避免与本机网络和其他 VPN 冲突。"
+            />
+            {available.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {available.map((c) => (
+                  <Button key={c} variant="secondary" size="sm" onClick={() => setCidr(c)}>
+                    {c}
+                  </Button>
+                ))}
+              </div>
+            )}
+            <p className={muted}>
+              {available.includes(cidr.trim())
+                ? '此网段已匹配签发端。'
+                : '此网段尚未配置签发端。可以先保存，配置完成后再邀请设备。'}
+            </p>
+          </>
+        )}
+        {edit.action === 'invite' && (
+          <>
+            <p className="break-all text-sm">
+              {edit.network.name} · {edit.network.cidr} → {edit.network.destination}
+            </p>
+            <Input
+              label="设备备注"
+              value={name}
+              set={setName}
+              placeholder="例如 工作笔记本"
+              required
+            />
+            <Input
+              label="设备申请码"
+              value={code}
+              set={setCode}
+              required
+              hint="通过可信渠道核对设备生成的申请码。申请设备须在 10 分钟内领取。"
+            />
+            {requestCode && (
+              <Button variant="secondary" size="sm" onClick={() => setCode(requestCode)}>
+                使用本机申请码
+              </Button>
+            )}
+            <NumberField
+              label="授权时长（小时）"
+              value={hours}
+              min={1}
+              max={168}
+              set={setHours}
+              hint="从批准时起计算，最长 7 天。本机只转发指定服务，不授予远程运维权限。"
+            />
+          </>
+        )}
+        {edit.action === 'remove' && (
+          <p className="text-sm">
+            移除「{edit.network.name}」会清除该网络的成员记录，保留部署侧的 EasyTier 实例。
+          </p>
+        )}
+        {edit.action === 'revoke' && (
+          <p className="text-sm">
+            停止「{edit.member.deviceName}
+            」领取凭据，并撤销已签发的授权。设备本地文件和已建立的连接仍需单独核实。
+          </p>
+        )}
+        {mutation.isError && (
+          <p role="alert" className={warn}>
+            {reason(mutation.error)}
+          </p>
+        )}
+      </form>
+    </Modal>
+  );
+}

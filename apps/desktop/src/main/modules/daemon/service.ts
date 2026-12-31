@@ -12,6 +12,11 @@ import {
   DaemonStatusSchema,
   type LocalNetwork,
   LocalNetworkSchema,
+  type NetworkInvitationInput,
+  type NetworkOffer,
+  NetworkOfferSchema,
+  type NetworkRequestCode,
+  NetworkRequestCodeSchema,
   type SetHostRoleInput,
 } from '@solomast/desktop-bridge';
 
@@ -151,6 +156,30 @@ export class LocalDaemonService {
     const status = await this.getStatus();
     this.emitStatus(status);
     return status;
+  }
+
+  async requestNetwork(): Promise<NetworkRequestCode> {
+    const reply = await this.requestSocket('POST', '/v1/networks/request');
+    const parsed = NetworkRequestCodeSchema.safeParse(reply?.data);
+    if (reply?.statusCode !== 201 || !parsed.success)
+      throw new Error('Network request unavailable.');
+    return parsed.data;
+  }
+
+  async reviewNetwork(
+    action: 'inspect' | 'join',
+    input: NetworkInvitationInput,
+  ): Promise<NetworkOffer> {
+    const reply = await this.requestSocket('POST', `/v1/networks/${action}`, input, 15000);
+    const parsed = NetworkOfferSchema.safeParse(reply?.data);
+    if (
+      reply?.statusCode !== 200 ||
+      !parsed.success ||
+      parsed.data.localTarget !== `127.0.0.1:${input.port}`
+    ) {
+      throw new Error('Network enrollment not confirmed.');
+    }
+    return parsed.data;
   }
 
   async listNetworks(): Promise<LocalNetwork[]> {

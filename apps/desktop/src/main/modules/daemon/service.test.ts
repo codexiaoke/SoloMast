@@ -75,6 +75,11 @@ it('selects explicit publish and network routes over a private socket and reject
           },
           201,
         );
+      case 'POST /v1/networks/request':
+        return reply({ code: 'a'.repeat(64), expiresAt: share.expiresAt, token: 'hidden' }, 201);
+      case 'POST /v1/networks/inspect':
+      case 'POST /v1/networks/join':
+        return reply({ ...network, instanceId, confirmed: req.url?.endsWith('join') });
       case 'GET /v1/networks':
         return reply({ networks: [network] });
       case `POST /v1/networks/${instanceId}/connection`:
@@ -108,6 +113,12 @@ it('selects explicit publish and network routes over a private socket and reject
     (await client.createLocalPreview({ ...input, publish: true })).publicUrl,
     'https://preview.test',
   );
+  const request = await client.requestNetwork();
+  assert.ok(!('token' in request));
+  const ticket = { invitation: 'test', port: 5173 };
+  const inspected = await client.reviewNetwork('inspect', ticket);
+  assert.ok(!inspected.confirmed && !('credential' in inspected));
+  assert.equal((await client.reviewNetwork('join', ticket)).confirmed, true);
   const [profile] = await client.listNetworks();
   assert.ok(profile && !('credential' in profile));
   assert.equal((await client.connectNetwork({ instanceId })).state, 'listening');
