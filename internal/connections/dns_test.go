@@ -133,3 +133,78 @@ func TestACMERecordCleanup(t *testing.T) {
 		t.Fatal("failed to clean up after partial write")
 	}
 }
+
+func TestACMEProviderLifecycle(t *testing.T) {
+	const cfID = "abcd1234abcd1234abcd1234abcd1234"
+	const zoneID = "1234abcd1234abcd1234abcd1234abcd"
+	d := DNSRecord{Zone: "demo.test", Host: "_acme-challenge.demo.test", Type: "TXT", Target: strings.Repeat("x", 43)}
+	for _, provider := range []string{"cloudflare", "tencent"} {
+		t.Run(provider, func(t *testing.T) {
+			writes, deletes := 0, 0
+			tr := boundedTransport{transportFunc(func(req *http.Request) (*http.Response, error) {
+				if req.Header.Get("Authorization") == "" {
+					t.Fatal("missing provider authorization")
+				}
+				var body map[string]any
+				if req.Method == "POST" && json.NewDecoder(req.Body).Decode(&body) != nil {
+					t.Fatal("bad payload")
+				}
+				if provider == "cloudflare" {
+					if req.URL.Host != "api.cloudflare.com" {
+						t.Fatal("unexpected provider")
+					}
+					path := "/client/v4/zones/" + zoneID + "/dns_records"
+					switch {
+					case req.Method == "GET" && req.URL.Path == "/client/v4/zones" && req.URL.Query().Get("name") == d.Zone:
+						return upstream(200, `{"success":true,"result":[{"name":"demo.test","id":"`+zoneID+`"}]}`), nil
+					case req.Method == "GET" && req.URL.Path == path && req.URL.Query().Get("name") == d.Host:
+						return upstream(200, `{"success":true,"result":[{"type":"TXT","content":"unrelated"}]}`), nil
+					case req.Method == "POST" && req.URL.Path == path && body["type"] == "TXT" && body["name"] == d.Host && body["content"] == d.Target:
+						writes++
+					case req.Method == "DELETE" && req.URL.Path == path+"/"+cfID:
+						deletes++
+					default:
+						t.Fatal("unexpected Cloudflare record mutation")
+					}
+					return upstream(200, `{"success":true,"result":{"id":"`+cfID+`"}}`), nil
+				}
+				if req.URL.Host != "dnspod.tencentcloudapi.com" || body["Domain"] != d.Zone {
+					t.Fatal("unexpected DNSPod zone")
+				}
+				switch req.Header.Get("X-TC-Action") {
+				case "DescribeRecordList":
+					if body["Subdomain"] != "_acme-challenge" {
+						t.Fatal("queried wrong name")
+					}
+					return upstream(200, `{"Response":{"RequestId":"query","RecordList":[{"Type":"TXT","Value":"unrelated"}]}}`), nil
+				case "CreateRecord":
+					if body["SubDomain"] != "_acme-challenge" || body["RecordType"] != "TXT" || body["Value"] != d.Target {
+						t.Fatal("wrong TXT record")
+					}
+					writes++
+				case "DeleteRecord":
+					if body["RecordId"] != float64(321) {
+						t.Fatal("wrong record deleted")
+					}
+					deletes++
+				default:
+					t.Fatal("unexpected DNSPod operation")
+				}
+				return upstream(200, `{"Response":{"RequestId":"ok","RecordId":321}}`), nil
+			})}
+			write := func(remove string) (string, error) {
+				if provider == "cloudflare" {
+					return d.cloudflare(t.Context(), "demo", tr, remove)
+				}
+				return d.dnspod(t.Context(), map[string]string{"accessId": "demo", "secret": "demo"}, tr, remove)
+			}
+			id, err := write("")
+			if err != nil || id == "" {
+				t.Fatalf("create: %v", err)
+			}
+			if _, err = write(id); err != nil || writes != 1 || deletes != 1 {
+				t.Fatalf("cleanup: %v, writes=%d deletes=%d", err, writes, deletes)
+			}
+		})
+	}
+}
