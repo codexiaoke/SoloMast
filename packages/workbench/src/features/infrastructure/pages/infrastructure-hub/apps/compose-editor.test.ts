@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mergeTemplate } from './compose-editor';
 import { copyCatalog } from './sources';
 import { hostIssue } from './store';
+import { jsonIssue, readCompose } from './template-code';
 
 describe('updating a Compose template', () => {
   const base = 'image: redis:7.2\nrestart: always\n';
@@ -57,4 +58,34 @@ it('copies editable YAML and parameter definitions without any resolved values',
     compose: saved.compose,
     parameters: [password],
   });
+});
+
+describe('application template editing', () => {
+  it('finds service names without resolving variables or treating YAML keys as booleans', () => {
+    const text = `services:\n  off:\n    image: redis:7\n    ports: ["127.0.0.1:\${PORT:-6379}:6379"]`;
+    const result = readCompose(text);
+    expect(result.issue).toBeUndefined();
+    expect(result.services.map((s) => s.name)).toEqual(['off']);
+  });
+
+  it('points at duplicate settings and rejects malformed YAML and JSON', () => {
+    const text = 'services:\n  db:\n    image: redis:7\n    image: redis:6';
+    expect(readCompose(text).issue?.offset).toEqual(text.lastIndexOf('image'));
+    for (const bad of ['services: [', 'services: {}', 'services: {db: {}}', 'volumes: {}']) {
+      expect(readCompose(bad).issue).toBeDefined();
+    }
+    expect(jsonIssue('{"releases":[')).toBeDefined();
+    expect(jsonIssue('{"releases":[]}')).toBeUndefined();
+  });
+});
+
+it('matches upstream image edits by service even with extra local lines', () => {
+  const base = 'services:\n  api:\n    image: redis:7.2\n  db:\n    image: redis:7.2\n';
+  const local = base.replace('  db:', '    cpus: "0.5"\n  db:').concat('\n');
+  const next = base.replace('db:\n    image: redis:7.2', 'db:\n    image: redis:7.4');
+  expect(mergeTemplate(base, local, next)).toBe(
+    local.replace('db:\n    image: redis:7.2', 'db:\n    image: redis:7.4'),
+  );
+  expect(mergeTemplate(base, local.replaceAll('redis:7.2', 'redis:7.0'), next)).toBeNull();
+  expect(mergeTemplate(base, local, `${next}    privileged: true\n`)).toBeNull();
 });

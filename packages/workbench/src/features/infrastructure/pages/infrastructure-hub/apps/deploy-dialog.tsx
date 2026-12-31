@@ -1,8 +1,9 @@
 import type { AppRelease, AppResult, AppStoreIndex } from '@solomast/api-client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '../../../../../shared/components/ui/button';
 import { Modal } from '../../../../../shared/components/ui/dialog-shells';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
+import { SegmentedControl } from '../../../../../shared/components/ui/surface-card';
 import { useToastStore } from '../../../../../shared/hooks/use-toast';
 import { ComposeEditor, Difference, mergeTemplate } from './compose-editor';
 import { DeviceInfo, Parameters, Resources } from './deploy-fields';
@@ -16,6 +17,7 @@ import {
   suggested,
   useStoreChange,
 } from './store';
+import { readCompose } from './template-code';
 
 export function DeployDialog({
   data,
@@ -48,7 +50,8 @@ export function DeployDialog({
   const mutation = useStoreChange();
   const toast = useToastStore((s) => s.show);
   const busy = mutation.isPending;
-  const upgrade = current && current.release.version !== r.version;
+  const [tab, setTab] = useState(i || draft.compose ? 'compose' : 'basic');
+  const { issue } = useMemo(() => readCompose(compose), [compose]);
   const versions = [...(source?.releases.filter((v) => v.app === r.app) ?? [])];
   if (current && !versions.some((v) => v.version === current.release.version))
     versions.push(current.release);
@@ -56,6 +59,7 @@ export function DeployDialog({
   function select(next: AppRelease) {
     const merged = mergeTemplate(r.compose, compose, next.compose);
     setConflict(merged === null);
+    if (merged === null) setTab('compose');
     if (merged !== null) setCompose(merged);
     // A publisher changing a field's type must not move a typed password into a public input.
     setParams((previous) =>
@@ -110,9 +114,9 @@ export function DeployDialog({
   return (
     <Modal
       open
-      className="[--sm-modal-width:780px]"
+      className="[--sm-modal-width:820px]"
       title={`${preview ? '确认部署' : i ? '管理配置' : '安装应用'} · ${r.name}`}
-      subtitle={`${source?.name ?? i?.sourceName} · ${r.category} · Docker Compose`}
+      subtitle={`${source?.name ?? i?.sourceName} · ${r.category} · ${r.version}`}
       onClose={() => {
         if (!busy) close();
       }}
@@ -126,7 +130,9 @@ export function DeployDialog({
             {preview ? '返回修改' : '取消'}
           </Button>
           <Button
-            disabled={busy || !name.trim() || !compose.trim() || !!hostIssue(device) || conflict}
+            disabled={
+              busy || !name.trim() || !compose.trim() || !!hostIssue(device) || conflict || !!issue
+            }
             onClick={submit}
           >
             {busy ? (preview ? '正在部署…' : '正在检查…') : preview ? `确认${action}` : '预览部署'}
@@ -155,87 +161,106 @@ export function DeployDialog({
         ) : (
           <fieldset className="min-w-0 space-y-4" disabled={busy}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p>{r.description}</p>
-              {r.website && (
-                <a
-                  className="text-[var(--sm-tint-indigo-fg)] hover:underline"
-                  href={r.website}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  官方网站 ↗
-                </a>
-              )}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <span>安装设备</span>
-                {i || !data.devices.length ? (
-                  <p className={field}>{device?.name ?? i?.deviceId ?? '暂无可选设备'}</p>
-                ) : (
-                  <PopoverSelect
-                    fullWidth
-                    ariaLabel="安装设备"
-                    value={deviceId}
-                    options={data.devices.map((d) => ({
-                      id: d.id,
-                      label: d.name || d.id,
-                      description: hostIssue(d) || d.system,
-                    }))}
-                    onChange={setDevice}
-                  />
-                )}
-              </div>
-              <div className="space-y-1.5">
-                <span>应用版本</span>
-                {versions.length > 1 && !i?.locked ? (
-                  <PopoverSelect
-                    fullWidth
-                    ariaLabel="应用版本"
-                    value={r.version}
-                    options={versions.map((v) => ({ id: v.version, label: v.version }))}
-                    onChange={(v) => {
-                      const next = versions.find((t) => t.version === v);
-                      if (next) select(next);
-                    }}
-                  />
-                ) : (
-                  <p className={field}>
-                    {r.version}
-                    {i?.locked ? ' · 已锁定' : ''}
-                  </p>
-                )}
-              </div>
-            </div>
-            <DeviceInfo device={device} release={r} />
-            {r.notes && <p className={muted}>{r.notes}</p>}
-            <label className="block space-y-1.5">
-              <span>实例名称</span>
-              <input
-                className={field}
-                value={name}
-                readOnly={!!i}
-                onChange={(e) => setName(e.target.value)}
+              <SegmentedControl
+                ariaLabel="安装配置"
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { id: 'basic', label: '基础配置' },
+                  { id: 'compose', label: 'Compose 编辑' },
+                ]}
               />
-            </label>
-            <Parameters
-              release={r}
-              params={params}
-              set={(k, v) => setParams((prev) => ({ ...prev, [k]: v }))}
-              existing={!!i}
-            />
+              {issue || conflict ? (
+                <span className="text-xs text-[var(--sm-tint-coral-fg)]">请检查 Compose 配置</span>
+              ) : compose !== r.compose ? (
+                <span className={muted}>已修改模板</span>
+              ) : null}
+            </div>
+            {tab === 'basic' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p>{r.description}</p>
+                  {r.website && (
+                    <a
+                      className="text-[var(--sm-tint-indigo-fg)] hover:underline"
+                      href={r.website}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      官方网站 ↗
+                    </a>
+                  )}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <span>安装设备</span>
+                    {i || !data.devices.length ? (
+                      <p className={field}>{device?.name ?? i?.deviceId ?? '暂无可选设备'}</p>
+                    ) : (
+                      <PopoverSelect
+                        fullWidth
+                        ariaLabel="安装设备"
+                        value={deviceId}
+                        options={data.devices.map((d) => ({
+                          id: d.id,
+                          label: d.name || d.id,
+                          description: hostIssue(d) || d.system,
+                        }))}
+                        onChange={setDevice}
+                      />
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <span>应用版本</span>
+                    {versions.length > 1 && !i?.locked ? (
+                      <PopoverSelect
+                        fullWidth
+                        ariaLabel="应用版本"
+                        value={r.version}
+                        options={versions.map((v) => ({ id: v.version, label: v.version }))}
+                        onChange={(v) => {
+                          const next = versions.find((t) => t.version === v);
+                          if (next) select(next);
+                        }}
+                      />
+                    ) : (
+                      <p className={field}>
+                        {r.version}
+                        {i?.locked ? ' · 已锁定' : ''}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <DeviceInfo device={device} release={r} />
+                {r.notes && <p className={muted}>{r.notes}</p>}
+                <label className="block space-y-1.5">
+                  <span>实例名称</span>
+                  <input
+                    className={field}
+                    value={name}
+                    readOnly={!!i}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+                <Parameters
+                  release={r}
+                  params={params}
+                  set={(k, v) => setParams((prev) => ({ ...prev, [k]: v }))}
+                  existing={!!i}
+                />
+              </div>
+            )}
             {conflict && (
               <p role="alert" className="text-[var(--sm-tint-amber-fg)]">
                 模板与本地修改有冲突，已保留编辑稿。请对照上游变更手动合并，或使用目标模板。
               </p>
             )}
-            <details open={!!i || !!draft.compose || upgrade} className="space-y-3">
-              <summary className="cursor-pointer font-medium">
-                Docker Compose {compose !== r.compose ? '· 已自定义' : ''}
-              </summary>
+            {tab === 'compose' && (
               <ComposeEditor
                 key={r.version}
                 current={current}
+                issue={issue}
+                disabled={busy}
                 release={r}
                 value={compose}
                 change={(v) => {
@@ -243,7 +268,7 @@ export function DeployDialog({
                   setConflict(false);
                 }}
               />
-            </details>
+            )}
           </fieldset>
         )}
         {mutation.error && (

@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Button } from '../../../../../shared/components/ui/button';
 import { CompareWells, DiffViewer } from '../../../../../shared/components/ui/diff-viewer';
 import { SegmentedControl } from '../../../../../shared/components/ui/surface-card';
-import { field, muted } from './store';
+import { muted } from './store';
+import { type CodeIssue, mergeImages, TemplateCode } from './template-code';
 
 export function Difference({
   title,
@@ -39,11 +40,15 @@ export function ComposeEditor({
   release,
   value,
   change,
+  issue,
+  disabled,
 }: {
   current?: AppRevision;
   release: AppRelease;
   value: string;
   change: (s: string) => void;
+  issue?: CodeIssue;
+  disabled?: boolean;
 }) {
   const [view, setView] = useState('edit');
   const [confirm, setConfirm] = useState(false);
@@ -92,20 +97,16 @@ export function ComposeEditor({
           </Button>
         </div>
       )}
-      {view === 'edit' && (
-        <textarea
-          className={`${field} sm-mono min-h-72 resize-y leading-[1.65]`}
+      <div hidden={view !== 'edit'}>
+        <TemplateCode
+          label="编辑 Compose"
           value={value}
-          onChange={(e) => change(e.target.value)}
-          spellCheck={false}
-          aria-label="编辑 Compose"
+          change={change}
+          issue={issue}
+          disabled={disabled}
         />
-      )}
-      {view === 'original' && (
-        <pre className={`${field} sm-mono whitespace-pre-wrap break-all leading-5`}>
-          {release.compose}
-        </pre>
-      )}
+      </div>
+      {view === 'original' && <TemplateCode label="原始 Compose" value={release.compose} />}
       {view === 'diff' && (
         <Difference
           title="当前配置与编辑稿"
@@ -128,7 +129,7 @@ export function ComposeEditor({
         />
       )}
       <p className={muted}>
-        支持指定标签的镜像、端口、环境变量、命名卷和服务依赖。沿用模板中的参数占位符，避免填写明文密钥。
+        保留参数占位符，预览时会代入表单值并隐藏密码。请勿在文件中填写明文密钥。
       </p>
     </div>
   );
@@ -141,7 +142,7 @@ export function mergeTemplate(original: string, local: string, next: string) {
   const a = original.split('\n'),
     b = local.split('\n'),
     c = next.split('\n');
-  if (a.length !== b.length || a.length !== c.length) return null;
+  if (a.length !== b.length || a.length !== c.length) return mergeImages(original, local, next);
   const key = (line: string) => line.match(/^(\s*[\w.-]+:)/)?.[1];
   if (
     a.some((line, n) => {

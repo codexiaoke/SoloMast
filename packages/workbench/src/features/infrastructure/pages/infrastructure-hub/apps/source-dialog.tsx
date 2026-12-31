@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '../../../../../shared/components/ui/button';
 import { Modal } from '../../../../../shared/components/ui/dialog-shells';
 import { SegmentedControl } from '../../../../../shared/components/ui/surface-card';
-
 import type { SourceDraft } from './sources';
 import { field, message, muted, useStoreChange } from './store';
+import { jsonIssue, readCompose, TemplateCode } from './template-code';
 
 const titles = {
   add: '添加应用源',
@@ -33,6 +33,10 @@ export function SourceDialog({
   const local = action === 'template' || action === 'import';
   const source = draft.source;
   const text = action === 'template' ? compose : catalog;
+  const issue = useMemo(() => {
+    if (!local || !text) return;
+    return action === 'template' ? readCompose(text).issue : jsonIssue(text);
+  }, [local, action, text]);
   const update = action === 'template' ? setCompose : setCatalog;
   const content = JSON.stringify({ releases: source?.releases }, null, 2);
   function submit() {
@@ -77,7 +81,7 @@ export function SourceDialog({
             variant={action === 'forget' ? 'danger-outline' : 'primary'}
             disabled={
               pending ||
-              (local && (!text.trim() || !name.trim())) ||
+              (local && (!!issue || !text.trim() || !name.trim())) ||
               (action === 'add' && (!name.trim() || !url))
             }
             onClick={submit}
@@ -106,12 +110,7 @@ export function SourceDialog({
             <p className={muted}>
               请核对模板内容。导出文件不包含实例参数、生成的密码或应用源令牌。
             </p>
-            <textarea
-              aria-label="导出内容"
-              className={`${field} sm-mono min-h-72`}
-              readOnly
-              value={content}
-            />
+            <TemplateCode label="导出内容" json value={content} />
           </>
         )}
         {local && (
@@ -171,7 +170,7 @@ export function SourceDialog({
         {local && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{action === 'template' ? 'compose.yaml' : 'index.json'}</span>
+              <span>模板内容</span>
               <label className="cursor-pointer text-[var(--sm-tint-indigo-fg)]">
                 选择文件
                 <input
@@ -191,13 +190,15 @@ export function SourceDialog({
                 />
               </label>
             </div>
-            <textarea
-              aria-label="模板内容"
-              spellCheck={false}
-              className={`${field} sm-mono min-h-56 leading-5`}
+            <TemplateCode
+              key={action}
+              label="模板内容"
+              json={action === 'import'}
+              issue={issue}
+              disabled={pending}
               value={text}
-              onChange={(e) => {
-                update(e.target.value);
+              change={(next) => {
+                update(next);
                 setFileError('');
               }}
               placeholder={
