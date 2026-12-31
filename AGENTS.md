@@ -35,7 +35,7 @@
 
 ## 语言、注释与提交规范
 
-- **文档用中文**（`docs/`、`README.md`、`AGENTS.md`）；**代码标识符、Godoc、TSDoc、SQL/行内注释与 Conventional Commits（`<type>(<scope>): <summary>`）统一纯英文**。
+- `README.md` 默认使用英文，简体中文版为 `README.zh-CN.md`。`docs/` 和 `AGENTS.md` 使用中文。**代码标识符、Godoc、TSDoc、SQL/行内注释与 Conventional Commits（`<type>(<scope>): <summary>`）统一纯英文**。
 - **注释只写 Why，不写 What**：导出 Go 符号必写符号名开头的 Godoc；`@solomast/desktop-bridge` 与 `shared/`、`features/*/index.ts` 公共导出必写 TSDoc；加锁顺序、权限复核时机、非显而易见 `useEffect`、跨模块缓存失效与 Electron 安全拦截必写行内 Why 注释。禁用裸 `TODO`（须写 `TODO(v1.1):` / `TODO(#id):`）及裸 `//nolint`、`// biome-ignore`、`@ts-expect-error`（须写规则名与原因）。
 
 ## 常用命令与并行协作

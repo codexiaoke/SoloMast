@@ -4,77 +4,77 @@
 
 <h1 align="center">SoloMast</h1>
 
-<p align="center"><strong>换台电脑，换个 Agent，接着上次的工作。</strong></p>
+<p align="center"><strong>Switch machines or coding agents and pick up where you left off.</strong></p>
 
 <div align="center">
 
 [![Go](https://img.shields.io/badge/Go-1.26.3-00ADD8?logo=go&logoColor=white)](go.mod)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](compose.dev.yaml)
-[![Agent MCP](https://img.shields.io/badge/Agent-MCP-24292F)](#试一次项目交接)
-[![Debian 13](https://img.shields.io/badge/Debian-13-A81D33?logo=debian&logoColor=white)](#部署到服务器)
+[![Agent MCP](https://img.shields.io/badge/Agent-MCP-24292F)](#try-a-project-handoff)
+[![Debian 13](https://img.shields.io/badge/Debian-13-A81D33?logo=debian&logoColor=white)](#deploy-to-a-server)
 
-[English](README.en.md) · **简体中文**
+**English** · [简体中文](README.zh-CN.md)
 
-[**本地运行**](#从源码运行) · [试一次项目交接](#试一次项目交接) · [从项目到运维](#从项目到运维) · [部署到服务器](#部署到服务器) · [项目文档](#项目文档)
+[**Run locally**](#run-from-source) · [Try a project handoff](#try-a-project-handoff) · [Projects and operations](#projects-and-operations) · [Deploy to a server](#deploy-to-a-server) · [Documentation](#documentation)
 
 </div>
 
-SoloMast 是为独立开发者和小团队设计的自托管工作台。你在电脑上用 Codex、Claude Code 或 Cursor 开发，Agent 把需求、工作项、决策和交接记录写回项目。在同一个面板里，你还能查到哪个版本上了线、部署在哪台服务器上，以及它现在运行得怎么样。
+SoloMast is a self-hosted workbench for independent developers and small teams. You work in Codex, Claude Code, or Cursor on your own machine. Your agent records requirements, work items, decisions, and handoffs in the project. In one place you can look up why a decision was made, check which version shipped, and see how the server is doing.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/handoff-dark.png">
-  <img src=".github/assets/handoff.png" width="100%" alt="拾光相册的记忆与交接页，展示当前分支、已完成的修复、Safari 中尚未解决的问题和下一步复现方法">
+  <img src=".github/assets/handoff.png" width="100%" alt="A photo app handoff showing the working branch, verified fixes, an open Safari bug, and steps to reproduce it">
 </picture>
 
-<p align="center"><sub>示例项目「拾光相册」 · 分享链接撤回后，直接访问已失效，为什么在 Safari 里点后退还能看到缩略图？</sub></p>
+<p align="center"><sub>Sample photo app · A revoked share link no longer opens directly. Why does Safari still show thumbnails when you hit Back?</sub></p>
 
-## 试一次项目交接
+## Try a project handoff
 
-用一台电脑、两个会话就能试。先[启动面板](#从源码运行)，创建一个项目。下面以「拾光相册」为例，截图使用示例数据。
+You can try this with two sessions on one computer. [Start the panel](#run-from-source) and create a project. The screenshots use sample data for a photo app called 拾光相册. The steps below include the Chinese labels you’ll see in the interface.
 
-**1. 让 Agent 连上项目**
+**1. Connect your agent**
 
-打开「设置 → Agent 凭证 → 新建凭证」，选择客户端和「开发协作」，只授权这个项目。令牌只显示一次，请及时保存。
+Go to Settings → Agent credentials → New credential (设置 → Agent 凭证 → 新建凭证). Choose your client, select Development access (开发协作), and grant access to this project only. Save the token when it appears. You’ll only see it once.
 
-MCP 是 Agent 读写项目的接口。按「MCP 接入配置」里的说明，在运行客户端的电脑上设置 `SOLOMAST_AGENT_TOKEN`，并将对应的配置添加到客户端。请勿把令牌发进对话或提交到仓库。
+MCP is the interface your agent uses to read and update the project. Follow the MCP setup instructions (MCP 接入配置) to set `SOLOMAST_AGENT_TOKEN` on the machine running the client and add the configuration to that client. Keep the token out of chat and version control.
 
-**2. 收工前，在原来的对话里说**
+**2. Before you stop for the day, ask in your current session**
 
-> 「拾光相册」的分享链接撤回后，直接打开会显示失效页，但在 Safari 里点后退还能看到缩略图，没发出新的图片请求。请在 SoloMast 里记录这个缺陷，已有工作项就更新它。再写一份交接，记下当前分支和复现步骤。
+> In 拾光相册, a revoked share link shows an expired page when opened directly. But when I hit Back in Safari, the thumbnails reappear without a new image request. Log this bug in SoloMast, updating the existing work item if there is one. Write a handoff with the current branch and steps to reproduce it.
 
-打开项目的「记忆与交接」，检查 Agent 留下的复现步骤。再打开「工作项」，就能看到对应的缺陷。
+Check the steps your agent left under Memory and handoffs (记忆与交接). Then open Work items (工作项) to find the corresponding bug.
 
-**3. 换一个会话，接着做**
+**3. Start a fresh session**
 
-> 先读「拾光相册」最近的交接和相关工作项，核对本地分支。接着查 Safari 后退时还能看到缩略图的问题，先补一条能复现它的测试。
+> Read the latest handoff and related work items for 拾光相册. Check my local branch, then investigate why Safari still shows thumbnails when I go back. Start with a test that reproduces the bug.
 
-换电脑时，先用 Git 同步代码，再给新客户端单独签发凭证，连接到同一个面板。**Git 同步代码，交接记录保留进度、判断和下一步。**
+On another machine, sync the code with Git and issue a separate credential for the new client to connect to the same panel. **Git carries your code. The handoff carries your findings and next steps.**
 
-## 从项目到运维
+## Projects and operations
 
 <p align="center">
-  <a href=".github/assets/work-items.png"><img src=".github/assets/work-items.png" width="48%" alt="拾光相册的工作项看板，按状态查看需求、任务和缺陷"></a>
-  <a href=".github/assets/host-monitor.png"><img src=".github/assets/host-monitor.png" width="48%" alt="Linux 主机监控，显示处理器、内存、交换空间、网络、磁盘和系统负载趋势"></a>
+  <a href=".github/assets/work-items.png"><img src=".github/assets/work-items.png" width="48%" alt="The photo app’s work items grouped by status on a Kanban board"></a>
+  <a href=".github/assets/host-monitor.png"><img src=".github/assets/host-monitor.png" width="48%" alt="Linux host charts for CPU, memory, swap, traffic, disk I/O, and load"></a>
 </p>
 
-<p align="center"><sub>左图为项目工作项看板，右图为测试主机的监控数据。点击图片可放大。</sub></p>
+<p align="center"><sub>The project board on the left and a test host on the right. Click either screenshot to enlarge it.</sub></p>
 
-| 你想知道                     | 在哪里看                                                                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 这个版本还有什么没做完？     | 在工作项列表展开子任务，对照[迭代目标和里程碑](docs/迭代与里程碑.md)查看进度。                                                  |
-| 当初怎么定的验收标准？       | 在[文档与需求](docs/项目文档同步.md)里搜索原文，对比版本，查看评审结论。                                                        |
-| 线上跑的是哪次提交？         | 在[环境与发布](docs/环境与发布.md)查看 Agent 回报的版本和发布结果。这里记录外部发布，不会触发部署。                             |
-| 配置和密码放在哪里？         | 在[配置中心](docs/应用配置接入.md)管理应用配置，在[密钥管理与服务连接](docs/保险库与服务连接.md)管理密码和服务授权。            |
-| 怎么把服务放到自己的域名下？ | 从[应用商店](docs/应用商店与模板规范.md)安装服务，在[网站管理](docs/网站管理与运行环境.md)配置反向代理、多个域名和 HTTPS 证书。 |
-| 网站变慢时主机发生了什么？   | 在主机监控里对照同一时段的负载、内存、磁盘读写和网络流量，再到「服务器与设备」检查进程和端口。                                  |
+| Question                                  | Where to look                                                                                                                                                                            |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What’s left for this release?             | Check the work item hierarchy and compare progress with [iteration goals and milestones](docs/迭代与里程碑.md).                                                                          |
+| What acceptance criteria did we agree on? | Search [project documents](docs/项目文档同步.md), compare revisions, and review decisions.                                                                                               |
+| Which commit is running in production?    | [Environments and releases](docs/环境与发布.md) shows versions and outcomes reported by your agent after external deployments. This view does not deploy code.                           |
+| Where do settings and passwords live?     | Manage [application configuration](docs/应用配置接入.md) separately from [passwords and service credentials](docs/保险库与服务连接.md).                                                  |
+| How do I serve an app on my own domain?   | Install a service from the [app store](docs/应用商店与模板规范.md), then configure a reverse proxy, domains, and HTTPS certificates in [website management](docs/网站管理与运行环境.md). |
+| What happened when the site slowed down?  | Compare load, memory, disk I/O, and traffic over the same time window, then inspect processes and ports on the host.                                                                     |
 
-项目里的 Agent 运行在你自己的电脑上。「项目 → Agent 协作」管理它对当前项目的权限，「设置 → Agent 凭证」管理令牌。项目授权不会授予服务器登录权限或保险库明文读取权限。全局「AI 中心」管理的是 SoloMast 自己运行的 Agent。
+Project agents run on your computer. Manage their project access under Agent collaboration (Agent 协作) and their tokens under Agent credentials (Agent 凭证). Project access grants neither server login nor access to plaintext vault secrets. The global AI Center (AI 中心) manages SoloMast’s own agents.
 
-## 从源码运行
+## Run from source
 
-准备 Go 1.26.3、Node.js 22 或更高版本、pnpm 10.33.3 和 Docker Compose v2。以下命令适用于 Bash 或 Zsh。
+Install Go 1.26.3, Node.js 22 or later, pnpm 10.33.3, and Docker Compose v2. Use Bash or Zsh for the following commands.
 
-**终端一** · 安装依赖，启动 PostgreSQL 17 和面板。示例配置中的主密钥是公开的，仅供本机试用，请勿存放真实密码或服务凭证。
+**Terminal 1** · Install dependencies, start PostgreSQL 17, and run the panel. The sample configuration uses a public development master key. Use it only for local testing and keep real passwords and service credentials out of this instance.
 
 ```bash
 git clone https://github.com/codexiaoke/SoloMast.git
@@ -88,36 +88,38 @@ go run ./cmd/solomast migrate up
 go run ./cmd/panel
 ```
 
-**终端二** · 在同一仓库根目录启动 Web 工作台。
+**Terminal 2** · Start the web workbench from the same repository root.
 
 ```bash
 pnpm dev:web
 ```
 
-打开 [http://127.0.0.1:5188](http://127.0.0.1:5188)，首次访问时创建管理员。Web 工作台会把 API 和 MCP 请求转发到本机面板的 `8080` 端口。也可以用 `pnpm dev:desktop` 启动桌面端。
+Open [http://127.0.0.1:5188](http://127.0.0.1:5188) and create the first administrator. The web workbench forwards API and MCP requests to the local panel on port `8080`. To try the desktop client, run `pnpm dev:desktop`.
 
-开发库 `solomast_dev` 使用端口 `5439`，数据保存在 Docker 卷中。测试库 `solomast_test` 使用端口 `5440`，容器停止后数据会清空。[自托管 Git 服务](docs/Git后端开发与运行.md)和受管设备需要单独配置。
+The development database, `solomast_dev`, listens on port `5439` and persists in a Docker volume. The test database, `solomast_test`, listens on port `5440` and loses its data when the container stops. [Self-hosted Git](docs/Git后端开发与运行.md) and managed devices require separate setup.
 
-## 部署到服务器
+## Deploy to a server
 
-在装好上述依赖的开发机上，从仓库根目录构建含 Web 工作台的安装包。
+On your development machine, install the dependencies above and build the package from the repository root. It includes the web workbench.
 
 ```bash
 bash deploy/debian/package.sh
 ```
 
-将同一次构建生成的 `dist/quick_start.sh` 和 `dist/solomast-linux-amd64.tar.gz` 放到一台干净的 **Debian 13 x86_64** 服务器上。两个文件要在同一目录。进入该目录，以 root 身份启动安装程序。
+Copy `dist/quick_start.sh` and `dist/solomast-linux-amd64.tar.gz` from the same build to one directory on a clean **Debian 13 x86_64** server. Run the installer as root in that directory.
 
 ```bash
 bash quick_start.sh
 ```
 
-按提示选择「主面板 + 管理本机」「仅主面板」或「仅受管设备」。安装面板后，默认通过 HTTPS 端口 `18080` 访问。只向可信来源开放端口，核对终端显示的自签名证书指纹，再用专属初始化链接创建管理员。
+Choose the panel with local host management, the panel alone, or a managed device only. The panel serves HTTPS on port `18080` by default. Restrict access to trusted sources, verify the self-signed certificate fingerprint against the installer output, and use the private setup link to create the first administrator.
 
-[安装与升级](docs/单机安装.md) · [Linux 无界面客户端](docs/Linux无界面客户端.md) · [客户端架构](docs/客户端设计与架构.md)
+[Installation and upgrades](docs/单机安装.md) · [Headless Linux client](docs/Linux无界面客户端.md) · [Client architecture](docs/客户端设计与架构.md)
 
-## 项目文档
+## Documentation
 
-- **产品**　[产品总览](docs/产品总览.md) · [需求大纲](docs/PRD.md) · [项目管理调研](docs/项目管理调研.md)
-- **架构**　[整体架构与技术栈](docs/整体架构与技术栈.md) · [Go 服务设计](docs/Go服务架构设计.md) · [Git 托管需求](docs/Git托管与协作需求.md) · [Git 实现方案](docs/Git技术架构与实现方案.md)
-- **开发**　[开发环境与工程规范](docs/开发环境与工程规范.md) · [代码规范](docs/代码规范.md) · [后端任务拆分](docs/后端开发任务拆分.md) · [Agent 协作规则](AGENTS.md)
+The linked guides are in Chinese.
+
+- **Product** · [Overview](docs/产品总览.md) · [Requirements](docs/PRD.md) · [Project management research](docs/项目管理调研.md)
+- **Architecture** · [System and stack](docs/整体架构与技术栈.md) · [Go services](docs/Go服务架构设计.md) · [Git hosting requirements](docs/Git托管与协作需求.md) · [Git implementation](docs/Git技术架构与实现方案.md)
+- **Development** · [Local environment](docs/开发环境与工程规范.md) · [Coding standards](docs/代码规范.md) · [Backend tasks](docs/后端开发任务拆分.md) · [Agent guidelines](AGENTS.md)
