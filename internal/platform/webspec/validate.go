@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/mail"
+	"net/netip"
 	"net/url"
 	"path"
 	"regexp"
@@ -38,6 +39,25 @@ func Hostname(h string) bool {
 		}
 	}
 	return true
+}
+
+// Global unicast also includes documentation, shared and reserved IPv4 ranges.
+var specialIPv4 = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("192.0.0.0/24"), netip.MustParsePrefix("192.0.2.0/24"),
+	netip.MustParsePrefix("192.88.99.0/24"), netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("198.51.100.0/24"), netip.MustParsePrefix("203.0.113.0/24"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+}
+
+func acmeHost(host string, httpProof bool) bool {
+	name := strings.TrimPrefix(host, "*.")
+	if addr, err := netip.ParseAddr(name); err == nil {
+		return httpProof && host == name && addr.Is4() && addr.IsGlobalUnicast() && !addr.IsPrivate() &&
+			!slices.ContainsFunc(specialIPv4, func(prefix netip.Prefix) bool { return prefix.Contains(addr) })
+	}
+	return (!httpProof || host == name) && strings.Contains(name, ".") && !strings.HasSuffix(name, ".localhost") &&
+		strings.Trim(name, "0123456789.") != ""
 }
 
 func validPort(port int) bool { return port > 0 && port <= 65535 }
@@ -187,7 +207,7 @@ func (s Spec) checkSite() error {
 	}
 	names := map[string]bool{}
 	for _, h := range s.Hosts {
-		if !Hostname(h) || names[h] || s.TLS == "acme" && (net.ParseIP(h) != nil || !strings.Contains(h, ".") || strings.HasSuffix(h, ".localhost")) {
+		if !Hostname(h) || names[h] || s.TLS == "acme" && !acmeHost(h, true) {
 			return errInvalid
 		}
 		names[h] = true
@@ -244,7 +264,7 @@ func (s Spec) checkCertificate() error {
 	}
 	for i, h := range s.Hosts {
 		plain := strings.TrimPrefix(h, "*.")
-		if !Hostname(plain) || slices.Contains(s.Hosts[:i], h) || s.Type == "acme" && (net.ParseIP(plain) != nil || !strings.Contains(plain, ".") || strings.HasSuffix(plain, ".localhost") || s.Validation == "http" && h != plain) {
+		if !Hostname(plain) || slices.Contains(s.Hosts[:i], h) || s.Type == "acme" && !acmeHost(h, s.Validation == "http") {
 			return errInvalid
 		}
 	}

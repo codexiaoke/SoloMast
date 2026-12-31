@@ -220,7 +220,7 @@ export function CertificateRequest({ items, apps, close, done, hosts, device, ca
                 }))}
                 hint={
                   gateways.length
-                    ? '所有域名需解析到此服务器，且公网可访问 80 端口。不支持泛域名。'
+                    ? '域名或公网 IPv4 需指向此服务器，且 80 端口可访问。含 IP 的证书约 6 天到期，建议开启自动续签。'
                     : '请先启用监听 80 端口的 OpenResty 或 Nginx 网关，也可以改用 DNS 验证。'
                 }
               />

@@ -130,18 +130,47 @@ export function domainError(hosts: string[]) {
   }
   return '';
 }
+export function acmeHostError(hosts: string[], method: string) {
+  for (const host of hosts) {
+    const name = host.replace(/^\*\./, '');
+    const error = '免费证书需要公网域名或公网 IPv4 地址。';
+    if (!name.includes('.') || name.endsWith('.localhost')) return error;
+    if (!/^[\d.]+$/.test(name)) continue;
+    if (method !== 'http' || name !== host) return '公网 IPv4 仅支持 HTTP 验证。';
+    const parts = name.split('.');
+    if (
+      parts.length !== 4 ||
+      parts.some((part) => !/^(0|[1-9]\d{0,2})$/.test(part) || Number(part) > 255)
+    )
+      return error;
+    const a = Number(parts[0]);
+    const b = Number(parts[1]);
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      ['192.0.0.', '192.0.2.', '192.88.99.', '198.51.100.', '203.0.113.'].some((prefix) =>
+        name.startsWith(prefix),
+      )
+    )
+      return error;
+  }
+  return '';
+}
 export function webError(v: Spec) {
   if (v.kind === 'site' && !stream(v)) {
     if (!v.hosts?.length) return '请填写网站域名或 IPv4 地址。';
     const issue = domainError(v.hosts);
     if (issue) return issue;
     if (v.tls === 'acme') {
-      if (
-        v.hosts.some(
-          (h) => !h.includes('.') || /^\d+\.\d+\.\d+\.\d+$/.test(h) || h.endsWith('.localhost'),
-        )
-      )
-        return '免费证书需要公网域名，IP 或内部地址可使用已有证书。';
+      const invalid = acmeHostError(v.hosts, 'http');
+      if (invalid) return invalid;
       if (!v.acmeEmail || !/^\S+@[^@\s]+\.[^@\s]+$/.test(v.acmeEmail))
         return '请填写有效的 ACME 账户邮箱。';
       if (!v.acmeTerms) return '申请前需同意 Let’s Encrypt 服务条款。';

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"golang.org/x/crypto/acme"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -24,11 +25,19 @@ import (
 )
 
 func TestACMEOrder(t *testing.T) {
+	t.Run("domains", func(t *testing.T) { checkACMEOrder(t, false) })
+	t.Run("domain and public IP", func(t *testing.T) { checkACMEOrder(t, true) })
+}
+
+func checkACMEOrder(t *testing.T, withIP bool) {
 	account, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	v := webspec.Spec{Hosts: []string{"demo.test", "www.demo.test"}, ACMEEmail: "owner@demo.test", ACMETerms: true}
+	if withIP {
+		v.Hosts[1] = "1.1.1.1"
+	}
 	var chain []byte
 	var dns atomic.Bool
 	var orders, accepted atomic.Int32
@@ -42,7 +51,7 @@ func TestACMEOrder(t *testing.T) {
 		}
 		switch r.URL.Path {
 		case "/directory":
-			send(200, `{"newNonce":"$url/nonce","newAccount":"$url/account","newOrder":"$url/orders"}`)
+			send(200, `{"newNonce":"$url/nonce","newAccount":"$url/account","newOrder":"$url/orders","meta":{"profiles":{"shortlived":"short"}}}`)
 		case "/nonce":
 			w.WriteHeader(http.StatusOK)
 		case "/account":
@@ -61,6 +70,20 @@ func TestACMEOrder(t *testing.T) {
 			w.Header().Set("Location", base+"/accounts/1")
 			send(201, `{"status":"valid"}`)
 		case "/orders":
+			var signed struct{ Payload string }
+			var body struct {
+				Profile     string
+				Identifiers []acme.AuthzID
+			}
+			_ = json.NewDecoder(r.Body).Decode(&signed)
+			data, _ := base64.RawURLEncoding.DecodeString(signed.Payload)
+			want, profile := acme.DomainIDs(v.Hosts...), ""
+			if withIP {
+				want[1].Type, profile = "ip", "shortlived"
+			}
+			if json.Unmarshal(data, &body) != nil || !slices.Equal(body.Identifiers, want) || body.Profile != profile {
+				t.Errorf("incorrect order identifiers or profile: %+v", body)
+			}
 			orders.Add(1)
 			w.Header().Set("Location", base+"/orders/1")
 			send(201, `{"status":"pending","authorizations":["$url/auth/a","$url/auth/b"],"finalize":"$url/finalize"}`)
@@ -73,7 +96,11 @@ func TestACMEOrder(t *testing.T) {
 				send(200, fmt.Sprintf(`{"wildcard":%t,"identifier":{"type":"dns","value":"demo.test"},"status":"pending","challenges":[{"type":"dns-01","url":"$url/accept","token":"%s"}]}`, r.URL.Path == "/auth/b", token))
 				return
 			}
-			send(200, fmt.Sprintf(`{"identifier":{"type":"dns","value":"%s"},"status":"pending","challenges":[{"type":"http-01","url":"$url/accept","token":"%s"}]}`, host, token))
+			kind := "dns"
+			if withIP && r.URL.Path == "/auth/b" {
+				kind = "ip"
+			}
+			send(200, fmt.Sprintf(`{"identifier":{"type":"%s","value":"%s"},"status":"pending","challenges":[{"type":"http-01","url":"$url/accept","token":"%s"}]}`, kind, host, token))
 		case "/accept":
 			accepted.Add(1)
 			send(200, `{"type":"http-01","status":"valid"}`)
@@ -91,12 +118,17 @@ func TestACMEOrder(t *testing.T) {
 			_ = json.Unmarshal(data, &finalize)
 			der, _ := base64.RawURLEncoding.DecodeString(finalize.CSR)
 			req, e := x509.ParseCertificateRequest(der)
-			if e != nil || req.CheckSignature() != nil || !slices.Equal(req.DNSNames, v.Hosts) {
+			names := v.Hosts
+			if withIP {
+				names = names[:1]
+			}
+			if e != nil || req.CheckSignature() != nil || !slices.Equal(req.DNSNames, names) ||
+				withIP && (len(req.IPAddresses) != 1 || !req.IPAddresses[0].Equal(net.ParseIP(v.Hosts[1]))) {
 				t.Error("missing host in CSR")
 				w.WriteHeader(400)
 				return
 			}
-			cert := &x509.Certificate{SerialNumber: big.NewInt(1), DNSNames: req.DNSNames, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(60 * 24 * time.Hour)}
+			cert := &x509.Certificate{SerialNumber: big.NewInt(1), DNSNames: req.DNSNames, IPAddresses: req.IPAddresses, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(60 * 24 * time.Hour)}
 			chain, e = x509.CreateCertificate(rand.Reader, cert, cert, req.PublicKey, account)
 			if e != nil {
 				t.Error(e)
@@ -125,6 +157,9 @@ func TestACMEOrder(t *testing.T) {
 	})
 	if err != nil || staged != 2 || (webspec.Plan{Spec: v, Certificate: cert, Key: key}).CheckCertificate() != nil {
 		t.Fatalf("issuance: %v (%d proofs)", err, staged)
+	}
+	if withIP {
+		return
 	}
 	dns.Store(true)
 	v.ACMEEmail = ""

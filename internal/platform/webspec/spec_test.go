@@ -118,3 +118,23 @@ func TestProxyUploadLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicIPCertificate(t *testing.T) {
+	t.Parallel()
+	cert := Spec{Name: "public IP", Kind: "certificate", Type: "acme", Validation: "http", ValidationDeviceID: id.NewDevice().String(), ACMETerms: true, AutoRenew: true}
+	site := Spec{Name: "demo", Kind: "site", Type: "static", Content: "test", TLS: "acme", ACMEEmail: "admin@example.com", ACMETerms: true}
+	for _, host := range []string{"1.1.1.1", "127.0.0.1", "10.0.0.5", "100.64.0.1", "169.254.1.1", "192.0.2.1", "224.2.1.1", "999.0.0.1", "01.2.3.4"} {
+		cert.Hosts, site.Hosts = []string{host}, []string{host}
+		want := host == "1.1.1.1"
+		if (cert.Validate() == nil) != want || (site.Validate() == nil) != want {
+			t.Errorf("wrong HTTP validation eligibility for %s", host)
+		}
+	}
+	cert.Validation, cert.ValidationDeviceID, cert.AutoRenew = "manual", "", false
+	for _, h := range []string{"1.1.1.1", "*.1.1.1.1"} {
+		cert.Hosts = []string{h}
+		if cert.Validate() == nil {
+			t.Errorf("allowed DNS validation for %s", h)
+		}
+	}
+}

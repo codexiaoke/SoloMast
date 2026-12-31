@@ -288,7 +288,7 @@ it('lists the applied certificate and confirms renewal against the live names wi
   );
 });
 
-it('rejects IP addresses and repeated names for public issuance and discards disabled ACME options', () => {
+it('rejects local addresses and repeated names for public issuance and discards disabled ACME options', () => {
   const site = {
     ...initialSpec('sites', 'host', []),
     hosts: ['127.0.0.1'],
@@ -298,6 +298,15 @@ it('rejects IP addresses and repeated names for public issuance and discards dis
     autoRenew: true,
   };
   expect(webError(normalize(site))).toContain('公网域名');
+  expect(
+    webError(
+      normalize({ ...site, name: 'public', hosts: ['1.1.1.1'], type: 'static', content: 'demo' }),
+    ),
+  ).toBe('');
+  expect(orderError(['demo.example.com', '1.1.1.1'], 'http')).toBe('');
+  expect(orderError(['1.1.1.1'], 'manual')).toContain('HTTP');
+  expect(orderError(['*.1.1.1.1'], 'dns')).toContain('HTTP');
+  expect(orderError(['10.1.2.3'], 'http')).toContain('公网');
   expect(webError(normalize({ ...site, hosts: ['example.com', 'EXAMPLE.COM'] }))).toContain('重复');
   expect(siteUrl({ ...site, hosts: ['example.com'] })).toBe('https://example.com');
   const http = normalize({ ...site, tls: 'off' });

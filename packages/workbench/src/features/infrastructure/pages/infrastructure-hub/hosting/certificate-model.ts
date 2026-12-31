@@ -1,5 +1,5 @@
 import type { Item, Spec } from './hosting';
-import { domainError, expiryText, splitLines } from './website-model';
+import { acmeHostError, domainError, expiryText, splitLines } from './website-model';
 
 export const managedLabel = 'SoloMast 托管';
 export function issuerName(v: Spec, items: Item[]) {
@@ -75,11 +75,10 @@ export function orderError(names: string[], method: string) {
   if (!names.length) return '请填写主域名。';
   if (names.some((n) => n.startsWith('*.') && method === 'http'))
     return '泛域名需要使用 DNS 验证。';
-  if (
-    method &&
-    names.some((n) => !n.replace(/^\*\./, '').includes('.') || /^\d+\.\d+\.\d+\.\d+$/.test(n))
-  )
-    return '免费证书需要公网域名。';
+  if (method) {
+    const invalid = acmeHostError(names, method);
+    if (invalid) return invalid;
+  }
   return domainError(names.map((n) => n.replace(/^\*\./, 'wildcard.')));
 }
 export function downloadPEM(name: string, text: string) {

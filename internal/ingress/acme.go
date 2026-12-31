@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -70,6 +71,19 @@ func requestOrder(ctx context.Context, client *acme.Client, v webspec.Spec, serv
 	if !v.ACMETerms || len(v.Hosts) == 0 {
 		return "", "", errIssue
 	}
+	identifiers := acme.DomainIDs(v.Hosts...)
+	template := &x509.CertificateRequest{}
+	for i, h := range v.Hosts {
+		if ip := net.ParseIP(h); ip != nil {
+			if v.Validation != "" && v.Validation != "http" {
+				return "", "", errIssue
+			}
+			identifiers[i].Type = "ip"
+			template.IPAddresses = append(template.IPAddresses, ip)
+		} else {
+			template.DNSNames = append(template.DNSNames, h)
+		}
+	}
 	registration := &acme.Account{}
 	if v.ACMEEmail != "" {
 		registration.Contact = []string{"mailto:" + v.ACMEEmail}
@@ -83,7 +97,12 @@ func requestOrder(ctx context.Context, client *acme.Client, v webspec.Spec, serv
 	if resuming {
 		order, err = client.GetOrder(ctx, info.Order)
 	} else {
-		order, err = client.AuthorizeOrder(ctx, acme.DomainIDs(v.Hosts...))
+		var options []acme.OrderOption
+		// Let's Encrypt requires the short-lived profile for any order containing an IP.
+		if len(template.IPAddresses) > 0 {
+			options = append(options, acme.WithOrderIssuanceProfile("shortlived"))
+		}
+		order, err = client.AuthorizeOrder(ctx, identifiers, options...)
 	}
 	dns := v.Validation == "manual" || v.Validation == "dns"
 	method := "http-01"
@@ -107,7 +126,7 @@ func requestOrder(ctx context.Context, client *acme.Client, v webspec.Spec, serv
 		if auth.Wildcard {
 			name = "*." + name
 		}
-		if auth.Identifier.Type != "dns" || !slices.Contains(v.Hosts, name) {
+		if !slices.Contains(identifiers, acme.AuthzID{Type: auth.Identifier.Type, Value: name}) {
 			return "", "", errIssue
 		}
 		if auth.Status == acme.StatusValid {
@@ -162,7 +181,7 @@ func requestOrder(ctx context.Context, client *acme.Client, v webspec.Spec, serv
 	if err != nil {
 		return "", "", errIssue
 	}
-	csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{DNSNames: v.Hosts}, leaf)
+	csr, err := x509.CreateCertificateRequest(rand.Reader, template, leaf)
 	if err != nil {
 		return "", "", errIssue
 	}
@@ -244,7 +263,7 @@ func (s *Service) prepareCertificate(ctx context.Context, a appstore.Actor, p *w
 			pair, _ := tls.X509KeyPair([]byte(p.Certificate), []byte(p.Key))
 			// A retry may install a newer order after a failed reload, but the
 			// certificate already in service cannot satisfy an explicit renewal.
-			if len(pair.Leaf.DNSNames) == len(p.Spec.Hosts) && (renewing == nil || pair.Leaf.NotAfter.After(*renewing)) {
+			if len(pair.Leaf.DNSNames)+len(pair.Leaf.IPAddresses) == len(p.Spec.Hosts) && (renewing == nil || pair.Leaf.NotAfter.After(*renewing)) {
 				return pair.Leaf.NotAfter, saved.RenewAfter, nil
 			}
 		}
