@@ -17,6 +17,7 @@ import {
   useChange,
   useRead,
 } from './hosting';
+import { SiteDomains } from './site-domains';
 import { Access, Routes } from './site-settings';
 import { Source } from './site-source';
 import { normalize, stream, webError } from './website-model';
@@ -151,8 +152,8 @@ function Form({ item, initial, items, apps, close }: Props) {
           value={tab}
           onChange={changeTab}
           options={[
-            { id: 'basic', label: '网站来源' },
-            { id: 'access', label: '域名与访问' },
+            { id: 'basic', label: '基本配置' },
+            { id: 'access', label: '访问控制' },
             { id: 'routes', label: '路由与性能' },
           ]}
         />
@@ -222,16 +223,7 @@ function Form({ item, initial, items, apps, close }: Props) {
                   set={(group) => patch({ group })}
                   placeholder="例如 个人项目"
                 />
-                {!stream(v) && !item && (
-                  <Input
-                    label="主域名或 IPv4"
-                    wide
-                    value={v.hosts?.[0]}
-                    placeholder="blog.example.com"
-                    set={(h) => patch({ hosts: [h, ...(v.hosts ?? []).slice(1)] })}
-                    hint="在「域名与访问」中添加更多域名或开启 HTTPS。"
-                  />
-                )}
+                {!stream(v) && <SiteDomains {...props} />}
                 <Source {...props} />
               </>
             ) : (

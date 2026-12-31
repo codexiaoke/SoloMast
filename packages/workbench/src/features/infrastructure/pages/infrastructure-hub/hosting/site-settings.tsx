@@ -1,54 +1,15 @@
 import { useState } from 'react';
 import { Button } from '../../../../../shared/components/ui/button';
 import { muted } from '../apps/store';
-import { type EditProps, grid, Input, line, NumberField, Pick, Toggle, warn } from './fields';
-import { resourceOptions } from './hosting';
+import { type EditProps, grid, Input, line, NumberField, Toggle, warn } from './fields';
 import { stream } from './website-model';
 
 export function Access(props: EditProps & { secret: string; setSecret: (s: string) => void }) {
-  const { v, patch, items, secret, setSecret, item } = props;
-  const g = items.find((r) => r.spec.kind === 'gateway' && r.spec.deviceId === v.deviceId);
-  const certs = items.filter((r) => r.spec.kind === 'certificate');
+  const { v, patch, secret, setSecret, item } = props;
   if (stream(v)) return null;
   return (
     <>
-      <Input
-        wide
-        label="域名或 IPv4"
-        area
-        value={v.hosts?.join('\n')}
-        set={(s) => patch({ hosts: s.split('\n') })}
-        placeholder={'example.com\nwww.example.com'}
-        hint="每行一个地址，首行作为主域名。端口由所在服务器的网关统一管理。"
-      />
-      <Pick
-        label="HTTPS"
-        options={[
-          { id: 'off', label: '仅 HTTP' },
-          { id: 'certificate', label: '使用已有证书' },
-          ...(g?.spec.engine === 'caddy' ? [{ id: 'auto', label: '自动申请与续期' }] : []),
-        ]}
-        value={v.tls || 'off'}
-        set={(tls) => patch({ tls, certificateId: '' })}
-        hint={g ? undefined : '尚未配置网关，可以先保存草稿。'}
-      />
-      {v.tls === 'certificate' && (
-        <Pick
-          label="HTTPS 证书"
-          options={resourceOptions(certs)}
-          value={v.certificateId}
-          set={(certificateId) => patch({ certificateId })}
-          hint="证书须覆盖以上全部域名。"
-        />
-      )}
       <div className="flex flex-wrap gap-5 sm:col-span-2">
-        {v.tls && v.tls !== 'off' && (
-          <Toggle
-            label="HTTP 跳转 HTTPS"
-            value={v.forceHttps}
-            set={(forceHttps) => patch({ forceHttps })}
-          />
-        )}
         <Toggle label="监听 IPv6" value={v.ipv6} set={(ipv6) => patch({ ipv6 })} />
         <Toggle label="启用压缩" value={v.gzip} set={(gzip) => patch({ gzip })} />
       </div>

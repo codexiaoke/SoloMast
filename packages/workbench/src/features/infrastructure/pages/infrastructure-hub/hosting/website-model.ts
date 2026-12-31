@@ -99,12 +99,30 @@ export function normalize(s: Spec) {
   next.name = s.name.trim() || next.hosts?.[0] || '';
   return next;
 }
+export function domainError(hosts: string[]) {
+  if (hosts.length > 48) return '每个网站最多绑定 48 个域名。';
+  const seen = new Set<string>();
+  for (const host of hosts) {
+    if (seen.has(host)) return `域名 ${host} 重复了，请移除其中一项。`;
+    if (
+      host.length > 253 ||
+      !host.split('.').every((part) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(part))
+    )
+      return `请检查 ${host}，只填写域名或 IPv4，无需协议、端口和路径。`;
+    seen.add(host);
+  }
+  return '';
+}
 export function webError(v: Spec) {
+  if (v.kind === 'site' && !stream(v)) {
+    if (!v.hosts?.length) return '请填写网站域名或 IPv4 地址。';
+    const issue = domainError(v.hosts);
+    if (issue) return issue;
+  }
   if (!v.name) return '请输入名称。';
   if (v.kind === 'gateway' && v.port === v.httpsPort) return 'HTTP 和 HTTPS 端口需分别设置。';
   if (v.kind === 'site') {
     if (stream(v)) return v.backends?.length ? '' : '请至少填写一个转发节点。';
-    if (!v.hosts?.length) return '请填写网站域名或 IPv4 地址。';
     if (v.tls === 'certificate' && !v.certificateId) return '请选择覆盖所有域名的证书。';
     if (v.type === 'static' && !v.content && !v.directory)
       return '请提供网页内容、ZIP 文件或服务器目录。';

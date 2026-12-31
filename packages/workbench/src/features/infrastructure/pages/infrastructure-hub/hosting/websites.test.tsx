@@ -100,6 +100,20 @@ it('opens the real site drawer, switches source, adds a route and saves without 
     await vi.waitFor(() => button('反向代理').click());
     await vi.waitFor(() => update('代理目标', 'http://127.0.0.1:8000'));
     update('主域名或 IPv4', 'demo.test');
+    button('添加域名').click();
+    await vi.waitFor(() => update('域名 2', 'api.demo.test'));
+    button('设为主域名').click();
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector<HTMLInputElement>('input[aria-label="主域名或 IPv4"]')?.value,
+      ).toBe('api.demo.test'),
+    );
+    const paste = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, 'clipboardData', {
+      value: { getData: () => 'www.demo.test,old.demo.test' },
+    });
+    document.querySelector('input[aria-label="域名 2"]')?.dispatchEvent(paste);
+    await vi.waitFor(() => button('移除域名 4').click());
     button('路由与性能').click();
     await vi.waitFor(() => button('＋ 添加规则').click());
     await vi.waitFor(() => update('路径前缀', '/api'));
@@ -110,7 +124,8 @@ it('opens the real site drawer, switches source, adds a route and saves without 
         expect.objectContaining({
           action: 'save',
           spec: expect.objectContaining({
-            name: 'demo.test',
+            name: 'api.demo.test',
+            hosts: ['api.demo.test', 'demo.test', 'www.demo.test'],
             type: 'proxy',
             target: 'http://127.0.0.1:8000',
             routes: [{ path: '/api', target: 'http://127.0.0.1:9123', strip: false }],
