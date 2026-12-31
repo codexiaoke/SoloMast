@@ -12,7 +12,20 @@
       html, body { margin: 0; background-color: #f7f8fa; color: #111827; }
       html[data-theme="dark"], html[data-theme="dark"] body { background-color: #0f1117; color: #e6e9ef; }
       .sm-desktop-drag { -webkit-app-region: drag; user-select: none; }
-      .sm-desktop-no-drag { -webkit-app-region: no-drag; }
+      .sm-desktop-no-drag,
+      .sm-desktop-drag button,
+      .sm-desktop-drag a,
+      .sm-desktop-drag input,
+      .sm-desktop-drag select,
+      .sm-desktop-drag [role="button"] { -webkit-app-region: no-drag; }
+      /* Leave clean breathing room for macOS traffic lights without adding a fake titlebar strip. */
+      html[data-desktop-platform="darwin"] aside[aria-label="一级业务域切换栏"],
+      html[data-desktop-platform="darwin"] aside[data-desktop-sidebar="true"] {
+        padding-top: 38px;
+      }
+      html[data-desktop-platform="win32"] header[data-desktop-topbar="true"] {
+        padding-right: 140px;
+      }
     </style>
   </head>
   <body>

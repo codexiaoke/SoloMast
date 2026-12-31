@@ -117,7 +117,10 @@ export function AppShell({
       />
 
       {!sidebarCollapsed ? (
-        <aside className="hidden min-h-0 overflow-hidden border-r border-[var(--sm-hairline)] lg:block">
+        <aside
+          data-desktop-sidebar="true"
+          className="hidden min-h-0 overflow-hidden border-r border-[var(--sm-hairline)] lg:block"
+        >
           <SidebarPanel
             workspaceName={workspaceName}
             activeDomain={activeDomain}
@@ -141,7 +144,10 @@ export function AppShell({
       <div className="flex min-h-0 flex-col pb-[var(--sm-mobile-dock-h)] md:p-2 md:pb-2">
         <div className="sm-stage-surface relative flex min-h-0 flex-1 flex-col overflow-hidden border-[var(--sm-stage-rim)] md:rounded-[10px] md:border">
           <TopProgressBar active={fetchingCount > 0} />
-          <header className="flex h-[var(--sm-topbar-h)] shrink-0 items-center justify-between gap-2 border-b border-[var(--sm-hairline)] px-3 sm:px-4">
+          <header
+            data-desktop-topbar="true"
+            className="sm-desktop-drag flex h-[var(--sm-topbar-h)] shrink-0 items-center justify-between gap-2 border-b border-[var(--sm-hairline)] px-3 sm:px-4"
+          >
             <div className="flex min-w-0 items-center gap-2">
               <IconButton
                 label="打开当前域导航"
