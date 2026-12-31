@@ -49,7 +49,7 @@ func normalizeFingerprint(raw string) string {
 	return strings.ToUpper(strings.TrimSpace(raw))
 }
 
-func newPanelHTTPClient(trustedFingerprint string) *http.Client {
+func panelTLSConfig(trustedFingerprint string) *tls.Config {
 	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
 	if fp := normalizeFingerprint(trustedFingerprint); fp != "" {
 		// TOFU pinning: skip CA chain check only to enforce exact leaf SHA-256 fingerprint match.
@@ -66,10 +66,23 @@ func newPanelHTTPClient(trustedFingerprint string) *http.Client {
 		}
 	}
 
+	return tlsCfg
+}
+
+// Only the exact HTTPS authority approved at login may use a saved leaf pin.
+func savedPanelTransport(u *url.URL, cfg cliConnectionConfig) http.RoundTripper {
+	fp := cfg.TrustedFingerprints[u.Host]
+	if u.Scheme != "https" || fp == "" {
+		return nil
+	}
+	return &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: panelTLSConfig(fp)}
+}
+
+func newPanelHTTPClient(trustedFingerprint string) *http.Client {
 	return &http.Client{
 		Timeout: 8 * time.Second,
 		Transport: &http.Transport{
-			TLSClientConfig:       tlsCfg,
+			TLSClientConfig:       panelTLSConfig(trustedFingerprint),
 			TLSHandshakeTimeout:   5 * time.Second,
 			ResponseHeaderTimeout: 6 * time.Second,
 		},

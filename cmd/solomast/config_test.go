@@ -15,7 +15,7 @@ import (
 func TestConfigPull(t *testing.T) {
 	version := strings.Repeat("a", 64)
 	var actions []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req map[string]string
 		if r.Header.Get("Authorization") != "Bearer test" || json.NewDecoder(r.Body).Decode(&req) != nil {
 			w.WriteHeader(401)
@@ -27,6 +27,12 @@ func TestConfigPull(t *testing.T) {
 		}})
 	}))
 	defer srv.Close()
+	t.Setenv("SOLOMAST_CONFIG_DIR", t.TempDir())
+	if err := writeClientConnection(cliConnectionConfig{TrustedFingerprints: map[string]string{
+		srv.Listener.Addr().String(): formatSHA256Fingerprint(srv.Certificate().Raw),
+	}}); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("SOLOMAST_CONFIG_URL", srv.URL+"/config-runtime")
 	t.Setenv("SOLOMAST_CONFIG_TOKEN", "test")
 	base := t.TempDir()

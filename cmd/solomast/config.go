@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -28,7 +29,16 @@ func runConfig(ctx context.Context, args []string) error {
 	if *dir == "" || flags.NArg() != 0 {
 		return errors.New("provide a new output directory with --out")
 	}
-	client, err := config.New(os.Getenv("SOLOMAST_CONFIG_URL"), os.Getenv("SOLOMAST_CONFIG_TOKEN"))
+	endpoint := os.Getenv("SOLOMAST_CONFIG_URL")
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return errors.New("invalid configuration endpoint")
+	}
+	cfg, err := readClientConnection()
+	if err != nil {
+		return err
+	}
+	client, err := config.NewWithTransport(endpoint, os.Getenv("SOLOMAST_CONFIG_TOKEN"), savedPanelTransport(u, cfg))
 	if err != nil {
 		return err
 	}

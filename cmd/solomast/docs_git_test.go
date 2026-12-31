@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -130,6 +131,38 @@ func TestDocsSyncUsesCommittedFiles(t *testing.T) {
 	}
 	mock.last = projects.DocumentHeader{ID: id.NewDocument(), Path: name, Version: 1, Commit: first, Repository: change.Repository}
 	syncDocs()
+	t.Run("saved panel certificate", func(t *testing.T) {
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/mcp" || r.Header.Get("Authorization") != "Bearer test" {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			_, _ = io.WriteString(w, `{"result":{"content":[{"text":"{}"}]}}`)
+		}))
+		defer srv.Close()
+		t.Setenv("SOLOMAST_CONFIG_DIR", t.TempDir())
+		t.Setenv("SOLOMAST_AGENT_TOKEN", "test")
+		t.Setenv("SOLOMAST_MCP_URL", "")
+		cfg := cliConnectionConfig{PanelURL: srv.URL, TrustedFingerprints: map[string]string{
+			srv.Listener.Addr().String(): formatSHA256Fingerprint(srv.Certificate().Raw),
+		}}
+		for _, matched := range []bool{true, false} {
+			if !matched {
+				cfg.TrustedFingerprints[srv.Listener.Addr().String()] = strings.Repeat("00:", 31) + "00"
+			}
+			if err := writeClientConnection(cfg); err != nil {
+				t.Fatal(err)
+			}
+			err := runDocs(t.Context(), []string{"sync", "--project", client.project})
+			want := "origin is not registered"
+			if !matched {
+				want = "fingerprint mismatch"
+			}
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("expected %q, got %v", want, err)
+			}
+		}
+	})
 	for _, file := range []string{"docs/draft.md", name} {
 		if err := os.Remove(file); err != nil {
 			t.Fatal(err)

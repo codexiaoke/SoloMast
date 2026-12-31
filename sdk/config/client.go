@@ -25,6 +25,11 @@ type Client struct {
 
 // New accepts the full runtime URL and forbids sending the bearer over public HTTP.
 func New(endpoint, token string) (*Client, error) {
+	return NewWithTransport(endpoint, token, nil)
+}
+
+// NewWithTransport lets callers reuse a pinned panel certificate without changing bearer or redirect rules.
+func NewWithTransport(endpoint, token string, transport http.RoundTripper) (*Client, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || !strings.HasSuffix(u.Path, "/config-runtime") || token == "" {
 		return nil, errors.New("invalid configuration endpoint or token")
@@ -33,7 +38,10 @@ func New(endpoint, token string) (*Client, error) {
 	if u.Scheme != "https" && (u.Scheme != "http" || !local) {
 		return nil, errors.New("configuration endpoint requires HTTPS or loopback")
 	}
-	return &Client{endpoint: endpoint, token: token, http: &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &Client{endpoint: endpoint, token: token, http: &http.Client{
+		Transport: transport, Timeout: 15 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}, nil
 }
 
 // Item is an environment variable or a complete file template.

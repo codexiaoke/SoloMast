@@ -47,9 +47,13 @@ func runDocs(ctx context.Context, args []string) error {
 	if token == "" {
 		return errors.New("SOLOMAST_AGENT_TOKEN is required")
 	}
+	cfg, err := readClientConnection()
+	if err != nil {
+		return err
+	}
 	endpoint := strings.TrimSpace(os.Getenv("SOLOMAST_MCP_URL"))
 	if endpoint == "" {
-		if cfg, err := readClientConnection(); err == nil && cfg.PanelURL != "" {
+		if cfg.PanelURL != "" {
 			endpoint = strings.TrimRight(cfg.PanelURL, "/") + "/mcp"
 		} else {
 			endpoint = "http://127.0.0.1:8080/mcp"
@@ -64,6 +68,7 @@ func runDocs(ctx context.Context, args []string) error {
 		return errors.New("use an HTTPS SOLOMAST_MCP_URL or a loopback development server")
 	}
 	client := docsClient{endpoint: endpoint, token: token, project: projectID, client: &http.Client{
+		Transport:     savedPanelTransport(u, cfg),
 		Timeout:       30 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
