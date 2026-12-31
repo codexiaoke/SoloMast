@@ -15,9 +15,9 @@
   - 行数红线：`routes/*.tsx <= 60`；`pages/<page>/index.tsx <= 150`（硬上限 200）；普通组件/区块/弹窗 `<= 200`（硬上限 300）；避免无意义的 `< 30` 行碎文件（舒适区间 50–250）。
   - 导入红线：`routes/` 仅从 `features/<domain>/index.ts` 导入；禁止跨 feature 深层导入；禁止 `pages/A` 导入 `pages/B`；`shared/` 与 `core/` 严禁反向导入 `features/` 或 `routes/`。
   - 状态隔离：服务端数据 100% 走 TanStack Query（Query Key 强制 `[workspaceId, domain, ...]`，切空间/登出/撤权时整树清缓存）；URL 参数走 TanStack Router + Zod；Zustand 仅存纯本地 UI 状态。
-- **Electron（`apps/desktop`）**：`main/` 收敛为 6 个内聚模块（`index`、`security`、`window-manager`、`tray-manager`、`daemon-client`、`updater`）+ 3 个按域分组的 `ipc/` 文件；`preload/index.ts` 极薄白名单；`renderer/` 零业务页面副本，直接挂载 `@solomast/workbench`。
+- **Electron（`apps/desktop`）**：`main/` 按职责分层与领域模块化组织（`app/` 外壳、`platform/` 跨 OS 适配、`core/` 基础设施、`network/` 本地受控代理与 TOFU、`modules/` 可插拔业务模块、`ipc/` 薄校验网关与分域 `handlers/`），禁止无边界平铺大文件；`preload/index.ts` 极薄白名单；`renderer/` 零业务页面副本，直接挂载 `@solomast/workbench`。
   - 强制参数：`contextIsolation: true`、`sandbox: true`、`nodeIntegration: false`、`webSecurity: true` + 严格 CSP。
-  - 所有 IPC 必须经 `ipc/index.ts` 统一注册（`senderFrame` 来源校验 + `@solomast/desktop-bridge` Zod 运行时校验 + 脱敏错误）。严禁暴露原始 `ipcRenderer`、通用 Shell/任意路径读写或向插件沙箱暴露 IPC。Electron 不养数据库隧道或 `frpc`（由独立 Go `device` 服务管理）。
+  - 所有 IPC 必须经 `ipc/registry.ts` 统一注册（`senderFrame` 来源校验 + `@solomast/desktop-bridge` 分域 Zod 运行时校验 + 脱敏错误）。严禁暴露原始 `ipcRenderer`、通用 Shell/任意路径读写或向插件沙箱暴露 IPC。Electron 不养数据库隧道或 `frpc`（由独立 Go `device` 服务管理）。详细信息见 `docs/客户端设计与架构.md`。
 
 ## 契约、数据与生成代码
 

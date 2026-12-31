@@ -1,14 +1,21 @@
 {
   "name": "@solomast/desktop",
   "version": "0.1.0",
+  "description": "SoloMast self-hosted project, Agent, and device workbench desktop client",
+  "author": "SoloMast",
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "echo \"desktop: verified via desktop-bridge and workbench tests\"",
-    "pack": "electron-vite build && electron-builder --dir"
+    "test": "node scripts/run-main-tests.mjs",
+    "stage:bin": "node scripts/stage-binaries.mjs",
+    "pack": "node scripts/stage-binaries.mjs && electron-vite build && electron-builder --dir",
+    "dist": "node scripts/stage-binaries.mjs && electron-vite build && electron-builder",
+    "dist:mac": "node scripts/stage-binaries.mjs --platform mac --arch arm64,x64 && electron-vite build && electron-builder --mac",
+    "dist:win": "node scripts/stage-binaries.mjs --platform win --arch x64,arm64 && electron-vite build && electron-builder --win",
+    "dist:linux": "node scripts/stage-binaries.mjs --platform linux --arch x64,arm64 && electron-vite build && electron-builder --linux"
   },
   "dependencies": {
     "@solomast/desktop-bridge": "workspace:*",
@@ -22,7 +29,7 @@
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "@vitejs/plugin-react": "^4.5.0",
+    "@vitejs/plugin-react": "^4.4.1",
     "electron": "^36.2.0",
     "electron-builder": "^26.0.12",
     "electron-vite": "^3.1.0",

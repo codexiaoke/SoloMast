@@ -5,6 +5,7 @@ import { Button } from '../../../../shared/components/ui/button';
 import { SegmentedControl, SurfaceCard } from '../../../../shared/components/ui/surface-card';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
 
+import { DesktopAgentAutoSetup } from './desktop-agent-auto-setup';
 import { McpConnectionTest } from './mcp-connection-test';
 
 const templates = [
@@ -135,6 +136,7 @@ export function McpSetupSection({ projectId, projects, issued, onDismiss }: Prop
               ? '在项目目录运行命令。'
               : '运行命令查看可用工具。'}
       </p>
+      <DesktopAgentAutoSetup endpoint={endpoint} issued={issued} />
       <McpConnectionTest
         endpoint={endpoint}
         projects={projects}

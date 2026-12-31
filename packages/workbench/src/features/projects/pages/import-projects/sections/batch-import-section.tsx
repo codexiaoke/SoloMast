@@ -6,11 +6,13 @@ import type {
 } from '@solomast/api-client';
 import { useState } from 'react';
 
+import { useDesktopBridge } from '../../../../../core/desktop-context';
 import { AlertIcon } from '../../../../../shared/components/icons/glyphs';
 import { Badge } from '../../../../../shared/components/ui/badge';
 import { Button } from '../../../../../shared/components/ui/button';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
 import { SectionHeader, SurfaceCard } from '../../../../../shared/components/ui/surface-card';
+import { useToastStore } from '../../../../../shared/hooks/use-toast';
 
 const SOURCE_KIND_OPTIONS: readonly { id: ProjectSourceKind; label: string }[] = [
   { id: 'git_repo', label: 'Git 仓库地址' },
@@ -38,12 +40,35 @@ export function BatchImportSection({
   onOpenExisting,
   onResetPreview,
 }: BatchImportSectionProps) {
+  const desktop = useDesktopBridge();
+  const showToast = useToastStore((s) => s.show);
   const [kind, setKind] = useState<ProjectSourceKind>('git_repo');
   const [deviceLabel, setDeviceLabel] = useState('');
   const [rawLines, setRawLines] = useState('');
+  const [scanning, setScanning] = useState(false);
   const [actionsByIndex, setActionsByIndex] = useState<Record<number, 'create' | 'merge' | 'skip'>>(
     {},
   );
+
+  const handleDesktopScan = async () => {
+    if (!desktop) return;
+    setScanning(true);
+    try {
+      const scanned = await desktop.workspace.scanDirectory();
+      if (scanned.canceled) return;
+      if (scanned.projects.length === 0) {
+        showToast('未在所选目录发现 Git 仓库或代码项目');
+        return;
+      }
+      setKind('local_dir');
+      setRawLines(scanned.projects.map((item) => item.directoryPath).join('\n'));
+      showToast(`已扫描到 ${scanned.projects.length} 个本地项目，可点击「预演检测重复」`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '扫描目录失败');
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const handleAnalyze = (event: React.FormEvent) => {
     event.preventDefault();
@@ -124,12 +149,25 @@ export function BatchImportSection({
         </div>
 
         <div className="space-y-1.5">
-          <label
-            htmlFor="import-lines"
-            className="block text-[12px] font-medium text-[var(--sm-text)]"
-          >
-            候选地址列表（每行一条）
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="import-lines"
+              className="block text-[12px] font-medium text-[var(--sm-text)]"
+            >
+              候选地址列表（每行一条）
+            </label>
+            {desktop ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={scanning}
+                onClick={() => void handleDesktopScan()}
+              >
+                {scanning ? '正在扫描…' : '选择并扫描本机文件夹'}
+              </Button>
+            ) : null}
+          </div>
           <textarea
             id="import-lines"
             rows={4}

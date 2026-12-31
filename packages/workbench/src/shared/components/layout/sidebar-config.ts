@@ -36,6 +36,7 @@ export interface SidebarLeafItem {
 export function getDomainSidebarItems(
   domain: PrimaryDomainId,
   pausedTaskCount: number,
+  isDesktop = false,
 ): readonly SidebarLeafItem[] {
   if (domain === 'workspace') {
     return [
@@ -172,6 +173,16 @@ export function getDomainSidebarItems(
       to: '/settings?tab=notifications',
       icon: BellIcon,
     },
+    ...(isDesktop
+      ? [
+          {
+            key: 'settings-desktop',
+            label: '客户端',
+            to: '/settings?tab=desktop',
+            icon: TerminalIcon,
+          },
+        ]
+      : []),
     {
       key: 'settings-team',
       label: '团队与成员',

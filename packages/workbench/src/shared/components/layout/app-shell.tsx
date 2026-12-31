@@ -1,5 +1,6 @@
 import { useIsFetching } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
+import { useDesktopBridge } from '../../../core/desktop-context';
 import type { ProjectModuleKey } from '../../../core/project-space-types';
 import type {
   GitHostSidebarStatus,
@@ -17,6 +18,7 @@ import { Drawer, ToastViewport } from '../ui/dialog-shells';
 import { PopoverSelect } from '../ui/popover-select';
 import { TopProgressBar } from '../ui/skeleton';
 import { type CommandItem, CommandPalette } from './command-palette';
+import { DesktopAppShell } from './desktop-app-shell';
 import { ActivityRail, MobileBottomDock, type PrimaryDomainId } from './navigation-rails';
 import { SidebarPanel } from './sidebar-panel';
 import type { SwitcherWorkspaceItem } from './workspace-switcher';
@@ -75,6 +77,7 @@ export function AppShell({
   onOpenSecurityLogin,
   children,
 }: AppShellProps) {
+  const desktop = useDesktopBridge();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -105,10 +108,54 @@ export function AppShell({
     onSelectDomain(domain);
   };
 
+  if (desktop) {
+    return (
+      <DesktopAppShell
+        workspaceName={workspaceName}
+        workspaceVersion={workspaceVersion}
+        workspaces={workspaces}
+        activeWorkspaceId={activeWorkspaceId}
+        onSwitchWorkspace={onSwitchWorkspace}
+        activeDomain={activeDomain}
+        activeKey={activeKey}
+        activeRepoId={activeRepoId}
+        activeRepoTab={activeRepoTab}
+        repos={repos}
+        gitHost={gitHost}
+        activeProjectId={activeProjectId}
+        activeProjectTab={activeProjectTab}
+        topbarTitle={topbarTitle}
+        topbarSubtitle={topbarSubtitle}
+        topbarExtra={topbarExtra}
+        pausedTaskCount={pausedTaskCount}
+        projects={projects}
+        devices={devices}
+        commandItems={commandItems}
+        alertTotal={alertTotal}
+        theme={theme}
+        mode={mode}
+        fetchingCount={fetchingCount}
+        sidebarCollapsed={sidebarCollapsed}
+        mobileNavOpen={mobileNavOpen}
+        paletteOpen={paletteOpen}
+        onSetMode={setMode}
+        onToggleTheme={toggleTheme}
+        onSetSidebarCollapsed={setSidebarCollapsed}
+        onSetMobileNavOpen={setMobileNavOpen}
+        onSetPaletteOpen={setPaletteOpen}
+        onSelectDomain={handleDomainSelect}
+        onNavigate={navigateAndClose}
+        onOpenSecurityLogin={onOpenSecurityLogin}
+      >
+        {children}
+      </DesktopAppShell>
+    );
+  }
+
   return (
     <div
       className={cn(
-        'grid h-dvh w-full grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-[var(--sm-bg-shell)] md:grid-cols-[52px_minmax(0,1fr)]',
+        'grid h-full w-full grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-[var(--sm-bg-shell)] md:grid-cols-[52px_minmax(0,1fr)]',
         sidebarCollapsed
           ? 'lg:grid-cols-[52px_minmax(0,1fr)]'
           : 'lg:grid-cols-[52px_216px_minmax(0,1fr)]',
