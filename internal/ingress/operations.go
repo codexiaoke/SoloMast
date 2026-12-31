@@ -154,6 +154,11 @@ func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, 
 	if !ready {
 		return result, apperr.Conflict("HOSTING_HOST", "Check server connection and application controls.")
 	}
+	if action == "apply" {
+		if _, err := s.checkPorts(ctx, a, v, r.Active, false); err != nil {
+			return result, err
+		}
+	}
 	if action != "apply" {
 		p.Spec = webspec.Spec{Kind: v.Kind, DeviceID: v.DeviceID}
 	}

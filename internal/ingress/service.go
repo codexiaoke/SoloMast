@@ -88,6 +88,11 @@ func checkRefs(all []Record, item Record, remove bool) error {
 		if s.DeviceID == "" || s.DeviceID != r.Spec.DeviceID || remove {
 			continue
 		}
+		for _, l := range listeners(s) {
+			if slices.Contains(listeners(r.Spec), l) || slices.Contains(listeners(r.Active), l) {
+				return portTaken()
+			}
+		}
 		if s.Kind == "site" && r.Spec.Kind == "site" {
 			for _, t := range []webspec.Spec{r.Spec, r.Active} {
 				for _, h := range s.Hosts {
@@ -95,13 +100,7 @@ func checkRefs(all []Record, item Record, remove bool) error {
 						return Conflict()
 					}
 				}
-				if (s.Type == "udp" || s.Type == "tcp") && s.Type == t.Type && s.Port == t.Port {
-					return Conflict()
-				}
 			}
-		}
-		if s.Kind == "runtime" && r.Spec.Kind == "runtime" && (s.Port == r.Spec.Port || s.Port == r.Active.Port) {
-			return Conflict()
 		}
 	}
 	if remove {
@@ -134,6 +133,12 @@ func (s *Service) hydrate(ctx context.Context, a appstore.Actor, item *Record) e
 
 // Change validates references at save time and repeats host checks before dispatch.
 func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Result, error) {
+	if c.Action == "lookup" {
+		if c.Spec.Kind != "gateway" || c.Spec.DeviceID == "" || c.Spec.Validate() != nil {
+			return Result{}, invalid()
+		}
+		return s.checkPorts(ctx, a, c.Spec, webspec.Spec{}, true)
+	}
 	all, err := s.Store.List(ctx, a)
 	if err != nil {
 		return Result{}, err

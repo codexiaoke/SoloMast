@@ -1,7 +1,8 @@
+import { Button } from '../../../../../shared/components/ui/button';
 import { field, muted } from '../apps/store';
 import { Content } from './content';
 import { type EditProps, Expires, Field, Input, NumberField, Pick, Toggle } from './fields';
-import { engines, toOptions } from './hosting';
+import { engines, problem, type Spec, toOptions, useChange } from './hosting';
 
 export function Assets(props: EditProps & { secret: string; setSecret: (v: string) => void }) {
   const { v, patch, item, secret, setSecret } = props;
@@ -26,6 +27,9 @@ export function Assets(props: EditProps & { secret: string; setSecret: (v: strin
             value={v.httpsPort}
             set={(httpsPort) => patch({ httpsPort })}
           />
+          {v.deviceId && (
+            <PortCheck key={[v.deviceId, v.engine, v.port, v.httpsPort].join('/')} v={v} />
+          )}
           <p className={`${muted} sm:col-span-2`}>
             {v.engine === 'caddy'
               ? '支持自动签发与续期。'
@@ -125,4 +129,32 @@ export function Assets(props: EditProps & { secret: string; setSecret: (v: strin
       );
   }
   return null;
+}
+
+function PortCheck({ v }: { v: Spec }) {
+  const query = useChange();
+  return (
+    <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={query.isPending || !v.port || !v.httpsPort || v.port === v.httpsPort}
+        onClick={() =>
+          query.mutate({ action: 'lookup', spec: { ...v, name: v.name.trim() || 'gateway' } })
+        }
+      >
+        {query.isPending ? '正在检查…' : '检查端口'}
+      </Button>
+      {query.error && <span role="alert">{problem(query.error)}</span>}
+      {query.data?.text.split('\n').map((row) => {
+        const [protocol, port, state] = row.split(' ');
+        return (
+          <span key={row} className={muted}>
+            {protocol} {port} · {state === 'free' ? '空闲' : '正在监听'}
+          </span>
+        );
+      })}
+    </div>
+  );
 }

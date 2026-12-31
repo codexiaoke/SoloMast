@@ -25,10 +25,16 @@ import (
 	"solomast/internal/platform/webspec"
 )
 
-type webFleet struct{ appFleet }
+type webFleet struct {
+	appFleet
+	ports []proto.Row
+}
 
 func (f *webFleet) Operate(_ context.Context, _ devices.Key, frame proto.Frame) (proto.Frame, error) {
 	f.last = frame
+	if frame.Action == "ports" {
+		return proto.Frame{Rows: f.ports}, nil
+	}
 	var plan webspec.Plan
 	if frame.Action != "hosting" || !frame.RootAccess {
 		return proto.Frame{Content: "failed"}, nil
@@ -60,7 +66,7 @@ func TestHosting(t *testing.T) {
 		t.Fatal(e)
 	}
 	host := id.NewDevice().String()
-	fleet := &webFleet{appFleet{host: devices.Host{ID: host, Online: true, Snapshot: proto.Snapshot{Apps: true, Docker: true}}}}
+	fleet := &webFleet{appFleet: appFleet{host: devices.Host{ID: host, Online: true, Snapshot: proto.Snapshot{Apps: true, Docker: true}}}}
 	apps := &appstore.Service{Fleet: fleet, Cipher: cipher}
 	hosting := &ingress.Service{Apps: apps, Cipher: cipher, Store: &ingresspg.Store{Pool: pool, Audit: store.InsertAuditLogTx}}
 	srv := httpapi.NewServer(httpapi.Deps{Access: svc, Apps: apps, Hosting: hosting, Devices: &devices.Service{}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -109,6 +115,19 @@ func TestHosting(t *testing.T) {
 		}
 	}
 	run("apply", saved.Id, 1, 409)
+	fleet.ports = []proto.Row{{Name: "0.0.0.0:80", Value: "TCP"}, {Name: "[::]:443", Value: "UDP"}}
+	check := request(m{"action": "lookup", "spec": m{"name": "west", "kind": "gateway", "deviceId": host, "engine": "openresty", "port": 80, "httpsPort": 443}}, 200)
+	if check.Text != "TCP 80 busy\nTCP 443 free" {
+		t.Fatal(check.Text)
+	}
+	run("apply", gateway.Id, 1, 409)
+	if fleet.last.Action != "ports" {
+		t.Fatal("occupied port was dispatched")
+	}
+	fleet.ports = fleet.ports[1:]
+	run("apply", gateway.Id, 1, 200)
+	request(m{"action": "save", "spec": m{"name": "stream", "deviceId": host, "kind": "site", "type": "tcp", "port": 80, "backends": []string{"127.0.0.1:8081"}}}, 409)
+	fleet.ports = []proto.Row{{Name: "0.0.0.0:80", Value: "TCP"}}
 	run("apply", gateway.Id, 1, 200)
 	if !strings.Contains(run("preview", saved.Id, 1, 200).Text, "ssl_certificate") {
 		t.Fatal("missing TLS")
