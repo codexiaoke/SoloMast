@@ -19,6 +19,7 @@ import (
 
 	api "solomast/internal/httpapi/generated"
 	"solomast/internal/mesh"
+	"solomast/internal/platform/id"
 )
 
 // Only the direct connector uses this switch. Relay upstreams keep reaching the same service.
@@ -78,6 +79,11 @@ func (p *meshPanel) runRelay(bin, dir, cfg string, options ...string) func() {
 	}
 	dsn.Path = "/" + p.pool.Config().ConnConfig.Database
 	cmd := exec.CommandContext(context.WithoutCancel(t.Context()), filepath.Join(bin, "mesh-relay"))
+	for _, option := range options {
+		if strings.HasPrefix(option, "NOTIFY_SOCKET=") {
+			cmd.Args = append(cmd.Args, "--managed")
+		}
+	}
 	cmd.Dir = dir
 	cmd.Env = append([]string{"HOME=" + dir, "TMPDIR=" + dir, "SOLOMAST_DATABASE_URL=" + dsn.String(), "SOLOMAST_MESH_ISSUERS=" + cfg, "SOLOMAST_EASYTIER_CORE=" + filepath.Join(bin, "easytier-core")}, options...)
 	cmd.Stderr = os.Stderr
@@ -244,6 +250,11 @@ func TestNetworkRelayFailover(t *testing.T) {
 }
 
 func TestNetworkRelayNode(t *testing.T) {
+	t.Run("manual", func(t *testing.T) { verifyNode(t, false) })
+	t.Run("paired", func(t *testing.T) { verifyNode(t, true) })
+}
+
+func verifyNode(t *testing.T, paired bool) {
 	bin := os.Getenv("SOLOMAST_TEST_MESH_CLIENT_DIR")
 	if bin == "" || testing.Short() {
 		t.Skip("set SOLOMAST_TEST_MESH_CLIENT_DIR for managed relay processes")
@@ -255,10 +266,14 @@ func TestNetworkRelayNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.svc.Issuers = nil
+	device := ""
+	if paired {
+		device = id.NewDevice().String()
+	}
 	for k, name := range []string{"home", "office"} {
 		i, secret := p.startIssuerWithSecret(25 + k)
 		listen := fmt.Sprintf("127.0.0.1:%d", meshPort(t))
-		i.Relays = []mesh.Relay{{ID: name, Node: "east", Listen: listen, Peer: "tcp://" + listen}}
+		i.Relays = []mesh.Relay{{ID: name, Node: "east", DeviceID: device, Listen: listen, Peer: "tcp://" + listen}}
 		p.svc.Issuers = append(p.svc.Issuers, i)
 		if os.WriteFile(filepath.Join(keys, i.Instance+".key"), []byte(secret), 0600) != nil {
 			t.Fatal("write fixture")
@@ -270,7 +285,32 @@ func TestNetworkRelayNode(t *testing.T) {
 	if err != nil || os.WriteFile(cfg, data, 0600) != nil {
 		t.Fatal("write node fixture")
 	}
-	p.runRelay(bin, dir, cfg, "SOLOMAST_MESH_NODE=east", "SOLOMAST_MESH_RELAY_SECRETS_DIR="+keys)
+	options := []string{"SOLOMAST_MESH_NODE=east", "SOLOMAST_MESH_RELAY_SECRETS_DIR=" + keys}
+	var notify net.PacketConn
+	if paired {
+		// Keep the real Unix datagram exchange, without changing the host service manager.
+		temp, err := os.MkdirTemp("", "sm-notify-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = os.RemoveAll(temp) }()
+		path := filepath.Join(temp, "ready")
+		notify, err = (&net.ListenConfig{}).ListenPacket(t.Context(), "unixgram", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = notify.Close() }()
+		options = append(options, "NOTIFY_SOCKET="+path, "SOLOMAST_MESH_WORKSPACE_ID="+p.ws, "SOLOMAST_MESH_DEVICE_ID="+device)
+	}
+	p.runRelay(bin, dir, cfg, options...)
+	if notify != nil {
+		_ = notify.SetReadDeadline(time.Now().Add(8 * time.Second))
+		var buf [32]byte
+		n, _, err := notify.ReadFrom(buf[:])
+		if err != nil || string(buf[:n]) != "READY=1" {
+			t.Fatal("missing service readiness notification", err)
+		}
+	}
 	for _, n := range p.read().Networks {
 		if len(n.Relays) != 1 || n.Relays[0].Node != "east" {
 			t.Fatal("wrong node")

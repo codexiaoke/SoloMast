@@ -98,8 +98,11 @@ func run(parent context.Context) error {
 					return err
 				}
 			}
-			if announced || ctx.Err() != nil {
+			if announced {
 				return nil
+			}
+			if err := ctx.Err(); err != nil {
+				return err
 			}
 			announced = true
 			return notifyReady(os.Getenv("NOTIFY_SOCKET"))
