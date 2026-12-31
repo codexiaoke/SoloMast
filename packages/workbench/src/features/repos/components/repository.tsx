@@ -49,7 +49,8 @@ export function WorkspaceRepo({
   search,
   children,
   missing,
-}: RepoPageProps & { children: ReactNode; missing?: ReactNode }) {
+  adminOnly,
+}: RepoPageProps & { children: ReactNode; missing?: ReactNode; adminOnly?: boolean }) {
   const { workspace } = useWorkspace();
   const scope: WorkspaceScope = { mode: 'workspace', workspaceId: workspace.id, repositoryId };
   const reader = gitReader(useApiClient(), scope);
@@ -73,7 +74,7 @@ export function WorkspaceRepo({
         key={JSON.stringify([workspace.id, repositoryId, refName, search.path, search.view])}
         className="repo-page repo-stack"
       >
-        {!writable && !checking && (
+        {!adminOnly && !writable && !checking && (
           <div className="repo-sub">
             {repo.archivedAt
               ? '已归档，只能浏览和下载'
@@ -84,7 +85,11 @@ export function WorkspaceRepo({
                   : '当前为只读视图，未确认仓库写入权限。'}
           </div>
         )}
-        {children}
+        {adminOnly && !isAdmin ? (
+          <p className="repo-card">{checking ? '正在检查权限…' : '需要仓库管理员权限'}</p>
+        ) : (
+          children
+        )}
       </div>
     </RepoContext.Provider>
   );

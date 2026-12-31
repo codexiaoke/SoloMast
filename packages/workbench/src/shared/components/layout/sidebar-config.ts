@@ -96,7 +96,6 @@ export function getDomainSidebarItems(
         label: '应用商店',
         to: '/infrastructure?tab=apps',
         icon: LayersIcon,
-        unconnected: true,
       },
       {
         key: 'ops-network',

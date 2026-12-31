@@ -81,14 +81,18 @@ export function statsOptions(client: SoloMastApiClient, scope: WorkspaceScope) {
   });
 }
 
-export function mirrorOptions(client: SoloMastApiClient, scope: WorkspaceScope) {
+export function mirrorListOptions(client: SoloMastApiClient, scope: WorkspaceScope) {
   return queryOptions({
     queryKey: [...repoKey(scope), 'pull-mirror'],
     retry: false,
-    queryFn: async ({ signal }) => {
-      const data = await listGitMirrors({ client, path: scope, signal });
-      return data.items.some((m) => m.enabled && m.direction === 'pull');
-    },
+    queryFn: ({ signal }) => listGitMirrors({ client, path: scope, signal }),
+  });
+}
+
+export function mirrorOptions(client: SoloMastApiClient, scope: WorkspaceScope) {
+  return queryOptions({
+    ...mirrorListOptions(client, scope),
+    select: (data) => data.items.some((m) => m.enabled && m.direction === 'pull'),
   });
 }
 

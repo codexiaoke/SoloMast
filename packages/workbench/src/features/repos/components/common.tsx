@@ -30,6 +30,19 @@ export function errorText(error: unknown) {
   if (!isApiClientError(error)) return '请求失败，请稍后重试';
   if (isEmpty(error)) return '空仓库 · 待首次推送';
   switch (error.code) {
+    case 'WEBHOOK_CONFIG_CHANGED':
+      return '订阅配置已变更，旧投递不能重试。请用当前配置测试 Ping。';
+    case 'MIRROR_APPROVAL_CHANGED':
+      return '同步报告已变化，请重新核对阻断引用。';
+    case 'RESTORE_PREVIEW_STALE':
+      return '仓库已变化，请重新预演恢复。';
+    case 'RESTORE_ATTACHMENT_CONFLICT':
+      return '附件存在冲突，无法恢复。';
+    case 'RELEASE_TAG_DRIFTED':
+    case 'RELEASE_TAG_MISSING':
+      return '标签已变动，请核对提交并重新保存草稿。';
+    case 'SECRET_PURPOSE_FORBIDDEN':
+      return '密钥不可用，请检查密钥类型和使用权限。';
     case 'REF_CHANGED':
       return '分支已更新，本次未提交。请先复制草稿，再刷新并核对变更。';
     case 'REPOSITORY_CHANGED':
@@ -112,7 +125,8 @@ export function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = name.replace(/[/\\]/g, '-');
+  a.download =
+    name.replace(/[/\\:*?"<>|\p{Cc}\p{Cf}]/gu, '-').replace(/^\.+|[. ]+$/g, '') || 'download';
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }

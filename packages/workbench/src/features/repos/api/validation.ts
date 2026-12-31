@@ -1,4 +1,12 @@
 import { z } from 'zod';
+export function integerInRange(text: string, min: number, max: number) {
+  return z
+    .string()
+    .regex(/^\d+$/)
+    .transform(Number)
+    .pipe(z.number().int().min(min).max(max))
+    .safeParse(text).success;
+}
 export const repoFields = {
   name: z
     .string()

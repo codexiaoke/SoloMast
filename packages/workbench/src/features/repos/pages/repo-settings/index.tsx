@@ -12,6 +12,7 @@ import { Basics } from './basics';
 import { Credentials } from './credentials';
 import { Danger } from './danger';
 import { Grants } from './grants';
+import { Lfs } from './lfs';
 import { Protection } from './protection';
 
 export function RepoSettingsPage(props: RepoPageProps) {
@@ -28,7 +29,7 @@ function Settings() {
   const sections = [
     '基本资料',
     '访问凭证',
-    ...(isAdmin ? ['成员授权', '分支保护', '归档与删除'] : []),
+    ...(isAdmin ? ['成员授权', '分支保护', 'LFS 存储', '归档与删除'] : []),
   ];
   const current = sections.includes(tab) ? tab : sections[0];
   return (
@@ -51,7 +52,7 @@ function Settings() {
       {isAdmin && current === '成员授权' && <Grants />}
       {isAdmin && current === '分支保护' && <Protection />}
       {isAdmin && current === '归档与删除' && <Danger />}
-      {/* LFS storage and garbage collection will share the repository administration boundary. */}
+      {isAdmin && current === 'LFS 存储' && <Lfs />}
     </>
   );
 }

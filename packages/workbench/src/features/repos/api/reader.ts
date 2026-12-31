@@ -169,9 +169,23 @@ export function gitReader(client: git.SoloMastApiClient, scope: RepoScope) {
           ? git.listPublicGitPrReviews({ ...guest, path: { ...guest.path, number }, signal })
           : git.listGitPrReviews({ ...member, path: { ...member.path, number }, signal }),
       ),
-    releases: (limit = 100) =>
-      read('releases', limit, (signal) => {
-        const query = { limit };
+    attachment: (releaseId: string, attachmentId: string) => {
+      const parseAs = 'blob' as const;
+      return guest
+        ? git.downloadPublicGitAttachment({
+            ...guest,
+            parseAs,
+            path: { ...guest.path, releaseId, attachmentId },
+          })
+        : git.downloadGitAttachment({
+            ...member,
+            parseAs,
+            path: { ...member.path, releaseId, attachmentId },
+          });
+    },
+    releases: (limit = 100, offset = 0) =>
+      read('releases', { limit, offset }, (signal) => {
+        const query = { limit, offset };
         return guest
           ? git.listPublicGitReleases({ ...guest, query, signal })
           : git.listGitReleases({ ...member, query, signal });

@@ -5,16 +5,19 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, vi } from 'vitest';
 import { ApiClientProvider } from '../../core/api-context';
 import { rootRoute } from '../../routes/__root';
+import { infrastructureRoute } from '../../routes/infrastructure';
 import { publicRepoRoute } from '../../routes/public-repo';
 import { repoDetailRoute } from '../../routes/repo-detail';
 import { reposRoute } from '../../routes/repos';
+import { reposImportsRoute } from '../../routes/repos-imports';
 import { reposPullsRoute } from '../../routes/repos-pulls';
 
+const session = vi.hoisted(() => ({ role: 'member' }));
 vi.mock('../../core/workspace-context', () => ({
   WorkspaceProvider: ({ children }: { children: React.ReactNode }) => children,
   useWorkspace: () => ({
     workspace: { id: 'w' },
-    user: { id: 'usr_hidden' },
+    user: { id: 'usr_hidden', role: session.role },
     workspaces: [{ id: 'w', name: 'team' }],
   }),
 }));
@@ -94,7 +97,8 @@ export function enter(label: string, value: string) {
 export async function visible(value: string) {
   await vi.waitFor(() => expect(document.body.textContent).toContain(value));
 }
-export async function mount(url: string, responses: Record<string, unknown> = {}) {
+export async function mount(url: string, responses: Record<string, unknown> = {}, role = 'member') {
+  session.role = role;
   const calls: Request[] = [];
   const baseUrl = 'https://panel.example';
   const client = createApiClient(baseUrl);
@@ -114,6 +118,7 @@ export async function mount(url: string, responses: Record<string, unknown> = {}
       const path = new URL(request.url).pathname;
       const result =
         fixtures[`${request.method} ${path.startsWith(prefix) ? path.slice(prefix.length) : path}`];
+      if (typeof result === 'function') return Response.json(result());
       if (result instanceof Response) return result.clone();
       return Response.json(result ?? { items: [] });
     },
@@ -127,6 +132,8 @@ export async function mount(url: string, responses: Record<string, unknown> = {}
       publicRepoRoute,
       reposRoute,
       reposPullsRoute,
+      reposImportsRoute,
+      infrastructureRoute,
     ]),
     history: createMemoryHistory({ initialEntries: [url] }),
     context: { ConsoleLayout: Outlet, registerUnauthorizedHandler: vi.fn() },
@@ -154,7 +161,9 @@ export async function mount(url: string, responses: Record<string, unknown> = {}
   async function write(path: string, method = 'POST') {
     const req = await vi.waitFor(() => {
       const found = calls.find(
-        (r) => r.method === method && new URL(r.url).pathname === prefix + path,
+        (r) =>
+          r.method === method &&
+          new URL(r.url).pathname === (path.startsWith('/api/') ? path : prefix + path),
       );
       if (!found) throw new Error(`Missing ${method} ${path}: ${document.body.textContent}`);
       return found;
@@ -162,4 +171,23 @@ export async function mount(url: string, responses: Record<string, unknown> = {}
     return req.body ? req.clone().json() : null;
   }
   return { calls, write, router, cache };
+}
+
+export const binary = new Uint8Array([0, 255, 128]);
+export function capture() {
+  const save = vi.fn<(blob: Blob) => string>(() => 'blob:demo');
+  const names: string[] = [];
+  Object.defineProperty(URL, 'createObjectURL', { value: save, configurable: true });
+  Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    names.push(this.download);
+  });
+  return async (name: string) => {
+    await vi.waitFor(() => expect(names).toEqual([name]));
+    expect(
+      new Uint8Array((await save.mock.calls[0]?.[0].arrayBuffer()) ?? new ArrayBuffer(0)),
+    ).toEqual(binary);
+  };
 }

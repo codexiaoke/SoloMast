@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 
 import { PageShell } from '../../../../shared/components/layout/page-shell';
 import { NotConnectedState } from '../../../../shared/components/ui/not-connected-state';
+import { GitServiceCard } from './sections/git-service-card';
 import type { InfrastructureTab } from './use-infrastructure-page';
 
 const VIEW_TITLES: Record<InfrastructureTab, string> = {
@@ -13,7 +14,7 @@ const VIEW_TITLES: Record<InfrastructureTab, string> = {
 };
 
 const VIEW_DESC: Record<InfrastructureTab, string> = {
-  apps: '主机运行环境与应用编排尚未接入后端。',
+  apps: '主机内置服务',
   frp: '内网穿透隧道、站点域名与 HTTPS 证书管理尚未接入后端。',
   domains: '内网穿透隧道、站点域名与 HTTPS 证书管理尚未接入后端。',
   topology: '主机节点、隧道与服务依赖拓扑尚未接入后端。',
@@ -24,11 +25,17 @@ export interface InfrastructureHubPageProps {
   initialTab?: InfrastructureTab;
 }
 
-/** Clean unconnected placeholders for infrastructure modules pending backend milestones. */
+/** Hosts built-in applications and the remaining infrastructure entry points. */
 export function InfrastructureHubPage({ initialTab = 'apps' }: InfrastructureHubPageProps) {
   const navigate = useNavigate();
   const title = VIEW_TITLES[initialTab];
 
+  if (initialTab === 'apps')
+    return (
+      <PageShell title={title} description={VIEW_DESC.apps}>
+        <GitServiceCard />
+      </PageShell>
+    );
   return (
     <PageShell title={title}>
       <NotConnectedState

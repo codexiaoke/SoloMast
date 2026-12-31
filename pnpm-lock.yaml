@@ -116,6 +116,9 @@ importers:
 
   packages/workbench:
     dependencies:
+      '@noble/hashes':
+        specifier: 1.8.2
+        version: 1.8.2
       '@solomast/api-client':
         specifier: workspace:*
         version: link:../api-client

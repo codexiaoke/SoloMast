@@ -13,7 +13,6 @@ import { rootRoute } from '../../routes/__root';
 import { repoDetailRoute } from '../../routes/repo-detail';
 import { webCommit } from './api/commit';
 import { gitReader, workspaceScope } from './api/reader';
-import { mirrorOptions } from './api/workspace';
 import { errorText } from './components/common';
 
 vi.mock('../../core/workspace-context', async (original) => ({
@@ -65,7 +64,9 @@ async function renderRepo({
     ...repo,
     archivedAt: archived ? '2026-01-01' : undefined,
   });
-  cache.setQueryData(mirrorOptions(client, scope).queryKey, mirror ?? false);
+  cache.setQueryData([...reader.key, 'pull-mirror'], {
+    items: mirror ? [{ direction: 'pull', enabled: true }] : [],
+  });
   cache.setQueryData([...reader.key, 'grants', 'user'], {
     items: writable ? [] : [{ userId: 'user', role: 'viewer' }],
   });

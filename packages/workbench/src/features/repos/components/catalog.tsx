@@ -1,5 +1,4 @@
 import type { GitBranch, GitTag } from '@solomast/api-client';
-import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Badge } from '../../../shared/components/ui/badge';
@@ -95,30 +94,5 @@ export function Branches({
         {!tags.data?.items.length && tags.data && <p className="repo-sub">暂无标签</p>}
       </section>
     </>
-  );
-}
-export function Releases() {
-  const { reader, scope } = useRepo();
-  const list = useQuery(reader.releases());
-  if (!list.data) return <Pending error={list.error} />;
-  const items = list.data.items.filter((r) => scope.mode === 'workspace' || !r.draft);
-  return (
-    <section className="repo-stack">
-      <h2 className="repo-heading">版本发布</h2>
-      {items.map((r) => (
-        <article key={r.id} className="repo-card space-y-2">
-          <div className="repo-bar">
-            <h2>{r.title || r.tagName}</h2>
-            <Badge>{r.draft ? '草稿' : r.prerelease ? '预发布' : '正式版'}</Badge>
-            <Link className="repo-link sm-mono" {...target(scope, 'code', { ref: r.commitOid })}>
-              {r.tagName}
-            </Link>
-            <span className="repo-sub ml-auto">{relative(r.publishedAt ?? r.createdAt)}</span>
-          </div>
-          <p className="whitespace-pre-wrap">{r.body}</p>
-        </article>
-      ))}
-      {!items.length && <p className="repo-card">暂无发布版本</p>}
-    </section>
   );
 }

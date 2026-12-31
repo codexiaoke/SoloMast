@@ -5,13 +5,16 @@ import {
   type RepoModuleKey,
 } from '../core/repo-space-types';
 import {
+  RepoBackupsPage,
   RepoBranchesPage,
   RepoCodePage,
   RepoCommitsPage,
   RepoForksPage,
-  RepoModulePage,
+  RepoMirrorsPage,
   RepoPullsPage,
+  RepoReleasesPage,
   RepoSettingsPage,
+  RepoWebhooksPage,
   repoSearch,
 } from '../features/repos';
 import { rootRoute } from './__root';
@@ -34,7 +37,10 @@ function moduleRoute(key: RepoModuleKey) {
       if (key === 'pulls') return <RepoPullsPage {...props} />;
       if (key === 'forks') return <RepoForksPage {...props} />;
       if (key === 'settings') return <RepoSettingsPage {...props} />;
-      return <RepoModulePage {...props} module={key} />;
+      if (key === 'backups') return <RepoBackupsPage {...props} />;
+      if (key === 'mirrors') return <RepoMirrorsPage {...props} />;
+      if (key === 'webhooks') return <RepoWebhooksPage {...props} />;
+      return <RepoReleasesPage {...props} />;
     },
   });
   return route;

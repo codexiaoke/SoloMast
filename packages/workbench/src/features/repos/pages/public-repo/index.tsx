@@ -7,11 +7,12 @@ import { Badge } from '../../../../shared/components/ui/badge';
 import { IconButton } from '../../../../shared/components/ui/button';
 import { useThemeModeStore } from '../../../../shared/hooks/use-theme-mode';
 import { gitReader } from '../../api/reader';
-import { Branches, Releases } from '../../components/catalog';
+import { Branches } from '../../components/catalog';
 import { Archives, ClonePopover } from '../../components/clone';
 import { CodeBrowser } from '../../components/code-browser';
 import { Commits } from '../../components/commits';
 import { PublicPulls, PullDetail } from '../../components/pull-request-detail';
+import { Releases } from '../../components/releases-list';
 import { RepoContext } from '../../components/repository';
 import { type RepoSearch, target } from '../../navigation';
 
