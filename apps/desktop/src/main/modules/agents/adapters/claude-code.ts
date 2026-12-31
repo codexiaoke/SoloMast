@@ -14,6 +14,7 @@ import {
   writeConfigWithBackup,
 } from '../backup';
 import type { AgentAdapter } from '../registry';
+import { readSkillVersion } from '../skills';
 
 /** Shared JSON mcpServers updater preserving all unrelated user keys. */
 export function upsertJsonMcpServer(
@@ -77,10 +78,11 @@ export class ClaudeCodeAgentAdapter implements AgentAdapter {
   }
 
   async detect(): Promise<DetectedAgent> {
-    const [rootPresent, configContent, skillPresent] = await Promise.all([
+    const [rootPresent, configContent, skillPresent, skillVersion] = await Promise.all([
       pathExists(this.rootDir),
       readOptionalFile(this.configPath),
       pathExists(this.skillPath),
+      readSkillVersion(this.skillPath),
     ]);
 
     let configuredEndpoint: string | null = null;
@@ -105,7 +107,7 @@ export class ClaudeCodeAgentAdapter implements AgentAdapter {
       mcpConfigured: Boolean(configuredEndpoint),
       configuredEndpoint,
       skillInstalled: skillPresent,
-      skillVersion: null,
+      skillVersion,
       notes: 'Uses ~/.claude.json mcpServers.solomast.',
     };
   }

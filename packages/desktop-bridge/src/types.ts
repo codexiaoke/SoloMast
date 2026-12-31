@@ -3,6 +3,8 @@ import type {
   AgentMcpConfigureInput,
   AgentMcpPlan,
   DetectedAgent,
+  RemoveSkillInput,
+  SkillSyncStatus,
 } from './domains/agents';
 import type {
   PanelConnectionState,
@@ -67,11 +69,14 @@ export interface DesktopBridge {
     emergencyUnbind(): Promise<DaemonStatus>;
   };
 
-  /** Pluggable external coding agent adapters (Codex, Claude Code, Gemini, Cursor). */
+  /** Pluggable external coding agent adapters and auto-linked official skills. */
   agents: {
     detect(): Promise<DetectedAgent[]>;
     planMcp(input: AgentMcpConfigureInput): Promise<AgentMcpPlan>;
     applyMcp(input: AgentMcpConfigureInput): Promise<AgentMcpApplyResult>;
+    getSkillStatus(): Promise<SkillSyncStatus>;
+    syncSkills(): Promise<SkillSyncStatus>;
+    removeSkill(input: RemoveSkillInput): Promise<SkillSyncStatus>;
   };
 
   /** Consented local project directories, bindings, Git clone, SSH keys, and openers. */

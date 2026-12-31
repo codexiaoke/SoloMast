@@ -14,6 +14,7 @@ import {
   writeConfigWithBackup,
 } from '../backup';
 import type { AgentAdapter } from '../registry';
+import { readSkillVersion } from '../skills';
 import { upsertJsonMcpServer } from './claude-code';
 
 /** Pluggable adapter managing Gemini CLI / Antigravity (~/.gemini/settings.json). */
@@ -32,7 +33,7 @@ export class GeminiAgentAdapter implements AgentAdapter {
   }
 
   private get skillPath(): string {
-    return join(this.rootDir, 'skills', 'solomast', 'SKILL.md');
+    return join(this.homeDir, '.gemini', 'config', 'skills', 'solomast', 'SKILL.md');
   }
 
   private buildEntry(input: AgentMcpConfigureInput): Record<string, unknown> {
@@ -48,10 +49,11 @@ export class GeminiAgentAdapter implements AgentAdapter {
   }
 
   async detect(): Promise<DetectedAgent> {
-    const [rootPresent, configContent, skillPresent] = await Promise.all([
+    const [rootPresent, configContent, skillPresent, skillVersion] = await Promise.all([
       pathExists(this.rootDir),
       readOptionalFile(this.configPath),
       pathExists(this.skillPath),
+      readSkillVersion(this.skillPath),
     ]);
 
     let configuredEndpoint: string | null = null;
@@ -77,7 +79,7 @@ export class GeminiAgentAdapter implements AgentAdapter {
       mcpConfigured: Boolean(configuredEndpoint),
       configuredEndpoint,
       skillInstalled: skillPresent,
-      skillVersion: null,
+      skillVersion,
       notes: 'Uses ~/.gemini/settings.json mcpServers.solomast.',
     };
   }

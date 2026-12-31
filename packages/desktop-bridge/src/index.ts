@@ -15,6 +15,10 @@ export {
   AgentMcpPlanSchema,
   type DetectedAgent,
   DetectedAgentSchema,
+  type RemoveSkillInput,
+  RemoveSkillInputSchema,
+  type SkillSyncStatus,
+  SkillSyncStatusSchema,
 } from './domains/agents';
 export {
   EmptyInputSchema,

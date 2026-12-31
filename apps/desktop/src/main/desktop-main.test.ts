@@ -12,6 +12,7 @@ import { CodexAgentAdapter, upsertCodexTomlSection } from './modules/agents/adap
 import { CursorAgentAdapter } from './modules/agents/adapters/cursor';
 import { GeminiAgentAdapter } from './modules/agents/adapters/gemini';
 import { AgentAdapterRegistry } from './modules/agents/registry';
+import { AgentSkillManager } from './modules/agents/skills';
 import { ProjectBindingManager } from './modules/workspace/bindings';
 import { listLocalSshPublicKeys } from './modules/workspace/git-ops';
 import { scanConsentedDirectory } from './modules/workspace/scanner';
@@ -213,6 +214,33 @@ describe('desktop modular main services', () => {
       await proxy.stop();
       await new Promise<void>((resolve) => upstream.close(() => resolve()));
     }
+  });
+
+  it('auto-installs canonical SoloMast bootstrap skill and symlinks detected agents safely', async () => {
+    const fakeHome = await makeTempDir('solomast-skill-home-');
+    await mkdir(join(fakeHome, '.codex'), { recursive: true });
+    await mkdir(join(fakeHome, '.claude'), { recursive: true });
+    await mkdir(join(fakeHome, '.gemini', 'config'), { recursive: true });
+
+    const manager = new AgentSkillManager(
+      fakeHome,
+      join(fakeHome, '.local', 'share', 'solomast', 'skill'),
+    );
+    const status = await manager.syncAll();
+
+    assert.equal(status.linkedTargets.find((t) => t.id === 'codex')?.linked, true);
+    assert.equal(status.linkedTargets.find((t) => t.id === 'claude_code')?.linked, true);
+    assert.equal(status.linkedTargets.find((t) => t.id === 'gemini')?.linked, true);
+    assert.equal(status.linkedTargets.find((t) => t.id === 'cursor')?.installed, false);
+
+    const linkedSkill = await readFile(
+      join(fakeHome, '.codex', 'skills', 'solomast', 'SKILL.md'),
+      'utf8',
+    );
+    assert.ok(linkedSkill.includes('solomast skill'));
+
+    const afterRemove = await manager.removeForTarget('codex');
+    assert.equal(afterRemove.linkedTargets.find((t) => t.id === 'codex')?.linked, false);
   });
 
   it('redacts sensitive tokens in logs and identifies local/LAN panel hosts', () => {

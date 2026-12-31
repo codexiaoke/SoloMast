@@ -18,10 +18,13 @@ export const DESKTOP_CHANNELS = {
   stopLocalShare: 'daemon:stop-local-share',
   emergencyUnbind: 'daemon:emergency-unbind',
 
-  // Agents domain (extensible external agent adapters)
+  // Agents domain (extensible external agent adapters & auto-linked skills)
   detectAgents: 'agents:detect',
   planAgentMcp: 'agents:plan-mcp',
   applyAgentMcp: 'agents:apply-mcp',
+  getSkillStatus: 'agents:get-skill-status',
+  syncSkills: 'agents:sync-skills',
+  removeSkill: 'agents:remove-skill',
 
   // Workspace domain (consented local directories & dev tools)
   pickProjectDirectory: 'workspace:pick-directory',

@@ -14,6 +14,7 @@ import {
   writeConfigWithBackup,
 } from '../backup';
 import type { AgentAdapter } from '../registry';
+import { readSkillVersion } from '../skills';
 import { upsertJsonMcpServer } from './claude-code';
 
 /** Pluggable adapter managing Cursor (~/.cursor/mcp.json). */
@@ -49,10 +50,11 @@ export class CursorAgentAdapter implements AgentAdapter {
   }
 
   async detect(): Promise<DetectedAgent> {
-    const [rootPresent, configContent, skillPresent] = await Promise.all([
+    const [rootPresent, configContent, skillPresent, skillVersion] = await Promise.all([
       pathExists(this.rootDir),
       readOptionalFile(this.configPath),
       pathExists(this.skillPath),
+      readSkillVersion(this.skillPath),
     ]);
 
     let configuredEndpoint: string | null = null;
@@ -77,7 +79,7 @@ export class CursorAgentAdapter implements AgentAdapter {
       mcpConfigured: Boolean(configuredEndpoint),
       configuredEndpoint,
       skillInstalled: skillPresent,
-      skillVersion: null,
+      skillVersion,
       notes: 'Uses ~/.cursor/mcp.json mcpServers.solomast.',
     };
   }

@@ -16,11 +16,7 @@ try {
       ssr: resolve('src/main/desktop-main.test.ts'),
       target: 'node22',
       rollupOptions: {
-        external: [
-          ...builtinModules,
-          ...builtinModules.map((mod) => `node:${mod}`),
-          'electron',
-        ],
+        external: [...builtinModules, ...builtinModules.map((mod) => `node:${mod}`), 'electron'],
         output: {
           format: 'esm',
           entryFileNames: 'desktop-main.test.mjs',

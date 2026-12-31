@@ -51,8 +51,31 @@ export const AgentMcpApplyResultSchema = z.object({
   summary: z.string(),
 });
 
+/** Summary of the canonical SoloMast bootstrap skill and its symlinks across agents. */
+export const SkillSyncStatusSchema = z.object({
+  version: z.string().min(1),
+  canonicalDir: z.string().min(1),
+  linkedTargets: z.array(
+    z.object({
+      id: z.string().min(1),
+      label: z.string().min(1),
+      installed: z.boolean(),
+      linked: z.boolean(),
+      linkPath: z.string().min(1),
+    }),
+  ),
+  bootstrapMarkdown: z.string().min(1),
+});
+
+/** Input for unlinking the SoloMast skill from a specific agent directory. */
+export const RemoveSkillInputSchema = z.object({
+  targetId: z.enum(['codex', 'claude_code', 'gemini', 'antigravity', 'cursor']),
+});
+
 export type AgentAdapterId = z.infer<typeof AgentAdapterIdSchema>;
 export type DetectedAgent = z.infer<typeof DetectedAgentSchema>;
 export type AgentMcpConfigureInput = z.infer<typeof AgentMcpConfigureInputSchema>;
 export type AgentMcpPlan = z.infer<typeof AgentMcpPlanSchema>;
 export type AgentMcpApplyResult = z.infer<typeof AgentMcpApplyResultSchema>;
+export type SkillSyncStatus = z.infer<typeof SkillSyncStatusSchema>;
+export type RemoveSkillInput = z.infer<typeof RemoveSkillInputSchema>;

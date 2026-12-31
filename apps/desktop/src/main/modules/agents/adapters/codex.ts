@@ -14,6 +14,7 @@ import {
   writeConfigWithBackup,
 } from '../backup';
 import type { AgentAdapter } from '../registry';
+import { readSkillVersion } from '../skills';
 
 /**
  * Replaces or appends the [mcp_servers.solomast] table inside a Codex config.toml
@@ -76,10 +77,11 @@ export class CodexAgentAdapter implements AgentAdapter {
   }
 
   async detect(): Promise<DetectedAgent> {
-    const [rootPresent, configContent, skillPresent] = await Promise.all([
+    const [rootPresent, configContent, skillPresent, skillVersion] = await Promise.all([
       pathExists(this.rootDir),
       readOptionalFile(this.configPath),
       pathExists(this.skillPath),
+      readSkillVersion(this.skillPath),
     ]);
     const configuredEndpoint = configContent ? extractCodexEndpoint(configContent) : null;
     return {
@@ -90,7 +92,7 @@ export class CodexAgentAdapter implements AgentAdapter {
       mcpConfigured: Boolean(configuredEndpoint),
       configuredEndpoint,
       skillInstalled: skillPresent,
-      skillVersion: null,
+      skillVersion,
       notes: 'Uses ~/.codex/config.toml [mcp_servers.solomast].',
     };
   }

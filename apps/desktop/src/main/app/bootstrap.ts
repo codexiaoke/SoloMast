@@ -9,6 +9,7 @@ import { DesktopNotifier } from '../core/notifications';
 import { DesktopSecretStore } from '../core/secret-store';
 import { registerAllIpcHandlers } from '../ipc';
 import { AgentAdapterRegistry } from '../modules/agents/registry';
+import { AgentSkillManager } from '../modules/agents/skills';
 import { CliInstallerService } from '../modules/cli/installer';
 import { LocalDaemonService } from '../modules/daemon/service';
 import { DesktopUpdateChecker } from '../modules/updater/checker';
@@ -41,6 +42,7 @@ export function bootstrapDesktopApp(): void {
   const daemon = new LocalDaemonService(platform, configStore, logger);
   const windows = new WindowManager(daemon, configStore);
   const agents = new AgentAdapterRegistry();
+  const skills = new AgentSkillManager();
   const bindings = new ProjectBindingManager(configStore);
   const openers = new WorkspaceOpenerService(platform, bindings);
   const cliInstaller = new CliInstallerService(platform);
@@ -120,6 +122,20 @@ export function bootstrapDesktopApp(): void {
       });
     }
 
+    // Auto-sync official SoloMast bootstrap skill & CLI on launch so Codex / Claude Code / Gemini
+    // recognize SoloMast immediately after installing the client (ego-lite zero-friction pattern).
+    void skills.syncAll().catch((err) => {
+      logger.warn('skills', 'Failed to auto-sync SoloMast bootstrap skill on startup', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+    void cliInstaller.getStatus().then((cliState) => {
+      if (cliState.bundledAvailable && !cliState.installedInPath) {
+        return cliInstaller.install().catch(() => {});
+      }
+      return undefined;
+    });
+
     registerAllIpcHandlers({
       platform,
       configStore,
@@ -130,6 +146,7 @@ export function bootstrapDesktopApp(): void {
       windows,
       daemon,
       agents,
+      skills,
       bindings,
       openers,
       cliInstaller,

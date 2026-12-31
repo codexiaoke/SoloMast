@@ -9,6 +9,7 @@ import type {
   OpenExternalUrlInput,
   OpenProjectInToolInput,
   ProbePanelInput,
+  RemoveSkillInput,
   SavePanelConnectionInput,
   SetHostRoleInput,
   SetRemotePausedInput,
@@ -61,6 +62,10 @@ const bridge: DesktopBridge = {
       ipcRenderer.invoke(DESKTOP_CHANNELS.planAgentMcp, input),
     applyMcp: (input: AgentMcpConfigureInput) =>
       ipcRenderer.invoke(DESKTOP_CHANNELS.applyAgentMcp, input),
+    getSkillStatus: () => ipcRenderer.invoke(DESKTOP_CHANNELS.getSkillStatus),
+    syncSkills: () => ipcRenderer.invoke(DESKTOP_CHANNELS.syncSkills),
+    removeSkill: (input: RemoveSkillInput) =>
+      ipcRenderer.invoke(DESKTOP_CHANNELS.removeSkill, input),
   },
   workspace: {
     pickDirectory: () => ipcRenderer.invoke(DESKTOP_CHANNELS.pickProjectDirectory),

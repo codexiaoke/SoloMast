@@ -32,6 +32,8 @@ func run(ctx context.Context, args []string) error {
 	case "version":
 		fmt.Printf("solomast %s\n", version)
 		return nil
+	case "skill":
+		return runSkill(os.Stdout)
 	case "status":
 		return runStatus(ctx, os.Stdout)
 	case "login":
@@ -104,12 +106,13 @@ func runMigrate(ctx context.Context, args []string) error {
 
 func printUsage() {
 	fmt.Println("Usage: solomast <command>")
+	fmt.Println("  skill                     Print up-to-date SoloMast Agent guide & bound project")
 	fmt.Println("  status                    Show panel connection, host role, and bound project")
 	fmt.Println("  login --panel <url>       Save primary SoloMast panel address")
 	fmt.Println("  link --project <id>       Bind current directory to a SoloMast project")
 	fmt.Println("  preview <port>|ls|stop    Manage time-limited local development previews")
 	fmt.Println("  device status|mode|pause|resume|unbind  Control local solomast-device daemon")
-	fmt.Println("  agent detect              Detect local external coding agent installations")
+	fmt.Println("  agent detect|sync         Inspect agents or sync official SoloMast skill symlinks")
 	fmt.Println("  apps index <dir>          Validate and serialize an application catalog")
 	fmt.Println("  config pull --out <dir>   Download service files and variables")
 	fmt.Println("  docs sync [--project id]  Sync tracked Markdown from HEAD via MCP")

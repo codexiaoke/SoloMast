@@ -4,6 +4,7 @@ import type { SharedConfigStore } from '../core/config-store';
 import type { DesktopLogger } from '../core/logger';
 import type { DesktopNotifier } from '../core/notifications';
 import type { AgentAdapterRegistry } from '../modules/agents/registry';
+import type { AgentSkillManager } from '../modules/agents/skills';
 import type { CliInstallerService } from '../modules/cli/installer';
 import type { LocalDaemonService } from '../modules/daemon/service';
 import type { DesktopUpdateChecker } from '../modules/updater/checker';
@@ -27,6 +28,7 @@ export interface DesktopIpcDeps {
   windows: WindowManager;
   daemon: LocalDaemonService;
   agents: AgentAdapterRegistry;
+  skills: AgentSkillManager;
   bindings: ProjectBindingManager;
   openers: WorkspaceOpenerService;
   cliInstaller: CliInstallerService;
@@ -43,7 +45,7 @@ export function registerAllIpcHandlers(deps: DesktopIpcDeps): void {
     daemon: deps.daemon,
     notifier: deps.notifier,
   });
-  registerAgentHandlers(deps.agents);
+  registerAgentHandlers(deps.agents, deps.skills);
   registerWorkspaceHandlers({
     windows: deps.windows,
     bindings: deps.bindings,

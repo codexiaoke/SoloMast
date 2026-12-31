@@ -322,29 +322,39 @@ func runDevice(ctx context.Context, args []string, out io.Writer) error {
 }
 
 func runAgent(args []string, out io.Writer) error {
+	if len(args) > 0 && args[0] == "sync" {
+		return syncAgentSkills(out)
+	}
 	if len(args) == 0 || args[0] == "detect" {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return err
 		}
 		targets := []struct {
-			id   string
-			path string
+			id        string
+			path      string
+			skillPath string
 		}{
-			{"codex", filepath.Join(home, ".codex", "config.toml")},
-			{"claude_code", filepath.Join(home, ".claude.json")},
-			{"gemini", filepath.Join(home, ".gemini", "settings.json")},
-			{"cursor", filepath.Join(home, ".cursor", "mcp.json")},
+			{"codex", filepath.Join(home, ".codex", "config.toml"), filepath.Join(home, ".codex", "skills", "solomast", "SKILL.md")},
+			{"claude_code", filepath.Join(home, ".claude.json"), filepath.Join(home, ".claude", "skills", "solomast", "SKILL.md")},
+			{"gemini", filepath.Join(home, ".gemini", "settings.json"), filepath.Join(home, ".gemini", "config", "skills", "solomast", "SKILL.md")},
+			{"antigravity", filepath.Join(home, ".gemini", "antigravity-cli"), filepath.Join(home, ".gemini", "antigravity-cli", "skills", "solomast", "SKILL.md")},
+			{"cursor", filepath.Join(home, ".cursor", "mcp.json"), filepath.Join(home, ".cursor", "skills", "solomast", "SKILL.md")},
 		}
 		for _, target := range targets {
-			_, err := os.Stat(target.path)
-			state := "not-found"
-			if err == nil {
-				state = "config-present"
+			_, cfgErr := os.Stat(target.path)
+			cfgState := "not-found"
+			if cfgErr == nil {
+				cfgState = "config-present"
 			}
-			_, _ = fmt.Fprintf(out, "%-12s %-15s %s\n", target.id, state, target.path)
+			_, skillErr := os.Stat(target.skillPath)
+			skillState := "skill-missing"
+			if skillErr == nil {
+				skillState = "skill-ready"
+			}
+			_, _ = fmt.Fprintf(out, "%-12s %-15s %-14s %s\n", target.id, cfgState, skillState, target.path)
 		}
 		return nil
 	}
-	return errors.New("usage: solomast agent detect")
+	return errors.New("usage: solomast agent [detect|sync]")
 }
