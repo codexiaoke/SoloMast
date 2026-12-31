@@ -64,7 +64,13 @@ func (s *Server) serveSSH(conn net.Conn, config *ssh.ServerConfig) {
 			if e != nil {
 				return
 			}
-			defer func() { _ = stream.Close() }()
+			var inputDone <-chan struct{}
+			defer func() {
+				closeSSHChannel(conn, stream, commands)
+				if inputDone != nil {
+					<-inputDone
+				}
+			}()
 			for req := range commands {
 				if req.Type != "exec" {
 					_ = req.Reply(false, nil)
@@ -119,7 +125,7 @@ func (s *Server) serveSSH(conn net.Conn, config *ssh.ServerConfig) {
 				if req.Reply(true, nil) != nil {
 					return
 				}
-				s.runSSH(ctx, ss, write, stream, conn)
+				inputDone = s.runSSH(ctx, ss, write, stream)
 				return
 			}
 			return
@@ -127,11 +133,11 @@ func (s *Server) serveSSH(conn net.Conn, config *ssh.ServerConfig) {
 	}
 }
 
-func (s *Server) runSSH(ctx context.Context, ss session, write bool, stream ssh.Channel, conn net.Conn) {
+func (s *Server) runSSH(ctx context.Context, ss session, write bool, stream ssh.Channel) <-chan struct{} {
 	// Git clients can wait for exit-status before closing stdin, so exec.Wait must not wait on the channel.
 	rd, wr, err := os.Pipe()
 	if err != nil {
-		return
+		return nil
 	}
 	done := make(chan struct{})
 	go func() {
@@ -146,9 +152,17 @@ func (s *Server) runSSH(ctx context.Context, ss session, write bool, stream ssh.
 		status = 1
 	}
 	_, _ = stream.SendRequest("exit-status", false, ssh.Marshal(struct{ Code uint32 }{status}))
+	return done
+}
+
+func closeSSHChannel(conn net.Conn, stream ssh.Channel, commands <-chan *ssh.Request) {
+	// Closing TCP while the client is still sending window updates can reset the
+	// connection and truncate a queued pack. Wait for its channel close instead.
+	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
 	_ = stream.Close()
-	_ = conn.Close()
-	<-done
+	for range commands {
+		// No more requests are accepted after exit-status.
+	}
 }
 
 func sshFailure(stream ssh.Channel, message string) {
