@@ -31,7 +31,7 @@ for ARCH in $ARCHES; do
   install -m 0755 "${ROOT_DIR}/deploy/linux-client/uninstall.sh" "${PKG_DIR}/uninstall.sh"
 
   ARCHIVE="${OUT_DIR}/${PKG_NAME}.tar.gz"
-  tar -C "$STAGE_DIR" -czf "$ARCHIVE" "$PKG_NAME"
+  COPYFILE_DISABLE=1 tar --format=ustar -C "$STAGE_DIR" -czf "$ARCHIVE" "$PKG_NAME"
   rm -rf "$STAGE_DIR"
   echo "Created ${ARCHIVE}"
 done
