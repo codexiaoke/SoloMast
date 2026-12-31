@@ -64,3 +64,18 @@ func TestPreviewsExpireWithoutStatusPoll(t *testing.T) {
 		previewRequest(t, h, "POST", "/v1/emergency/unbind", "", 200)
 	})
 }
+
+func TestLocalRegistrationPreservesClientOnly(t *testing.T) {
+	ctl := NewLocalControlServer(nil, NewPolicyStore(PolicySnapshot{}), "", t.TempDir(), "test", HostRoleClientOnly)
+	defer ctl.stopShares()
+	ctl.SetInitialPanelURL("https://first.test")
+	h := ctl.Handler()
+	previewRequest(t, h, "POST", "/v1/previews", `{"port":5173}`, 201)
+	if status := ctl.snapshotStatus(); status.HostRole != HostRoleClientOnly || status.ActiveShares != 1 {
+		t.Fatalf("a local record changed the host identity: %s, %d shares", status.HostRole, status.ActiveShares)
+	}
+	previewRequest(t, h, "POST", "/v1/mode", `{"panelUrl":"https://next.test"}`, 200)
+	if status := ctl.snapshotStatus(); status.ActiveShares != 0 {
+		t.Fatal("the old panel's record survived a panel change")
+	}
+}

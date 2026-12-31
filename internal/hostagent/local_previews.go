@@ -100,9 +100,6 @@ func (s *LocalControlServer) handleCreatePreview(w http.ResponseWriter, r *http.
 	// Expiry cannot depend on the desktop polling status or staying open.
 	share.expiry = time.AfterFunc(time.Until(expires), func() { s.stopShare(shareID) })
 	s.shares[shareID] = share
-	if s.hostRole == HostRoleClientOnly {
-		s.hostRole = HostRoleDevChannel
-	}
 	s.mu.Unlock()
 
 	if s.logger != nil {
