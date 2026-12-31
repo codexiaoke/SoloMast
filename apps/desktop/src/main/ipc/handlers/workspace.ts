@@ -37,12 +37,12 @@ export function registerWorkspaceHandlers({
   };
 
   registerVerifiedIpc(DESKTOP_CHANNELS.pickProjectDirectory, EmptyInputSchema, async () => {
-    const directoryPath = await showDirectoryPicker('Select Project Folder');
+    const directoryPath = await showDirectoryPicker('选择项目文件夹');
     return { canceled: directoryPath === null, directoryPath };
   });
 
   registerVerifiedIpc(DESKTOP_CHANNELS.scanWorkspaceDirectory, EmptyInputSchema, async () => {
-    const rootPath = await showDirectoryPicker('Select Workspace or Project Folder to Scan');
+    const rootPath = await showDirectoryPicker('选择要扫描的工作区或项目文件夹');
     if (!rootPath) {
       return { canceled: true, rootPath: null, projects: [] };
     }
@@ -70,7 +70,7 @@ export function registerWorkspaceHandlers({
     DESKTOP_CHANNELS.cloneRepository,
     CloneRepositoryInputSchema,
     async (input) => {
-      const parentDir = await showDirectoryPicker(`Clone ${input.repoName} Into Folder`);
+      const parentDir = await showDirectoryPicker(`选择克隆 ${input.repoName} 的目标文件夹`);
       if (!parentDir) {
         return { canceled: true, directoryPath: null, boundProjectId: null };
       }

@@ -137,13 +137,12 @@ export class WindowManager {
     const win = this.mainWindow;
     const options = {
       type: 'info' as const,
-      buttons: ['Keep Background Connections & Quit', 'Stop Local Connections & Quit', 'Cancel'],
+      buttons: ['保持后台连接并退出', '停止本机连接并退出', '取消'],
       defaultId: 0,
       cancelId: 2,
-      title: 'Active Background Connections',
-      message: `${status.activeShares} active local tunnel(s) or preview(s) are managed by solomast-device.`,
-      detail:
-        'You can quit the desktop window while keeping background connections alive, or stop all local shares before quitting.',
+      title: '存在运行中的本机连接',
+      message: `当前有 ${status.activeShares} 个本地隧道或临时预览正在由后台服务（solomast-device）维持运行。`,
+      detail: '你可以只退出桌面窗口并保持后台连接不断开，或先停止所有本机连接再退出。',
     };
 
     const result = win

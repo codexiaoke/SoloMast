@@ -88,7 +88,7 @@ export function registerSystemHandlers(deps: SystemHandlerDeps): void {
   registerVerifiedIpc(DESKTOP_CHANNELS.exportDiagnostics, EmptyInputSchema, async () => {
     const parent = deps.windows.getWindow();
     const saveOptions = {
-      title: 'Export SoloMast Desktop Diagnostics',
+      title: '导出 SoloMast 桌面端诊断信息',
       defaultPath: `solomast-desktop-diagnostics-${Date.now()}.json`,
       filters: [{ name: 'JSON', extensions: ['json'] }],
     };

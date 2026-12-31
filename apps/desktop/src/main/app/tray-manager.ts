@@ -5,9 +5,9 @@ import type { LocalDaemonService } from '../modules/daemon/service';
 import type { WindowManager } from './window-manager';
 
 const ROLE_LABELS: Record<DaemonStatus['hostRole'], string> = {
-  client_only: 'Client Only',
-  dev_channel: 'Dev Channel',
-  edge_node: 'Edge Node',
+  client_only: '纯客户端',
+  dev_channel: '开发机通道',
+  edge_node: '边缘设备',
 };
 
 /**
@@ -59,45 +59,45 @@ export class TrayManager {
     }
 
     const status = this.latestStatus;
-    const roleLabel = status ? ROLE_LABELS[status.hostRole] : 'Client Only';
-    const daemonLabel = status?.connected ? 'Daemon Online' : 'Daemon Standby';
+    const roleLabel = status ? ROLE_LABELS[status.hostRole] : '纯客户端';
+    const daemonLabel = status?.connected ? '后台服务在线' : '后台服务待命';
 
     const items: MenuItemConstructorOptions[] = [
       {
-        label: 'Open SoloMast',
+        label: '打开 SoloMast',
         click: () => {
           void this.windows.createOrFocusMainWindow();
         },
       },
       { type: 'separator' },
-      { label: `Mode: ${roleLabel} (${daemonLabel})`, enabled: false },
+      { label: `本机模式：${roleLabel}（${daemonLabel}）`, enabled: false },
     ];
 
     if (status && status.shares.length > 0) {
       items.push({
-        label: `Active Local Shares (${status.shares.length})`,
+        label: `运行中的本机连接（${status.shares.length}）`,
         submenu: status.shares.map((share) => ({
-          label: `Stop ${share.label} (${share.localTarget})`,
+          label: `停止 ${share.label}（${share.localTarget}）`,
           click: () => {
             void this.daemon.stopLocalShare(share.id).then(() => this.refresh());
           },
         })),
       });
     } else {
-      items.push({ label: 'Active Local Shares: None', enabled: false });
+      items.push({ label: '运行中的本机连接：无', enabled: false });
     }
 
     if (status && status.hostRole !== 'client_only') {
       items.push(
         { type: 'separator' },
         {
-          label: status.remotePaused ? 'Resume Remote Management' : 'Pause Remote Management',
+          label: status.remotePaused ? '恢复远程管理' : '暂停远程管理',
           click: () => {
             void this.daemon.setRemotePaused(!status.remotePaused).then(() => this.refresh());
           },
         },
         {
-          label: 'Emergency Unbind Local Host',
+          label: '紧急解绑本机',
           click: () => {
             void this.daemon.emergencyUnbind().then(() => this.refresh());
           },
@@ -108,7 +108,7 @@ export class TrayManager {
     items.push(
       { type: 'separator' },
       {
-        label: 'Quit SoloMast Desktop',
+        label: '退出 SoloMast 桌面端',
         click: () => {
           void this.onRequestQuit();
         },
