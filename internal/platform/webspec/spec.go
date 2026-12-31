@@ -62,6 +62,7 @@ type Spec struct {
 	Port               int      `json:"port,omitempty"`
 	HTTPSPort          int      `json:"httpsPort,omitempty"`
 	Timeout            int      `json:"timeout,omitempty"`
+	UploadLimitMiB     int      `json:"uploadLimitMiB,omitempty"`
 	RateLimit          int      `json:"rateLimit,omitempty"`
 	Gzip               bool     `json:"gzip,omitempty"`
 	Spa                bool     `json:"spa,omitempty"`

@@ -142,6 +142,9 @@ func (s Spec) Validate() error {
 }
 
 func (s Spec) checkSite() error {
+	if s.UploadLimitMiB < 0 || s.UploadLimitMiB > 2048 {
+		return errInvalid
+	}
 	if !slices.Contains([]string{"", "compatible", "modern"}, s.TLSPolicy) || s.HSTSSubdomains && !s.HSTS || (s.HSTS || s.HTTP3 || s.TLSPolicy != "") && (s.TLS == "" || s.TLS == "off") {
 		return errInvalid
 	}

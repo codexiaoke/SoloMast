@@ -92,3 +92,29 @@ func TestManagedHTTPVerification(t *testing.T) {
 		t.Fatal("accepted absent consent")
 	}
 }
+
+func TestProxyUploadLimit(t *testing.T) {
+	p := Plan{
+		ID: id.NewHosting(), Revision: 1,
+		Spec: Spec{Name: "repo", Kind: "site", Type: "proxy", Hosts: []string{"repo.test"},
+			Target: "http://127.0.0.1:8181", Routes: []Route{{"/git", "http://127.0.0.1:8181", true}}},
+		Gateway: Spec{Name: "main", Kind: "gateway", Engine: "openresty", Port: 80, HTTPSPort: 443},
+	}
+	if config, err := p.Render(); err != nil || strings.Contains(config, "client_max_body_size") {
+		t.Fatal("default must inherit the gateway limit", err)
+	}
+	p.Spec.UploadLimitMiB = 16
+	for _, engine := range []string{"openresty", "nginx"} {
+		p.Gateway.Engine = engine
+		config, err := p.Render()
+		if err != nil || strings.Count(config, "client_max_body_size 16m;") != 2 || strings.Count(config, "proxy_request_buffering off;") != 2 {
+			t.Fatalf("%s: upload limit missing on proxied locations: %v", engine, err)
+		}
+	}
+	for _, limit := range []int{-1, 2049} {
+		p.Spec.UploadLimitMiB = limit
+		if _, err := p.Render(); err == nil {
+			t.Fatalf("accepted invalid upload limit %d", limit)
+		}
+	}
+}

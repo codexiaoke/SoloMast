@@ -135,6 +135,16 @@ export function Routes({ v, items, patch }: EditProps) {
         />
         {g?.spec.engine !== 'caddy' && (
           <NumberField
+            label="代理请求体上限（MiB）"
+            value={v.uploadLimitMiB ?? 0}
+            min={0}
+            max={2048}
+            set={(uploadLimitMiB) => patch({ uploadLimitMiB })}
+            hint="适用于反向代理和路径转发。0 沿用网关默认值，最大 2048 MiB。"
+          />
+        )}
+        {g?.spec.engine !== 'caddy' && (
+          <NumberField
             label="单请求限速（KiB/s）"
             value={v.rateLimit ?? 0}
             min={0}

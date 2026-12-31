@@ -4270,6 +4270,10 @@ export type HostingSpec = {
     port?: number;
     httpsPort?: number;
     timeout?: number;
+    /**
+     * Request body limit for proxied locations on Nginx and OpenResty. Zero inherits the gateway default.
+     */
+    uploadLimitMiB?: number;
     rateLimit?: number;
     gzip?: boolean;
     spa?: boolean;

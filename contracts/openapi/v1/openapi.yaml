@@ -20614,6 +20614,12 @@ components:
         timeout:
           type: integer
           x-go-type-skip-optional-pointer: true
+        uploadLimitMiB:
+          type: integer
+          minimum: 0
+          maximum: 2048
+          description: Request body limit for proxied locations on Nginx and OpenResty. Zero inherits the gateway default.
+          x-go-type-skip-optional-pointer: true
         rateLimit:
           type: integer
           x-go-type-skip-optional-pointer: true

@@ -98,6 +98,11 @@ func (p Plan) nginx() string {
 		if strip {
 			put("    rewrite ^%s/?(.*)$ /$1 break;", strings.ReplaceAll(prefix, ".", "\\."))
 		}
+		if v.UploadLimitMiB > 0 {
+			// Stream large pushes instead of spooling the whole request to gateway disk.
+			put("    client_max_body_size %dm;", v.UploadLimitMiB)
+			put("    proxy_request_buffering off;")
+		}
 		put("    proxy_pass %s;\n    proxy_http_version 1.1;", dest)
 		put("    proxy_set_header Host $host;\n    proxy_set_header X-Forwarded-Proto $scheme;\n    proxy_set_header X-Forwarded-For $remote_addr;")
 		if v.Websocket {
