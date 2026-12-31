@@ -10,7 +10,31 @@ schemas:
         items: { $ref: "#/schemas/DeviceHost" }
   DeviceHost:
     type: object
-    required: [id, local, online, lastSeen, host, system, arch, cores, uptime, cpu, memory, available, disk, free, rx, tx, addresses, paused, terminal, hostingMode, rootAccess, samples]
+    required:
+      [
+        id,
+        local,
+        online,
+        lastSeen,
+        host,
+        system,
+        arch,
+        cores,
+        uptime,
+        cpu,
+        memory,
+        available,
+        disk,
+        free,
+        rx,
+        tx,
+        addresses,
+        paused,
+        terminal,
+        hostingMode,
+        rootAccess,
+        samples,
+      ]
     properties:
       id: { type: string }
       local: { type: boolean }
@@ -32,7 +56,8 @@ schemas:
       paused: { type: boolean }
       terminal: { type: boolean }
       hostingMode: { type: string, enum: [restricted, full] }
-      rootAccess: { type: boolean, description: Administrator access explicitly granted on this host. }
+      rootAccess:
+        { type: boolean, description: Administrator access explicitly granted on this host. }
       samples:
         type: array
         items:
@@ -56,11 +81,52 @@ schemas:
     type: object
     required: [action]
     properties:
-      action: { type: string, enum: [services, processes, ports, files, read, save, mkdir, remove, copy, move, fileRevision, upload, download, terminals, terminalNew, terminalRename, terminalEnd, start, stop, restart, revoke] }
-      rootAccess: { type: boolean, description: Expected host privilege. Must match local policy and cannot grant access. }
-      target: { type: string, maxLength: 1024, description: File paths are absolute for full hosting and relative to the grant for restricted hosting. }
+      action:
+        {
+          type: string,
+          enum:
+            [
+              services,
+              processes,
+              ports,
+              files,
+              read,
+              save,
+              mkdir,
+              remove,
+              copy,
+              move,
+              fileRevision,
+              upload,
+              download,
+              terminals,
+              terminalNew,
+              terminalRename,
+              terminalEnd,
+              start,
+              stop,
+              restart,
+              revoke,
+            ],
+        }
+      rootAccess:
+        {
+          type: boolean,
+          description: Expected host privilege. Must match local policy and cannot grant access.,
+        }
+      target:
+        {
+          type: string,
+          maxLength: 1024,
+          description: File paths are absolute for full hosting and relative to the grant for restricted hosting.,
+        }
       destination: { type: string, maxLength: 1024 }
-      payload: { type: string, maxLength: 1398104, description: Standard Base64 for a file of up to one MiB. }
+      payload:
+        {
+          type: string,
+          maxLength: 1398104,
+          description: Standard Base64 for a file of up to one MiB.,
+        }
       title: { type: string, maxLength: 48 }
       content: { type: string, maxLength: 262144 }
       revision: { type: string }

@@ -79,7 +79,7 @@ SoloMast 面向独立全栈开发者（OPC）与小团队，定位为**自托管
 | ---------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | **`LatencyPulseChart`**      | `shared/components/charts/latency-pulse-chart.tsx`      | 24 小时集群延迟面积折线图，带水平参考线、异常告警高亮窗（如 `21:18` frp 重连峰值）、实时悬停十字准星与点击跳转时间线 |
 | **`ActivityBarChart`**       | `shared/components/charts/activity-bar-chart.tsx`       | 近 7 日操作吞吐堆叠柱状图（部署 / Agent 回报 / 审批拦截），支持逐日悬停明细与按日筛选联动                            |
-| **`ResourceTelemetryChart`** | `shared/components/charts/resource-telemetry-chart.tsx` | 按主机与实际时间显示资源曲线、区间极值和缺口，支持鼠标、触摸与键盘查看采样详情                      |
+| **`ResourceTelemetryChart`** | `shared/components/charts/resource-telemetry-chart.tsx` | 按主机与实际时间显示资源曲线、区间极值和缺口，支持鼠标、触摸与键盘查看采样详情                                       |
 | **`ProgressRing`**           | `shared/components/charts/progress-ring.tsx`            | 高对比度项目完成率 SVG 圆环，带完整可访问名称（已完成/总数/百分比）                                                  |
 | **`StepSegmentBar`**         | `shared/components/charts/step-segment-bar.tsx`         | 10 步骤断点恢复分段进度轨（绿已完成 / 红失败 / 琥珀已检待续 / 靛蓝执行中）                                           |
 | **`DistributionBar`**        | `shared/components/charts/distribution-bar.tsx`         | 水平占比分段条，用于想法调研分布与项目任务状态占比                                                                   |
@@ -111,15 +111,15 @@ SoloMast 面向独立全栈开发者（OPC）与小团队，定位为**自托管
 
 采用大厂多子系统控制台范式（Linear 紧凑视觉密度 + 1Panel 2–4 字直白短菜单命名）：**左侧 1 级主域栏（`52px`）只放 5 个互斥业务大域，点击 1 级大域立即切换 2 级上下文侧边栏（`216px`，`30px` 紧凑行高，可折叠）为该大域的专属导航，两栏零重复、二级菜单与页内无重复 Tab**，并自动记忆每个大域上次停留的子页。
 
-| 1 级大域（`52px` Rail）               | 激活后的 2 级上下文侧边栏（`216px`）                                                           | 路由映射                                                                                          |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **1. 工作台**（默认入口，含告警角标） | 概览、我的日程、审批中心、后台任务、操作时间线                                                 | `/`、`/my-work`、`/operations?tab=approvals`、`/operations?tab=tasks`、`/timeline`                |
-| **2. 项目**                           | 项目列表、想法池、用户反馈；下方附活跃项目快速切换列表与导入入口                               | `/projects`、`/ideas`、`/feedback`、`/projects/import`、`/projects/$projectId`                    |
-| **3. 代码**                           | 全部仓库、合并请求、导入迁入、最近仓库列表与托管态摘要；进入单仓自动切为仓库上下文导航         | `/repos`、`/repos/pulls`、`/repos/imports`、`/repos/$repositoryId`                                |
-| **4. AI**                             | 模型管理、云端会话                                                                             | `/agents?tab=models`、`/agents?tab=sessions`                                                      |
-| **5. 运维**                           | 服务器与设备、应用商店、网站与 frp、资源拓扑、主机监控、日志中心、备份恢复、配置漂移           | `/devices`、`/infrastructure?tab=apps\|frp\|topology\|drift`、`/observability?tab=metrics\|logs\|backups` |
-| **6. 设置**（底部固定）               | 密钥管理、Agent 凭证、服务连接、配置中心、安全锁屏                                             | `/settings?tab=secrets\|agent-credentials\|connections\|configs`、`/login`                        |
-| **独立无壳页**                        | 强制 HTTPS + TOTP 登录门禁；匿名公开反馈；匿名公开代码仓库极简顶栏页                           | `/login`、`/public/feedback/$projectSlug`、`/public/repos/$workspaceId/$name`                     |
+| 1 级大域（`52px` Rail）               | 激活后的 2 级上下文侧边栏（`216px`）                                                   | 路由映射                                                                                                  |
+| ------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **1. 工作台**（默认入口，含告警角标） | 概览、我的日程、审批中心、后台任务、操作时间线                                         | `/`、`/my-work`、`/operations?tab=approvals`、`/operations?tab=tasks`、`/timeline`                        |
+| **2. 项目**                           | 项目列表、想法池、用户反馈；下方附活跃项目快速切换列表与导入入口                       | `/projects`、`/ideas`、`/feedback`、`/projects/import`、`/projects/$projectId`                            |
+| **3. 代码**                           | 全部仓库、合并请求、导入迁入、最近仓库列表与托管态摘要；进入单仓自动切为仓库上下文导航 | `/repos`、`/repos/pulls`、`/repos/imports`、`/repos/$repositoryId`                                        |
+| **4. AI**                             | 模型管理、云端会话                                                                     | `/agents?tab=models`、`/agents?tab=sessions`                                                              |
+| **5. 运维**                           | 服务器与设备、应用商店、网站与 frp、资源拓扑、主机监控、日志中心、备份恢复、配置漂移   | `/devices`、`/infrastructure?tab=apps\|frp\|topology\|drift`、`/observability?tab=metrics\|logs\|backups` |
+| **6. 设置**（底部固定）               | 密钥管理、Agent 凭证、服务连接、配置中心、安全锁屏                                     | `/settings?tab=secrets\|agent-credentials\|connections\|configs`、`/login`                                |
+| **独立无壳页**                        | 强制 HTTPS + TOTP 登录门禁；匿名公开反馈；匿名公开代码仓库极简顶栏页                   | `/login`、`/public/feedback/$projectSlug`、`/public/repos/$workspaceId/$name`                             |
 
 ## 项目空间 · 工作项
 
