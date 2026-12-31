@@ -690,3 +690,21 @@ func NewProjectPermissionOverride() string { return mustGenerate("ppo") }
 
 // ValidProjectPermissionOverride validates a per-user project permission override identifier.
 func ValidProjectPermissionOverride(value string) bool { return validate(value, "ppo") == nil }
+
+// NewDistributionApp allocates an application distribution identifier.
+func NewDistributionApp() string { return mustGenerate("dapp") }
+
+// ValidDistributionApp validates an application distribution identifier.
+func ValidDistributionApp(value string) bool { return validate(value, "dapp") == nil }
+
+// NewDistributionRelease allocates an application release identifier.
+func NewDistributionRelease() string { return mustGenerate("drel") }
+
+// ValidDistributionRelease validates an application release identifier.
+func ValidDistributionRelease(value string) bool { return validate(value, "drel") == nil }
+
+// NewDistributionFile allocates a release artifact file identifier.
+func NewDistributionFile() string { return mustGenerate("dfil") }
+
+// ValidDistributionFile validates a release artifact file identifier.
+func ValidDistributionFile(value string) bool { return validate(value, "dfil") == nil }

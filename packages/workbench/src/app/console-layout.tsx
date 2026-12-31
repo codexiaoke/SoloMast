@@ -186,6 +186,10 @@ export function ConsoleLayout() {
         void navigate({ to: '/feedback' });
         return;
       }
+      if (pathPart === '/releases') {
+        void navigate({ to: '/releases' });
+        return;
+      }
       if (pathPart === '/errors') {
         const issueId = searchParams.get('issueId') ?? undefined;
         void navigate({ to: '/errors', search: { issueId } });

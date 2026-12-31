@@ -23,6 +23,8 @@ import (
 	agentspg "solomast/internal/agents/pgstore"
 	"solomast/internal/appstore"
 	apppg "solomast/internal/appstore/pgstore"
+	"solomast/internal/artifacts"
+	artifactspg "solomast/internal/artifacts/pgstore"
 	"solomast/internal/configs"
 	configpg "solomast/internal/configs/pgstore"
 	"solomast/internal/connections"
@@ -112,8 +114,9 @@ func run(parent context.Context) error {
 		agentsSvc   *agents.Service
 		projectsSvc *projects.Service
 		feedbackSvc *feedback.Service
-		notifySvc   *notify.Service
-		errtrackSvc *errtrack.Service
+		notifySvc    *notify.Service
+		errtrackSvc  *errtrack.Service
+		artifactsSvc *artifacts.Service
 		systemSvc   *system.Service
 		harnessSvc  *harness.Service
 		mcpGateway  *mcp.Gateway
@@ -315,6 +318,19 @@ func run(parent context.Context) error {
 		if err != nil {
 			return fmt.Errorf("init errtrack service: %w", err)
 		}
+
+		artifactsDir := strings.TrimSpace(os.Getenv("SOLOMAST_ARTIFACTS_DIR"))
+		if artifactsDir == "" {
+			artifactsDir = "/tmp/solomast-artifacts"
+		}
+		artifactsDisk, err := artifacts.NewDiskStorage(artifactsDir)
+		if err != nil {
+			return fmt.Errorf("init artifacts storage: %w", err)
+		}
+		artifactsSvc, err = artifacts.New(artifactspg.New(pool, accessStore.InsertAuditLogTx), accessSvc, artifactsDisk, clk)
+		if err != nil {
+			return fmt.Errorf("init artifacts service: %w", err)
+		}
 		errtrackSvc.SetAlertHook(func(hookCtx context.Context, ev errtrack.AlertEvent) {
 			sev := notify.SeverityWarn
 			if ev.Issue.Level == errtrack.LevelFatal || ev.Regressed {
@@ -443,6 +459,7 @@ func run(parent context.Context) error {
 		Feedback:          feedbackSvc,
 		Notify:            notifySvc,
 		ErrTrack:          errtrackSvc,
+		Artifacts:         artifactsSvc,
 		SetupEntry:        setupEntry,
 		Version:           panelVersion,
 		Git:               gitSvc,

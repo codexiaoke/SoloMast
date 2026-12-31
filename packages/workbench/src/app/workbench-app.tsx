@@ -26,8 +26,10 @@ import { operationsRoute } from '../routes/operations';
 import { projectDetailRoute } from '../routes/project-detail';
 import { projectsRoute } from '../routes/projects';
 import { projectsImportRoute } from '../routes/projects-import';
+import { publicDownloadsRoute } from '../routes/public-downloads';
 import { publicFeedbackRoute } from '../routes/public-feedback';
 import { publicRepoRoute } from '../routes/public-repo';
+import { releasesRoute } from '../routes/releases';
 import { repoDetailRoute } from '../routes/repo-detail';
 import { reposRoute } from '../routes/repos';
 import { reposImportsRoute } from '../routes/repos-imports';
@@ -45,6 +47,8 @@ const routeTree = rootRoute.addChildren([
   infrastructureRoute,
   observabilityRoute,
   errorsRoute,
+  releasesRoute,
+  publicDownloadsRoute,
   feedbackRoute,
   publicFeedbackRoute,
   settingsRoute,

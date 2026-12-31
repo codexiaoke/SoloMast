@@ -3098,6 +3098,370 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/distributions:
+    get:
+      operationId: listDistributionApps
+      summary: List distribution apps in a workspace
+      tags:
+        - artifacts
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Distribution apps
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributionAppListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createDistributionApp
+      summary: Register a distribution app bound to a project
+      tags:
+        - artifacts
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDistributionAppRequest'
+      responses:
+        '201':
+          description: Created distribution app
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributionAppItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/distributions/{appId}:
+    patch:
+      operationId: updateDistributionApp
+      summary: Update distribution app settings, public toggle, or minimum version
+      tags:
+        - artifacts
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDistributionAppRequest'
+      responses:
+        '200':
+          description: Updated distribution app
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributionAppItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteDistributionApp
+      summary: Delete a distribution app and clean up stored artifacts
+      tags:
+        - artifacts
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: App deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/distributions/{appId}/releases:
+    get:
+      operationId: listDistributionReleases
+      summary: List versioned releases and attached files for a distribution app
+      tags:
+        - artifacts
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Releases list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributionReleaseListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createDistributionRelease
+      summary: Create a new draft release on a channel
+      tags:
+        - artifacts
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDistributionReleaseRequest'
+      responses:
+        '201':
+          description: Created release
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributionReleaseItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/distributions/{appId}/releases/{releaseId}:
+    patch:
+      operationId: updateDistributionRelease
+      summary: Publish, pause (circuit-break), resume, yank, or update rollout percentage on a release
+      tags:
+        - artifacts
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: releaseId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDistributionReleaseRequest'
+      responses:
+        '200':
+          description: Updated release
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributionReleaseItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteDistributionRelease
+      summary: Delete an unpublished or paused release
+      tags:
+        - artifacts
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: releaseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Release deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/distributions/{appId}/releases/{releaseId}/files/{fileId}:
+    delete:
+      operationId: deleteDistributionFile
+      summary: Remove an uploaded binary artifact from a release
+      tags:
+        - artifacts
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: releaseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Artifact deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/distributions/{appId}/check-update-preview:
+    post:
+      operationId: previewDistributionUpdate
+      summary: Simulate an auto-update check for a specific client version, platform, arch, channel, and clientId
+      tags:
+        - artifacts
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: appId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCheckRequest'
+      responses:
+        '200':
+          description: Update preview result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateCheckResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/public/distributions/{slug}:
+    get:
+      operationId: getPublicDistributionPortal
+      summary: Read public distribution portal metadata and published releases for an app slug
+      tags:
+        - artifacts
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Public portal view
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicDistributionPortalResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/public/distributions/{slug}/update:
+    get:
+      operationId: checkPublicDistributionUpdate
+      summary: Check for an eligible client update on a public distribution app
+      tags:
+        - artifacts
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: channel
+          in: query
+          schema:
+            $ref: '#/components/schemas/DistributionChannel'
+        - name: platform
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/DistributionPlatform'
+        - name: arch
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/DistributionArch'
+        - name: currentVersion
+          in: query
+          schema:
+            type: string
+        - name: clientId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Update check decision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateCheckResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/workspaces/{workspaceId}/timeline:
     get:
       operationId: listTimelineEvents
@@ -13009,6 +13373,339 @@ components:
             - medium
             - high
             - urgent
+    DistributionChannel:
+      type: string
+      enum:
+        - stable
+        - beta
+        - alpha
+        - nightly
+    DistributionAppItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - projectId
+        - slug
+        - name
+        - summary
+        - publicEnabled
+        - defaultChannel
+        - minVersion
+        - releaseCount
+        - totalDownloads
+        - latestVersion
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        projectId:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        summary:
+          type: string
+        publicEnabled:
+          type: boolean
+        defaultChannel:
+          $ref: '#/components/schemas/DistributionChannel'
+        minVersion:
+          type: string
+        releaseCount:
+          type: integer
+        totalDownloads:
+          type: integer
+        latestVersion:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DistributionAppListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DistributionAppItem'
+    CreateDistributionAppRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - projectId
+        - slug
+        - name
+      properties:
+        projectId:
+          type: string
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 80
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        summary:
+          type: string
+          maxLength: 2000
+        publicEnabled:
+          type: boolean
+        defaultChannel:
+          $ref: '#/components/schemas/DistributionChannel'
+        minVersion:
+          type: string
+          maxLength: 64
+    UpdateDistributionAppRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        summary:
+          type: string
+          maxLength: 2000
+        publicEnabled:
+          type: boolean
+        defaultChannel:
+          $ref: '#/components/schemas/DistributionChannel'
+        minVersion:
+          type: string
+          maxLength: 64
+    DistributionReleaseStatus:
+      type: string
+      enum:
+        - draft
+        - published
+        - paused
+        - yanked
+    DistributionPlatform:
+      type: string
+      enum:
+        - macos
+        - windows
+        - linux
+        - android
+        - ios
+        - universal
+    DistributionArch:
+      type: string
+      enum:
+        - arm64
+        - amd64
+        - universal
+    DistributionFileItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - releaseId
+        - filename
+        - platform
+        - arch
+        - contentType
+        - sizeBytes
+        - sha256
+        - downloadCount
+        - createdAt
+      properties:
+        id:
+          type: string
+        releaseId:
+          type: string
+        filename:
+          type: string
+        platform:
+          $ref: '#/components/schemas/DistributionPlatform'
+        arch:
+          $ref: '#/components/schemas/DistributionArch'
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        sha256:
+          type: string
+        downloadCount:
+          type: integer
+          format: int64
+        downloadPath:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    DistributionReleaseItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - appId
+        - version
+        - channel
+        - status
+        - rolloutPercent
+        - mandatory
+        - minSupportedVersion
+        - releaseNotes
+        - pauseReason
+        - files
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        appId:
+          type: string
+        version:
+          type: string
+        channel:
+          $ref: '#/components/schemas/DistributionChannel'
+        status:
+          $ref: '#/components/schemas/DistributionReleaseStatus'
+        rolloutPercent:
+          type: integer
+        mandatory:
+          type: boolean
+        minSupportedVersion:
+          type: string
+        releaseNotes:
+          type: string
+        pauseReason:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/DistributionFileItem'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DistributionReleaseListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DistributionReleaseItem'
+    CreateDistributionReleaseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+      properties:
+        version:
+          type: string
+          minLength: 1
+          maxLength: 64
+        channel:
+          $ref: '#/components/schemas/DistributionChannel'
+        rolloutPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        mandatory:
+          type: boolean
+        minSupportedVersion:
+          type: string
+          maxLength: 64
+        releaseNotes:
+          type: string
+          maxLength: 20000
+    UpdateDistributionReleaseRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          $ref: '#/components/schemas/DistributionReleaseStatus'
+        rolloutPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        mandatory:
+          type: boolean
+        minSupportedVersion:
+          type: string
+          maxLength: 64
+        releaseNotes:
+          type: string
+          maxLength: 20000
+        pauseReason:
+          type: string
+          maxLength: 500
+    UpdateCheckRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - platform
+        - arch
+      properties:
+        channel:
+          $ref: '#/components/schemas/DistributionChannel'
+        platform:
+          $ref: '#/components/schemas/DistributionPlatform'
+        arch:
+          $ref: '#/components/schemas/DistributionArch'
+        currentVersion:
+          type: string
+          maxLength: 64
+        clientId:
+          type: string
+          maxLength: 128
+    UpdateCheckResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - updateAvailable
+        - mandatory
+        - reason
+        - rolloutBucket
+      properties:
+        updateAvailable:
+          type: boolean
+        mandatory:
+          type: boolean
+        reason:
+          type: string
+        rolloutBucket:
+          type: integer
+        release:
+          $ref: '#/components/schemas/DistributionReleaseItem'
+        file:
+          $ref: '#/components/schemas/DistributionFileItem'
+    PublicDistributionPortalResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - app
+        - releases
+      properties:
+        app:
+          $ref: '#/components/schemas/DistributionAppItem'
+        releases:
+          type: array
+          items:
+            $ref: '#/components/schemas/DistributionReleaseItem'
     TimelineEvent:
       type: object
       additionalProperties: false

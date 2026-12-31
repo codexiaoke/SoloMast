@@ -1,0 +1,209 @@
+schemas:
+  DistributionChannel:
+    type: string
+    enum: [stable, beta, alpha, nightly]
+
+  DistributionReleaseStatus:
+    type: string
+    enum: [draft, published, paused, yanked]
+
+  DistributionPlatform:
+    type: string
+    enum: [macos, windows, linux, android, ios, universal]
+
+  DistributionArch:
+    type: string
+    enum: [arm64, amd64, universal]
+
+  DistributionAppItem:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - workspaceId
+      - projectId
+      - slug
+      - name
+      - summary
+      - publicEnabled
+      - defaultChannel
+      - minVersion
+      - releaseCount
+      - totalDownloads
+      - latestVersion
+      - createdAt
+      - updatedAt
+    properties:
+      id: { type: string }
+      workspaceId: { type: string }
+      projectId: { type: string }
+      slug: { type: string }
+      name: { type: string }
+      summary: { type: string }
+      publicEnabled: { type: boolean }
+      defaultChannel: { $ref: "#/schemas/DistributionChannel" }
+      minVersion: { type: string }
+      releaseCount: { type: integer }
+      totalDownloads: { type: integer }
+      latestVersion: { type: string }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  DistributionAppListResponse:
+    type: object
+    additionalProperties: false
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/DistributionAppItem" }
+
+  CreateDistributionAppRequest:
+    type: object
+    additionalProperties: false
+    required: [projectId, slug, name]
+    properties:
+      projectId: { type: string }
+      slug: { type: string, minLength: 1, maxLength: 80 }
+      name: { type: string, minLength: 1, maxLength: 120 }
+      summary: { type: string, maxLength: 2000 }
+      publicEnabled: { type: boolean }
+      defaultChannel: { $ref: "#/schemas/DistributionChannel" }
+      minVersion: { type: string, maxLength: 64 }
+
+  UpdateDistributionAppRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      name: { type: string, minLength: 1, maxLength: 120 }
+      summary: { type: string, maxLength: 2000 }
+      publicEnabled: { type: boolean }
+      defaultChannel: { $ref: "#/schemas/DistributionChannel" }
+      minVersion: { type: string, maxLength: 64 }
+
+  DistributionFileItem:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - releaseId
+      - filename
+      - platform
+      - arch
+      - contentType
+      - sizeBytes
+      - sha256
+      - downloadCount
+      - createdAt
+    properties:
+      id: { type: string }
+      releaseId: { type: string }
+      filename: { type: string }
+      platform: { $ref: "#/schemas/DistributionPlatform" }
+      arch: { $ref: "#/schemas/DistributionArch" }
+      contentType: { type: string }
+      sizeBytes: { type: integer, format: int64 }
+      sha256: { type: string }
+      downloadCount: { type: integer, format: int64 }
+      downloadPath: { type: string }
+      createdAt: { type: string, format: date-time }
+
+  DistributionReleaseItem:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - appId
+      - version
+      - channel
+      - status
+      - rolloutPercent
+      - mandatory
+      - minSupportedVersion
+      - releaseNotes
+      - pauseReason
+      - files
+      - createdAt
+      - updatedAt
+    properties:
+      id: { type: string }
+      appId: { type: string }
+      version: { type: string }
+      channel: { $ref: "#/schemas/DistributionChannel" }
+      status: { $ref: "#/schemas/DistributionReleaseStatus" }
+      rolloutPercent: { type: integer }
+      mandatory: { type: boolean }
+      minSupportedVersion: { type: string }
+      releaseNotes: { type: string }
+      pauseReason: { type: string }
+      publishedAt: { type: string, format: date-time }
+      files:
+        type: array
+        items: { $ref: "#/schemas/DistributionFileItem" }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  DistributionReleaseListResponse:
+    type: object
+    additionalProperties: false
+    required: [items]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/schemas/DistributionReleaseItem" }
+
+  CreateDistributionReleaseRequest:
+    type: object
+    additionalProperties: false
+    required: [version]
+    properties:
+      version: { type: string, minLength: 1, maxLength: 64 }
+      channel: { $ref: "#/schemas/DistributionChannel" }
+      rolloutPercent: { type: integer, minimum: 0, maximum: 100 }
+      mandatory: { type: boolean }
+      minSupportedVersion: { type: string, maxLength: 64 }
+      releaseNotes: { type: string, maxLength: 20000 }
+
+  UpdateDistributionReleaseRequest:
+    type: object
+    additionalProperties: false
+    properties:
+      status: { $ref: "#/schemas/DistributionReleaseStatus" }
+      rolloutPercent: { type: integer, minimum: 0, maximum: 100 }
+      mandatory: { type: boolean }
+      minSupportedVersion: { type: string, maxLength: 64 }
+      releaseNotes: { type: string, maxLength: 20000 }
+      pauseReason: { type: string, maxLength: 500 }
+
+  UpdateCheckRequest:
+    type: object
+    additionalProperties: false
+    required: [platform, arch]
+    properties:
+      channel: { $ref: "#/schemas/DistributionChannel" }
+      platform: { $ref: "#/schemas/DistributionPlatform" }
+      arch: { $ref: "#/schemas/DistributionArch" }
+      currentVersion: { type: string, maxLength: 64 }
+      clientId: { type: string, maxLength: 128 }
+
+  UpdateCheckResponse:
+    type: object
+    additionalProperties: false
+    required: [updateAvailable, mandatory, reason, rolloutBucket]
+    properties:
+      updateAvailable: { type: boolean }
+      mandatory: { type: boolean }
+      reason: { type: string }
+      rolloutBucket: { type: integer }
+      release: { $ref: "#/schemas/DistributionReleaseItem" }
+      file: { $ref: "#/schemas/DistributionFileItem" }
+
+  PublicDistributionPortalResponse:
+    type: object
+    additionalProperties: false
+    required: [app, releases]
+    properties:
+      app: { $ref: "#/schemas/DistributionAppItem" }
+      releases:
+        type: array
+        items: { $ref: "#/schemas/DistributionReleaseItem" }
