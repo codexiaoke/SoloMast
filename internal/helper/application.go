@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,6 +18,8 @@ import (
 )
 
 var instanceName = regexp.MustCompile(`^app_[0-7][0-9a-hjkmnp-tv-z]{25}$`)
+
+const composeWaitSeconds = 70
 
 func runApplication(parent context.Context, in proto.Frame, out *proto.Frame, docker string, env []string) error {
 	if !instanceName.MatchString(in.Target) {
@@ -74,7 +77,7 @@ func runApplication(parent context.Context, in proto.Frame, out *proto.Frame, do
 				}
 			}
 		}
-		err = compose(spec.Content, nil, "up", "-d", "--remove-orphans", "--wait", "--wait-timeout", "70")
+		err = compose(spec.Content, nil, "up", "-d", "--remove-orphans", "--wait", "--wait-timeout", strconv.Itoa(composeWaitSeconds))
 	case "start", "stop", "restart":
 		err = compose(spec.Content, nil, in.Destination)
 	case "remove":
@@ -92,13 +95,31 @@ func runApplication(parent context.Context, in proto.Frame, out *proto.Frame, do
 		out.Content = "failed"
 		return nil
 	}
-	var rows bytes.Buffer
-	if compose(spec.Content, &rows, "ps", "--all", "--format", "json") != nil {
-		out.Content = "unknown"
-		return nil
+	// Unlike up --wait, start and restart return before the first health check.
+	wait := in.Destination == "start" || in.Destination == "restart"
+	deadline := time.Now().Add(composeWaitSeconds * time.Second)
+	for {
+		var rows bytes.Buffer
+		if compose(spec.Content, &rows, "ps", "--all", "--format", "json") != nil {
+			out.Content = "unknown"
+			return nil
+		}
+		state := composeState(rows.Bytes(), spec.Services)
+		if state != "starting" {
+			out.Content = state
+			return nil
+		}
+		if !wait || time.Now().After(deadline) {
+			out.Content = "degraded"
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			out.Content = "unknown"
+			return nil
+		case <-time.After(time.Second):
+		}
 	}
-	out.Content = composeState(rows.Bytes(), spec.Services)
-	return nil
 }
 
 func composeState(data []byte, services []string) string {
@@ -119,10 +140,12 @@ func composeState(data []byte, services []string) string {
 		return "missing"
 	}
 	states := map[string]string{}
+	starting := false
 	for _, r := range rows {
-		if r.Health == "unhealthy" || r.Health == "starting" {
+		if r.Health == "unhealthy" {
 			return "degraded"
 		}
+		starting = starting || r.Health == "starting"
 		states[r.Service] = r.State
 	}
 	running, stopped := 0, 0
@@ -135,6 +158,9 @@ func composeState(data []byte, services []string) string {
 		}
 	}
 	if running == len(services) {
+		if starting {
+			return "starting"
+		}
 		return "running"
 	}
 	if stopped == len(services) {

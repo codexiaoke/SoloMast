@@ -21,8 +21,21 @@ func TestApplicationLimits(t *testing.T) {
 			t.Fatal("invalid deployment passed validation")
 		}
 	}
-	if composeState([]byte(`{"Service":"api","State":"running"}`), []string{"api", "db"}) != "degraded" {
-		t.Fatal("missing dependency")
+}
+
+func TestComposeHealth(t *testing.T) {
+	const api = `{"Service":"api","State":"running","Health":"starting"}`
+	for _, tc := range []struct{ name, rows, want string }{
+		{"pending", api + "\n" + `{"Service":"db","State":"running"}`, "starting"},
+		{"unhealthy dependency", "[" + api + `,{"Service":"db","State":"running","Health":"unhealthy"}]`, "degraded"},
+		{"missing dependency", api, "degraded"},
+		{"healthy", `[{"Service":"api","State":"running","Health":"healthy"},{"Service":"db","State":"running"}]`, "running"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := composeState([]byte(tc.rows), []string{"api", "db"}); got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -41,6 +54,11 @@ func TestLocalApplicationLifecycle(t *testing.T) {
     container_name: ` + container + `
     cpus: 0.5
     mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 1s
+      retries: 5
     volumes: [data:/data]
 volumes:
   data: {}
