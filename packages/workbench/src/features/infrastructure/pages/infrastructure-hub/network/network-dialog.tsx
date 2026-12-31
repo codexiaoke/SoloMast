@@ -1,6 +1,7 @@
 import {
   changeVirtualNetwork,
   isApiClientError,
+  type ManagedRelay,
   type NetworkChange,
   type NetworkMember,
   type VirtualNetwork,
@@ -14,12 +15,21 @@ import { Modal } from '../../../../../shared/components/ui/dialog-shells';
 import { useToastStore } from '../../../../../shared/hooks/use-toast';
 import { muted } from '../apps/store';
 import { Input, NumberField, warn } from '../hosting/fields';
+import { RelayImpact } from './relay-list';
 
 export type Edit =
+  | { action: 'enableRelay' | 'disableRelay'; network: VirtualNetwork; relay: ManagedRelay }
   | { action: 'create' }
   | { action: 'invite' | 'remove'; network: VirtualNetwork }
   | { action: 'revoke'; member: NetworkMember };
-const titles = { create: '创建网络', invite: '邀请设备', revoke: '撤销授权', remove: '移除网络' };
+const titles = {
+  enableRelay: '启用中继',
+  disableRelay: '停用中继',
+  create: '创建网络',
+  invite: '邀请设备',
+  revoke: '撤销授权',
+  remove: '移除网络',
+};
 function reason(err: unknown) {
   if (isApiClientError(err)) {
     if (err.code === 'MESH_INVALID') return '请检查名称、私有 /24 网段、申请码和授权时长。';
@@ -65,6 +75,8 @@ export function NetworkDialog({
         approved(`${workspace.id}.${result.id}`);
       show(
         {
+          enableRelay: '已请求启用中继，请等待节点回执。',
+          disableRelay: '已请求停止中继，请确认节点已停用。',
           create: '已创建网络。',
           invite: '已批准申请，邀请编号可在设备列表中复制。',
           revoke: '授权已撤销，请单独核实已有连接。',
@@ -88,16 +100,25 @@ export function NetworkDialog({
           hours,
           requestCode: code.trim(),
         };
+      case 'enableRelay':
+      case 'disableRelay':
+        return {
+          action,
+          networkId: edit.network.id,
+          relayId: edit.relay.id,
+          version: edit.relay.version,
+          binding: edit.relay.binding,
+        };
       case 'remove':
         return { action, networkId: edit.network.id };
       case 'revoke':
         return { action, memberId: edit.member.id };
     }
   }
-  const dangerous = action === 'remove' || action === 'revoke';
+  const dangerous = action === 'remove' || action === 'revoke' || action === 'disableRelay';
   const disabled =
     mutation.isPending ||
-    (!dangerous && !name.trim()) ||
+    ((action === 'invite' || action === 'create') && !name.trim()) ||
     (action === 'create' && !cidr.trim()) ||
     (action === 'invite' &&
       (!/^[a-f0-9]{64}$/.test(code.trim()) ||
@@ -141,6 +162,7 @@ export function NetworkDialog({
           if (!disabled) mutation.mutate(body());
         }}
       >
+        {'relay' in edit && <RelayImpact network={edit.network} relay={edit.relay} />}
         {edit.action === 'create' && (
           <>
             <Input label="网络名称" value={name} set={setName} placeholder="例如 家庭网" required />

@@ -71,6 +71,7 @@ export const NetworkOfferSchema = z.object({
   destination: z.string().min(1),
   expiresAt: z.string().datetime(),
   confirmed: z.boolean(),
+  relayCount: z.number().int().min(0).max(15).optional(),
 });
 
 export type NetworkRequestCode = z.infer<typeof NetworkRequestCodeSchema>;

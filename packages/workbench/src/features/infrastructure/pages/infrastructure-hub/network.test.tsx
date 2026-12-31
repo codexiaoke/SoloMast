@@ -30,6 +30,14 @@ function render(desktop: DesktopBridge | null, owner = true) {
   const commands: NetworkChange[] = [];
   const members: unknown[] = [];
   const networks: unknown[] = [];
+  const relay = {
+    id: 'east',
+    peer: 'tcp://east.example:10001',
+    binding: 'approved',
+    version: 0,
+    enabled: false,
+    state: 'stopped',
+  };
   api.setConfig({
     fetch: async (input, init) => {
       const req = new Request(input, init);
@@ -43,7 +51,19 @@ function render(desktop: DesktopBridge | null, owner = true) {
         const op = await req.json();
         commands.push(op);
         if (op.action === 'create')
-          networks.push({ name: op.name, id: netId, cidr, configured: true, destination });
+          networks.push({
+            name: op.name,
+            id: netId,
+            cidr,
+            configured: true,
+            destination,
+            relays: [relay],
+          });
+        if (op.action === 'enableRelay' || op.action === 'disableRelay') {
+          relay.enabled = op.action === 'enableRelay';
+          relay.state = relay.enabled ? 'listening' : 'pending';
+          relay.version++;
+        }
         if (op.action === 'invite')
           members.push({
             networkId: netId,
@@ -225,6 +245,7 @@ it('approves this device, rechecks a changed port and installs without connectin
     ],
     requestNetwork: async () => ({ code, expiresAt }),
     inspectNetwork: vi.fn(async ({ port }: { port: number }) => ({
+      relayCount: 2,
       label: '家庭网',
       virtualAddress: '10.89.21.3/24',
       localTarget: `127.0.0.1:${port}`,
@@ -253,6 +274,7 @@ it('approves this device, rechecks a changed port and installs without connectin
     { action: 'create', name: '家庭网', cidr },
     { action: 'invite', name: '工作笔记本', networkId: netId, requestCode: code, hours: 24 },
   ]);
+  expect(document.body.textContent).toContain('2 个备用中继');
   expect(daemon.inspectNetwork).toHaveBeenCalledWith({ invitation, port: 18081 });
   expect(document.body.textContent).toContain(`127.0.0.1:18081 → ${destination}`);
   fill('本机端口', '18080');
@@ -268,4 +290,29 @@ it('approves this device, rechecks a changed port and installs without connectin
   await click('撤销授权');
   await click('确认撤销授权');
   await vi.waitFor(() => expect(commands.at(-1)).toEqual({ action: 'revoke', memberId }));
+});
+
+it('confirms relay changes with the reviewed version and waits for the stop receipt', async () => {
+  const commands = render(null);
+  await click('创建网络');
+  await vi.waitFor(() => fill('网络名称', '开发网'));
+  await click('保存网络');
+  await click('启用中继 east');
+  await click('确认启用中继');
+  await click('停用中继 east');
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('目前没有其他已确认监听的中继'),
+  );
+  await click('确认停用中继');
+  await vi.waitFor(() => expect(document.body.textContent).toContain('等待停止回执'));
+  expect(document.body.textContent).not.toContain('移除网络');
+  expect(commands.slice(1)).toEqual(
+    ['enableRelay', 'disableRelay'].map((action, version) => ({
+      action,
+      version,
+      networkId: netId,
+      relayId: 'east',
+      binding: 'approved',
+    })),
+  );
 });

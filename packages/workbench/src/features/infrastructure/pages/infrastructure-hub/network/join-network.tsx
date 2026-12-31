@@ -156,6 +156,8 @@ export function JoinNetwork({
               {reviewed.localTarget} → {reviewed.destination}
             </p>
             <p className={muted}>
+              {reviewed.relayCount !== undefined &&
+                `优先直连 · ${reviewed.relayCount} 个备用中继 · `}
               授权最晚至 {new Date(reviewed.expiresAt).toLocaleString()}
               。加入后需手动连接，不开启远程运维。
             </p>
@@ -172,7 +174,8 @@ export function JoinNetwork({
       )}
       {(inspect.isError || join.isError) && (
         <p role="alert" className={warn}>
-          请核对这台设备的申请、邀请有效期、签发端和本机端口。若签发中断，等待 15 秒再试。
+          请核对申请、邀请有效期、签发端和本机端口。中继发生变化时需重新核对邀请。若签发中断，等待
+          15 秒再试。
         </p>
       )}
     </SurfaceCard>

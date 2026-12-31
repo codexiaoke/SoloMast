@@ -11,6 +11,7 @@ import { useToastStore } from '../../../../../shared/hooks/use-toast';
 import { muted } from '../apps/store';
 import { warn } from '../hosting/fields';
 import { type Edit, NetworkDialog } from './network-dialog';
+import { RelayList } from './relay-list';
 
 const states: Record<NetworkMember['state'], string> = {
   pending: '等待领取',
@@ -49,13 +50,20 @@ export function WorkspaceNetworks({
       listVirtualNetworks({ client, signal, path: { workspaceId: workspace.id } }),
     gcTime: 0,
     retry: false,
-    refetchInterval: manual ? false : 15000,
+    refetchInterval: manual
+      ? false
+      : (q) =>
+          q.state.data?.networks.some((n) => n.relays?.some((r) => r.state === 'pending'))
+            ? 2000
+            : 15000,
     refetchOnWindowFocus: !manual,
   });
   const data = query.isError ? undefined : query.data;
   const network = data?.networks.find((n) => n.id === selected) ?? data?.networks[0];
   const members = data?.members.filter((m) => m.networkId === network?.id) ?? [];
-  const active = members.some((m) => m.state !== 'expired' && m.state !== 'revoked');
+  const active =
+    network?.relays?.some((r) => r.enabled || r.state !== 'stopped') ||
+    members.some((m) => m.state !== 'expired' && m.state !== 'revoked');
   return (
     <SurfaceCard className="space-y-4">
       <SectionHeader
@@ -139,6 +147,10 @@ export function WorkspaceNetworks({
               )}
             </div>
           </div>
+          <RelayList network={network} edit={setEdit} />
+          <h3 className="border-t border-[var(--sm-hairline)] pt-3 text-xs font-medium">
+            设备授权
+          </h3>
           {!members.length && <p className={muted}>此网络还没有设备。</p>}
           {members.map((m) => {
             const ticket = `${workspace.id}.${m.id}`;
