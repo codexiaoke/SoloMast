@@ -18,8 +18,11 @@
       .sm-desktop-drag input,
       .sm-desktop-drag select,
       .sm-desktop-drag [role="button"] { -webkit-app-region: no-drag; }
-      /* Keep Windows titleBarOverlay controls clear of right-aligned actions in the 38px desktop header. */
-      html[data-desktop-platform="win32"] header[data-desktop-titlebar="true"] {
+      /* Plan B: keep macOS traffic lights clear when L2 sidebar is collapsed, and clear Windows overlay buttons. */
+      html[data-desktop-platform="darwin"] header[data-desktop-topbar="true"][data-sidebar-collapsed="true"] {
+        padding-left: 36px;
+      }
+      html[data-desktop-platform="win32"] header[data-desktop-topbar="true"] {
         padding-right: 144px;
       }
     </style>
