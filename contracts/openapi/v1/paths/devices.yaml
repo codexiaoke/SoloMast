@@ -76,3 +76,33 @@ operateDevice:
         $ref: "../components/common.yaml#/responses/NotFound"
       "409":
         $ref: "../components/common.yaml#/responses/Conflict"
+getDeviceMetrics:
+  get:
+    operationId: getDeviceMetrics
+    summary: Read recent measurements for a paired host
+    tags: [devices]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: deviceId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: window
+        in: query
+        required: true
+        schema: { type: string, enum: [15m, 1h, 6h, 24h, 7d] }
+    responses:
+      "200":
+        description: Chronological samples or window statistics, with missing measurements omitted
+        content:
+          application/json:
+            schema:
+              $ref: "../components/devices.yaml#/schemas/DeviceMetrics"
+      "400":
+        $ref: "../components/common.yaml#/responses/BadRequest"
+      "401":
+        $ref: "../components/common.yaml#/responses/Unauthorized"
+      "403":
+        $ref: "../components/common.yaml#/responses/Forbidden"
+      "404":
+        $ref: "../components/common.yaml#/responses/NotFound"

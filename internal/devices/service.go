@@ -34,6 +34,7 @@ type Store interface {
 	Pair(context.Context, Key, []byte, string, bool) error
 	Bound(context.Context, Key, []byte) bool
 	List(context.Context, string) ([]Host, error)
+	Metrics(context.Context, Key, time.Duration, int) (History, error)
 	Observe(context.Context, Key, proto.Snapshot) error
 	Revoke(context.Context, Key) error
 	Audit(context.Context, Key, string, string, string) error

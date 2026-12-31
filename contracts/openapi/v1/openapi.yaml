@@ -219,6 +219,45 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/devices/{deviceId}/metrics:
+    get:
+      operationId: getDeviceMetrics
+      summary: Read recent measurements for a paired host
+      tags:
+        - devices
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: deviceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: window
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - 15m
+              - 1h
+              - 6h
+              - 24h
+              - 7d
+      responses:
+        '200':
+          description: Chronological samples or window statistics, with missing measurements omitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceMetrics'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/workspaces/{workspaceId}/devices/{deviceId}/actions:
     post:
       operationId: operateDevice
@@ -9080,6 +9119,89 @@ components:
         expiresAt:
           type: string
           format: date-time
+    DeviceMetricValues:
+      type: object
+      description: Utilization in percent, throughput in bytes per second and Linux load averages.
+      properties:
+        cpu:
+          type: number
+          format: double
+        memory:
+          type: number
+          format: double
+        disk:
+          type: number
+          format: double
+        swap:
+          type: number
+          format: double
+        rx:
+          type: number
+          format: double
+        tx:
+          type: number
+          format: double
+        read:
+          type: number
+          format: double
+        write:
+          type: number
+          format: double
+        load1:
+          type: number
+          format: double
+        load5:
+          type: number
+          format: double
+        load15:
+          type: number
+          format: double
+    DeviceMetricPoint:
+      type: object
+      required:
+        - at
+        - samples
+        - gap
+        - average
+        - minimum
+        - maximum
+      properties:
+        at:
+          type: integer
+          format: int64
+          description: Last valid panel observation in the bucket.
+        samples:
+          type: integer
+        gap:
+          type: boolean
+          description: At least one interruption longer than three heartbeats.
+        average:
+          $ref: '#/components/schemas/DeviceMetricValues'
+        minimum:
+          $ref: '#/components/schemas/DeviceMetricValues'
+        maximum:
+          $ref: '#/components/schemas/DeviceMetricValues'
+    DeviceMetrics:
+      type: object
+      required:
+        - start
+        - end
+        - stepSeconds
+        - points
+      properties:
+        start:
+          type: integer
+          format: int64
+          description: Panel time in Unix seconds.
+        end:
+          type: integer
+          format: int64
+        stepSeconds:
+          type: integer
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceMetricPoint'
     DeviceAction:
       type: object
       required:

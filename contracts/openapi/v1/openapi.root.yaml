@@ -21,6 +21,8 @@ paths:
     $ref: "./paths/devices.yaml#/listDevices"
   /api/v1/workspaces/{workspaceId}/devices/invitations:
     $ref: "./paths/devices.yaml#/inviteDevice"
+  /api/v1/workspaces/{workspaceId}/devices/{deviceId}/metrics:
+    $ref: "./paths/devices.yaml#/getDeviceMetrics"
   /api/v1/workspaces/{workspaceId}/devices/{deviceId}/actions:
     $ref: "./paths/devices.yaml#/operateDevice"
 

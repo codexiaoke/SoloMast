@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"solomast/internal/devices"
-	"solomast/internal/platform/deviceproto"
 	"solomast/internal/platform/id"
 )
 
@@ -59,18 +58,6 @@ func (s *Store) List(ctx context.Context, ws string) ([]devices.Host, error) {
 		err := row.Scan(&host.ID, &host.Local, &host.Seen, &host.Snapshot)
 		return host, err
 	})
-}
-
-// Observe refuses stale heartbeats after revocation.
-func (s *Store) Observe(ctx context.Context, k devices.Key, sample deviceproto.Snapshot) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE devices.hosts SET last_seen=now(),snapshot=$3 WHERE workspace_id=$1 AND id=$2 AND revoked_at IS NULL`, k.Workspace, k.ID, sample)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() != 1 {
-		return errors.New("device revoked")
-	}
-	return nil
 }
 
 // Revoke invalidates the binding before its socket is closed.

@@ -181,6 +181,48 @@ export type DeviceInvitation = {
     expiresAt: string;
 };
 
+/**
+ * Utilization in percent, throughput in bytes per second and Linux load averages.
+ */
+export type DeviceMetricValues = {
+    cpu?: number;
+    memory?: number;
+    disk?: number;
+    swap?: number;
+    rx?: number;
+    tx?: number;
+    read?: number;
+    write?: number;
+    load1?: number;
+    load5?: number;
+    load15?: number;
+};
+
+export type DeviceMetricPoint = {
+    /**
+     * Last valid panel observation in the bucket.
+     */
+    at: number;
+    samples: number;
+    /**
+     * At least one interruption longer than three heartbeats.
+     */
+    gap: boolean;
+    average: DeviceMetricValues;
+    minimum: DeviceMetricValues;
+    maximum: DeviceMetricValues;
+};
+
+export type DeviceMetrics = {
+    /**
+     * Panel time in Unix seconds.
+     */
+    start: number;
+    end: number;
+    stepSeconds: number;
+    points: Array<DeviceMetricPoint>;
+};
+
 export type DeviceAction = {
     action: 'services' | 'processes' | 'ports' | 'files' | 'read' | 'save' | 'mkdir' | 'remove' | 'copy' | 'move' | 'fileRevision' | 'upload' | 'download' | 'terminals' | 'terminalNew' | 'terminalRename' | 'terminalEnd' | 'start' | 'stop' | 'restart' | 'revoke';
     /**
@@ -4364,6 +4406,51 @@ export type InviteDeviceResponses = {
 };
 
 export type InviteDeviceResponse = InviteDeviceResponses[keyof InviteDeviceResponses];
+
+export type GetDeviceMetricsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        deviceId: string;
+    };
+    query: {
+        window: '15m' | '1h' | '6h' | '24h' | '7d';
+    };
+    url: '/api/v1/workspaces/{workspaceId}/devices/{deviceId}/metrics';
+};
+
+export type GetDeviceMetricsErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetDeviceMetricsError = GetDeviceMetricsErrors[keyof GetDeviceMetricsErrors];
+
+export type GetDeviceMetricsResponses = {
+    /**
+     * Chronological samples or window statistics, with missing measurements omitted
+     */
+    200: DeviceMetrics;
+};
+
+export type GetDeviceMetricsResponse = GetDeviceMetricsResponses[keyof GetDeviceMetricsResponses];
 
 export type OperateDeviceData = {
     body: DeviceAction;

@@ -18,6 +18,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
+
 	"solomast/internal/access"
 	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/devices"
@@ -155,10 +158,11 @@ func TestDeviceLifecycle(t *testing.T) {
 	wait(false, generated.Full, false)
 	policies.Swap(hostagent.PolicySnapshot{HostingMode: hostagent.HostingModeFull, RootAccess: true, PrivilegeMode: hostagent.PrivilegePersistent})
 	stop = start()
-	defer stop()
 	if wait(true, generated.Full, true) != device {
 		t.Fatal("identity changed on restart")
 	}
+	stop()
+	wait(false, generated.Full, true)
 	data, err := base64.RawURLEncoding.DecodeString(invitation.Code)
 	if err != nil {
 		t.Fatal(err)
@@ -169,6 +173,76 @@ func TestDeviceLifecycle(t *testing.T) {
 	if svc.Store.Pair(t.Context(), k, []byte("replay"), crypto.HashToken(inv.Token), false) == nil {
 		t.Fatal("replayed invitation")
 	}
+	metrics := base + "/" + device + "/metrics?window=15m"
+	if res := doJSON(t, srv, "GET", metrics, nil, nil); res.Code != 401 {
+		t.Fatal("guest metrics", res.Code)
+	}
+	for path, code := range map[string]int{
+		base + "/" + device + "/metrics?window=all": 400,
+		base + "/bad/metrics?window=1h":             400,
+		"/api/v1/workspaces/" + id.NewWorkspace().String() + "/devices/" + device + "/metrics?window=1h": 403,
+		base + "/" + id.NewDevice().String() + "/metrics?window=6h":                                      404,
+	} {
+		if r := doJSON(t, srv, "GET", path, nil, cookies); r.Code != code {
+			t.Fatalf("metrics %s: %d %s", path, r.Code, r.Body)
+		}
+	}
+	sample := proto.Snapshot{CPU: 82, Memory: 400, Available: 100, Disk: 800, Free: 400, Rx: 32, Tx: 12, Load: &[3]float64{1.5, 1.2, 0.6}, IO: &[2]int64{2000, 4000}, Samples: []proto.Sample{{CPU: 25, At: 1}}}
+	hostKey := devices.Key{Workspace: inv.Workspace, ID: device}
+	// The Linux daemon can already have submitted a reading. Keep this fixture independent of its platform.
+	if _, err = pool.Exec(t.Context(), `DELETE FROM devices.metrics WHERE workspace_id=$1 AND device_id=$2`, inv.Workspace, device); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err = svc.Store.Observe(t.Context(), hostKey, sample); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(url string) generated.DeviceMetrics {
+		t.Helper()
+		res := doJSON(t, srv, "GET", url, nil, cookies)
+		if res.Code != 200 {
+			t.Fatalf("metrics: %d %s", res.Code, res.Body)
+		}
+		var data generated.DeviceMetrics
+		decodeJSON(t, res.Body.Bytes(), &data)
+		return data
+	}
+	history := read(metrics)
+	if len(history.Points) != 1 || history.End-history.Start != 900 || history.StepSeconds != 5 {
+		t.Fatalf("unexpected series: %+v", history)
+	}
+	row := history.Points[0]
+	want := generated.DeviceMetricValues{
+		Cpu: new(82.0), Memory: new(75.0), Disk: new(50.0), Rx: new(32.0), Tx: new(12.0),
+		Load1: new(1.5), Load5: new(1.2), Load15: new(0.6), Read: new(2000.0), Write: new(4000.0),
+	}
+	if diff := cmp.Diff(want, row.Average, cmpopts.EquateApprox(0, 0.0001)); diff != "" || row.Gap || row.Samples != 1 || row.At < history.Start {
+		t.Fatalf("wrong device measurement: %+v %s", row, diff)
+	}
+	if _, err = pool.Exec(t.Context(), `INSERT INTO devices.metrics(workspace_id,device_id,sampled_at,day_slot,cpu)
+		SELECT $1,$2,at,mod(floor(extract(epoch FROM at)/86400),8),value
+		FROM (VALUES (date_trunc('hour',now())-interval '5 minutes',10),(date_trunc('hour',now())-interval '4 minutes 55 seconds',100),(now()-interval '8 days',99)) as old(at,value)`, inv.Workspace, device); err != nil {
+		t.Fatal(err)
+	}
+	history = read(base + "/" + device + "/metrics?window=7d")
+	if len(history.Points) != 2 || history.StepSeconds != 1800 || !history.Points[1].Gap {
+		t.Fatalf("unexpected rollup: %+v", history)
+	}
+	bucket := history.Points[0]
+	if bucket.Samples != 2 || *bucket.Maximum.Cpu != 100 || *bucket.Minimum.Cpu != 10 || *bucket.Average.Cpu != 55 || bucket.Average.Rx != nil {
+		t.Fatal("missing peak or filled gap")
+	}
+	if err = devicespg.New(pool).ExpireMetrics(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err = pool.QueryRow(t.Context(), `SELECT count(*) FROM devices.metrics WHERE workspace_id=$1 AND device_id=$2`, inv.Workspace, device).Scan(&count); err != nil || count != 3 {
+		t.Fatal("retention", count, err)
+	}
+	stop = start()
+	defer stop()
+	wait(true, generated.Full, true)
 	route := base + "/" + device + "/actions"
 	for _, tc := range []struct {
 		origin, action string
@@ -181,6 +255,12 @@ func TestDeviceLifecycle(t *testing.T) {
 		if res.Code != tc.status {
 			t.Fatalf("%s %d %s", tc.action, res.Code, res.Body.String())
 		}
+	}
+	if res := doJSON(t, srv, "GET", metrics, nil, cookies); res.Code != 404 {
+		t.Fatal("revoked metrics", res.Code)
+	}
+	if err = svc.Store.Observe(t.Context(), hostKey, sample); err == nil {
+		t.Fatal("accepted revoked heartbeat")
 	}
 	if hosts, err := svc.List(t.Context(), inv.Workspace); err != nil || len(hosts) > 0 {
 		t.Fatal("revoked device visible")

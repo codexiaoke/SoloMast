@@ -139,7 +139,9 @@ func run(parent context.Context) error {
 
 		accessStore := accesspg.New(pool)
 		configStore = &configpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}
-		deviceSvc = &devices.Service{Store: devicespg.New(pool)}
+		deviceStore := devicespg.New(pool)
+		deviceSvc = &devices.Service{Store: deviceStore}
+		bgWorker.BindMetricRetention(deviceStore.ExpireMetrics)
 		apps = &appstore.Service{Fleet: deviceSvc, Cipher: cipher, Store: &apppg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}}
 		hosting = &ingress.Service{Apps: apps, Cipher: cipher, Store: &ingresspg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx, Schedule: bgWorker.EnqueueRenewalTx}}
 		bgWorker.BindHosting(hosting)
