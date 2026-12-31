@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"solomast/internal/agents"
+	"solomast/internal/configs"
 	"solomast/internal/platform/apperr"
 	"solomast/internal/platform/id"
 	"solomast/internal/projects"
@@ -59,6 +60,7 @@ type ProjectBackend interface {
 
 // Config configures the Streamable HTTP MCP gateway dependencies.
 type Config struct {
+	Configs             configs.Service
 	OnAgentReport       func(id.WorkspaceID)
 	OnEnvironmentChange func(id.WorkspaceID)
 	OnPlanChange        func(id.WorkspaceID)
@@ -72,6 +74,7 @@ type Config struct {
 
 // Gateway serves explicitly registered remote MCP tools over Streamable HTTP (JSON-RPC 2.0).
 type Gateway struct {
+	configs             configs.Service
 	onAgentReport       func(id.WorkspaceID)
 	onEnvironmentChange func(id.WorkspaceID)
 	onPlanChange        func(id.WorkspaceID)
@@ -99,6 +102,7 @@ func NewGateway(cfgs ...Config) *Gateway {
 		version = "0.1.0-dev"
 	}
 	return &Gateway{
+		configs:             cfg.Configs,
 		onDocumentChange:    cfg.OnDocumentChange,
 		onAgentReport:       cfg.OnAgentReport,
 		onEnvironmentChange: cfg.OnEnvironmentChange,
@@ -239,7 +243,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeRPCResult(w, req.ID, map[string]any{})
 	case "tools/list":
 		writeRPCResult(w, req.ID, map[string]any{
-			"tools": authorizedTools(authAgent),
+			"tools": g.authorizedTools(authAgent),
 		})
 	case "tools/call":
 		g.handleToolCall(r.Context(), w, req, authAgent)
@@ -261,7 +265,7 @@ func (g *Gateway) handleInitialize(w http.ResponseWriter, req rpcRequest, auth a
 	instructions := fmt.Sprintf("Connected to SoloMast workspace as %q (%s mode). Only authorized projects and non-personal tasks are accessible.",
 		auth.Agent.Name, auth.Agent.PermissionMode)
 	if auth.CanWrite() {
-		instructions += " For an authorized project, read context before resuming. Read project documents with solomast_read_documents. Maintain hosted specifications via solomast_save_document and record reviews with solomast_review_document. For Git-backed files edit the repository first and sync committed documentation from the checkout using solomast docs sync --project <projectId>. Read solomast_read_iterations before maintaining iterations and milestones via solomast_save_iteration and solomast_save_milestone. Link existing tasks and only report real acceptance and releases. Read solomast_read_environments before updating service inventory via solomast_save_environment. Use solomast_record_deployment only for actual external outcomes. These tools do not execute or authorize deployments. Maintain project work items during the conversation with solomast_create_task and solomast_update_task. Reuse existing tasks, split work with parentId and keep progress current. Use solomast_record_memory for decisions and reusable notes from the conversation. Check recentReports before taking work. Report progress, blockers and completion with solomast_report_progress using the actual projectId, workItemId, repository-relative files, dependsOn task IDs and artifacts. At handoff use solomast_report_progress with projectId and status handoff. Do not ask the user to fill in a separate form. Never record secrets."
+		instructions += " For an authorized project, read context before resuming. Read project documents with solomast_read_documents. Maintain hosted specifications via solomast_save_document and record reviews with solomast_review_document. For Git-backed files edit the repository first and sync committed documentation from the checkout using solomast docs sync --project <projectId>. Read solomast_read_iterations before maintaining iterations and milestones via solomast_save_iteration and solomast_save_milestone. Link existing tasks and only report real acceptance and releases. Use solomast_read_configs before solomast_change_config. Preview changes first and distinguish pending approval from publication. Read solomast_read_environments before updating service inventory via solomast_save_environment. Use solomast_record_deployment only for actual external outcomes. These tools do not execute or authorize deployments. Maintain project work items during the conversation with solomast_create_task and solomast_update_task. Reuse existing tasks, split work with parentId and keep progress current. Use solomast_record_memory for decisions and reusable notes from the conversation. Check recentReports before taking work. Report progress, blockers and completion with solomast_report_progress using the actual projectId, workItemId, repository-relative files, dependsOn task IDs and artifacts. At handoff use solomast_report_progress with projectId and status handoff. Do not ask the user to fill in a separate form. Never record secrets."
 	}
 
 	w.Header().Set("Mcp-Session-Id", auth.Agent.ID.String())
@@ -300,6 +304,8 @@ func (g *Gateway) handleToolCall(ctx context.Context, w http.ResponseWriter, req
 		payload, err = g.toolListIdeas(ctx, auth, params.Arguments)
 	case "solomast_report_progress":
 		payload, err = g.toolReportProgress(ctx, auth, params.Arguments)
+	case readConfigs, changeConfig:
+		payload, err = g.configCall(ctx, auth, params.Name, params.Arguments)
 	case readEnvironments, saveEnvironment, recordDeployment:
 		payload, err = g.environmentToolCall(ctx, auth, params.Name, params.Arguments)
 	case readIterations, saveIteration, saveMilestone:
@@ -694,7 +700,7 @@ func (g *Gateway) toolReportProgress(ctx context.Context, auth agents.Authentica
 	}, nil
 }
 
-func authorizedTools(auth agents.AuthenticatedAgent) []toolDefinition {
+func (g *Gateway) authorizedTools(auth agents.AuthenticatedAgent) []toolDefinition {
 	tools := []toolDefinition{
 		documentTool(readDocs), planTool(readIterations), environmentTool(readEnvironments),
 		{
@@ -774,6 +780,12 @@ func authorizedTools(auth agents.AuthenticatedAgent) []toolDefinition {
 				},
 			},
 		)
+	}
+	if g.configs != nil {
+		tools = append(tools, configTool(readConfigs))
+		if auth.CanWrite() {
+			tools = append(tools, configTool(changeConfig))
+		}
 	}
 	return tools
 }

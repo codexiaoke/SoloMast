@@ -268,6 +268,7 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init agents service: %w", err)
 		}
 		mcpGateway = mcp.NewGateway(mcp.Config{
+			Configs: configStore,
 			OnAgentReport: func(wsID id.WorkspaceID) {
 				sseBroker.PublishWorkspaceEvent(wsID, "agent.reported", struct{}{})
 			},

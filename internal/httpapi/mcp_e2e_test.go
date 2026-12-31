@@ -17,6 +17,7 @@ import (
 	accesspg "solomast/internal/access/pgstore"
 	"solomast/internal/agents"
 	agentspg "solomast/internal/agents/pgstore"
+	configpg "solomast/internal/configs/pgstore"
 	"solomast/internal/httpapi"
 	"solomast/internal/httpapi/generated"
 	"solomast/internal/mcp"
@@ -90,7 +91,9 @@ func TestMCPRemoteGatewayEndToEnd(t *testing.T) {
 		t.Fatalf("agents.New: %v", err)
 	}
 
+	configStore := &configpg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx}
 	gateway := mcp.NewGateway(mcp.Config{
+		Configs:  configStore,
 		Agents:   agentsSvc,
 		Projects: projectsSvc,
 		Logger:   logger,
@@ -106,6 +109,7 @@ func TestMCPRemoteGatewayEndToEnd(t *testing.T) {
 		Projects: projectsSvc,
 		System:   systemSvc,
 		MCP:      gateway,
+		Configs:  configStore,
 	}))
 	defer srv.Close()
 
@@ -198,9 +202,11 @@ func TestMCPRemoteGatewayEndToEnd(t *testing.T) {
 		} `json:"result"`
 	}
 	decodeJSONBody(t, listToolsResp.Body, &toolsListEnvelope)
-	if len(toolsListEnvelope.Result.Tools) != 17 {
-		t.Fatalf("expected 17 tools for develop agent, got %d", len(toolsListEnvelope.Result.Tools))
+	if len(toolsListEnvelope.Result.Tools) != 19 {
+		t.Fatalf("expected 19 tools for develop agent, got %d", len(toolsListEnvelope.Result.Tools))
 	}
+
+	testConfigApproval(t, client, srv.URL, token, wsID, cookieHeader, prjAllowed.Id, prjSecret.Id)
 
 	// 6. solomast_list_projects must expose ONLY prjAllowed.
 	listProjText, isErr := callMCPTool(t, client, srv.URL+"/mcp", token, "solomast_list_projects", map[string]any{})
@@ -365,11 +371,11 @@ func TestMCPRemoteGatewayEndToEnd(t *testing.T) {
 		} `json:"result"`
 	}
 	decodeJSONBody(t, roToolsResp.Body, &roTools)
-	if len(roTools.Result.Tools) != 6 {
-		t.Fatalf("expected 6 read-only tools, got %d", len(roTools.Result.Tools))
+	if len(roTools.Result.Tools) != 7 {
+		t.Fatalf("expected 7 read-only tools, got %d", len(roTools.Result.Tools))
 	}
 	testReadOnlyEnvironments(t, client, srv.URL, roIssued.Token, prjAllowed.Id)
-	for _, tool := range []string{"solomast_save_iteration", "solomast_save_milestone"} {
+	for _, tool := range []string{"solomast_change_config", "solomast_save_iteration", "solomast_save_milestone"} {
 		if _, failed := callMCPTool(t, client, srv.URL+"/mcp", roIssued.Token, tool, map[string]any{"projectId": prjAllowed.Id, "title": "Read only"}); !failed {
 			t.Fatal("read-only agent changed the project plan")
 		}
@@ -584,5 +590,53 @@ func decodeJSONBody(t *testing.T, r io.Reader, dst any) {
 	t.Helper()
 	if err := json.NewDecoder(r).Decode(dst); err != nil {
 		t.Fatalf("decode json: %v", err)
+	}
+}
+
+func testConfigApproval(t *testing.T, client *http.Client, url, token, ws, cookie, p, denied string) {
+	t.Helper()
+	run := func(tool string, args map[string]any, wantError bool) string {
+		t.Helper()
+		text, failed := callMCPTool(t, client, url+"/mcp", token, tool, args)
+		if failed != wantError {
+			t.Fatal(text)
+		}
+		return text
+	}
+	run("solomast_read_configs", map[string]any{"projectId": denied}, true)
+	args := map[string]any{"projectId": p, "action": "preview", "name": "LOG_LEVEL", "format": "variable", "content": "info", "baseRevision": 0}
+	var plan generated.ConfigPreview
+	decodeJSON(t, []byte(run("solomast_change_config", args, false)), &plan)
+	if !plan.Approval || plan.Preview == "" {
+		t.Fatal(plan)
+	}
+	args["action"] = "publish"
+	args["preview"] = plan.Preview
+	decodeJSON(t, []byte(run("solomast_change_config", args, false)), &plan)
+	if plan.State != "pending" {
+		t.Fatal(plan)
+	}
+	var idx generated.ConfigIndex
+	read := func() {
+		decodeJSON(t, []byte(run("solomast_read_configs", map[string]any{"projectId": p}, false)), &idx)
+	}
+	read()
+	if len(idx.Pending) != 1 || len(idx.Entries) != 0 {
+		t.Fatal("proposal leaked into published values")
+	}
+	c := generated.ConfigChange{Action: "preview", Entry: idx.Pending[0].Entry, ReviewId: idx.Pending[0].Id}
+	for _, action := range []string{"preview", "publish"} {
+		c.Action = action
+		resp := postJSON(t, client, url+"/api/v1/workspaces/"+ws+"/configurations", cookie, c)
+		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode != 200 {
+			t.Fatal(action, resp.StatusCode)
+		}
+		decodeJSONBody(t, resp.Body, &plan)
+		c.Preview = plan.Preview
+	}
+	read()
+	if len(idx.Pending) != 0 || len(idx.Entries) != 1 || idx.Entries[0].Reviewer == "" {
+		t.Fatal(idx)
 	}
 }
