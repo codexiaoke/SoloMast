@@ -11,6 +11,7 @@ import (
 
 	"solomast/internal/access"
 	"solomast/internal/agents"
+	"solomast/internal/analytics"
 	"solomast/internal/appstore"
 	"solomast/internal/artifacts"
 	"solomast/internal/configs"
@@ -49,6 +50,7 @@ type Deps struct {
 	Notify            *notify.Service
 	ErrTrack          *errtrack.Service
 	Artifacts         *artifacts.Service
+	Analytics         *analytics.Service
 	Web               fs.FS
 	Version           string
 	Logger            *slog.Logger
@@ -86,6 +88,7 @@ func NewServer(deps Deps) http.Handler {
 	r.Use(withGitBrowseResponse)
 	r.Use(withPublicFeedbackNoStore)
 	r.Use(withErrorIngestGuard)
+	r.Use(withTelemetryIngestGuard)
 	r.Use(deviceRequestGuard(deps.TrustProxyHeaders))
 	r.Use(recoverPanic(logger))
 	r.Use(requestLogger(logger))
@@ -114,9 +117,11 @@ func NewServer(deps Deps) http.Handler {
 		feedback:        deps.Feedback,
 		feedbackLimiter: newFeedbackRateLimiter(),
 		notify:          deps.Notify,
-		errtrack:        deps.ErrTrack,
-		errtrackLimiter: newFeedbackRateLimiter(),
-		artifacts:       deps.Artifacts,
+		errtrack:         deps.ErrTrack,
+		errtrackLimiter:  newFeedbackRateLimiter(),
+		artifacts:        deps.Artifacts,
+		analytics:        deps.Analytics,
+		analyticsLimiter: newFeedbackRateLimiter(),
 		version:         version,
 		db:              deps.DB,
 		clock:           clk,

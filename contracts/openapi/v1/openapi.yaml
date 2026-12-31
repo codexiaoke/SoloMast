@@ -3501,6 +3501,174 @@ paths:
                 $ref: '#/components/schemas/UpdateCheckResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/ingest/telemetry:
+    post:
+      operationId: IngestTelemetryEvent
+      summary: Ingest one cookie-free product telemetry event
+      tags:
+        - analytics
+      security: []
+      parameters:
+        - name: X-SoloMast-Telemetry-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestTelemetryRequest'
+      responses:
+        '202':
+          description: Telemetry event accepted or cleanly dropped by policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestTelemetryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/workspaces/{workspaceId}/analytics/overview:
+    get:
+      operationId: GetAnalyticsOverview
+      summary: Get cross-project telemetry overview and connection states
+      tags:
+        - analytics
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 14
+      responses:
+        '200':
+          description: Cross-project analytics overview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsOverviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/analytics-source:
+    get:
+      operationId: GetProjectAnalyticsSource
+      summary: Get or provision the telemetry source for a project
+      tags:
+        - analytics
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Project telemetry source metadata (and initial ingest key on first creation).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsSourceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: UpdateProjectAnalyticsSource
+      summary: Update project telemetry source policy
+      tags:
+        - analytics
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAnalyticsSourceRequest'
+      responses:
+        '200':
+          description: Updated telemetry source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsSourceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/analytics-source/rotate-key:
+    post:
+      operationId: RotateProjectAnalyticsKey
+      summary: Rotate a project's telemetry ingest key
+      tags:
+        - analytics
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Rotated telemetry source with new one-time ingest key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsSourceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/analytics/summary:
+    get:
+      operationId: GetProjectAnalyticsSummary
+      summary: Get daily active trend, version adoption, and platform/event breakdowns for a project
+      tags:
+        - analytics
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/ProjectId'
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 14
+      responses:
+        '200':
+          description: Single project analytics summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsProjectSummaryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/workspaces/{workspaceId}/timeline:
     get:
       operationId: listTimelineEvents
@@ -13828,6 +13996,335 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DistributionReleaseItem'
+    TelemetryPlatform:
+      type: string
+      enum:
+        - web
+        - macos
+        - windows
+        - linux
+        - ios
+        - android
+        - cli
+        - other
+    IngestTelemetryRequest:
+      type: object
+      required:
+        - eventName
+      properties:
+        eventName:
+          type: string
+          minLength: 1
+          maxLength: 64
+        distinctId:
+          type: string
+          maxLength: 128
+        sessionId:
+          type: string
+          maxLength: 128
+        releaseVersion:
+          type: string
+          maxLength: 64
+        channel:
+          type: string
+          maxLength: 32
+        platform:
+          $ref: '#/components/schemas/TelemetryPlatform'
+        osVersion:
+          type: string
+          maxLength: 64
+        path:
+          type: string
+          maxLength: 256
+        props:
+          type: object
+          additionalProperties: true
+        occurredAt:
+          type: string
+          format: date-time
+    IngestTelemetryResponse:
+      type: object
+      required:
+        - accepted
+      properties:
+        accepted:
+          type: boolean
+        eventId:
+          type: string
+        reason:
+          type: string
+    AnalyticsProjectOverviewRow:
+      type: object
+      required:
+        - projectId
+        - projectName
+        - projectSlug
+        - connected
+        - enabled
+        - dau
+        - wau
+        - eventsInPeriod
+        - eventsToday
+        - droppedToday
+        - latestVersion
+        - openErrors
+        - openFeedback
+      properties:
+        projectId:
+          type: string
+        projectName:
+          type: string
+        projectSlug:
+          type: string
+        connected:
+          type: boolean
+        enabled:
+          type: boolean
+        dau:
+          type: integer
+          format: int64
+        wau:
+          type: integer
+          format: int64
+        eventsInPeriod:
+          type: integer
+          format: int64
+        eventsToday:
+          type: integer
+        droppedToday:
+          type: integer
+        latestVersion:
+          type: string
+        openErrors:
+          type: integer
+          format: int64
+        openFeedback:
+          type: integer
+          format: int64
+    AnalyticsOverviewResponse:
+      type: object
+      required:
+        - days
+        - totalProjects
+        - connectedProjects
+        - totalDau
+        - totalWau
+        - totalEvents
+        - projects
+      properties:
+        days:
+          type: integer
+        totalProjects:
+          type: integer
+        connectedProjects:
+          type: integer
+        totalDau:
+          type: integer
+          format: int64
+        totalWau:
+          type: integer
+          format: int64
+        totalEvents:
+          type: integer
+          format: int64
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsProjectOverviewRow'
+    AnalyticsSource:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - projectId
+        - projectName
+        - projectSlug
+        - enabled
+        - ingestKeyPrefix
+        - dailyLimit
+        - retentionDays
+        - allowedOrigins
+        - eventsToday
+        - droppedToday
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        projectId:
+          type: string
+        projectName:
+          type: string
+        projectSlug:
+          type: string
+        enabled:
+          type: boolean
+        ingestKeyPrefix:
+          type: string
+        dailyLimit:
+          type: integer
+        retentionDays:
+          type: integer
+        allowedOrigins:
+          type: array
+          items:
+            type: string
+        eventsToday:
+          type: integer
+        droppedToday:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AnalyticsSourceResponse:
+      type: object
+      required:
+        - source
+      properties:
+        source:
+          $ref: '#/components/schemas/AnalyticsSource'
+        ingestKey:
+          type: string
+          description: Returned only once when first provisioned or rotated.
+    UpdateAnalyticsSourceRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        dailyLimit:
+          type: integer
+          minimum: 100
+          maximum: 5000000
+        retentionDays:
+          type: integer
+          minimum: 7
+          maximum: 365
+        allowedOrigins:
+          type: array
+          items:
+            type: string
+    AnalyticsDailyPoint:
+      type: object
+      required:
+        - day
+        - activeUsers
+        - events
+      properties:
+        day:
+          type: string
+        activeUsers:
+          type: integer
+          format: int64
+        events:
+          type: integer
+          format: int64
+    AnalyticsVersionRow:
+      type: object
+      required:
+        - version
+        - channel
+        - activeUsers
+        - events
+        - sharePercent
+        - lastSeenAt
+      properties:
+        version:
+          type: string
+        channel:
+          type: string
+        activeUsers:
+          type: integer
+          format: int64
+        events:
+          type: integer
+          format: int64
+        sharePercent:
+          type: number
+          format: double
+        lastSeenAt:
+          type: string
+          format: date-time
+    AnalyticsBreakdownItem:
+      type: object
+      required:
+        - key
+        - events
+        - users
+      properties:
+        key:
+          type: string
+        events:
+          type: integer
+          format: int64
+        users:
+          type: integer
+          format: int64
+    AnalyticsProjectSummaryResponse:
+      type: object
+      required:
+        - projectId
+        - projectName
+        - connected
+        - days
+        - dau
+        - wau
+        - totalEvents
+        - openErrors
+        - openFeedback
+        - daily
+        - versions
+        - platforms
+        - topEvents
+        - topPaths
+      properties:
+        projectId:
+          type: string
+        projectName:
+          type: string
+        connected:
+          type: boolean
+        days:
+          type: integer
+        dau:
+          type: integer
+          format: int64
+        wau:
+          type: integer
+          format: int64
+        totalEvents:
+          type: integer
+          format: int64
+        openErrors:
+          type: integer
+          format: int64
+        openFeedback:
+          type: integer
+          format: int64
+        daily:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsDailyPoint'
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsVersionRow'
+        platforms:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsBreakdownItem'
+        topEvents:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsBreakdownItem'
+        topPaths:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsBreakdownItem'
     TimelineEvent:
       type: object
       additionalProperties: false

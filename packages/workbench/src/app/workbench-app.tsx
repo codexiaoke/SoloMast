@@ -12,6 +12,7 @@ import { createWorkbenchQueryClient } from '../core/query-client';
 import { OverviewHomePage } from '../features/overview';
 import { rootRoute } from '../routes/__root';
 import { agentsRoute } from '../routes/agents';
+import { analyticsRoute } from '../routes/analytics';
 import { devicesRoute } from '../routes/devices';
 import { errorsRoute } from '../routes/errors';
 import { feedbackRoute } from '../routes/feedback';
@@ -47,6 +48,7 @@ const routeTree = rootRoute.addChildren([
   infrastructureRoute,
   observabilityRoute,
   errorsRoute,
+  analyticsRoute,
   releasesRoute,
   publicDownloadsRoute,
   feedbackRoute,

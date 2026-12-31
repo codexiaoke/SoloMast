@@ -1,0 +1,138 @@
+ingest:
+  post:
+    operationId: IngestTelemetryEvent
+    summary: Ingest one cookie-free product telemetry event
+    tags: [analytics]
+    security: []
+    parameters:
+      - name: X-SoloMast-Telemetry-Key
+        in: header
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/analytics.yaml#/schemas/IngestTelemetryRequest"
+    responses:
+      "202":
+        description: Telemetry event accepted or cleanly dropped by policy.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/analytics.yaml#/schemas/IngestTelemetryResponse"
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "429":
+        description: Rate limit exceeded
+        content:
+          application/json:
+            schema: { $ref: "../components/common.yaml#/schemas/ErrorResponse" }
+
+overview:
+  get:
+    operationId: GetAnalyticsOverview
+    summary: Get cross-project telemetry overview and connection states
+    tags: [analytics]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: days
+        in: query
+        required: false
+        schema: { type: integer, minimum: 1, maximum: 90, default: 14 }
+    responses:
+      "200":
+        description: Cross-project analytics overview.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/analytics.yaml#/schemas/AnalyticsOverviewResponse"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+
+projectSource:
+  get:
+    operationId: GetProjectAnalyticsSource
+    summary: Get or provision the telemetry source for a project
+    tags: [analytics]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    responses:
+      "200":
+        description: Project telemetry source metadata (and initial ingest key on first creation).
+        content:
+          application/json:
+            schema:
+              $ref: "../components/analytics.yaml#/schemas/AnalyticsSourceResponse"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+  put:
+    operationId: UpdateProjectAnalyticsSource
+    summary: Update project telemetry source policy
+    tags: [analytics]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/analytics.yaml#/schemas/UpdateAnalyticsSourceRequest"
+    responses:
+      "200":
+        description: Updated telemetry source.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/analytics.yaml#/schemas/AnalyticsSourceResponse"
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+rotateKey:
+  post:
+    operationId: RotateProjectAnalyticsKey
+    summary: Rotate a project's telemetry ingest key
+    tags: [analytics]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+    responses:
+      "200":
+        description: Rotated telemetry source with new one-time ingest key.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/analytics.yaml#/schemas/AnalyticsSourceResponse"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+projectSummary:
+  get:
+    operationId: GetProjectAnalyticsSummary
+    summary: Get daily active trend, version adoption, and platform/event breakdowns for a project
+    tags: [analytics]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - $ref: "../components/common.yaml#/parameters/ProjectId"
+      - name: days
+        in: query
+        required: false
+        schema: { type: integer, minimum: 1, maximum: 90, default: 14 }
+    responses:
+      "200":
+        description: Single project analytics summary.
+        content:
+          application/json:
+            schema:
+              $ref: "../components/analytics.yaml#/schemas/AnalyticsProjectSummaryResponse"
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }

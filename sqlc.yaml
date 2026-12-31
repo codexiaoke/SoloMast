@@ -162,3 +162,15 @@ sql:
         emit_json_tags: false
         emit_empty_slices: false
         omit_unused_structs: true
+
+  - engine: "postgresql"
+    queries: "internal/analytics/pgstore/queries.sql"
+    schema: "internal/migrations"
+    gen:
+      go:
+        package: "dbgen"
+        out: "internal/analytics/pgstore/dbgen"
+        sql_package: "pgx/v5"
+        emit_json_tags: false
+        emit_empty_slices: false
+        omit_unused_structs: true
