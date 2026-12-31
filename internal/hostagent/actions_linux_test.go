@@ -1,6 +1,8 @@
 package hostagent
 
 import (
+	"os"
+	"strconv"
 	"testing"
 
 	proto "solomast/internal/platform/deviceproto"
@@ -48,4 +50,17 @@ func TestHostingLocalPolicy(t *testing.T) {
 			t.Fatal("expected a local application grant")
 		}
 	}
+}
+
+func TestProcessInventory(t *testing.T) {
+	var out proto.Frame
+	if err := perform(t.Context(), proto.Frame{Action: "processes"}, &out, PolicySnapshot{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range out.Rows {
+		if row.Value == strconv.Itoa(os.Getpid()) && row.Name != "" {
+			return
+		}
+	}
+	t.Fatal("procps did not return the current process")
 }

@@ -95,7 +95,12 @@ func perform(ctx context.Context, in proto.Frame, out *proto.Frame, policy Polic
 			}
 		}
 	case "processes":
-		data, err := output(ctx, "/usr/bin/ps", "-eo", "pid=,user=,pcpu=,rss=,comm=", "--sort=-pcpu")
+		// Hosts without a merged /usr may install procps under /bin. Never search a mutable PATH.
+		ps := "/usr/bin/ps"
+		if _, err := os.Stat(ps); errors.Is(err, os.ErrNotExist) {
+			ps = "/bin/ps"
+		}
+		data, err := output(ctx, ps, "-eo", "pid=,user=,pcpu=,rss=,comm=", "--sort=-pcpu")
 		if err != nil {
 			return err
 		}
