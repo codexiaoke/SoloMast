@@ -227,9 +227,15 @@ func (s *Service) Operate(ctx context.Context, k Key, f proto.Frame) (proto.Fram
 	if err := st.Send(ctx, f); err != nil {
 		return proto.Frame{}, offline()
 	}
-	out, err := st.Next(ctx)
+	return operationResult(st.Next(ctx))
+}
+
+func operationResult(out proto.Frame, err error) (proto.Frame, error) {
 	if err != nil || out.Kind != "result" {
 		return proto.Frame{}, apperr.Unavailable("DEVICE_TIMEOUT", "Device did not confirm the result.", err)
+	}
+	if out.Error == "busy" {
+		return proto.Frame{}, apperr.Conflict("DEVICE_BUSY", "Device operation queue is full. Try again shortly.")
 	}
 	if out.Error != "" {
 		return proto.Frame{}, apperr.Conflict("DEVICE_REFUSED", "Device refused this operation. Check local permissions or refresh.")

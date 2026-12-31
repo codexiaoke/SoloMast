@@ -62,6 +62,7 @@ export function message(error: unknown) {
     APP_PORT: '主机端口已被占用，请换一个端口。',
     DEVICE_OWNER_REQUIRED: '仅工作空间所有者和面板超级管理员可管理应用。',
     SECURE_DEVICE_CHANNEL_REQUIRED: '请通过 HTTPS 或本机地址访问应用商店。',
+    DEVICE_BUSY: '设备正在处理其他操作，请稍后重试。',
     DEVICE_REFUSED: '设备拒绝了操作，请检查本机权限。',
   };
   return (isApiClientError(error) && codes[error.code]) || '请求失败，请检查连接和权限。';
