@@ -58,6 +58,11 @@ func callLocalDaemon(ctx context.Context, method, path string, body any, out any
 		req.Header.Set("Content-Type", "application/json")
 	}
 	client := daemonSocketClient(socketPath)
+	if path == "/v1/pair" {
+		// Enrollment may take up to 12 seconds on the separate device gateway.
+		client.Timeout = 15 * time.Second
+	}
+	defer client.CloseIdleConnections()
 	//nolint:gosec // G704: Transport dials only the user-private local Unix domain socket.
 	resp, err := client.Do(req)
 	if err != nil {
@@ -99,6 +104,7 @@ func runStatus(ctx context.Context, out io.Writer) error {
 	if daemonOnline {
 		_, _ = fmt.Fprintf(out, "Host Role:    %s (daemon online, v%s)\n", daemonStatus.HostRole, daemonStatus.DaemonVersion)
 		_, _ = fmt.Fprintf(out, "Remote Ops:   paused=%v, activeShares=%d\n", daemonStatus.RemotePaused, daemonStatus.ActiveShares)
+		printGateway(out, daemonStatus)
 	} else {
 		_, _ = fmt.Fprintf(out, "Host Role:    %s (daemon standby)\n", cfg.HostRole)
 	}
@@ -202,6 +208,9 @@ func runLoginWithIO(ctx context.Context, args []string, ioCtx *cliIO) error {
 	}
 	cfg.LastConnectedAt = time.Now().UTC().Format(time.RFC3339)
 	if err := writeClientConnection(cfg); err != nil {
+		return err
+	}
+	if err := applyDeviceChange(ctx, "/v1/mode", map[string]any{"panelUrl": normalized}); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(ioCtx.out, "Saved SoloMast primary panel: %s\n", normalized)
@@ -336,11 +345,14 @@ func runDeviceWithIO(ctx context.Context, args []string, ioCtx *cliIO) error {
 		}
 		_, _ = fmt.Fprintf(out, "solomast-device: online v%s\nRole:            %s (%s)\nRemote Paused:   %v\nActive Shares:   %d\n",
 			status.DaemonVersion, status.HostRole, status.HostingMode, status.RemotePaused, status.ActiveShares)
+		printGateway(out, status)
 		return nil
 	}
 
 	rest := subArgs(args)
 	switch subcmd {
+	case "pair":
+		return runDevicePair(ctx, rest, ioCtx)
 	case "install":
 		if len(rest) == 0 && ioCtx.interactive {
 			return runDeviceInstallInteractive(ctx, ioCtx)
@@ -380,7 +392,9 @@ func runDeviceWithIO(ctx context.Context, args []string, ioCtx *cliIO) error {
 		if err := writeClientConnection(cfg); err != nil {
 			return err
 		}
-		_, _ = callLocalDaemon(ctx, http.MethodPost, "/v1/mode", map[string]any{"remotePaused": paused}, nil)
+		if err := applyDeviceChange(ctx, "/v1/mode", map[string]any{"remotePaused": paused}); err != nil {
+			return err
+		}
 		_, _ = fmt.Fprintf(out, "Remote management paused=%v\n", paused)
 		return nil
 	case "unbind":
@@ -393,11 +407,13 @@ func runDeviceWithIO(ctx context.Context, args []string, ioCtx *cliIO) error {
 		if err := writeClientConnection(cfg); err != nil {
 			return err
 		}
-		_, _ = callLocalDaemon(ctx, http.MethodPost, "/v1/emergency/unbind", map[string]any{}, nil)
+		if err := applyDeviceChange(ctx, "/v1/emergency/unbind", map[string]any{}); err != nil {
+			return err
+		}
 		_, _ = fmt.Fprintln(out, "Emergency unbind completed: local shares stopped and host reset to client_only.")
 		return nil
 	default:
-		return errors.New("usage: solomast device [status|mode <role>|install|uninstall|start|stop|pause|resume|unbind]")
+		return errors.New("usage: solomast device [status|pair [--stdin]|mode <role>|install|uninstall|start|stop|pause|resume|unbind]")
 	}
 }
 

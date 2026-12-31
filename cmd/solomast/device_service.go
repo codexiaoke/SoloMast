@@ -155,12 +155,14 @@ func runDeviceServiceInstall(ctx context.Context, args []string, out io.Writer) 
 	}
 
 	if err := runSystemctl(ctx, *systemWide, "daemon-reload"); err != nil {
-		_, _ = fmt.Fprintf(out, "Note: could not reload systemd automatically (%v). Start manually or run %s.\n", err, binaryPath)
-		return nil
+		return err
 	}
-	if err := runSystemctl(ctx, *systemWide, "enable", "--now", "solomast-device.service"); err != nil {
-		_, _ = fmt.Fprintf(out, "Note: unit written but systemctl enable --now reported: %v\n", err)
-		return nil
+	if err := runSystemctl(ctx, *systemWide, "enable", "solomast-device.service"); err != nil {
+		return err
+	}
+	// Reinstalling replaces the binary and unit even when the previous service is active.
+	if err := runSystemctl(ctx, *systemWide, "restart", "solomast-device.service"); err != nil {
+		return err
 	}
 	_, _ = fmt.Fprintf(out, "solomast-device service enabled and started (role: %s, hosting: %s)\n", role, hosting)
 	return nil

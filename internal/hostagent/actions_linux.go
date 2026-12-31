@@ -148,7 +148,11 @@ func perform(ctx context.Context, in proto.Frame, out *proto.Frame, policy Polic
 		if policy.HostingMode == HostingModeFull {
 			return hostops.HostFiles(in, out, false)
 		}
-		return hostops.Files("/srv/solomast", in, out)
+		root := policy.restrictedRoot
+		if root == "" {
+			root = "/srv/solomast"
+		}
+		return hostops.Files(root, in, out)
 	case "start", "stop", "restart":
 		if policy.PrivilegeMode != PrivilegePersistent || policy.administrative() != in.RootAccess || !hostops.ServiceName(in.Target) {
 			return errDenied

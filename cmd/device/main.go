@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"syscall"
 
 	"golang.org/x/sync/errgroup"
@@ -143,6 +144,10 @@ func run(parent context.Context) error {
 	}
 
 	group, gctx := errgroup.WithContext(ctx)
+	if runtime.GOOS == "linux" && os.Getenv("STATE_DIRECTORY") == "" && stateDir != "" {
+		localCtl.EnableEdge()
+		group.Go(func() error { return localCtl.RunEdge(gctx) })
+	}
 	group.Go(func() error {
 		return localCtl.Serve(gctx)
 	})

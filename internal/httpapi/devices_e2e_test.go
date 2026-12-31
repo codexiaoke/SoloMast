@@ -280,3 +280,108 @@ func TestDeviceLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestHeadlessEdgePairing(t *testing.T) {
+	pool := pgdb.OpenTestPool(t)
+	store := accesspg.New(pool)
+	cipher, err := crypto.DeriveEnvelopeCipher("headless-device-integration-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth, err := access.New(store, access.Config{Cipher: cipher})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := &devices.Service{Store: devicespg.New(pool)}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	srv := httpapi.NewServer(httpapi.Deps{Access: auth, Devices: svc, Logger: logger})
+	var owner generated.BootstrapResponse
+	boot := doJSON(t, srv, "POST", "/api/v1/auth/bootstrap", map[string]string{"username": "edgeAdmin", "password": "testing-security-123!"}, nil)
+	decodeJSON(t, boot.Body.Bytes(), &owner)
+	ws := owner.DefaultWorkspace.Id
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Address = ln.Addr().String()
+	cert, key := testIssuer(t)
+	gateway, err := httpapi.DeviceGateway(t.Context(), svc, store, svc.Address, cert, key, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- gateway.ServeTLS(ln, "", "") }()
+	defer func() {
+		_ = gateway.Close()
+		if err := <-done; !errors.Is(err, http.ErrServerClosed) {
+			t.Errorf("gateway shutdown: %v", err)
+		}
+	}()
+	code, _, err := svc.Invite(t.Context(), ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Join(t.TempDir(), "device-state")
+	policies := hostagent.NewPolicyStore(hostagent.PolicySnapshot{HostingMode: hostagent.HostingModeRestricted})
+	ctl := hostagent.NewLocalControlServer(logger, policies, "", state, "test", hostagent.HostRoleDevChannel)
+	ctl.SetInitialPanelURL("https://another.example")
+	ctl.EnableEdge()
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := make(chan error, 1)
+	go func() { stopped <- ctl.RunEdge(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-stopped; err != nil {
+			t.Error(err)
+		}
+	}()
+	handler := ctl.Handler()
+	send := func(path string, data map[string]string, want int) {
+		t.Helper()
+		r := doJSON(t, handler, "POST", "/v1/"+path, data, nil)
+		if r.Code != want {
+			t.Fatalf("%s status %d want %d", path, r.Code, want)
+		}
+	}
+	invite := map[string]string{"code": code}
+	send("pair", invite, 409)
+	send("mode", map[string]string{"role": "edge_node"}, 200)
+	send("pair", map[string]string{"code": "not-a-code"}, 400)
+	send("pair", invite, 400)
+	send("mode", map[string]string{"panelUrl": "https://127.0.0.1:18080"}, 200)
+	send("pair", invite, 200)
+	send("pair", invite, 409)
+	info, err := os.Stat(filepath.Join(state, "identity.json"))
+	if err != nil || info.Mode().Perm() != 0600 {
+		t.Fatal("missing private identity")
+	}
+	wait := func(online, paired bool) string {
+		t.Helper()
+		for range 100 {
+			hosts, err := svc.List(ctx, ws)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var status hostagent.LocalControlStatus
+			decodeJSON(t, doJSON(t, handler, "GET", "/v1/status", nil, nil).Body.Bytes(), &status)
+			if len(hosts) == 1 && hosts[0].Seen != nil && hosts[0].Online == online && status.Paired == paired && status.GatewayConnected != nil && *status.GatewayConnected == online {
+				return hosts[0].ID
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Fatalf("expected gateway online=%v paired=%v", online, paired)
+		return ""
+	}
+	device := wait(true, true)
+	send("mode", map[string]string{"role": "dev_channel"}, 200)
+	wait(false, true)
+	send("mode", map[string]string{"role": "edge_node"}, 200)
+	if wait(true, true) != device {
+		t.Fatal("role change lost identity")
+	}
+	send("emergency/unbind", nil, 200)
+	wait(false, false)
+	send("mode", map[string]string{"role": "edge_node"}, 200)
+	send("pair", invite, 502)
+	wait(false, false)
+}

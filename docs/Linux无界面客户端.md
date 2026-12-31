@@ -58,6 +58,17 @@ sudo ./install.sh --system --panel https://panel.example.com --role edge_node --
 
 ---
 
+安装后还需配对。主面板先启用[远程设备接入](./单机安装.md)，确认设备可以访问设备网关（默认端口 18443）。在「运维 → 服务器与设备 → 添加设备」生成十分钟内有效的一次性接入码，在安装客户端的同一用户下执行以下命令。
+
+```bash
+solomast device pair
+solomast device status
+```
+
+按提示粘贴接入码并核对网关和托管范围。非交互环境使用 `solomast device pair --stdin` 从标准输入读取一个接入码，网关主机须与已配置的面板一致。不要把接入码写入命令行参数、服务单元或日志。安装服务后，本地进程运行和设备连上面板是两个状态。配对完成后，状态中应显示 `Gateway: connected`。
+
+Linux 客户端在配置目录的 `device-state` 下独立保存设备身份。受限模式只允许在同级的 `device-files` 目录中操作文件，默认是 `~/.config/solomast/device-files`。切换到其他角色会关闭设备连接，切回边缘节点复用原身份。暂停后继续上报心跳，拒绝远程操作。紧急解绑后必须重新配对。用户级服务若需注销后继续运行，可用 `loginctl enable-linger "$USER"` 开启该用户的后台服务。系统级 Debian 受管设备仍沿用安装器的配对流程与 `/srv/solomast` 文件区。
+
 ## 4. 交互式与非交互式双模式使用
 
 `solomast` CLI 同时原生支持 **交互模式**（面向人工 SSH 终端）与 **非交互模式**（面向自动化脚本、CI、Ansible 与 AI Agent），按 TTY 与参数自动判断：

@@ -100,3 +100,6 @@ esac
 
 echo ""
 echo "SoloMast headless Linux client is ready. Run 'solomast status' to verify."
+if [[ "$ROLE" == "edge_node" ]]; then
+  echo "Check 'solomast device status'. If not paired, run 'solomast device pair' with a panel invitation."
+fi

@@ -534,10 +534,12 @@ func applyHostRole(ctx context.Context, role hostagent.HostRole, out io.Writer) 
 	if err := writeClientConnection(cfg); err != nil {
 		return err
 	}
-	_, _ = callLocalDaemon(ctx, http.MethodPost, "/v1/mode", map[string]any{
+	if err := applyDeviceChange(ctx, "/v1/mode", map[string]any{
 		"role":     role,
 		"panelUrl": cfg.PanelURL,
-	}, nil)
+	}); err != nil {
+		return err
+	}
 	_, _ = fmt.Fprintf(out, "Local host role updated to %s\n", role)
 	return nil
 }
@@ -727,6 +729,7 @@ func runDeviceMenuInteractive(ctx context.Context, ioCtx *cliIO) error {
 	}
 	if runtime.GOOS == "linux" {
 		options = append(options,
+			selectOption{value: "pair", label: "配对边缘节点 (pair)", desc: "使用主面板生成的一次性接入码"},
 			selectOption{value: "install", label: "安装 Linux systemd 服务 (install)", desc: "生成并启用 solomast-device.service"},
 			selectOption{value: "start", label: "启动 systemd 服务 (start)", desc: ""},
 			selectOption{value: "stop", label: "停止 systemd 服务 (stop)", desc: ""},

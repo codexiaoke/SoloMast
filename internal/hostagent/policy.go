@@ -30,15 +30,16 @@ const (
 // PolicySnapshot is an immutable local authorization snapshot swapped atomically
 // so active operations observe a consistent policy without lock contention.
 type PolicySnapshot struct {
-	HostingMode   HostingMode
-	PrivilegeMode PrivilegeMode
-	RemotePaused  bool
-	AllowTerminal bool
-	AllowApps     bool
-	RootAccess    bool
-	AllowedPaths  []string
-	MaxCPUPercent int
-	MaxMemoryMB   int
+	HostingMode    HostingMode
+	PrivilegeMode  PrivilegeMode
+	RemotePaused   bool
+	AllowTerminal  bool
+	AllowApps      bool
+	RootAccess     bool
+	AllowedPaths   []string
+	restrictedRoot string
+	MaxCPUPercent  int
+	MaxMemoryMB    int
 }
 
 // PolicyStore holds the active PolicySnapshot atomically.

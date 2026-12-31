@@ -45,15 +45,17 @@ type LocalShare struct {
 
 // LocalControlStatus is returned by GET /v1/status to both Electron desktop and solomast CLI.
 type LocalControlStatus struct {
-	Connected     bool         `json:"connected"`
-	Installed     bool         `json:"installed"`
-	HostRole      HostRole     `json:"hostRole"`
-	HostingMode   string       `json:"hostingMode"`
-	PrivilegeMode string       `json:"privilegeMode"`
-	RemotePaused  bool         `json:"remotePaused"`
-	DaemonVersion string       `json:"daemonVersion"`
-	ActiveShares  int          `json:"activeShares"`
-	Shares        []LocalShare `json:"shares"`
+	Connected        bool         `json:"connected"`
+	Paired           bool         `json:"paired"`
+	GatewayConnected *bool        `json:"gatewayConnected,omitempty"`
+	Installed        bool         `json:"installed"`
+	HostRole         HostRole     `json:"hostRole"`
+	HostingMode      string       `json:"hostingMode"`
+	PrivilegeMode    string       `json:"privilegeMode"`
+	RemotePaused     bool         `json:"remotePaused"`
+	DaemonVersion    string       `json:"daemonVersion"`
+	ActiveShares     int          `json:"activeShares"`
+	Shares           []LocalShare `json:"shares"`
 }
 
 // LocalControlServer serves a user-private HTTP-over-Unix-Socket control plane
@@ -66,10 +68,13 @@ type LocalControlServer struct {
 	stateDir   string
 	version    string
 
-	mu       sync.Mutex
-	hostRole HostRole
-	panelURL string
-	shares   map[string]LocalShare
+	mu         sync.Mutex
+	hostRole   HostRole
+	panelURL   string
+	shares     map[string]LocalShare
+	edge       *Daemon
+	resetEdge  context.CancelFunc
+	cancelPair context.CancelFunc
 }
 
 // NewLocalControlServer initializes the local control plane for solomast-device.
@@ -148,6 +153,9 @@ func (s *LocalControlServer) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/status", s.handleStatus)
 	mux.HandleFunc("POST /v1/mode", s.handleMode)
+	if s.edge != nil {
+		mux.HandleFunc("POST /v1/pair", s.handlePair)
+	}
 	mux.HandleFunc("POST /v1/previews", s.handleCreatePreview)
 	mux.HandleFunc("DELETE /v1/previews/{id}", s.handleDeleteShare)
 	mux.HandleFunc("DELETE /v1/shares/{id}", s.handleDeleteShare)
@@ -182,7 +190,7 @@ func (s *LocalControlServer) snapshotStatus() LocalControlStatus {
 		hostingMode = "unpaired"
 	}
 
-	return LocalControlStatus{
+	status := LocalControlStatus{
 		Connected:     true,
 		Installed:     true,
 		HostRole:      s.hostRole,
@@ -193,6 +201,11 @@ func (s *LocalControlServer) snapshotStatus() LocalControlStatus {
 		ActiveShares:  len(list),
 		Shares:        list,
 	}
+	if s.edge != nil {
+		status.Paired = s.paired()
+		status.GatewayConnected = new(s.hostRole == HostRoleEdgeNode && s.edge.online.Load())
+	}
+	return status
 }
 
 func (s *LocalControlServer) handleStatus(w http.ResponseWriter, _ *http.Request) {
@@ -213,6 +226,7 @@ func (s *LocalControlServer) handleMode(w http.ResponseWriter, r *http.Request) 
 
 	s.mu.Lock()
 	policy := s.policies.Load()
+	oldRole, oldPanel := s.hostRole, s.panelURL
 
 	if body.Role != nil {
 		switch *body.Role {
@@ -245,6 +259,9 @@ func (s *LocalControlServer) handleMode(w http.ResponseWriter, r *http.Request) 
 		policy.PrivilegeMode = PrivilegeNone
 	}
 	s.policies.Swap(policy)
+	if oldRole != s.hostRole || oldPanel != s.panelURL {
+		s.stopEdgeLocked()
+	}
 	s.mu.Unlock()
 
 	writeLocalJSON(w, http.StatusOK, s.snapshotStatus())
@@ -341,12 +358,15 @@ func (s *LocalControlServer) handleEmergencyUnbind(w http.ResponseWriter, _ *htt
 	policy.AllowApps = false
 	policy.PrivilegeMode = PrivilegeNone
 	s.policies.Swap(policy)
-	stateDir := s.stateDir
-	s.mu.Unlock()
-
-	if stateDir != "" {
-		_ = os.Remove(filepath.Join(stateDir, "identity.json"))
+	s.stopEdgeLocked()
+	if s.stateDir != "" {
+		if err := os.Remove(filepath.Join(s.stateDir, "identity.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+			s.mu.Unlock()
+			writeLocalJSON(w, http.StatusInternalServerError, map[string]string{"error": "cannot remove device identity"})
+			return
+		}
 	}
+	s.mu.Unlock()
 	writeLocalJSON(w, http.StatusOK, s.snapshotStatus())
 }
 

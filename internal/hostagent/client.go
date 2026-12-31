@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -30,14 +31,16 @@ import (
 
 // Daemon owns the device key and one reconnecting outbound session.
 type Daemon struct {
-	logger   *slog.Logger
-	policies *PolicyStore
-	state    string
+	logger     *slog.Logger
+	policies   *PolicyStore
+	state      string
+	online     atomic.Bool
+	autoEnroll bool
 }
 
 // NewDaemon keeps private identity separate from the shared file area.
 func NewDaemon(logger *slog.Logger, policies *PolicyStore) *Daemon {
-	return &Daemon{logger: logger, policies: policies, state: os.Getenv("STATE_DIRECTORY")}
+	return &Daemon{logger: logger, policies: policies, state: os.Getenv("STATE_DIRECTORY"), autoEnroll: true}
 }
 
 type identity struct {
@@ -84,7 +87,12 @@ func invitation() (proto.Invitation, error) {
 		}
 		return proto.Invitation{Address: "127.0.0.1:18443", Token: strings.TrimSpace(string(raw)), Root: block.Bytes}, nil
 	}
-	data, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(string(raw)))
+	return decodeInvitation(string(raw))
+}
+
+func decodeInvitation(code string) (proto.Invitation, error) {
+	var inv proto.Invitation
+	data, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(code))
 	if err != nil {
 		return inv, err
 	}
@@ -139,7 +147,7 @@ func (d *Daemon) load(ctx context.Context) (identity, error) {
 		err = json.Unmarshal(raw, &i)
 		return i, err
 	}
-	if !errors.Is(err, os.ErrNotExist) {
+	if !d.autoEnroll || !errors.Is(err, os.ErrNotExist) {
 		return i, err
 	}
 	inv, err := invitation()
@@ -150,28 +158,44 @@ func (d *Daemon) load(ctx context.Context) (identity, error) {
 	if err != nil {
 		return i, err
 	}
-	data, err := json.Marshal(i)
+	return i, saveIdentity(d.state, i)
+}
+
+func saveIdentity(dir string, i identity) error {
+	f, err := os.CreateTemp(dir, ".identity-*")
 	if err != nil {
-		return i, err
+		return err
 	}
-	if err = os.WriteFile(path+".new", data, 0600); err != nil {
-		return i, err
+	defer func() { _ = os.Remove(f.Name()) }()
+	err = json.NewEncoder(f).Encode(i)
+	if closeErr := f.Close(); closeErr != nil {
+		return closeErr
 	}
-	return i, os.Rename(path+".new", path)
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), filepath.Join(dir, "identity.json"))
 }
 
 // Run retries transport loss without resetting a revoked identity or replaying actions.
 func (d *Daemon) Run(ctx context.Context) error {
+	return d.run(ctx, "")
+}
+
+func (d *Daemon) run(ctx context.Context, panel string) error {
 	if d.state == "" {
 		return errors.New("STATE_DIRECTORY is required")
 	}
 	for {
 		i, err := d.load(ctx)
+		if err == nil && panel != "" && !matchesPanel(i.Address, panel) {
+			err = errors.New("paired gateway does not match the configured panel")
+		}
 		if err == nil {
 			err = d.connect(ctx, i)
 		}
 
-		if err != nil {
+		if err != nil && ctx.Err() == nil {
 			d.logger.Warn("device disconnected; verify pairing and gateway")
 		}
 		select {
@@ -194,6 +218,8 @@ func (d *Daemon) connect(ctx context.Context, i identity) error {
 		return err
 	}
 	defer func() { _ = c.CloseNow() }()
+	d.online.Store(true)
+	defer d.online.Store(false)
 	c.SetReadLimit(2 << 20)
 	d.logger.Info("device connected")
 	group, ctx := errgroup.WithContext(ctx)
@@ -242,7 +268,7 @@ func (d *Daemon) connect(ctx context.Context, i identity) error {
 				case f := <-queue:
 					res := proto.Frame{ID: f.ID, Kind: "result"}
 					policy := d.policies.Load()
-					if paused() || policy.RemotePaused || perform(ctx, f, &res, policy) != nil {
+					if ctx.Err() != nil || paused() || policy.RemotePaused || perform(ctx, f, &res, policy) != nil {
 						res = proto.Frame{ID: f.ID, Kind: "result", Error: "rejected"}
 					}
 					if err := proto.Send(ctx, c, res); err != nil {
