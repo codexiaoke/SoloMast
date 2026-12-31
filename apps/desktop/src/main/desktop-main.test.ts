@@ -139,14 +139,32 @@ describe('desktop modular main services', () => {
     assert.equal((await bindings.findByProjectId('prj_01'))?.directoryPath, repoA);
   });
 
-  it('proxies HTTP requests and rewrites Set-Cookie for remote panel sessions', async () => {
+  it('proxies HTTP requests and persists HttpOnly SameSite=Lax cookies across cross-site origins', async () => {
     const upstream = http.createServer((req, res) => {
-      if (req.url === '/api/v1/ping') {
+      if (req.url === '/api/v1/login') {
         res.writeHead(200, {
           'Content-Type': 'application/json',
           'Set-Cookie': [
-            'sm_session=abc; Path=/; Domain=panel.example.com; Secure; HttpOnly; SameSite=None',
+            'solomast_session=sess_123; Path=/; Domain=panel.example.com; Secure; HttpOnly; SameSite=Lax',
           ],
+        });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+      if (req.url === '/api/v1/session') {
+        if (req.headers.cookie?.includes('solomast_session=sess_123')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ authenticated: true }));
+          return;
+        }
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ authenticated: false }));
+        return;
+      }
+      if (req.url === '/api/v1/logout') {
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Set-Cookie': ['solomast_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax'],
         });
         res.end(JSON.stringify({ ok: true }));
         return;
@@ -164,14 +182,27 @@ describe('desktop modular main services', () => {
     const logDir = await makeTempDir('solomast-proxy-log-');
     const proxy = new PanelLocalProxy(new DesktopLogger(logDir));
     const proxyUrl = await proxy.start();
-    proxy.setUpstream({ panelUrl: `http://127.0.0.1:${addr.port}` });
+    await proxy.setUpstream({ panelUrl: `http://127.0.0.1:${addr.port}` });
 
     try {
-      const response = await fetch(`${proxyUrl}/api/v1/ping`, {
+      const loginResp = await fetch(`${proxyUrl}/api/v1/login`, {
         headers: { Origin: 'file://' },
       });
-      assert.equal(response.status, 200);
-      assert.deepEqual(await response.json(), { ok: true });
+      assert.equal(loginResp.status, 200);
+
+      // Node fetch sends no browser cookies, proving the main-process CookieJar injects the session.
+      const sessionResp = await fetch(`${proxyUrl}/api/v1/session`, {
+        headers: { Origin: 'file://' },
+      });
+      assert.equal(sessionResp.status, 200);
+      assert.deepEqual(await sessionResp.json(), { authenticated: true });
+
+      await fetch(`${proxyUrl}/api/v1/logout`, { headers: { Origin: 'file://' } });
+      const afterLogout = await fetch(`${proxyUrl}/api/v1/session`, {
+        headers: { Origin: 'file://' },
+      });
+      assert.equal(afterLogout.status, 401);
+
       const rewritten = rewriteProxySetCookies(
         'sm_session=abc; Path=/; Domain=panel.example.com; Secure; HttpOnly; SameSite=None',
       );

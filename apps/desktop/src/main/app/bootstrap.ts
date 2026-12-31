@@ -4,6 +4,7 @@ import { SecureClipboard } from '../core/clipboard';
 import { SharedConfigStore } from '../core/config-store';
 import { DesktopLogger } from '../core/logger';
 import { DesktopNotifier } from '../core/notifications';
+import { DesktopSecretStore } from '../core/secret-store';
 import { registerAllIpcHandlers } from '../ipc';
 import { AgentAdapterRegistry } from '../modules/agents/registry';
 import { CliInstallerService } from '../modules/cli/installer';
@@ -32,8 +33,9 @@ export function bootstrapDesktopApp(): void {
   const platform = createPlatformAdapter();
   const configStore = new SharedConfigStore(platform.getConfigDir());
   const logger = new DesktopLogger(platform.getConfigDir());
+  const secretStore = new DesktopSecretStore(platform.getConfigDir());
   const clipboard = new SecureClipboard();
-  const panelProxy = new PanelLocalProxy(logger);
+  const panelProxy = new PanelLocalProxy(logger, secretStore);
   const daemon = new LocalDaemonService(platform, configStore, logger);
   const windows = new WindowManager(daemon, configStore);
   const agents = new AgentAdapterRegistry();
@@ -110,7 +112,7 @@ export function bootstrapDesktopApp(): void {
     const stored = await configStore.readConnection();
     if (stored.panelUrl) {
       const host = new URL(stored.panelUrl).host;
-      panelProxy.setUpstream({
+      await panelProxy.setUpstream({
         panelUrl: stored.panelUrl,
         trustedFingerprint256: stored.trustedFingerprints[host],
       });

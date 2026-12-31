@@ -3,6 +3,8 @@ import https from 'node:https';
 import type { Duplex } from 'node:stream';
 
 import type { DesktopLogger } from '../core/logger';
+import type { DesktopSecretStore } from '../core/secret-store';
+import { PanelCookieJar } from './cookie-jar';
 import { createPinnedHttpsAgent } from './tofu-tls';
 
 export interface PanelUpstreamTarget {
@@ -50,8 +52,14 @@ export class PanelLocalProxy {
   private baseUrl: string | null = null;
   private upstream: PanelUpstreamTarget | null = null;
   private httpsAgent: https.Agent | null = null;
+  private readonly cookieJar: PanelCookieJar;
 
-  constructor(private readonly logger: DesktopLogger) {}
+  constructor(
+    private readonly logger: DesktopLogger,
+    secretStore?: DesktopSecretStore,
+  ) {
+    this.cookieJar = new PanelCookieJar(secretStore);
+  }
 
   async start(): Promise<string> {
     if (this.baseUrl) {
@@ -90,13 +98,19 @@ export class PanelLocalProxy {
     return this.baseUrl;
   }
 
-  setUpstream(target: PanelUpstreamTarget | null): void {
+  async setUpstream(target: PanelUpstreamTarget | null): Promise<void> {
     this.httpsAgent?.destroy();
     this.httpsAgent = null;
     this.upstream = target;
     if (target?.panelUrl.startsWith('https://')) {
       this.httpsAgent = createPinnedHttpsAgent(target.trustedFingerprint256);
     }
+    const origin = target ? new URL(target.panelUrl).origin : null;
+    await this.cookieJar.bindScope(origin);
+  }
+
+  async clearSessionCookies(): Promise<void> {
+    await this.cookieJar.clear();
   }
 
   async stop(): Promise<void> {
@@ -165,6 +179,14 @@ export class PanelLocalProxy {
     if (typeof forwardedHeaders.referer === 'string') {
       forwardedHeaders.referer = upstreamBase.origin;
     }
+    // Inject main-process managed session cookies so file:// and localhost dev renderers stay signed in.
+    const cookieHeader = this.cookieJar.buildCookieHeader(
+      targetUrl.pathname,
+      typeof req.headers.cookie === 'string' ? req.headers.cookie : undefined,
+    );
+    if (cookieHeader) {
+      forwardedHeaders.cookie = cookieHeader;
+    }
 
     const proxyReq = transport.request(
       targetUrl,
@@ -176,6 +198,7 @@ export class PanelLocalProxy {
       (proxyRes) => {
         const headers: http.OutgoingHttpHeaders = { ...proxyRes.headers };
         if (headers['set-cookie']) {
+          this.cookieJar.ingestSetCookies(headers['set-cookie']);
           headers['set-cookie'] = rewriteProxySetCookies(headers['set-cookie']);
         }
         // Always enforce loopback CORS headers after copying upstream headers so writeHead preserves them.
@@ -240,6 +263,13 @@ export class PanelLocalProxy {
     const forwardedHeaders: http.OutgoingHttpHeaders = { ...req.headers };
     forwardedHeaders.host = targetUrl.host;
     forwardedHeaders.origin = upstreamBase.origin;
+    const cookieHeader = this.cookieJar.buildCookieHeader(
+      targetUrl.pathname,
+      typeof req.headers.cookie === 'string' ? req.headers.cookie : undefined,
+    );
+    if (cookieHeader) {
+      forwardedHeaders.cookie = cookieHeader;
+    }
 
     const proxyReq = transport.request(targetUrl, {
       method: 'GET',

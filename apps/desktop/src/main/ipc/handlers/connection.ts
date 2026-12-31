@@ -75,7 +75,7 @@ export function registerConnectionHandlers({
         lastConnectedAt: new Date().toISOString(),
       });
 
-      panelProxy.setUpstream({
+      await panelProxy.setUpstream({
         panelUrl: normalized,
         trustedFingerprint256: fingerprint,
       });
@@ -85,12 +85,13 @@ export function registerConnectionHandlers({
   );
 
   registerVerifiedIpc(DESKTOP_CHANNELS.disconnectPanel, EmptyInputSchema, async () => {
+    await panelProxy.clearSessionCookies();
     await configStore.updateConnection((current) => ({
       ...current,
       panelUrl: null,
       lastConnectedAt: null,
     }));
-    panelProxy.setUpstream(null);
+    await panelProxy.setUpstream(null);
     return buildState(null);
   });
 }
