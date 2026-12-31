@@ -33,10 +33,7 @@
           "type": "select",
           "default": "yes",
           "advanced": true,
-          "options": [
-            "yes",
-            "no"
-          ]
+          "options": ["yes", "no"]
         },
         {
           "key": "MEMORY",
@@ -82,10 +79,7 @@
           "type": "select",
           "default": "yes",
           "advanced": true,
-          "options": [
-            "yes",
-            "no"
-          ]
+          "options": ["yes", "no"]
         },
         {
           "key": "MEMORY",
@@ -463,10 +457,7 @@
           "type": "select",
           "default": "127.0.0.1",
           "advanced": true,
-          "options": [
-            "127.0.0.1",
-            "0.0.0.0"
-          ]
+          "options": ["127.0.0.1", "0.0.0.0"]
         }
       ],
       "compose": "services:\n  frps:\n    image: ghcr.io/fatedier/frps:v0.61.1\n    restart: unless-stopped\n    command: [\"--bind_port\", \"7000\", \"--vhost_http_port\", \"7080\", \"--token\", \"${TOKEN}\"]\n    ports:\n      - \"${BIND}:${PORT}:7000\"\n      - \"${BIND}:${HTTP_PORT}:7080\"\n"

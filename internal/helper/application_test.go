@@ -96,3 +96,32 @@ func TestBundledComposeConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestApplicationSnapshots(t *testing.T) {
+	if _, err := os.Stat("/usr/bin/tar"); err != nil {
+		t.Skip("requires tar")
+	}
+	data, backups := t.TempDir(), t.TempDir()
+	project := "sm-" + id.NewAppInstance()
+	path := data + "/" + project + "_db/_data"
+	if err := os.MkdirAll(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+"/example", []byte("persisted"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := snapshotVolumes(t.Context(), data, backups, project, []string{"db", "missing"}); err == nil {
+		t.Fatal("missing volume should block deployment")
+	}
+	if err := snapshotVolumes(t.Context(), data, backups, project, []string{"db"}); err != nil {
+		t.Fatal(err)
+	}
+	files, err := os.ReadDir(backups)
+	if err != nil || len(files) != 1 {
+		t.Fatal("partial recovery point exposed")
+	}
+	restored, err := exec.CommandContext(t.Context(), "/usr/bin/tar", "-xOf", backups+"/"+files[0].Name()+"/db.tar", "./example").Output()
+	if err != nil || string(restored) != "persisted" {
+		t.Fatal("data recovery failed", err)
+	}
+}

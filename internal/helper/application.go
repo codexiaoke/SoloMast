@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -55,11 +56,16 @@ func runApplication(parent context.Context, in proto.Frame, out *proto.Frame, do
 				return ErrActionNotAllowed
 			}
 			if len(old.Volumes) > 0 {
+				// Resolve new images before interrupting a healthy installation.
+				if compose(spec.Content, nil, "pull", "--policy", "missing") != nil {
+					out.Content = "failed"
+					return nil
+				}
 				if compose(old.Content, nil, "stop", "--timeout", "20") != nil {
 					out.Content = "failed"
 					return nil
 				}
-				if err := snapshotVolumes(ctx, project, old.Volumes); err != nil {
+				if err := snapshotVolumes(ctx, "/var/lib/docker/volumes", "/var/lib/solomast-apps", project, old.Volumes); err != nil {
 					if in.Revision == "running" {
 						_ = compose(old.Content, nil, "start")
 					}
@@ -137,8 +143,7 @@ func composeState(data []byte, services []string) string {
 	return "degraded"
 }
 
-func snapshotVolumes(ctx context.Context, project string, volumes []string) error {
-	const root = "/var/lib/solomast-apps"
+func snapshotVolumes(ctx context.Context, dataRoot, root, project string, volumes []string) error {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return err
 	}
@@ -147,10 +152,16 @@ func snapshotVolumes(ctx context.Context, project string, volumes []string) erro
 		return err
 	}
 	for _, v := range volumes {
-		path := "/var/lib/docker/volumes/" + project + "_" + v + "/_data"
+		path := filepath.Join(dataRoot, project+"_"+v, "_data")
 		// Restrict backups to default local named volumes. Custom data roots fail closed.
 		cmd := exec.CommandContext(ctx, "/usr/bin/tar", "--one-file-system", "-cf", dir+"/"+v+".tar", "-C", path, ".") //nolint:gosec // Names are validated Compose volume keys below a fixed project root.
 		if err = cmd.Run(); err != nil {
+			_ = os.RemoveAll(dir)
+			return err
+		}
+		// A successful exit alone does not guarantee a readable recovery point.
+		verify := exec.CommandContext(ctx, "/usr/bin/tar", "-tf", filepath.Join(dir, v+".tar")) //nolint:gosec // The archive name is derived from a validated volume key.
+		if err = verify.Run(); err != nil {
 			_ = os.RemoveAll(dir)
 			return err
 		}

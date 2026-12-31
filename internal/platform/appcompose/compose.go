@@ -39,6 +39,8 @@ type environment map[string]string
 func (e *environment) UnmarshalYAML(node *yaml.Node) error {
 	values := map[string]string{}
 	switch node.Kind {
+	case yaml.DocumentNode, yaml.ScalarNode, yaml.AliasNode:
+		return errInvalid
 	case yaml.MappingNode:
 		for _, n := range node.Content {
 			if n.Tag == "!!null" {
