@@ -79,7 +79,7 @@ func (s Spec) Validate() error {
 			return errInvalid
 		}
 	}
-	for _, ref := range []string{s.RuntimeID, s.CertificateID, s.ParentID, s.TemplateID} {
+	for _, ref := range []string{s.RuntimeID, s.CertificateID, s.ParentID, s.TemplateID, s.AccountID, s.AuthorityID} {
 		if ref != "" && !id.ValidHosting(ref) {
 			return errInvalid
 		}
@@ -93,7 +93,10 @@ func (s Spec) Validate() error {
 	} else if s.DeviceID != "" {
 		return errInvalid
 	}
-	if s.Kind != "certificate" && s.Pem != "" || s.Kind != "template" && s.Kind != "site" && s.Content != "" {
+	if s.Kind != "certificate" && (s.AccountID != "" || s.AuthorityID != "" || s.Validation != "" || s.ValidationDeviceID != "") {
+		return errInvalid
+	}
+	if s.Kind != "certificate" && s.Kind != "authority" && s.Pem != "" || s.Kind != "template" && s.Kind != "site" && s.Content != "" {
 		return errInvalid
 	}
 	switch s.Kind {
@@ -107,15 +110,17 @@ func (s Spec) Validate() error {
 		}
 	case "template":
 		return s.CheckContent()
-	case "certificate":
-		if !slices.Contains([]string{"upload", "self"}, s.Type) || len(s.Pem) > 64<<10 || len(s.Hosts) == 0 || len(s.Hosts) > 64 {
+	case "authority":
+		if len(s.Name) > 64 || len(s.Pem) > 65536 || s.Algorithm != "" && s.Algorithm != "ec256" && s.Algorithm != "ec384" {
 			return errInvalid
 		}
-		for _, h := range s.Hosts {
-			if !Hostname(strings.TrimPrefix(h, "*.")) {
-				return errInvalid
-			}
+	case "acmeAccount":
+		email, err := mail.ParseAddress(s.ACMEEmail)
+		if err != nil || email.Address != s.ACMEEmail || !s.ACMETerms || s.Name != s.ACMEEmail || s.Provider != "letsencrypt" || s.Algorithm != "" && s.Algorithm != "ec256" && s.Algorithm != "ec384" {
+			return errInvalid
 		}
+	case "certificate":
+		return s.checkCertificate()
 	case "runtime":
 		if !slices.Contains([]string{"node", "go", "php", "python", "dotnet", "java"}, s.Type) || !slices.Contains([]string{"native", "docker"}, s.Mode) || !validPort(s.Port) || s.Port < 1024 || !sourceDir(s.Directory) || s.Mode == "docker" && !tag.MatchString(s.Version) || len(s.Args) > 24 {
 			return errInvalid
@@ -137,6 +142,9 @@ func (s Spec) Validate() error {
 }
 
 func (s Spec) checkSite() error {
+	if !slices.Contains([]string{"", "compatible", "modern"}, s.TLSPolicy) || s.HSTSSubdomains && !s.HSTS || (s.HSTS || s.HTTP3 || s.TLSPolicy != "") && (s.TLS == "" || s.TLS == "off") {
+		return errInvalid
+	}
 	if s.Username != "" && (!s.ForceHTTPS || s.TLS != "certificate" && s.TLS != "auto" && s.TLS != "acme" || s.Type == "redirect") {
 		return errInvalid
 	}
@@ -219,6 +227,56 @@ func (s Spec) checkSite() error {
 		return errInvalid
 	}
 	if s.Index != "" && !file.MatchString(s.Index) {
+		return errInvalid
+	}
+	return nil
+}
+
+func (s Spec) checkCertificate() error {
+	if !slices.Contains([]string{"upload", "self", "acme", "ca"}, s.Type) || len(s.Pem) > 64<<10 || len(s.Hosts) > 64 || len(s.Hosts) == 0 && s.Type != "upload" || (s.Type == "ca") != (s.AuthorityID != "") || s.Type != "acme" && s.AccountID != "" {
+		return errInvalid
+	}
+	if s.Type != "upload" && s.Algorithm != "" && s.Algorithm != "ec256" && s.Algorithm != "ec384" {
+		return errInvalid
+	}
+	for i, h := range s.Hosts {
+		plain := strings.TrimPrefix(h, "*.")
+		if !Hostname(plain) || slices.Contains(s.Hosts[:i], h) || s.Type == "acme" && (net.ParseIP(plain) != nil || !strings.Contains(plain, ".") || strings.HasSuffix(plain, ".localhost") || s.Validation == "http" && h != plain) {
+			return errInvalid
+		}
+	}
+	if s.Validation != "http" && s.ValidationDeviceID != "" || s.Validation != "dns" && (s.ConnectionID != "" || s.DNSZone != "" || s.ConnectionRevision != 0) {
+		return errInvalid
+	}
+	if s.Type != "acme" {
+		if s.Validation != "" || s.AutoRenew {
+			return errInvalid
+		}
+		return nil
+	}
+	// A managed order has no separate account record to attest to acceptance.
+	if s.AccountID == "" && (!s.ACMETerms || s.ACMEEmail != "") {
+		return errInvalid
+	}
+	switch s.Validation {
+	case "http":
+		if _, err := id.ParseDevice(s.ValidationDeviceID); err != nil || len(s.Hosts) > 48 {
+			return errInvalid
+		}
+	case "manual":
+		if s.AutoRenew {
+			return errInvalid
+		}
+	case "dns":
+		if s.ConnectionID == "" || s.ConnectionRevision < 1 || !Hostname(s.DNSZone) || !strings.Contains(s.DNSZone, ".") || net.ParseIP(s.DNSZone) != nil {
+			return errInvalid
+		}
+		for _, h := range s.Hosts {
+			if h != s.DNSZone && !strings.HasSuffix(h, "."+s.DNSZone) {
+				return errInvalid
+			}
+		}
+	default:
 		return errInvalid
 	}
 	return nil

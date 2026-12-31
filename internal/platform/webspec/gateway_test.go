@@ -60,7 +60,7 @@ func TestGatewayContainers(t *testing.T) {
 			} else {
 				site += "server { listen 8181; return 200 proxied; }\n"
 			}
-			secure := Plan{ID: id.NewHosting(), Revision: 1, Spec: Spec{Name: "secure", Kind: "site", Type: "static", Hosts: []string{"example.com"}, Content: "protected", Username: "demo", TLS: "certificate", CertificateID: id.NewHosting(), ForceHTTPS: true}, Gateway: gateway.Spec, Certificate: chain, Key: key, Hash: string(hash)}
+			secure := Plan{ID: id.NewHosting(), Revision: 1, Spec: Spec{Name: "secure", Kind: "site", Type: "static", Hosts: []string{"example.com"}, Content: "protected", Username: "demo", TLS: "certificate", CertificateID: id.NewHosting(), ForceHTTPS: true, HSTS: true, HSTSSubdomains: true, TLSPolicy: "compatible", HTTP3: engine == "nginx"}, Gateway: gateway.Spec, Certificate: chain, Key: key, Hash: string(hash)}
 			secureConfig, err := secure.Render()
 			if err != nil {
 				t.Fatal(err)
@@ -101,7 +101,7 @@ func TestGatewayContainers(t *testing.T) {
 				}
 				write("/sites/test.stream", stream)
 			}
-			command = `set -e; ` + command + `; wget -qO- --header='Host: site.test' http://127.0.0.1:8180/ | grep working; wget -qO- --header='Host: site.test' http://127.0.0.1:8180/api/ | grep proxied; wget -S -O- --no-check-certificate http://example.com:8180/ 2>&1 | grep -i 'location: https://example.com:8443/'; wget -S -O- --no-check-certificate https://example.com:8443/ 2>&1 | grep '401'; wget -O- --no-check-certificate --header='Authorization: Basic ZGVtbzp0ZXN0LXBhc3NwaHJhc2U=' https://example.com:8443/ | grep protected`
+			command = `set -e; ` + command + `; wget -qO- --header='Host: site.test' http://127.0.0.1:8180/ | grep working; wget -qO- --header='Host: site.test' http://127.0.0.1:8180/api/ | grep proxied; wget -S -O- --no-check-certificate http://example.com:8180/ 2>&1 | grep -i 'location: https://example.com:8443/'; wget -S -O- --no-check-certificate https://example.com:8443/ 2>&1 | grep '401'; wget -S -O- --no-check-certificate --header='Authorization: Basic ZGVtbzp0ZXN0LXBhc3NwaHJhc2U=' https://example.com:8443/ 2>&1 | grep -i 'strict-transport-security: max-age=31536000; includeSubDomains'; wget -O- --no-check-certificate --header='Authorization: Basic ZGVtbzp0ZXN0LXBhc3NwaHJhc2U=' https://example.com:8443/ | grep protected`
 			command += `; wget -qO- --header='Host: www.site.test' http://127.0.0.1:8180/ | grep working`
 			if engine != "caddy" {
 				command += `; wget -qO- --header='Host: example.com' http://127.0.0.1:8180/.well-known/acme-challenge/sampleTokenForTest | grep exampleProofValue; wget -qO- --header='Host: new.test' http://127.0.0.1:8180/.well-known/acme-challenge/secondTokenForTest | grep anotherProofValue`

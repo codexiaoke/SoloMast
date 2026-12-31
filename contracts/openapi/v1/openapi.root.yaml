@@ -49,8 +49,54 @@ paths:
     $ref: "./paths/auth.yaml#/sessions"
   /api/v1/auth/sessions/{sessionId}:
     $ref: "./paths/auth.yaml#/sessionById"
+  /api/v1/auth/password:
+    $ref: "./paths/auth.yaml#/password"
   /api/v1/workspaces:
     $ref: "./paths/auth.yaml#/workspaces"
+  /api/v1/workspaces/{workspaceId}:
+    $ref: "./paths/team.yaml#/workspaceById"
+  /api/v1/workspaces/{workspaceId}/convert-to-team:
+    $ref: "./paths/team.yaml#/workspaceConvertToTeam"
+  /api/v1/workspaces/{workspaceId}/transfer-ownership:
+    $ref: "./paths/team.yaml#/workspaceTransferOwnership"
+  /api/v1/workspaces/{workspaceId}/members:
+    $ref: "./paths/team.yaml#/workspaceMembers"
+  /api/v1/workspaces/{workspaceId}/members/{userId}:
+    $ref: "./paths/team.yaml#/workspaceMemberById"
+  /api/v1/workspaces/{workspaceId}/invitations:
+    $ref: "./paths/team.yaml#/workspaceInvitations"
+  /api/v1/workspaces/{workspaceId}/invitations/{invitationId}:
+    $ref: "./paths/team.yaml#/workspaceInvitationById"
+  /api/v1/invitations/{token}:
+    $ref: "./paths/team.yaml#/publicInvitationPreview"
+  /api/v1/invitations/{token}/accept:
+    $ref: "./paths/team.yaml#/publicInvitationAccept"
+  /api/v1/workspaces/{workspaceId}/groups:
+    $ref: "./paths/team.yaml#/memberGroups"
+  /api/v1/workspaces/{workspaceId}/groups/{groupId}:
+    $ref: "./paths/team.yaml#/memberGroupById"
+  /api/v1/workspaces/{workspaceId}/groups/{groupId}/members:
+    $ref: "./paths/team.yaml#/memberGroupMembers"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/access:
+    $ref: "./paths/team.yaml#/projectAccess"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/role-assignments:
+    $ref: "./paths/team.yaml#/projectRoleAssignments"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/role-assignments/{assignmentId}:
+    $ref: "./paths/team.yaml#/projectRoleAssignmentById"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/permission-overrides:
+    $ref: "./paths/team.yaml#/projectPermissionOverrides"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/permission-overrides/{overrideId}:
+    $ref: "./paths/team.yaml#/projectPermissionOverrideById"
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/permission-preview:
+    $ref: "./paths/team.yaml#/projectPermissionPreview"
+  /api/v1/admin/users:
+    $ref: "./paths/team.yaml#/adminUsers"
+  /api/v1/admin/users/{userId}:
+    $ref: "./paths/team.yaml#/adminUserById"
+  /api/v1/admin/users/{userId}/reset-password:
+    $ref: "./paths/team.yaml#/adminUserResetPassword"
+  /api/v1/workspaces/{workspaceId}/audit-logs:
+    $ref: "./paths/auth.yaml#/auditLogs"
 
   /api/v1/workspaces/{workspaceId}/ideas:
     $ref: "./paths/ideas.yaml#/ideas"

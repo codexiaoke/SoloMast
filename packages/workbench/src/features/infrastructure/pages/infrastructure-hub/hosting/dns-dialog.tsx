@@ -31,9 +31,21 @@ export function recordHost(name: string, zone: string) {
       : `${host}.${zone}`;
 }
 
-export function DNSDialog({ item, close }: { item: Item; close: () => void }) {
+export function useDNSLinks(enabled = true) {
   const client = useApiClient();
   const { workspace } = useWorkspace();
+  const links = useQuery({
+    enabled,
+    queryKey: [workspace.id, 'settings', 'vault', 'connections'],
+    queryFn: ({ signal }) =>
+      listServiceLinks({ client, path: { workspaceId: workspace.id }, signal }),
+    gcTime: 0,
+    retry: false,
+  });
+  const active = dnsOptions(links.error ? [] : (links.data?.items ?? []));
+  return { links, active };
+}
+export function DNSDialog({ item, close }: { item: Item; close: () => void }) {
   const [type, setType] = useState('A');
   const [sub, setSub] = useState('@');
   const [value, setValue] = useState('');
@@ -43,14 +55,7 @@ export function DNSDialog({ item, close }: { item: Item; close: () => void }) {
   const host = recordHost(sub, zone);
   const target = value.trim().toLowerCase().replace(/\.$/, '');
   const name = host === zone ? '@' : host.slice(0, -zone.length - 1);
-  const links = useQuery({
-    queryKey: [workspace.id, 'settings', 'vault', 'connections'],
-    queryFn: ({ signal }) =>
-      listServiceLinks({ client, path: { workspaceId: workspace.id }, signal }),
-    gcTime: 0,
-    retry: false,
-  });
-  const active = dnsOptions(links.error ? [] : (links.data?.items ?? []));
+  const { links, active } = useDNSLinks();
   const selected = active.find((l) => l.id === connection);
   const publish = useChange();
   const lookup = useChange();

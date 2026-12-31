@@ -8,6 +8,7 @@ import { Assets } from './assets';
 import { grid, Host, Input, Pick, warn } from './fields';
 import { type Item, kinds, problem, type Spec, siteTypes, toOptions, useRead } from './hosting';
 import { SiteDomains } from './site-domains';
+import { SiteHTTPS } from './site-https';
 import { Access, Routes } from './site-settings';
 import { Source } from './site-source';
 import { useSiteSubmit } from './use-site-submit';
@@ -16,6 +17,7 @@ import { stream } from './website-model';
 export interface EditTarget {
   item?: Item;
   initial: Spec;
+  startTab?: string;
 }
 interface Props extends EditTarget {
   items: Item[];
@@ -36,25 +38,26 @@ function Load(props: Props & { item: Item }) {
     </Drawer>
   );
 }
-function Form({ item, initial, items, apps, close }: Props) {
+function Form({ item, initial, items, apps, close, startTab }: Props) {
   const [v, set] = useState(initial);
   const [secret, setSecret] = useState('');
-  const [tab, changeTab] = useState('basic');
+  const [tab, changeTab] = useState(startTab ?? 'basic');
   const patch = (change: Partial<Spec>) => {
     setError('');
     set((prev) => {
       const next = { ...prev, ...change };
-      if (prev.deviceId !== next.deviceId && (next.tls === 'auto' || next.tls === 'acme')) {
-        const caddy = items.some(
-          (r) =>
-            r.spec.kind === 'gateway' &&
-            r.spec.deviceId === next.deviceId &&
-            r.spec.engine === 'caddy',
-        );
-        next.tls = caddy ? 'auto' : 'acme';
-        if (prev.tls !== next.tls) {
-          next.autoRenew = true;
-          next.acmeTerms = false;
+      if (prev.deviceId !== next.deviceId) {
+        next.http3 = false;
+        if (next.tls === 'auto' || next.tls === 'acme') {
+          next.tls = items.some(
+            (r) =>
+              r.spec.kind === 'gateway' &&
+              r.spec.deviceId === next.deviceId &&
+              r.spec.engine === 'caddy',
+          )
+            ? 'auto'
+            : 'certificate';
+          next.certificateId = '';
         }
       }
       return next;
@@ -62,15 +65,10 @@ function Form({ item, initial, items, apps, close }: Props) {
   };
   const site = v.kind === 'site';
   const gateway = v.kind === 'gateway';
-  const [replaceCert, replace] = useState(false);
-  const readOnly = v.kind === 'certificate' && !!item && !replaceCert;
-  const title =
-    (readOnly ? '查看' : item ? '配置' : gateway ? '配置' : v.kind === 'domain' ? '登记' : '创建') +
-    kinds[v.kind];
+  const title = (item || gateway ? '配置' : v.kind === 'domain' ? '登记' : '创建') + kinds[v.kind];
   const props = { v, item, apps, items, patch, secret, setSecret };
   const { error, setError, save, deploy, pending, canPublish, submit } = useSiteSubmit(
     props,
-    readOnly,
     close,
   );
   return (
@@ -85,7 +83,7 @@ function Form({ item, initial, items, apps, close }: Props) {
       footer={
         <>
           <Button variant="ghost" disabled={pending} onClick={close}>
-            {readOnly ? '关闭' : '取消'}
+            取消
           </Button>
           <div className="flex min-w-0 items-center gap-3">
             {(error || save.error) && (
@@ -93,39 +91,23 @@ function Form({ item, initial, items, apps, close }: Props) {
                 {error || problem(save.error)}
               </span>
             )}
-            {readOnly && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  replace(true);
-                  patch({ pem: '' });
-                }}
-              >
-                更换证书
-              </Button>
-            )}
-            {!readOnly && (
-              <Button
-                type="submit"
-                form="hosting-edit"
-                disabled={pending}
-                variant={canPublish ? 'secondary' : 'primary'}
-              >
-                {save.isPending
-                  ? '保存中…'
-                  : canPublish
-                    ? '仅保存草稿'
-                    : site || gateway
-                      ? '保存配置'
-                      : replaceCert
-                        ? '保存新证书'
-                        : '保存'}
-              </Button>
-            )}
+            <Button
+              type="submit"
+              form="hosting-edit"
+              disabled={pending}
+              variant={canPublish ? 'secondary' : 'primary'}
+            >
+              {save.isPending
+                ? '保存中…'
+                : canPublish
+                  ? '仅保存草稿'
+                  : site || gateway
+                    ? '保存配置'
+                    : '保存'}
+            </Button>
             {canPublish && (
               <Button type="submit" form="hosting-edit" value="publish" disabled={pending}>
-                {deploy.isPending ? '正在验证域名并发布…' : '申请证书并发布'}
+                {deploy.isPending ? '正在发布…' : '保存并发布'}
               </Button>
             )}
           </div>
@@ -139,6 +121,7 @@ function Form({ item, initial, items, apps, close }: Props) {
           onChange={changeTab}
           options={[
             { id: 'basic', label: '基本配置' },
+            ...(item ? [{ id: 'https', label: 'HTTPS' }] : []),
             { id: 'access', label: '访问控制' },
             { id: 'routes', label: '路由与性能' },
           ]}
@@ -153,7 +136,7 @@ function Form({ item, initial, items, apps, close }: Props) {
         }}
       >
         {tab === 'basic' && (
-          <fieldset disabled={readOnly || pending} className={grid}>
+          <fieldset disabled={pending} className={grid}>
             {site && (
               <Pick
                 label="网站类型"
@@ -213,7 +196,7 @@ function Form({ item, initial, items, apps, close }: Props) {
                 <Source {...props} />
               </>
             ) : (
-              <Assets {...props} readOnly={readOnly} />
+              <Assets {...props} />
             )}
             <Input
               wide
@@ -224,6 +207,7 @@ function Form({ item, initial, items, apps, close }: Props) {
             />
           </fieldset>
         )}
+        {tab === 'https' && <SiteHTTPS {...props} />}
         {tab === 'access' && (
           <div className={grid}>
             <Access {...props} />

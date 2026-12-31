@@ -1,4 +1,10 @@
-import { type DeviceAction, inviteDevice, listDevices, operateDevice } from '@solomast/api-client';
+import {
+  type DeviceAction,
+  type DeviceHost,
+  inviteDevice,
+  listDevices,
+  operateDevice,
+} from '@solomast/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { useApiClient } from '../../../core/api-context';
@@ -36,9 +42,29 @@ export function useInspect(
   target = '',
   enabled = true,
 ) {
+  return useInspection(deviceId, action, target, enabled, useContext(RootAccess));
+}
+
+/** Reads a directory using the privileges reported by the selected host. */
+export function useDeviceDirectory(device: DeviceHost, target: string) {
+  return useInspection(
+    device.id,
+    'files',
+    target,
+    device.online && !device.paused,
+    device.rootAccess,
+  );
+}
+
+function useInspection(
+  deviceId: string,
+  action: DeviceAction['action'],
+  target: string,
+  enabled: boolean,
+  rootAccess: boolean,
+) {
   const client = useApiClient();
   const { workspace } = useWorkspace();
-  const rootAccess = useContext(RootAccess);
   return useQuery({
     queryKey: [...key(workspace.id), deviceId, action, target, rootAccess],
     enabled,

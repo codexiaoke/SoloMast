@@ -49,6 +49,7 @@ import (
 	"solomast/internal/platform/id"
 	"solomast/internal/platform/pgdb"
 	"solomast/internal/platform/redact"
+	"solomast/internal/platform/webspec"
 	"solomast/internal/projects"
 	projectspg "solomast/internal/projects/pgstore"
 	"solomast/internal/system"
@@ -164,6 +165,9 @@ func run(parent context.Context) error {
 				Store: &connectionspg.Store{Pool: pool, Audit: accessStore.InsertAuditLogTx, Check: accesspg.RequireVaultSession},
 				Probe: connections.ReadProbe,
 			}
+			hosting.PresentDNS = func(ctx context.Context, a appstore.Actor, v webspec.Spec, rows []webspec.HTTPProof) (func() error, error) {
+				return links.PresentACME(ctx, access.VaultActor{Actor: access.Actor{UserID: a.User}, Workspace: a.Workspace}, v, rows)
+			}
 		}
 
 		gitStore := deliverypg.New(pool, accessStore.InsertAuditLogTx)
@@ -248,6 +252,7 @@ func run(parent context.Context) error {
 		if err != nil {
 			return fmt.Errorf("init projects service: %w", err)
 		}
+		projectsSvc.SetProjectVisibilityChecker(accessSvc)
 
 		feedbackStore := feedbackpg.New(pool, accessStore.InsertAuditLogTx)
 		feedbackSvc, err = feedback.New(feedbackStore, accessSvc, &projectsFeedbackAdapter{svc: projectsSvc}, clk)
@@ -261,6 +266,29 @@ func run(parent context.Context) error {
 			return fmt.Errorf("init notify service: %w", err)
 		}
 		bgWorker.BindNotifyDeliveryHandler(notifySvc)
+		accessSvc.SetSecurityAlertHook(func(hookCtx context.Context, alert access.SecurityAlert) {
+			sev := notify.SeverityInfo
+			switch alert.Severity {
+			case "warn":
+				sev = notify.SeverityWarn
+			case "critical":
+				sev = notify.SeverityCritical
+			}
+			_, nErr := notifySvc.Dispatch(hookCtx, notify.DispatchInput{
+				WorkspaceID:  alert.WorkspaceID,
+				Category:     notify.CategorySecurity,
+				EventType:    alert.EventType,
+				Severity:     sev,
+				Title:        alert.Title,
+				Body:         alert.Body,
+				LinkPath:     "/settings?tab=security",
+				ResourceType: "security_audit",
+				ResourceID:   alert.ActorID.String(),
+			})
+			if nErr != nil {
+				logger.Warn("dispatch security alert notification failed", "event_type", alert.EventType, "err", nErr)
+			}
+		})
 		feedbackSvc.SetOnPublicSubmitted(func(hookCtx context.Context, portal feedback.Portal, item feedback.Item) {
 			portalName := portal.DisplayName
 			if portalName == "" {

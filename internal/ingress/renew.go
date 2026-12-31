@@ -21,7 +21,7 @@ func (s *Service) RenewDue(ctx context.Context, ws id.WorkspaceID, site string, 
 		return err
 	}
 	r := find(all, site)
-	if r.ID == "" || r.TLSRetry == nil || r.TLSRetry.UnixMicro() != due.UnixMicro() || r.Applied == 0 || r.Active.TLS != "acme" || !r.Active.AutoRenew {
+	if r.ID == "" || r.TLSRetry == nil || r.TLSRetry.UnixMicro() != due.UnixMicro() {
 		return nil
 	}
 	if r.Operation != "" {
@@ -32,6 +32,14 @@ func (s *Service) RenewDue(ctx context.Context, ws id.WorkspaceID, site string, 
 		return err
 	}
 	// Write checks that this owner still has administrator rights before touching the host.
+	if r.Spec.Kind == "certificate" && r.Spec.Type == "acme" && r.Spec.AutoRenew {
+		actor.Name = "SoloMast"
+		_, err = s.manage(ctx, actor, Change{Action: "renew"}, r, all)
+		return err
+	}
+	if r.Applied == 0 || r.Active.TLS != "acme" || !r.Active.AutoRenew {
+		return nil
+	}
 	_, err = s.operate(ctx, actor, "renew", r, all)
 	return err
 }

@@ -17,6 +17,7 @@ import {
   SparkIcon,
   TerminalIcon,
   TimelineIcon,
+  UsersIcon,
 } from '../icons/glyphs';
 import type { PrimaryDomainId } from './navigation-rails';
 
@@ -183,6 +184,18 @@ export function getDomainSidebarItems(
           },
         ]
       : []),
+    {
+      key: 'settings-team',
+      label: '团队与成员',
+      to: '/settings?tab=team',
+      icon: UsersIcon,
+    },
+    {
+      key: 'settings-security',
+      label: '账户与安全',
+      to: '/settings?tab=security',
+      icon: ShieldIcon,
+    },
     { key: 'settings-login', label: '退出登录', to: '/login', icon: LockIcon },
   ];
 }

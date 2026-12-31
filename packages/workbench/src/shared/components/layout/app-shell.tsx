@@ -21,10 +21,14 @@ import { type CommandItem, CommandPalette } from './command-palette';
 import { DesktopAppShell } from './desktop-app-shell';
 import { ActivityRail, MobileBottomDock, type PrimaryDomainId } from './navigation-rails';
 import { SidebarPanel } from './sidebar-panel';
+import type { SwitcherWorkspaceItem } from './workspace-switcher';
 
 export interface AppShellProps {
   workspaceName: string;
   workspaceVersion: string;
+  workspaces?: readonly SwitcherWorkspaceItem[];
+  activeWorkspaceId?: string;
+  onSwitchWorkspace?: (workspaceId: string) => void;
   activeDomain: PrimaryDomainId;
   activeKey: string;
   activeRepoId?: string;
@@ -50,6 +54,9 @@ export interface AppShellProps {
 export function AppShell({
   workspaceName,
   workspaceVersion,
+  workspaces,
+  activeWorkspaceId,
+  onSwitchWorkspace,
   activeDomain,
   activeKey,
   activeRepoId,
@@ -106,6 +113,9 @@ export function AppShell({
       <DesktopAppShell
         workspaceName={workspaceName}
         workspaceVersion={workspaceVersion}
+        workspaces={workspaces}
+        activeWorkspaceId={activeWorkspaceId}
+        onSwitchWorkspace={onSwitchWorkspace}
         activeDomain={activeDomain}
         activeKey={activeKey}
         activeRepoId={activeRepoId}
@@ -164,6 +174,9 @@ export function AppShell({
         <aside className="hidden min-h-0 overflow-hidden border-r border-[var(--sm-hairline)] lg:block">
           <SidebarPanel
             workspaceName={workspaceName}
+            workspaces={workspaces}
+            activeWorkspaceId={activeWorkspaceId}
+            onSwitchWorkspace={onSwitchWorkspace}
             activeDomain={activeDomain}
             activeKey={activeKey}
             activeRepoId={activeRepoId}
@@ -275,6 +288,9 @@ export function AppShell({
         <div className="-mx-4 -my-4 flex-1">
           <SidebarPanel
             workspaceName={workspaceName}
+            workspaces={workspaces}
+            activeWorkspaceId={activeWorkspaceId}
+            onSwitchWorkspace={onSwitchWorkspace}
             activeDomain={activeDomain}
             activeKey={activeKey}
             activeRepoId={activeRepoId}

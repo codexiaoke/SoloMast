@@ -76,7 +76,7 @@ func (s *Service) plan(ctx context.Context, a appstore.Actor, r Record, all []Re
 	}
 	if v.TLS == "certificate" {
 		cert := find(all, v.CertificateID)
-		if cert.ID == "" {
+		if cert.ID == "" || cert.Operation != "" || cert.State != "saved" {
 			return p, linked()
 		}
 		if e = s.hydrate(ctx, a, &cert); e != nil {
@@ -120,7 +120,7 @@ func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, 
 		p = plan
 	}
 	for _, other := range all {
-		if other.Spec.DeviceID != v.DeviceID || r.ID == other.ID {
+		if other.Spec.DeviceID != v.DeviceID && other.Spec.ValidationDeviceID != v.DeviceID || r.ID == other.ID {
 			continue
 		}
 		if other.Operation != "" && time.Since(other.Updated) < 5*time.Minute {
@@ -214,6 +214,13 @@ func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, 
 		r.State = out.Content
 	default:
 		r.State = "unknown"
+	}
+	if r.Applied == 0 || action == "apply" && r.State == "running" {
+		r.Info.Installed = ""
+		if r.Applied > 0 && p.Spec.TLS == "certificate" {
+			r.Info.Installed = find(all, p.Spec.CertificateID).Spec.Fingerprint
+			r.event("deployed")
+		}
 	}
 	if action == "apply" && r.State == "running" && p.Spec.TLS == "acme" {
 		r.activatedTLS(a, p.Spec, expires, due)

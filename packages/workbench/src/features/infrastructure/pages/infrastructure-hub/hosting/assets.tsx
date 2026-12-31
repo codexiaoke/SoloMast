@@ -1,13 +1,11 @@
 import { Button } from '../../../../../shared/components/ui/button';
-import { field, muted } from '../apps/store';
+import { muted } from '../apps/store';
 import { Content } from './content';
-import { type EditProps, Expires, Field, Input, NumberField, Pick, Toggle } from './fields';
+import { type EditProps, Expires, Input, NumberField, Pick } from './fields';
 import { engines, problem, type Spec, toOptions, useChange } from './hosting';
 
-export function Assets(
-  props: EditProps & { readOnly: boolean; secret: string; setSecret: (v: string) => void },
-) {
-  const { v, patch, item, secret, setSecret, readOnly } = props;
+export function Assets(props: EditProps) {
+  const { v, patch } = props;
   switch (v.kind) {
     case 'gateway':
       return (
@@ -72,66 +70,6 @@ export function Assets(
           <p className={`${muted} sm:col-span-2`}>
             在 DNS 服务商处将 A 或 AAAA 记录指向网关公网地址，保存后可检查实际解析。
           </p>
-        </>
-      );
-    case 'certificate':
-      return (
-        <>
-          <Input
-            required
-            wide
-            area
-            label="证书域名"
-            value={v.hosts?.join('\n')}
-            placeholder="每行一个域名或 IP"
-            set={(s) => patch({ hosts: s.split('\n') })}
-          />
-          {item && !readOnly && (
-            <p className={`${muted} sm:col-span-2`}>
-              保存后请在关联网站中选择「更多 → 重新应用」，让新证书生效。
-            </p>
-          )}
-          {!readOnly && (
-            <Toggle
-              label="生成自签证书"
-              value={v.type === 'self'}
-              set={(on) => {
-                patch({ type: on ? 'self' : 'upload', pem: '' });
-                setSecret('');
-              }}
-            />
-          )}
-          {v.type === 'self' && !readOnly ? (
-            <p className={muted}>有效期一年，适合内部访问。浏览器不会自动信任。</p>
-          ) : (
-            <>
-              <Field wide label="证书链 PEM">
-                <textarea
-                  className={`${field} sm-mono`}
-                  rows={6}
-                  required
-                  aria-label="证书链 PEM"
-                  value={v.pem ?? ''}
-                  onChange={(e) => patch({ pem: e.target.value })}
-                  spellCheck={false}
-                />
-              </Field>
-              {!readOnly && (
-                <Field wide label="私钥 PEM" hint="私钥将加密保存，不会出现在详情和历史中。">
-                  <textarea
-                    className={`${field} sm-mono`}
-                    rows={5}
-                    required
-                    aria-label="私钥 PEM"
-                    value={secret}
-                    onChange={(e) => setSecret(e.target.value)}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                </Field>
-              )}
-            </>
-          )}
         </>
       );
   }

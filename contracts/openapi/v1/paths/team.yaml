@@ -1,0 +1,594 @@
+adminUsers:
+  get:
+    operationId: listAdminUsers
+    summary: List all local user accounts (super admin only)
+    tags: [team]
+    responses:
+      "200":
+        description: User account list
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/AdminUserListResponse" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+  post:
+    operationId: createAdminUser
+    summary: Create a new member or temporary local account (super admin only)
+    tags: [team]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/CreateUserRequest" }
+    responses:
+      "201":
+        description: Created user account
+        content:
+          application/json:
+            schema: { $ref: "../components/auth.yaml#/schemas/AuthUser" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "409": { $ref: "../components/common.yaml#/responses/Conflict" }
+
+adminUserById:
+  patch:
+    operationId: updateAdminUser
+    summary: Update account profile, role, active state, or expiry (super admin only)
+    tags: [team]
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/UpdateUserRequest" }
+    responses:
+      "200":
+        description: Updated user account
+        content:
+          application/json:
+            schema: { $ref: "../components/auth.yaml#/schemas/AuthUser" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+adminUserResetPassword:
+  post:
+    operationId: resetAdminUserPassword
+    summary: Reset a user's password and revoke all active sessions (super admin only)
+    tags: [team]
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/ResetUserPasswordRequest" }
+    responses:
+      "204": { description: Password reset and sessions revoked }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+workspaceById:
+  patch:
+    operationId: updateWorkspace
+    summary: Rename a workspace
+    tags: [workspaces]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/UpdateWorkspaceRequest" }
+    responses:
+      "200":
+        description: Updated workspace
+        content:
+          application/json:
+            schema: { $ref: "../components/auth.yaml#/schemas/Workspace" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+  delete:
+    operationId: deleteWorkspace
+    summary: Dissolve a team workspace (owner only)
+    tags: [workspaces]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "204": { description: Team workspace deleted }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+workspaceConvertToTeam:
+  post:
+    operationId: convertWorkspaceToTeam
+    summary: Upgrade a personal workspace in place into a team workspace and provision a fresh personal space
+    tags: [workspaces]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/ConvertWorkspaceToTeamRequest" }
+    responses:
+      "200":
+        description: Upgraded team workspace and fresh personal workspace
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/ConvertWorkspaceToTeamResponse" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+      "409": { $ref: "../components/common.yaml#/responses/Conflict" }
+
+workspaceTransferOwnership:
+  post:
+    operationId: transferWorkspaceOwnership
+    summary: Transfer ownership of a team workspace to another active member
+    tags: [workspaces]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/TransferWorkspaceOwnershipRequest" }
+    responses:
+      "204": { description: Ownership transferred }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+workspaceMembers:
+  get:
+    operationId: listWorkspaceMembers
+    summary: List members of a workspace
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Workspace members
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/WorkspaceMemberListResponse" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+  post:
+    operationId: addWorkspaceMember
+    summary: Add an existing active user to a team workspace
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/AddWorkspaceMemberRequest" }
+    responses:
+      "201":
+        description: Added workspace member
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/WorkspaceMemberItem" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+      "409": { $ref: "../components/common.yaml#/responses/Conflict" }
+
+workspaceMemberById:
+  patch:
+    operationId: updateWorkspaceMemberRole
+    summary: Update a workspace member's role
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/UpdateWorkspaceMemberRoleRequest" }
+    responses:
+      "204": { description: Member role updated }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+  delete:
+    operationId: removeWorkspaceMember
+    summary: Remove a member from a team workspace and revoke workspace grants
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Removal handover summary
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/MemberRemovalHandoverResponse" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+workspaceInvitations:
+  get:
+    operationId: listWorkspaceInvitations
+    summary: List invitations created for a team workspace
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Invitation list
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/WorkspaceInvitationListResponse" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+  post:
+    operationId: createWorkspaceInvitation
+    summary: Create a single-use invitation link for a team workspace
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/CreateWorkspaceInvitationRequest" }
+    responses:
+      "201":
+        description: Invitation created with one-time raw token
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/CreateWorkspaceInvitationResponse" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+
+workspaceInvitationById:
+  delete:
+    operationId: revokeWorkspaceInvitation
+    summary: Revoke a pending workspace invitation
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: invitationId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204": { description: Invitation revoked }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+publicInvitationPreview:
+  get:
+    operationId: getInvitationPreview
+    summary: Preview safe non-secret metadata for a workspace invitation link
+    tags: [team]
+    security: []
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Invitation preview
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/InvitationPreviewResponse" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+publicInvitationAccept:
+  post:
+    operationId: acceptWorkspaceInvitation
+    summary: Accept a workspace invitation using an existing session or by registering a new account
+    tags: [team]
+    security: []
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/AcceptWorkspaceInvitationRequest" }
+    responses:
+      "200":
+        description: Workspace joined
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/AcceptWorkspaceInvitationResponse" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+      "409": { $ref: "../components/common.yaml#/responses/Conflict" }
+
+memberGroups:
+  get:
+    operationId: listMemberGroups
+    summary: List collaborator member groups in a workspace
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    responses:
+      "200":
+        description: Member groups
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/MemberGroupListResponse" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+  post:
+    operationId: createMemberGroup
+    summary: Create a collaborator member group
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/UpsertMemberGroupRequest" }
+    responses:
+      "201":
+        description: Created member group
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/MemberGroupItem" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "409": { $ref: "../components/common.yaml#/responses/Conflict" }
+
+memberGroupById:
+  patch:
+    operationId: updateMemberGroup
+    summary: Update a member group name and description
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: groupId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/UpsertMemberGroupRequest" }
+    responses:
+      "200":
+        description: Updated member group
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/MemberGroupItem" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+      "409": { $ref: "../components/common.yaml#/responses/Conflict" }
+  delete:
+    operationId: deleteMemberGroup
+    summary: Delete a member group and revoke its project role bindings
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: groupId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204": { description: Member group deleted }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+memberGroupMembers:
+  put:
+    operationId: setMemberGroupMembers
+    summary: Replace the member list of a workspace group
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: groupId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/SetMemberGroupMembersRequest" }
+    responses:
+      "200":
+        description: Updated member group
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/MemberGroupItem" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+projectAccess:
+  get:
+    operationId: getProjectAccess
+    summary: Get project RBAC role assignments, overrides, and catalog
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "200":
+        description: Project access summary
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/ProjectAccessResponse" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+projectRoleAssignments:
+  post:
+    operationId: createProjectRoleAssignment
+    summary: Bind a user or member group to a built-in project role
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/CreateProjectRoleAssignmentRequest" }
+    responses:
+      "201":
+        description: Created role assignment
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/ProjectRoleAssignmentItem" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+      "409": { $ref: "../components/common.yaml#/responses/Conflict" }
+
+projectRoleAssignmentById:
+  delete:
+    operationId: deleteProjectRoleAssignment
+    summary: Revoke a project role assignment
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: assignmentId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204": { description: Role assignment revoked }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+projectPermissionOverrides:
+  put:
+    operationId: upsertProjectPermissionOverride
+    summary: Grant or explicitly deny a specific project permission for one member
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/UpsertProjectPermissionOverrideRequest" }
+    responses:
+      "200":
+        description: Saved permission override
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/ProjectPermissionOverrideItem" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+projectPermissionOverrideById:
+  delete:
+    operationId: deleteProjectPermissionOverride
+    summary: Remove a per-user project permission override
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: overrideId
+        in: path
+        required: true
+        schema: { type: string }
+    responses:
+      "204": { description: Permission override deleted }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }
+
+projectPermissionPreview:
+  post:
+    operationId: previewProjectPermissions
+    summary: Preview before-and-after effective permissions for a member on a project
+    tags: [team]
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/WorkspaceId"
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "../components/team.yaml#/schemas/PreviewProjectPermissionsRequest" }
+    responses:
+      "200":
+        description: Permission preview result
+        content:
+          application/json:
+            schema: { $ref: "../components/team.yaml#/schemas/PreviewProjectPermissionsResponse" }
+      "400": { $ref: "../components/common.yaml#/responses/BadRequest" }
+      "401": { $ref: "../components/common.yaml#/responses/Unauthorized" }
+      "403": { $ref: "../components/common.yaml#/responses/Forbidden" }
+      "404": { $ref: "../components/common.yaml#/responses/NotFound" }

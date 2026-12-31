@@ -55,6 +55,22 @@ func (p Plan) nginx() string {
 	}
 	if tls {
 		listen(g.HTTPSPort, " ssl")
+		switch v.TLSPolicy {
+		case "modern":
+			put("  ssl_protocols TLSv1.3;")
+		case "compatible":
+			put("  ssl_protocols TLSv1.2 TLSv1.3;")
+		}
+		if v.HTTP3 {
+			listen(g.HTTPSPort, " quic")
+			put("  http3 on;")
+			put("  add_header Alt-Svc 'h3=\":%d\"; ma=86400' always;", g.HTTPSPort)
+		}
+		if v.HSTS {
+			put("  set $sm_hsts '';")
+			put("  if ($https = on) { set $sm_hsts '%s'; }", v.hstsValue())
+			put("  add_header Strict-Transport-Security $sm_hsts always;")
+		}
 		put("  ssl_certificate %s/chain.pem;\n  ssl_certificate_key %s/private.pem;", p.Folder(), p.Folder())
 	}
 	put("  server_name %s;", names)
@@ -120,6 +136,14 @@ func (p Plan) nginx() string {
 	return buf.String()
 }
 
+func (v Spec) hstsValue() string {
+	value := "max-age=31536000"
+	if v.HSTSSubdomains {
+		value += "; includeSubDomains"
+	}
+	return value
+}
+
 func (p Plan) caddy() string {
 	v, g := p.Spec, p.Gateway
 	var buf strings.Builder
@@ -153,8 +177,23 @@ func (p Plan) caddy() string {
 	if !v.Ipv6 {
 		put("  bind 0.0.0.0")
 	}
+	tlsDirective := "  tls"
 	if v.TLS == "certificate" {
-		put("  tls %s/chain.pem %s/private.pem", p.Folder(), p.Folder())
+		tlsDirective += fmt.Sprintf(" %s/chain.pem %s/private.pem", p.Folder(), p.Folder())
+	}
+	if v.TLSPolicy != "" {
+		minimum := "tls1.2"
+		switch v.TLSPolicy {
+		case "modern":
+			minimum = "tls1.3"
+		}
+		put("%s {\n    protocols %s tls1.3\n  }", tlsDirective, minimum)
+	} else if v.TLS == "certificate" {
+		put("%s", tlsDirective)
+	}
+	if v.HSTS {
+		put("  @secure protocol https")
+		put("  header @secure Strict-Transport-Security \"%s\"", v.hstsValue())
 	}
 	if v.Allow != "" {
 		put("  @blocked not remote_ip %s\n  respond @blocked 403", strings.Join(strings.Fields(v.Allow), " "))

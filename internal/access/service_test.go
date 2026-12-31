@@ -37,6 +37,7 @@ func (c *mutableClock) Advance(d time.Duration) {
 
 // memoryStore is a thread-safe in-memory fake implementing access.Store for fast unit tests.
 type memoryStore struct {
+	access.TeamTx
 	mu         sync.Mutex
 	settings   *access.SystemSettings
 	users      map[id.UserID]access.User
@@ -372,6 +373,37 @@ func (m *memoryStore) InsertAuditLog(ctx context.Context, entry access.AuditEntr
 	})
 }
 
+func (m *memoryStore) UpdateUserPassword(ctx context.Context, userID id.UserID, passwordHash string) (bool, error) {
+	var out bool
+	err := m.withView(func(tx *memoryTx) error {
+		var e error
+		out, e = tx.UpdateUserPassword(ctx, userID, passwordHash)
+		return e
+	})
+	return out, err
+}
+
+func (m *memoryStore) RevokeOtherUserSessions(ctx context.Context, userID id.UserID, keepSessionID id.SessionID, revokedAt time.Time) (int64, error) {
+	var out int64
+	err := m.withView(func(tx *memoryTx) error {
+		var e error
+		out, e = tx.RevokeOtherUserSessions(ctx, userID, keepSessionID, revokedAt)
+		return e
+	})
+	return out, err
+}
+
+func (m *memoryStore) ListAuditLogs(ctx context.Context, filter access.ListAuditLogsFilter) ([]access.AuditLogRecord, int64, error) {
+	var out []access.AuditLogRecord
+	var total int64
+	err := m.withView(func(tx *memoryTx) error {
+		var e error
+		out, total, e = tx.ListAuditLogs(ctx, filter)
+		return e
+	})
+	return out, total, err
+}
+
 func (m *memoryStore) CreateSecret(ctx context.Context, secret access.SecretRecord) (access.SecretRecord, error) {
 	var out access.SecretRecord
 	err := m.withView(func(tx *memoryTx) error {
@@ -413,6 +445,7 @@ func (m *memoryStore) DeleteSecret(ctx context.Context, workspaceID id.Workspace
 }
 
 type memoryTx struct {
+	access.TeamTx
 	settings   *access.SystemSettings
 	users      map[id.UserID]access.User
 	workspaces map[id.WorkspaceID]access.Workspace
@@ -652,6 +685,32 @@ func (t *memoryTx) ConsumeAuthChallenge(_ context.Context, tokenHash string, con
 func (t *memoryTx) InsertAuditLog(_ context.Context, entry access.AuditEntry) error {
 	t.audits = append(t.audits, entry)
 	return nil
+}
+
+func (t *memoryTx) UpdateUserPassword(_ context.Context, userID id.UserID, passwordHash string) (bool, error) {
+	u, ok := t.users[userID]
+	if !ok || !u.IsActive {
+		return false, nil
+	}
+	u.PasswordHash = passwordHash
+	t.users[userID] = u
+	return true, nil
+}
+
+func (t *memoryTx) RevokeOtherUserSessions(_ context.Context, userID id.UserID, keepSessionID id.SessionID, revokedAt time.Time) (int64, error) {
+	var count int64
+	for sid, sess := range t.sessions {
+		if sess.UserID == userID && sid != keepSessionID && sess.RevokedAt == nil {
+			sess.RevokedAt = &revokedAt
+			t.sessions[sid] = sess
+			count++
+		}
+	}
+	return count, nil
+}
+
+func (t *memoryTx) ListAuditLogs(_ context.Context, _ access.ListAuditLogsFilter) ([]access.AuditLogRecord, int64, error) {
+	return nil, 0, nil
 }
 
 func (t *memoryTx) CreateSecret(_ context.Context, secret access.SecretRecord) (access.SecretRecord, error) {

@@ -102,7 +102,7 @@ func isPublicOperation(operationID string) bool {
 		return true
 	case "GetPublicFeedbackPortal", "SubmitPublicFeedback", "TrackPublicFeedback", "UpvotePublicFeedback":
 		return true
-	case "IngestErrorEvent":
+	case "IngestErrorEvent", "GetInvitationPreview", "AcceptWorkspaceInvitation":
 		return true
 	default:
 		return false
@@ -169,6 +169,14 @@ func strictAuthMiddleware(cfg authMiddlewareConfig) generated.StrictMiddlewareFu
 					return nil, err
 				}
 				ctx = context.WithValue(ctx, ctxKeyActor{}, actor)
+			} else if operationID == "AcceptWorkspaceInvitation" && cfg.access != nil {
+				// Optional session resolution lets signed-in users accept an invite directly
+				// into their existing account without creating a duplicate login.
+				if cookie, err := r.Cookie(SessionCookieName); err == nil && strings.TrimSpace(cookie.Value) != "" {
+					if actor, aErr := cfg.access.AuthenticateSession(ctx, cookie.Value); aErr == nil {
+						ctx = context.WithValue(ctx, ctxKeyActor{}, actor)
+					}
+				}
 			}
 
 			return next(ctx, w, r, request)

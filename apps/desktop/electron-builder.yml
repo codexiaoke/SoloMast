@@ -13,12 +13,12 @@ extraResources:
   - from: resources/bin/${os}-${arch}
     to: bin
     filter:
-      - '**/*'
-      - '!.gitignore'
+      - "**/*"
+      - "!.gitignore"
   - from: resources/icons
     to: icons
     filter:
-      - '*.png'
+      - "*.png"
 mac:
   icon: resources/icons/icon.png
   category: public.app-category.developer-tools

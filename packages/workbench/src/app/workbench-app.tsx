@@ -18,6 +18,7 @@ import { feedbackRoute } from '../routes/feedback';
 import { ideasRoute } from '../routes/ideas';
 import { indexRoute } from '../routes/index';
 import { infrastructureRoute } from '../routes/infrastructure';
+import { inviteRoute } from '../routes/invite';
 import { loginRoute } from '../routes/login';
 import { myWorkRoute } from '../routes/my-work';
 import { observabilityRoute } from '../routes/observability';
@@ -57,6 +58,7 @@ const routeTree = rootRoute.addChildren([
   projectDetailRoute,
   operationsRoute,
   timelineRoute,
+  inviteRoute,
   loginRoute,
 ]);
 

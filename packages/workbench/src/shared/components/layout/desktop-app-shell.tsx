@@ -18,10 +18,14 @@ import { TopProgressBar } from '../ui/skeleton';
 import { type CommandItem, CommandPalette } from './command-palette';
 import { ActivityRail, buildPrimaryPillars, type PrimaryDomainId } from './navigation-rails';
 import { SidebarPanel } from './sidebar-panel';
+import type { SwitcherWorkspaceItem } from './workspace-switcher';
 
 export interface DesktopAppShellProps {
   workspaceName: string;
   workspaceVersion: string;
+  workspaces?: readonly SwitcherWorkspaceItem[];
+  activeWorkspaceId?: string;
+  onSwitchWorkspace?: (workspaceId: string) => void;
   activeDomain: PrimaryDomainId;
   activeKey: string;
   activeRepoId?: string;
@@ -63,6 +67,9 @@ export interface DesktopAppShellProps {
 export function DesktopAppShell({
   workspaceName,
   workspaceVersion,
+  workspaces,
+  activeWorkspaceId,
+  onSwitchWorkspace,
   activeDomain,
   activeKey,
   activeRepoId,
@@ -210,6 +217,9 @@ export function DesktopAppShell({
           <aside className="hidden min-h-0 overflow-hidden border-r border-[var(--sm-hairline)] lg:block">
             <SidebarPanel
               workspaceName={workspaceName}
+              workspaces={workspaces}
+              activeWorkspaceId={activeWorkspaceId}
+              onSwitchWorkspace={onSwitchWorkspace}
               activeDomain={activeDomain}
               activeKey={activeKey}
               activeRepoId={activeRepoId}
@@ -244,6 +254,9 @@ export function DesktopAppShell({
         <div className="-mx-4 -my-4 flex-1">
           <SidebarPanel
             workspaceName={workspaceName}
+            workspaces={workspaces}
+            activeWorkspaceId={activeWorkspaceId}
+            onSwitchWorkspace={onSwitchWorkspace}
             activeDomain={activeDomain}
             activeKey={activeKey}
             activeRepoId={activeRepoId}

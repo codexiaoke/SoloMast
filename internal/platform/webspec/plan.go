@@ -53,6 +53,9 @@ func (p Plan) Validate() error {
 		}
 		return nil
 	}
+	if v.HTTP3 && g.Engine != "nginx" {
+		return errInvalid
+	}
 	if v.TLS == "acme" && (g.Port != 80 || g.Engine == "caddy") || v.TLS == "auto" && g.Engine != "caddy" || v.RateLimit != 0 && g.Engine == "caddy" {
 		return errInvalid
 	}

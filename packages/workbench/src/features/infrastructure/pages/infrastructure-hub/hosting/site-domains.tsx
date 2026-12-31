@@ -6,7 +6,8 @@ import { type EditProps, warn } from './fields';
 import { SiteHTTPS } from './site-https';
 import { domainError, splitLines } from './website-model';
 
-export function SiteDomains({ v, patch, items }: EditProps) {
+export function SiteDomains(props: EditProps) {
+  const { v, patch } = props;
   const hosts = v.hosts?.length ? v.hosts : [''];
   const serial = useRef(hosts.length);
   const [keys, setKeys] = useState(() => hosts.map((_, i) => i));
@@ -115,7 +116,7 @@ export function SiteDomains({ v, patch, items }: EditProps) {
           <p className={muted}>可粘贴多个域名，用换行或逗号分隔。所有域名指向同一网站。</p>
         )}
       </div>
-      <SiteHTTPS v={v} patch={patch} items={items} />
+      {!props.item && <SiteHTTPS {...props} />}
     </>
   );
 }

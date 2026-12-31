@@ -17,6 +17,7 @@ import (
 
 // Record keeps an editable revision and the last confirmed device version separate.
 type Record struct {
+	Info                                 CertificateInfo
 	Schedule                             bool
 	ID, State, Author, Secret, Operation string
 	TLSExpires, TLSRetry                 *time.Time
@@ -28,6 +29,7 @@ type Record struct {
 
 // Change binds a mutation to the version seen by the operator.
 type Change struct {
+	UnlockDNS                        func() error
 	Action, ID, PrivateKey, Password string
 	Revision, Version                int
 	Spec                             webspec.Spec
@@ -51,10 +53,11 @@ type Store interface {
 
 // Service shares the owner's authorized app devices and credentials cipher.
 type Service struct {
-	Issue  IssueCertificate
-	Store  Store
-	Apps   *appstore.Service
-	Cipher *crypto.EnvelopeCipher
+	PresentDNS func(context.Context, appstore.Actor, webspec.Spec, []webspec.HTTPProof) (func() error, error)
+	Issue      IssueCertificate
+	Store      Store
+	Apps       *appstore.Service
+	Cipher     *crypto.EnvelopeCipher
 }
 
 // Conflict indicates a changed definition, active reservation or duplicate name.
@@ -77,7 +80,7 @@ func find(all []Record, key string) Record {
 	return Record{}
 }
 func uses(s webspec.Spec, key string) bool {
-	return key != "" && (s.RuntimeID == key || s.ParentID == key || s.CertificateID == key || s.TemplateID == key)
+	return key != "" && (s.RuntimeID == key || s.ParentID == key || s.CertificateID == key || s.TemplateID == key || s.AccountID == key || s.AuthorityID == key)
 }
 func isDevice(s webspec.Spec) bool {
 	return s.Kind == "site" || s.Kind == "gateway" || s.Kind == "runtime"
@@ -113,7 +116,7 @@ func checkRefs(all []Record, item Record, remove bool) error {
 	if remove {
 		return nil
 	}
-	for kind, ref := range map[string]string{"runtime": s.RuntimeID, "site": s.ParentID, "certificate": s.CertificateID, "template": s.TemplateID} {
+	for kind, ref := range map[string]string{"runtime": s.RuntimeID, "site": s.ParentID, "certificate": s.CertificateID, "template": s.TemplateID, "authority": s.AuthorityID, "acmeAccount": s.AccountID} {
 		if ref == "" {
 			continue
 		}
@@ -197,11 +200,28 @@ func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Resul
 	if item.Revision != c.Revision {
 		return Result{}, Conflict()
 	}
-	if item.Operation != "" && (c.Action != "inspect" || time.Since(item.Updated) <= 5*time.Minute) {
+	if item.Operation != "" && (c.Action != "inspect" && (item.Spec.Kind != "certificate" || c.Action != "issue") || time.Since(item.Updated) <= 5*time.Minute) {
 		return Result{}, Conflict()
+	}
+	if item.Spec.Kind == "certificate" {
+		switch c.Action {
+		case "issue", "renew", "verify", "editCertificate", "deployCertificate":
+			if item.Spec.Validation == "dns" && c.Action != "deployCertificate" && (c.Action != "editCertificate" || c.Spec.AutoRenew) {
+				if c.UnlockDNS == nil {
+					return Result{}, invalid()
+				}
+				if err = c.UnlockDNS(); err != nil {
+					return Result{}, err
+				}
+			}
+			return s.manage(ctx, a, c, item, all)
+		}
 	}
 	switch c.Action {
 	case "restore":
+		if item.Spec.Kind == "authority" || item.Spec.Kind == "acmeAccount" || item.Spec.Kind == "certificate" && item.Spec.Type == "acme" {
+			return Result{}, invalid()
+		}
 		if c.Version <= 0 {
 			return Result{}, invalid()
 		}
@@ -219,6 +239,10 @@ func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Resul
 	case "save":
 		v := c.Spec
 		v.Name = strings.TrimSpace(v.Name)
+		if v.Kind == "acmeAccount" {
+			v.Name = strings.ToLower(strings.TrimSpace(v.ACMEEmail))
+			v.ACMEEmail = v.Name
+		}
 		if v.Kind == "domain" {
 			v.Name = strings.ToLower(v.Name)
 		}
@@ -237,8 +261,15 @@ func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Resul
 					return Result{}, err
 				}
 			}
-			if err = s.protect(a, &item, &v, c); err != nil {
+			if err = s.protect(ctx, a, &item, &v, c, all); err != nil {
 				return Result{}, err
+			}
+		}
+		if v.Kind == "certificate" {
+			if v.Type == "acme" {
+				item.State = "pending"
+			} else {
+				item.event("saved")
 			}
 		}
 		item.Spec = v
@@ -246,10 +277,10 @@ func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Resul
 		if err = checkRefs(all, item, false); err != nil {
 			return Result{}, err
 		}
-		if !isDevice(v) {
+		if !isDevice(v) && (v.Kind != "certificate" || v.Type != "acme") {
 			item.State = "saved"
 		}
-		if item.Applied == 0 && item.State != "saved" && item.State != "unknown" {
+		if isDevice(v) && item.Applied == 0 && item.State != "saved" && item.State != "unknown" {
 			item.State = "draft"
 		}
 		if v.DeviceID != "" {

@@ -53,27 +53,61 @@ func (acmeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func orderCertificate(ctx context.Context, key *ecdsa.PrivateKey, v webspec.Spec, serve func([]webspec.HTTPProof) error) (string, string, error) {
-	client := &acme.Client{Key: key, DirectoryURL: acme.LetsEncryptURL, HTTPClient: &http.Client{Timeout: 15 * time.Second, Transport: acmeTransport{}, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}}
-	return issueOrder(ctx, client, v, serve)
+	return issueOrder(ctx, acmeClient(key), v, serve)
+}
+
+func acmeClient(key *ecdsa.PrivateKey) *acme.Client {
+	return &acme.Client{Key: key, DirectoryURL: acme.LetsEncryptURL, HTTPClient: &http.Client{Timeout: 15 * time.Second, Transport: acmeTransport{}, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
 func issueOrder(ctx context.Context, client *acme.Client, v webspec.Spec, serve func([]webspec.HTTPProof) error) (string, string, error) {
+	return requestOrder(ctx, client, v, serve, &CertificateInfo{})
+}
+
+var errAwaitTXT = errors.New("waiting for manual DNS")
+
+func requestOrder(ctx context.Context, client *acme.Client, v webspec.Spec, serve func([]webspec.HTTPProof) error, info *CertificateInfo) (string, string, error) {
 	if !v.ACMETerms || len(v.Hosts) == 0 {
 		return "", "", errIssue
 	}
-	_, err := client.Register(ctx, &acme.Account{Contact: []string{"mailto:" + v.ACMEEmail}}, acme.AcceptTOS)
+	registration := &acme.Account{}
+	if v.ACMEEmail != "" {
+		registration.Contact = []string{"mailto:" + v.ACMEEmail}
+	}
+	_, err := client.Register(ctx, registration, acme.AcceptTOS)
 	if err != nil && !errors.Is(err, acme.ErrAccountAlreadyExists) {
 		return "", "", errIssue
 	}
-	order, err := client.AuthorizeOrder(ctx, acme.DomainIDs(v.Hosts...))
+	var order *acme.Order
+	resuming := info.Order != ""
+	if resuming {
+		order, err = client.GetOrder(ctx, info.Order)
+	} else {
+		order, err = client.AuthorizeOrder(ctx, acme.DomainIDs(v.Hosts...))
+	}
+	dns := v.Validation == "manual" || v.Validation == "dns"
+	method := "http-01"
+	if dns {
+		method = "dns-01"
+	}
 	if err != nil || len(order.AuthzURLs) > len(v.Hosts) {
 		return "", "", errIssue
+	}
+	if resuming {
+		order.URI = info.Order
 	}
 	var pending []*acme.Challenge
 	var proofs []webspec.HTTPProof
 	for _, u := range order.AuthzURLs {
 		auth, e := client.GetAuthorization(ctx, u)
-		if e != nil || auth.Identifier.Type != "dns" || !slices.Contains(v.Hosts, auth.Identifier.Value) {
+		if e != nil {
+			return "", "", errIssue
+		}
+		name := auth.Identifier.Value
+		if auth.Wildcard {
+			name = "*." + name
+		}
+		if auth.Identifier.Type != "dns" || !slices.Contains(v.Hosts, name) {
 			return "", "", errIssue
 		}
 		if auth.Status == acme.StatusValid {
@@ -81,7 +115,7 @@ func issueOrder(ctx context.Context, client *acme.Client, v webspec.Spec, serve 
 		}
 		var selected *acme.Challenge
 		for _, c := range auth.Challenges {
-			if c.Type == "http-01" {
+			if c.Type == method {
 				selected = c
 				break
 			}
@@ -89,7 +123,12 @@ func issueOrder(ctx context.Context, client *acme.Client, v webspec.Spec, serve 
 		if selected == nil {
 			return "", "", errIssue
 		}
-		value, e := client.HTTP01ChallengeResponse(selected.Token)
+		var value string
+		if dns {
+			value, e = client.DNS01ChallengeRecord(selected.Token)
+		} else {
+			value, e = client.HTTP01ChallengeResponse(selected.Token)
+		}
 		if e != nil {
 			return "", "", errIssue
 		}
@@ -98,7 +137,15 @@ func issueOrder(ctx context.Context, client *acme.Client, v webspec.Spec, serve 
 	}
 	// Every hostname must be reachable before the CA is allowed to start probing.
 	if len(proofs) != 0 {
-		if err = serve(proofs); err != nil {
+		if v.Validation == "manual" {
+			if !resuming {
+				info.Order = order.URI
+				for _, row := range proofs {
+					info.Challenges = append(info.Challenges, "_acme-challenge."+row.Host+" "+row.Value)
+				}
+				return "", "", errAwaitTXT
+			}
+		} else if err = serve(proofs); err != nil {
 			return "", "", err
 		}
 	}
@@ -111,7 +158,7 @@ func issueOrder(ctx context.Context, client *acme.Client, v webspec.Spec, serve 
 	if err != nil || ready.Status != acme.StatusReady {
 		return "", "", errIssue
 	}
-	leaf, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	leaf, err := signingKey(v.Algorithm)
 	if err != nil {
 		return "", "", errIssue
 	}
@@ -139,6 +186,16 @@ func marshalKey(key *ecdsa.PrivateKey) (string, error) {
 		return "", err
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})), nil
+}
+
+func (s *Service) orderAccount(ctx context.Context, a appstore.Actor, account Record, v *webspec.Spec) (*ecdsa.PrivateKey, error) {
+	if v.AccountID == "" {
+		// Legacy site accounts require a valid email, so the empty slot is reserved per workspace.
+		return s.acmeKey(ctx, a, "")
+	}
+	v.ACMEEmail, v.ACMETerms = account.Spec.ACMEEmail, account.Spec.ACMETerms
+	key, _, err := s.signer(ctx, a, account)
+	return key, err
 }
 
 func (s *Service) acmeKey(ctx context.Context, a appstore.Actor, email string) (*ecdsa.PrivateKey, error) {

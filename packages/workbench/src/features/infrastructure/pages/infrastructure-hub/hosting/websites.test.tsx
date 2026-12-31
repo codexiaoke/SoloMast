@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { ApiClientProvider } from '../../../../../core/api-context';
+import { covered, orderError } from './certificate-model';
 import { recordHost } from './dns-dialog';
 import {
   addresses,
@@ -78,10 +79,33 @@ async function withWebsites(
     fetch: async (input, init) => {
       const req = new Request(input, init);
       if (req.method === 'POST') {
-        calls.push(await req.json());
+        const body = await req.json();
+        calls.push(body);
+        if (body.action === 'issue') {
+          records.push({
+            id: 'cert',
+            state: 'saved',
+            revision: 2,
+            applied: 0,
+            spec: {
+              kind: 'certificate',
+              name: 'example.com',
+              type: 'acme',
+              hosts: ['example.com', 'www.example.com'],
+              issuer: 'Test CA',
+              expires: '2099-01-01',
+            },
+          });
+          return Response.json({ state: 'issued', id: 'cert', text: '', history: [] });
+        }
         return Response.json({
           state: calls.length === 1 ? 'draft' : 'running',
-          id: 'site',
+          id:
+            body.spec?.kind === 'acmeAccount'
+              ? 'account'
+              : body.spec?.kind === 'certificate'
+                ? 'cert'
+                : 'site',
           text: '',
           history: [],
         });
@@ -159,7 +183,7 @@ it('opens the real site drawer, switches source, adds a route and saves without 
   });
 });
 
-it('requests one certificate for both names only after consent and publishes the saved revision', async () => {
+it('uses the managed account directly for both names and publishes the saved revision', async () => {
   await withWebsites(
     async (calls) => {
       await vi.waitFor(() => expect(button('创建网站').disabled).toBe(false));
@@ -170,28 +194,43 @@ it('requests one certificate for both names only after consent and publishes the
       update('主域名或 IPv4', 'example.com');
       button('添加域名').click();
       await vi.waitFor(() => update('域名 2', 'www.example.com'));
-      button('申请免费证书').click();
-      await vi.waitFor(() => update('ACME 账户邮箱', 'Admin@Example.com'));
+      button('启用 HTTPS').click();
+      await vi.waitFor(() => button('申请免费证书').click());
+      await vi.waitFor(() => button('同意并申请'));
       expect(document.body.textContent).toContain('一张证书覆盖 2 个域名');
-      button('申请证书并发布').click();
-      await vi.waitFor(() => expect(document.body.textContent).toContain('申请前需同意'));
+      expect(document.querySelector('[aria-label="ACME 账户邮箱"]')).toBeNull();
+      expect(document.body.textContent).toContain('Let’s Encrypt 服务条款');
       expect(calls).toEqual([]);
-      button('我同意 Let’s Encrypt 服务条款').click();
-      await vi.waitFor(() =>
-        expect(button('我同意 Let’s Encrypt 服务条款').getAttribute('aria-checked')).toBe('true'),
-      );
-      button('申请证书并发布').click();
+      button('同意并申请').click();
+      await vi.waitFor(() => expect(document.body.textContent).toContain('Test CA'));
+      expect(calls).toHaveLength(2);
+      expect(calls[0]).not.toHaveProperty('spec.accountId');
+      expect(calls[0]).not.toHaveProperty('spec.acmeEmail');
+      button('保存并发布').click();
       await vi.waitFor(() =>
         expect(calls).toEqual([
           expect.objectContaining({
             action: 'save',
             spec: expect.objectContaining({
-              hosts: ['example.com', 'www.example.com'],
-              tls: 'acme',
-              autoRenew: true,
-              forceHttps: true,
-              acmeEmail: 'admin@example.com',
+              kind: 'certificate',
+              type: 'acme',
               acmeTerms: true,
+              hosts: ['example.com', 'www.example.com'],
+              validation: 'http',
+              validationDeviceId: 'host',
+              autoRenew: true,
+            }),
+          }),
+          { action: 'issue', id: 'cert', revision: 1 },
+          expect.objectContaining({
+            action: 'save',
+            spec: expect.objectContaining({
+              kind: 'site',
+              hosts: ['example.com', 'www.example.com'],
+              tls: 'certificate',
+              certificateId: 'cert',
+              forceHttps: true,
+              target: 'http://127.0.0.1:8000',
             }),
           }),
           { action: 'apply', id: 'site', revision: 1 },
@@ -282,4 +321,85 @@ it('associates exact zones and flags separate certificate and domain deadlines',
   expect(expiryText('2026-12-30', today)).toBe('已过期');
   expect(expiryText('2026-12-31', today)).toBe('今天到期');
   expect(expiryText('2027-01-01', today)).toBe('剩余 1 天');
+});
+
+it('shows separate certificate tasks and resumes the exact pending manual order', async () => {
+  await withWebsites(
+    async (calls) => {
+      await vi.waitFor(() => button('申请证书'));
+      for (const label of ['上传证书', '自签证书', 'DNS 账户', '高级设置'])
+        expect(button(label)).toBeTruthy();
+      expect(document.body.textContent).not.toContain('draft-only.example.org');
+      button('继续验证').click();
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain('_acme-challenge.example.org'),
+      );
+      expect(document.body.textContent).toContain('token-value');
+      button('验证并签发').click();
+      await vi.waitFor(() =>
+        expect(calls).toEqual([{ action: 'verify', id: 'shared', revision: 4 }]),
+      );
+    },
+    [
+      {
+        id: 'shared',
+        revision: 4,
+        state: 'pending',
+        tlsState: 'pendingDNS',
+        challenges: ['_acme-challenge.example.org token-value'],
+        spec: {
+          kind: 'certificate',
+          type: 'acme',
+          validation: 'manual',
+          hosts: ['*.example.org'],
+          name: 'wildcard',
+        },
+      },
+      {
+        id: 'draft',
+        applied: 0,
+        state: 'draft',
+        spec: { kind: 'site', tls: 'acme', name: 'draft-only.example.org' },
+      },
+    ],
+    'certificates',
+  );
+});
+it('matches wildcard SANs at exactly one level and limits wildcard issuance to DNS', () => {
+  const cert = { kind: 'certificate', name: 'one', hosts: ['*.example.org'] };
+  expect(covered(cert, ['api.example.org', 'www.example.org'])).toBe(true);
+  expect(covered(cert, ['example.org'])).toBe(false);
+  expect(covered(cert, ['a.b.example.org'])).toBe(false);
+  expect(orderError(cert.hosts, 'http')).toContain('DNS');
+  expect(orderError(cert.hosts, 'manual')).toBe('');
+});
+
+it('keeps custom accounts opt-in and sends the chosen account for a manual DNS order', async () => {
+  const account = {
+    id: 'custom',
+    revision: 1,
+    state: 'saved',
+    spec: { kind: 'acmeAccount', name: 'ops@example.com' },
+  };
+  await withWebsites(
+    async (calls) => {
+      await vi.waitFor(() => button('申请证书').click());
+      await vi.waitFor(() => update('主域名', '*.example.com'));
+      expect(button('同意并申请')).toBeTruthy();
+      button('DNS 手动解析').click();
+      await vi.waitFor(() => button('高级选项').click());
+      await vi.waitFor(() => button('ACME 账户').click());
+      await vi.waitFor(() => button('ops@example.com').click());
+      await vi.waitFor(() => button('提交申请').click());
+      await vi.waitFor(() =>
+        expect(calls[0]).toMatchObject({
+          action: 'save',
+          spec: { type: 'acme', accountId: 'custom', validation: 'manual', autoRenew: false },
+        }),
+      );
+      expect(calls[0]).not.toHaveProperty('spec.acmeTerms');
+    },
+    [account],
+    'certificates',
+  );
 });

@@ -10,6 +10,41 @@ import (
 	"time"
 )
 
+const acceptWorkspaceInvitation = `-- name: AcceptWorkspaceInvitation :execrows
+UPDATE access.workspace_invitations
+SET accepted_by = $2, accepted_at = $3
+WHERE id = $1 AND accepted_at IS NULL AND revoked_at IS NULL
+`
+
+type AcceptWorkspaceInvitationParams struct {
+	ID         string
+	AcceptedBy *string
+	AcceptedAt *time.Time
+}
+
+func (q *Queries) AcceptWorkspaceInvitation(ctx context.Context, arg AcceptWorkspaceInvitationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, acceptWorkspaceInvitation, arg.ID, arg.AcceptedBy, arg.AcceptedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const clearMemberGroupMembers = `-- name: ClearMemberGroupMembers :exec
+DELETE FROM access.member_group_members
+WHERE workspace_id = $1 AND group_id = $2
+`
+
+type ClearMemberGroupMembersParams struct {
+	WorkspaceID string
+	GroupID     string
+}
+
+func (q *Queries) ClearMemberGroupMembers(ctx context.Context, arg ClearMemberGroupMembersParams) error {
+	_, err := q.db.Exec(ctx, clearMemberGroupMembers, arg.WorkspaceID, arg.GroupID)
+	return err
+}
+
 const confirmUserTOTP = `-- name: ConfirmUserTOTP :one
 UPDATE access.user_totp
 SET
@@ -69,6 +104,78 @@ func (q *Queries) ConsumeAuthChallenge(ctx context.Context, arg ConsumeAuthChall
 	return result.RowsAffected(), nil
 }
 
+const convertWorkspaceToTeam = `-- name: ConvertWorkspaceToTeam :one
+UPDATE access.workspaces
+SET kind = 'team', name = $2, updated_at = NOW()
+WHERE id = $1 AND kind = 'personal'
+RETURNING id, slug, name, kind, created_at, updated_at
+`
+
+type ConvertWorkspaceToTeamParams struct {
+	ID   string
+	Name string
+}
+
+func (q *Queries) ConvertWorkspaceToTeam(ctx context.Context, arg ConvertWorkspaceToTeamParams) (AccessWorkspace, error) {
+	row := q.db.QueryRow(ctx, convertWorkspaceToTeam, arg.ID, arg.Name)
+	var i AccessWorkspace
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.Kind,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const countAuditLogs = `-- name: CountAuditLogs :one
+SELECT COUNT(*)::bigint
+FROM access.audit_logs a
+LEFT JOIN access.users u ON u.id = a.actor_id
+WHERE (
+    a.workspace_id = $1
+    OR (
+        a.workspace_id IS NULL
+        AND ($2::boolean OR a.actor_id = $3)
+    )
+)
+  AND ($4::text = '' OR a.action ILIKE $4::text || '%')
+  AND ($5::text = '' OR a.result = $5::text)
+  AND (
+      $6::text = ''
+      OR a.action ILIKE '%' || $6::text || '%'
+      OR a.target_type ILIKE '%' || $6::text || '%'
+      OR a.target_id ILIKE '%' || $6::text || '%'
+      OR a.ip_addr ILIKE '%' || $6::text || '%'
+      OR COALESCE(u.username, '') ILIKE '%' || $6::text || '%'
+  )
+`
+
+type CountAuditLogsParams struct {
+	WorkspaceID       *string
+	IncludeGlobalAuth bool
+	ActorID           *string
+	ActionPrefix      string
+	ResultFilter      string
+	Query             string
+}
+
+func (q *Queries) CountAuditLogs(ctx context.Context, arg CountAuditLogsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAuditLogs,
+		arg.WorkspaceID,
+		arg.IncludeGlobalAuth,
+		arg.ActorID,
+		arg.ActionPrefix,
+		arg.ResultFilter,
+		arg.Query,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createAuthChallenge = `-- name: CreateAuthChallenge :one
 INSERT INTO access.auth_challenges (
     token_hash,
@@ -109,6 +216,97 @@ func (q *Queries) CreateAuthChallenge(ctx context.Context, arg CreateAuthChallen
 		&i.Attempts,
 		&i.ExpiresAt,
 		&i.ConsumedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const createMemberGroup = `-- name: CreateMemberGroup :one
+INSERT INTO access.member_groups (
+    id,
+    workspace_id,
+    name,
+    description,
+    created_by
+) VALUES ($1, $2, $3, $4, $5)
+RETURNING id, workspace_id, name, description, created_by, created_at, updated_at
+`
+
+type CreateMemberGroupParams struct {
+	ID          string
+	WorkspaceID string
+	Name        string
+	Description string
+	CreatedBy   string
+}
+
+func (q *Queries) CreateMemberGroup(ctx context.Context, arg CreateMemberGroupParams) (AccessMemberGroup, error) {
+	row := q.db.QueryRow(ctx, createMemberGroup,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.Name,
+		arg.Description,
+		arg.CreatedBy,
+	)
+	var i AccessMemberGroup
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createProjectRoleAssignment = `-- name: CreateProjectRoleAssignment :one
+INSERT INTO access.project_role_assignments (
+    id,
+    workspace_id,
+    project_id,
+    subject_type,
+    subject_id,
+    role,
+    expires_at,
+    granted_by
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, workspace_id, project_id, subject_type, subject_id, role, expires_at, granted_by, created_at
+`
+
+type CreateProjectRoleAssignmentParams struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   string
+	SubjectType string
+	SubjectID   string
+	Role        string
+	ExpiresAt   *time.Time
+	GrantedBy   string
+}
+
+func (q *Queries) CreateProjectRoleAssignment(ctx context.Context, arg CreateProjectRoleAssignmentParams) (AccessProjectRoleAssignment, error) {
+	row := q.db.QueryRow(ctx, createProjectRoleAssignment,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.SubjectType,
+		arg.SubjectID,
+		arg.Role,
+		arg.ExpiresAt,
+		arg.GrantedBy,
+	)
+	var i AccessProjectRoleAssignment
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.SubjectType,
+		&i.SubjectID,
+		&i.Role,
+		&i.ExpiresAt,
+		&i.GrantedBy,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -183,18 +381,22 @@ INSERT INTO access.users (
     display_name,
     password_hash,
     role,
-    is_active
-) VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, username, display_name, password_hash, role, is_active, created_at, updated_at
+    is_active,
+    expires_at,
+    must_change_password
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, username, display_name, password_hash, role, is_active, created_at, updated_at, expires_at, must_change_password
 `
 
 type CreateUserParams struct {
-	ID           string
-	Username     string
-	DisplayName  string
-	PasswordHash string
-	Role         string
-	IsActive     bool
+	ID                 string
+	Username           string
+	DisplayName        string
+	PasswordHash       string
+	Role               string
+	IsActive           bool
+	ExpiresAt          *time.Time
+	MustChangePassword bool
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (AccessUser, error) {
@@ -205,6 +407,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (AccessU
 		arg.PasswordHash,
 		arg.Role,
 		arg.IsActive,
+		arg.ExpiresAt,
+		arg.MustChangePassword,
 	)
 	var i AccessUser
 	err := row.Scan(
@@ -216,6 +420,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (AccessU
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ExpiresAt,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
@@ -304,6 +510,139 @@ func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams
 	return i, err
 }
 
+const createWorkspaceInvitation = `-- name: CreateWorkspaceInvitation :one
+INSERT INTO access.workspace_invitations (
+    id,
+    workspace_id,
+    token_hash,
+    role,
+    account_role,
+    target_username,
+    note,
+    expires_at,
+    account_expires_at,
+    created_by
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING id, workspace_id, token_hash, role, account_role, target_username, note, expires_at, account_expires_at, created_by, accepted_by, accepted_at, revoked_at, created_at
+`
+
+type CreateWorkspaceInvitationParams struct {
+	ID               string
+	WorkspaceID      string
+	TokenHash        string
+	Role             string
+	AccountRole      string
+	TargetUsername   string
+	Note             string
+	ExpiresAt        time.Time
+	AccountExpiresAt *time.Time
+	CreatedBy        string
+}
+
+func (q *Queries) CreateWorkspaceInvitation(ctx context.Context, arg CreateWorkspaceInvitationParams) (AccessWorkspaceInvitation, error) {
+	row := q.db.QueryRow(ctx, createWorkspaceInvitation,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.TokenHash,
+		arg.Role,
+		arg.AccountRole,
+		arg.TargetUsername,
+		arg.Note,
+		arg.ExpiresAt,
+		arg.AccountExpiresAt,
+		arg.CreatedBy,
+	)
+	var i AccessWorkspaceInvitation
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.TokenHash,
+		&i.Role,
+		&i.AccountRole,
+		&i.TargetUsername,
+		&i.Note,
+		&i.ExpiresAt,
+		&i.AccountExpiresAt,
+		&i.CreatedBy,
+		&i.AcceptedBy,
+		&i.AcceptedAt,
+		&i.RevokedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const deleteMemberGroup = `-- name: DeleteMemberGroup :execrows
+DELETE FROM access.member_groups
+WHERE workspace_id = $1 AND id = $2
+`
+
+type DeleteMemberGroupParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+func (q *Queries) DeleteMemberGroup(ctx context.Context, arg DeleteMemberGroupParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteMemberGroup, arg.WorkspaceID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteProjectAssignmentsForGroup = `-- name: DeleteProjectAssignmentsForGroup :exec
+DELETE FROM access.project_role_assignments
+WHERE workspace_id = $1 AND subject_type = 'group' AND subject_id = $2
+`
+
+type DeleteProjectAssignmentsForGroupParams struct {
+	WorkspaceID string
+	SubjectID   string
+}
+
+func (q *Queries) DeleteProjectAssignmentsForGroup(ctx context.Context, arg DeleteProjectAssignmentsForGroupParams) error {
+	_, err := q.db.Exec(ctx, deleteProjectAssignmentsForGroup, arg.WorkspaceID, arg.SubjectID)
+	return err
+}
+
+const deleteProjectPermissionOverride = `-- name: DeleteProjectPermissionOverride :execrows
+DELETE FROM access.project_permission_overrides
+WHERE workspace_id = $1 AND project_id = $2 AND id = $3
+`
+
+type DeleteProjectPermissionOverrideParams struct {
+	WorkspaceID string
+	ProjectID   string
+	ID          string
+}
+
+func (q *Queries) DeleteProjectPermissionOverride(ctx context.Context, arg DeleteProjectPermissionOverrideParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteProjectPermissionOverride, arg.WorkspaceID, arg.ProjectID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteProjectRoleAssignment = `-- name: DeleteProjectRoleAssignment :execrows
+DELETE FROM access.project_role_assignments
+WHERE workspace_id = $1 AND project_id = $2 AND id = $3
+`
+
+type DeleteProjectRoleAssignmentParams struct {
+	WorkspaceID string
+	ProjectID   string
+	ID          string
+}
+
+func (q *Queries) DeleteProjectRoleAssignment(ctx context.Context, arg DeleteProjectRoleAssignmentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteProjectRoleAssignment, arg.WorkspaceID, arg.ProjectID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteSecret = `-- name: DeleteSecret :execrows
 DELETE FROM access.secrets
 WHERE workspace_id = $1 AND id = $2
@@ -322,6 +661,60 @@ func (q *Queries) DeleteSecret(ctx context.Context, arg DeleteSecretParams) (int
 	return result.RowsAffected(), nil
 }
 
+const deleteUserGroupMembershipsInWorkspace = `-- name: DeleteUserGroupMembershipsInWorkspace :execrows
+DELETE FROM access.member_group_members
+WHERE workspace_id = $1 AND user_id = $2
+`
+
+type DeleteUserGroupMembershipsInWorkspaceParams struct {
+	WorkspaceID string
+	UserID      string
+}
+
+func (q *Queries) DeleteUserGroupMembershipsInWorkspace(ctx context.Context, arg DeleteUserGroupMembershipsInWorkspaceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserGroupMembershipsInWorkspace, arg.WorkspaceID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUserProjectAssignmentsInWorkspace = `-- name: DeleteUserProjectAssignmentsInWorkspace :execrows
+DELETE FROM access.project_role_assignments
+WHERE workspace_id = $1 AND subject_type = 'user' AND subject_id = $2
+`
+
+type DeleteUserProjectAssignmentsInWorkspaceParams struct {
+	WorkspaceID string
+	SubjectID   string
+}
+
+func (q *Queries) DeleteUserProjectAssignmentsInWorkspace(ctx context.Context, arg DeleteUserProjectAssignmentsInWorkspaceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserProjectAssignmentsInWorkspace, arg.WorkspaceID, arg.SubjectID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUserProjectOverridesInWorkspace = `-- name: DeleteUserProjectOverridesInWorkspace :execrows
+DELETE FROM access.project_permission_overrides
+WHERE workspace_id = $1 AND user_id = $2
+`
+
+type DeleteUserProjectOverridesInWorkspaceParams struct {
+	WorkspaceID string
+	UserID      string
+}
+
+func (q *Queries) DeleteUserProjectOverridesInWorkspace(ctx context.Context, arg DeleteUserProjectOverridesInWorkspaceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserProjectOverridesInWorkspace, arg.WorkspaceID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteUserTOTP = `-- name: DeleteUserTOTP :execrows
 DELETE FROM access.user_totp
 WHERE user_id = $1
@@ -329,6 +722,37 @@ WHERE user_id = $1
 
 func (q *Queries) DeleteUserTOTP(ctx context.Context, userID string) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteUserTOTP, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteWorkspace = `-- name: DeleteWorkspace :execrows
+DELETE FROM access.workspaces
+WHERE id = $1 AND kind = 'team'
+`
+
+func (q *Queries) DeleteWorkspace(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteWorkspace, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteWorkspaceMember = `-- name: DeleteWorkspaceMember :execrows
+DELETE FROM access.workspace_members
+WHERE workspace_id = $1 AND user_id = $2
+`
+
+type DeleteWorkspaceMemberParams struct {
+	WorkspaceID string
+	UserID      string
+}
+
+func (q *Queries) DeleteWorkspaceMember(ctx context.Context, arg DeleteWorkspaceMemberParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteWorkspaceMember, arg.WorkspaceID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}
@@ -382,6 +806,54 @@ func (q *Queries) GetAuthChallengeByTokenHash(ctx context.Context, tokenHash str
 		&i.ExpiresAt,
 		&i.ConsumedAt,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getMemberGroup = `-- name: GetMemberGroup :one
+SELECT
+    g.id,
+    g.workspace_id,
+    g.name,
+    g.description,
+    g.created_by,
+    g.created_at,
+    g.updated_at,
+    (SELECT COUNT(DISTINCT pra.project_id)::bigint
+     FROM access.project_role_assignments pra
+     WHERE pra.workspace_id = g.workspace_id AND pra.subject_type = 'group' AND pra.subject_id = g.id) AS assigned_project_count
+FROM access.member_groups g
+WHERE g.workspace_id = $1 AND g.id = $2
+`
+
+type GetMemberGroupParams struct {
+	WorkspaceID string
+	ID          string
+}
+
+type GetMemberGroupRow struct {
+	ID                   string
+	WorkspaceID          string
+	Name                 string
+	Description          string
+	CreatedBy            string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	AssignedProjectCount int64
+}
+
+func (q *Queries) GetMemberGroup(ctx context.Context, arg GetMemberGroupParams) (GetMemberGroupRow, error) {
+	row := q.db.QueryRow(ctx, getMemberGroup, arg.WorkspaceID, arg.ID)
+	var i GetMemberGroupRow
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AssignedProjectCount,
 	)
 	return i, err
 }
@@ -442,7 +914,7 @@ func (q *Queries) GetSystemSettings(ctx context.Context) (AccessSystemSetting, e
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, display_name, password_hash, role, is_active, created_at, updated_at
+SELECT id, username, display_name, password_hash, role, is_active, created_at, updated_at, expires_at, must_change_password
 FROM access.users
 WHERE id = $1
 `
@@ -459,12 +931,14 @@ func (q *Queries) GetUserByID(ctx context.Context, id string) (AccessUser, error
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ExpiresAt,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, display_name, password_hash, role, is_active, created_at, updated_at
+SELECT id, username, display_name, password_hash, role, is_active, created_at, updated_at, expires_at, must_change_password
 FROM access.users
 WHERE LOWER(username) = LOWER($1)
 `
@@ -481,6 +955,8 @@ func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (AccessUs
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ExpiresAt,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
@@ -501,6 +977,26 @@ func (q *Queries) GetUserTOTP(ctx context.Context, userID string) (AccessUserTot
 		&i.RecoveryCodesHash,
 		&i.LastUsedStep,
 		&i.ConfirmedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getWorkspaceByID = `-- name: GetWorkspaceByID :one
+SELECT id, slug, name, kind, created_at, updated_at
+FROM access.workspaces
+WHERE id = $1
+`
+
+func (q *Queries) GetWorkspaceByID(ctx context.Context, id string) (AccessWorkspace, error) {
+	row := q.db.QueryRow(ctx, getWorkspaceByID, id)
+	var i AccessWorkspace
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.Kind,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -547,6 +1043,73 @@ func (q *Queries) GetWorkspaceForUser(ctx context.Context, arg GetWorkspaceForUs
 		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getWorkspaceInvitationByTokenHash = `-- name: GetWorkspaceInvitationByTokenHash :one
+SELECT
+    i.id,
+    i.workspace_id,
+    w.name AS workspace_name,
+    i.token_hash,
+    i.role,
+    i.account_role,
+    i.target_username,
+    i.note,
+    i.expires_at,
+    i.account_expires_at,
+    i.created_by,
+    COALESCE(u.username, '')::text AS created_by_name,
+    i.accepted_by,
+    i.accepted_at,
+    i.revoked_at,
+    i.created_at
+FROM access.workspace_invitations i
+JOIN access.workspaces w ON w.id = i.workspace_id
+LEFT JOIN access.users u ON u.id = i.created_by
+WHERE i.token_hash = $1
+`
+
+type GetWorkspaceInvitationByTokenHashRow struct {
+	ID               string
+	WorkspaceID      string
+	WorkspaceName    string
+	TokenHash        string
+	Role             string
+	AccountRole      string
+	TargetUsername   string
+	Note             string
+	ExpiresAt        time.Time
+	AccountExpiresAt *time.Time
+	CreatedBy        string
+	CreatedByName    string
+	AcceptedBy       *string
+	AcceptedAt       *time.Time
+	RevokedAt        *time.Time
+	CreatedAt        time.Time
+}
+
+func (q *Queries) GetWorkspaceInvitationByTokenHash(ctx context.Context, tokenHash string) (GetWorkspaceInvitationByTokenHashRow, error) {
+	row := q.db.QueryRow(ctx, getWorkspaceInvitationByTokenHash, tokenHash)
+	var i GetWorkspaceInvitationByTokenHashRow
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.WorkspaceName,
+		&i.TokenHash,
+		&i.Role,
+		&i.AccountRole,
+		&i.TargetUsername,
+		&i.Note,
+		&i.ExpiresAt,
+		&i.AccountExpiresAt,
+		&i.CreatedBy,
+		&i.CreatedByName,
+		&i.AcceptedBy,
+		&i.AcceptedAt,
+		&i.RevokedAt,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -628,6 +1191,29 @@ func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) 
 		arg.Result,
 		arg.IpAddr,
 		arg.Details,
+	)
+	return err
+}
+
+const insertMemberGroupMember = `-- name: InsertMemberGroupMember :exec
+INSERT INTO access.member_group_members (workspace_id, group_id, user_id, added_by)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (workspace_id, group_id, user_id) DO NOTHING
+`
+
+type InsertMemberGroupMemberParams struct {
+	WorkspaceID string
+	GroupID     string
+	UserID      string
+	AddedBy     string
+}
+
+func (q *Queries) InsertMemberGroupMember(ctx context.Context, arg InsertMemberGroupMemberParams) error {
+	_, err := q.db.Exec(ctx, insertMemberGroupMember,
+		arg.WorkspaceID,
+		arg.GroupID,
+		arg.UserID,
+		arg.AddedBy,
 	)
 	return err
 }
@@ -739,6 +1325,315 @@ func (q *Queries) ListActiveUserSessions(ctx context.Context, arg ListActiveUser
 	return items, nil
 }
 
+const listAuditLogs = `-- name: ListAuditLogs :many
+SELECT
+    a.id,
+    a.workspace_id,
+    a.operation_id,
+    a.actor_id,
+    COALESCE(u.username, '')::text AS actor_username,
+    COALESCE(u.display_name, '')::text AS actor_display_name,
+    a.action,
+    a.target_type,
+    a.target_id,
+    a.result,
+    a.ip_addr,
+    a.details,
+    a.created_at
+FROM access.audit_logs a
+LEFT JOIN access.users u ON u.id = a.actor_id
+WHERE (
+    a.workspace_id = $1
+    OR (
+        a.workspace_id IS NULL
+        AND ($2::boolean OR a.actor_id = $3)
+    )
+)
+  AND ($4::text = '' OR a.action ILIKE $4::text || '%')
+  AND ($5::text = '' OR a.result = $5::text)
+  AND (
+      $6::text = ''
+      OR a.action ILIKE '%' || $6::text || '%'
+      OR a.target_type ILIKE '%' || $6::text || '%'
+      OR a.target_id ILIKE '%' || $6::text || '%'
+      OR a.ip_addr ILIKE '%' || $6::text || '%'
+      OR COALESCE(u.username, '') ILIKE '%' || $6::text || '%'
+  )
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT $7 OFFSET $8
+`
+
+type ListAuditLogsParams struct {
+	WorkspaceID       *string
+	IncludeGlobalAuth bool
+	ActorID           *string
+	ActionPrefix      string
+	ResultFilter      string
+	Query             string
+	PageLimit         int32
+	PageOffset        int32
+}
+
+type ListAuditLogsRow struct {
+	ID               string
+	WorkspaceID      *string
+	OperationID      *string
+	ActorID          *string
+	ActorUsername    string
+	ActorDisplayName string
+	Action           string
+	TargetType       string
+	TargetID         string
+	Result           string
+	IpAddr           string
+	Details          []byte
+	CreatedAt        time.Time
+}
+
+func (q *Queries) ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([]ListAuditLogsRow, error) {
+	rows, err := q.db.Query(ctx, listAuditLogs,
+		arg.WorkspaceID,
+		arg.IncludeGlobalAuth,
+		arg.ActorID,
+		arg.ActionPrefix,
+		arg.ResultFilter,
+		arg.Query,
+		arg.PageLimit,
+		arg.PageOffset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAuditLogsRow
+	for rows.Next() {
+		var i ListAuditLogsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.OperationID,
+			&i.ActorID,
+			&i.ActorUsername,
+			&i.ActorDisplayName,
+			&i.Action,
+			&i.TargetType,
+			&i.TargetID,
+			&i.Result,
+			&i.IpAddr,
+			&i.Details,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMemberGroups = `-- name: ListMemberGroups :many
+SELECT
+    g.id,
+    g.workspace_id,
+    g.name,
+    g.description,
+    g.created_by,
+    g.created_at,
+    g.updated_at,
+    (SELECT COUNT(DISTINCT pra.project_id)::bigint
+     FROM access.project_role_assignments pra
+     WHERE pra.workspace_id = g.workspace_id AND pra.subject_type = 'group' AND pra.subject_id = g.id) AS assigned_project_count
+FROM access.member_groups g
+WHERE g.workspace_id = $1
+ORDER BY g.created_at ASC, g.id ASC
+`
+
+type ListMemberGroupsRow struct {
+	ID                   string
+	WorkspaceID          string
+	Name                 string
+	Description          string
+	CreatedBy            string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	AssignedProjectCount int64
+}
+
+func (q *Queries) ListMemberGroups(ctx context.Context, workspaceID string) ([]ListMemberGroupsRow, error) {
+	rows, err := q.db.Query(ctx, listMemberGroups, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMemberGroupsRow
+	for rows.Next() {
+		var i ListMemberGroupsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Name,
+			&i.Description,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AssignedProjectCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectPermissionOverrides = `-- name: ListProjectPermissionOverrides :many
+SELECT
+    o.id,
+    o.workspace_id,
+    o.project_id,
+    o.user_id,
+    COALESCE(u.username, '')::text AS username,
+    COALESCE(u.display_name, '')::text AS display_name,
+    o.permission,
+    o.effect,
+    o.reason,
+    o.expires_at,
+    o.granted_by,
+    o.created_at
+FROM access.project_permission_overrides o
+LEFT JOIN access.users u ON u.id = o.user_id
+WHERE o.workspace_id = $1 AND o.project_id = $2
+ORDER BY o.created_at ASC, o.id ASC
+`
+
+type ListProjectPermissionOverridesParams struct {
+	WorkspaceID string
+	ProjectID   string
+}
+
+type ListProjectPermissionOverridesRow struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   string
+	UserID      string
+	Username    string
+	DisplayName string
+	Permission  string
+	Effect      string
+	Reason      string
+	ExpiresAt   *time.Time
+	GrantedBy   string
+	CreatedAt   time.Time
+}
+
+func (q *Queries) ListProjectPermissionOverrides(ctx context.Context, arg ListProjectPermissionOverridesParams) ([]ListProjectPermissionOverridesRow, error) {
+	rows, err := q.db.Query(ctx, listProjectPermissionOverrides, arg.WorkspaceID, arg.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProjectPermissionOverridesRow
+	for rows.Next() {
+		var i ListProjectPermissionOverridesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.UserID,
+			&i.Username,
+			&i.DisplayName,
+			&i.Permission,
+			&i.Effect,
+			&i.Reason,
+			&i.ExpiresAt,
+			&i.GrantedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectRoleAssignments = `-- name: ListProjectRoleAssignments :many
+SELECT
+    pra.id,
+    pra.workspace_id,
+    pra.project_id,
+    pra.subject_type,
+    pra.subject_id,
+    CASE
+        WHEN pra.subject_type = 'user' THEN COALESCE(NULLIF(u.display_name, ''), u.username, pra.subject_id)
+        ELSE COALESCE(g.name, pra.subject_id)
+    END::text AS subject_label,
+    pra.role,
+    pra.expires_at,
+    pra.granted_by,
+    pra.created_at
+FROM access.project_role_assignments pra
+LEFT JOIN access.users u ON pra.subject_type = 'user' AND u.id = pra.subject_id
+LEFT JOIN access.member_groups g ON pra.subject_type = 'group' AND g.workspace_id = pra.workspace_id AND g.id = pra.subject_id
+WHERE pra.workspace_id = $1 AND pra.project_id = $2
+ORDER BY pra.created_at ASC, pra.id ASC
+`
+
+type ListProjectRoleAssignmentsParams struct {
+	WorkspaceID string
+	ProjectID   string
+}
+
+type ListProjectRoleAssignmentsRow struct {
+	ID           string
+	WorkspaceID  string
+	ProjectID    string
+	SubjectType  string
+	SubjectID    string
+	SubjectLabel string
+	Role         string
+	ExpiresAt    *time.Time
+	GrantedBy    string
+	CreatedAt    time.Time
+}
+
+func (q *Queries) ListProjectRoleAssignments(ctx context.Context, arg ListProjectRoleAssignmentsParams) ([]ListProjectRoleAssignmentsRow, error) {
+	rows, err := q.db.Query(ctx, listProjectRoleAssignments, arg.WorkspaceID, arg.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProjectRoleAssignmentsRow
+	for rows.Next() {
+		var i ListProjectRoleAssignmentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.SubjectLabel,
+			&i.Role,
+			&i.ExpiresAt,
+			&i.GrantedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSecretsVisibleToUser = `-- name: ListSecretsVisibleToUser :many
 SELECT id, workspace_id, scope, owner_user_id, name, kind, description, hint, created_by, created_at, updated_at
 FROM access.secrets
@@ -789,6 +1684,285 @@ func (q *Queries) ListSecretsVisibleToUser(ctx context.Context, arg ListSecretsV
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserGroupIDs = `-- name: ListUserGroupIDs :many
+SELECT group_id
+FROM access.member_group_members
+WHERE workspace_id = $1 AND user_id = $2
+ORDER BY group_id ASC
+`
+
+type ListUserGroupIDsParams struct {
+	WorkspaceID string
+	UserID      string
+}
+
+func (q *Queries) ListUserGroupIDs(ctx context.Context, arg ListUserGroupIDsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listUserGroupIDs, arg.WorkspaceID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var group_id string
+		if err := rows.Scan(&group_id); err != nil {
+			return nil, err
+		}
+		items = append(items, group_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUsers = `-- name: ListUsers :many
+
+SELECT
+    u.id,
+    u.username,
+    u.display_name,
+    u.role,
+    u.is_active,
+    u.expires_at,
+    u.must_change_password,
+    u.created_at,
+    u.updated_at,
+    COALESCE(t.enabled, FALSE)::boolean AS totp_enabled,
+    (SELECT COUNT(*)::bigint FROM access.workspace_members wm WHERE wm.user_id = u.id) AS workspace_count,
+    (SELECT COUNT(*)::bigint FROM access.user_sessions s WHERE s.user_id = u.id AND s.revoked_at IS NULL AND s.expires_at > $1) AS active_session_count
+FROM access.users u
+LEFT JOIN access.user_totp t ON t.user_id = u.id
+ORDER BY (u.role = 'super_admin') DESC, u.created_at ASC, u.id ASC
+`
+
+type ListUsersRow struct {
+	ID                 string
+	Username           string
+	DisplayName        string
+	Role               string
+	IsActive           bool
+	ExpiresAt          *time.Time
+	MustChangePassword bool
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	TotpEnabled        bool
+	WorkspaceCount     int64
+	ActiveSessionCount int64
+}
+
+// Multi-user account administration, team workspaces, invitations, member groups, and project RBAC.
+func (q *Queries) ListUsers(ctx context.Context, expiresAt time.Time) ([]ListUsersRow, error) {
+	rows, err := q.db.Query(ctx, listUsers, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersRow
+	for rows.Next() {
+		var i ListUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.Role,
+			&i.IsActive,
+			&i.ExpiresAt,
+			&i.MustChangePassword,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.TotpEnabled,
+			&i.WorkspaceCount,
+			&i.ActiveSessionCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkspaceGroupMemberships = `-- name: ListWorkspaceGroupMemberships :many
+SELECT group_id, user_id
+FROM access.member_group_members
+WHERE workspace_id = $1
+ORDER BY group_id ASC, created_at ASC
+`
+
+type ListWorkspaceGroupMembershipsRow struct {
+	GroupID string
+	UserID  string
+}
+
+func (q *Queries) ListWorkspaceGroupMemberships(ctx context.Context, workspaceID string) ([]ListWorkspaceGroupMembershipsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkspaceGroupMemberships, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkspaceGroupMembershipsRow
+	for rows.Next() {
+		var i ListWorkspaceGroupMembershipsRow
+		if err := rows.Scan(&i.GroupID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkspaceInvitations = `-- name: ListWorkspaceInvitations :many
+SELECT
+    i.id,
+    i.workspace_id,
+    w.name AS workspace_name,
+    i.token_hash,
+    i.role,
+    i.account_role,
+    i.target_username,
+    i.note,
+    i.expires_at,
+    i.account_expires_at,
+    i.created_by,
+    COALESCE(u.username, '')::text AS created_by_name,
+    i.accepted_by,
+    i.accepted_at,
+    i.revoked_at,
+    i.created_at
+FROM access.workspace_invitations i
+JOIN access.workspaces w ON w.id = i.workspace_id
+LEFT JOIN access.users u ON u.id = i.created_by
+WHERE i.workspace_id = $1
+ORDER BY i.created_at DESC, i.id DESC
+`
+
+type ListWorkspaceInvitationsRow struct {
+	ID               string
+	WorkspaceID      string
+	WorkspaceName    string
+	TokenHash        string
+	Role             string
+	AccountRole      string
+	TargetUsername   string
+	Note             string
+	ExpiresAt        time.Time
+	AccountExpiresAt *time.Time
+	CreatedBy        string
+	CreatedByName    string
+	AcceptedBy       *string
+	AcceptedAt       *time.Time
+	RevokedAt        *time.Time
+	CreatedAt        time.Time
+}
+
+func (q *Queries) ListWorkspaceInvitations(ctx context.Context, workspaceID string) ([]ListWorkspaceInvitationsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkspaceInvitations, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkspaceInvitationsRow
+	for rows.Next() {
+		var i ListWorkspaceInvitationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.WorkspaceName,
+			&i.TokenHash,
+			&i.Role,
+			&i.AccountRole,
+			&i.TargetUsername,
+			&i.Note,
+			&i.ExpiresAt,
+			&i.AccountExpiresAt,
+			&i.CreatedBy,
+			&i.CreatedByName,
+			&i.AcceptedBy,
+			&i.AcceptedAt,
+			&i.RevokedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkspaceMembers = `-- name: ListWorkspaceMembers :many
+SELECT
+    wm.workspace_id,
+    wm.user_id,
+    u.username,
+    u.display_name,
+    u.role AS account_role,
+    wm.role AS workspace_role,
+    u.is_active,
+    u.expires_at,
+    u.must_change_password,
+    wm.created_at AS joined_at
+FROM access.workspace_members wm
+JOIN access.users u ON u.id = wm.user_id
+WHERE wm.workspace_id = $1
+ORDER BY
+    CASE wm.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,
+    wm.created_at ASC,
+    u.username ASC
+`
+
+type ListWorkspaceMembersRow struct {
+	WorkspaceID        string
+	UserID             string
+	Username           string
+	DisplayName        string
+	AccountRole        string
+	WorkspaceRole      string
+	IsActive           bool
+	ExpiresAt          *time.Time
+	MustChangePassword bool
+	JoinedAt           time.Time
+}
+
+func (q *Queries) ListWorkspaceMembers(ctx context.Context, workspaceID string) ([]ListWorkspaceMembersRow, error) {
+	rows, err := q.db.Query(ctx, listWorkspaceMembers, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkspaceMembersRow
+	for rows.Next() {
+		var i ListWorkspaceMembersRow
+		if err := rows.Scan(
+			&i.WorkspaceID,
+			&i.UserID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AccountRole,
+			&i.WorkspaceRole,
+			&i.IsActive,
+			&i.ExpiresAt,
+			&i.MustChangePassword,
+			&i.JoinedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -853,6 +2027,25 @@ func (q *Queries) ListWorkspacesForUser(ctx context.Context, userID string) ([]L
 	return items, nil
 }
 
+const resetUserPassword = `-- name: ResetUserPassword :execrows
+UPDATE access.users
+SET password_hash = $2, must_change_password = TRUE, updated_at = NOW()
+WHERE id = $1
+`
+
+type ResetUserPasswordParams struct {
+	ID           string
+	PasswordHash string
+}
+
+func (q *Queries) ResetUserPassword(ctx context.Context, arg ResetUserPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, resetUserPassword, arg.ID, arg.PasswordHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const revokeAllUserSessions = `-- name: RevokeAllUserSessions :exec
 UPDATE access.user_sessions
 SET revoked_at = $2
@@ -867,6 +2060,26 @@ type RevokeAllUserSessionsParams struct {
 func (q *Queries) RevokeAllUserSessions(ctx context.Context, arg RevokeAllUserSessionsParams) error {
 	_, err := q.db.Exec(ctx, revokeAllUserSessions, arg.UserID, arg.RevokedAt)
 	return err
+}
+
+const revokeOtherUserSessions = `-- name: RevokeOtherUserSessions :execrows
+UPDATE access.user_sessions
+SET revoked_at = $3
+WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL
+`
+
+type RevokeOtherUserSessionsParams struct {
+	UserID    string
+	ID        string
+	RevokedAt *time.Time
+}
+
+func (q *Queries) RevokeOtherUserSessions(ctx context.Context, arg RevokeOtherUserSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeOtherUserSessions, arg.UserID, arg.ID, arg.RevokedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const revokeUserSession = `-- name: RevokeUserSession :execrows
@@ -889,6 +2102,26 @@ func (q *Queries) RevokeUserSession(ctx context.Context, arg RevokeUserSessionPa
 	return result.RowsAffected(), nil
 }
 
+const revokeWorkspaceInvitation = `-- name: RevokeWorkspaceInvitation :execrows
+UPDATE access.workspace_invitations
+SET revoked_at = $3
+WHERE workspace_id = $1 AND id = $2 AND accepted_at IS NULL AND revoked_at IS NULL
+`
+
+type RevokeWorkspaceInvitationParams struct {
+	WorkspaceID string
+	ID          string
+	RevokedAt   *time.Time
+}
+
+func (q *Queries) RevokeWorkspaceInvitation(ctx context.Context, arg RevokeWorkspaceInvitationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeWorkspaceInvitation, arg.WorkspaceID, arg.ID, arg.RevokedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const touchUserSession = `-- name: TouchUserSession :exec
 UPDATE access.user_sessions
 SET last_seen_at = $2
@@ -903,6 +2136,103 @@ type TouchUserSessionParams struct {
 func (q *Queries) TouchUserSession(ctx context.Context, arg TouchUserSessionParams) error {
 	_, err := q.db.Exec(ctx, touchUserSession, arg.ID, arg.LastSeenAt)
 	return err
+}
+
+const updateMemberGroup = `-- name: UpdateMemberGroup :one
+UPDATE access.member_groups
+SET name = $3, description = $4, updated_at = NOW()
+WHERE workspace_id = $1 AND id = $2
+RETURNING id, workspace_id, name, description, created_by, created_at, updated_at
+`
+
+type UpdateMemberGroupParams struct {
+	WorkspaceID string
+	ID          string
+	Name        string
+	Description string
+}
+
+func (q *Queries) UpdateMemberGroup(ctx context.Context, arg UpdateMemberGroupParams) (AccessMemberGroup, error) {
+	row := q.db.QueryRow(ctx, updateMemberGroup,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+	)
+	var i AccessMemberGroup
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateUserAdmin = `-- name: UpdateUserAdmin :one
+UPDATE access.users
+SET
+    display_name = $2,
+    role = $3,
+    is_active = $4,
+    expires_at = $5,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, username, display_name, password_hash, role, is_active, created_at, updated_at, expires_at, must_change_password
+`
+
+type UpdateUserAdminParams struct {
+	ID          string
+	DisplayName string
+	Role        string
+	IsActive    bool
+	ExpiresAt   *time.Time
+}
+
+func (q *Queries) UpdateUserAdmin(ctx context.Context, arg UpdateUserAdminParams) (AccessUser, error) {
+	row := q.db.QueryRow(ctx, updateUserAdmin,
+		arg.ID,
+		arg.DisplayName,
+		arg.Role,
+		arg.IsActive,
+		arg.ExpiresAt,
+	)
+	var i AccessUser
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.DisplayName,
+		&i.PasswordHash,
+		&i.Role,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ExpiresAt,
+		&i.MustChangePassword,
+	)
+	return i, err
+}
+
+const updateUserPassword = `-- name: UpdateUserPassword :execrows
+UPDATE access.users
+SET password_hash = $2, must_change_password = FALSE, updated_at = NOW()
+WHERE id = $1 AND is_active = TRUE
+`
+
+type UpdateUserPasswordParams struct {
+	ID           string
+	PasswordHash string
+}
+
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateUserPassword, arg.ID, arg.PasswordHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateUserTOTPLastUsedStep = `-- name: UpdateUserTOTPLastUsedStep :execrows
@@ -944,6 +2274,57 @@ func (q *Queries) UpdateUserTOTPRecoveryCodes(ctx context.Context, arg UpdateUse
 	return err
 }
 
+const updateWorkspaceMemberRole = `-- name: UpdateWorkspaceMemberRole :one
+UPDATE access.workspace_members
+SET role = $3
+WHERE workspace_id = $1 AND user_id = $2
+RETURNING workspace_id, user_id, role, created_at
+`
+
+type UpdateWorkspaceMemberRoleParams struct {
+	WorkspaceID string
+	UserID      string
+	Role        string
+}
+
+func (q *Queries) UpdateWorkspaceMemberRole(ctx context.Context, arg UpdateWorkspaceMemberRoleParams) (AccessWorkspaceMember, error) {
+	row := q.db.QueryRow(ctx, updateWorkspaceMemberRole, arg.WorkspaceID, arg.UserID, arg.Role)
+	var i AccessWorkspaceMember
+	err := row.Scan(
+		&i.WorkspaceID,
+		&i.UserID,
+		&i.Role,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const updateWorkspaceName = `-- name: UpdateWorkspaceName :one
+UPDATE access.workspaces
+SET name = $2, updated_at = NOW()
+WHERE id = $1
+RETURNING id, slug, name, kind, created_at, updated_at
+`
+
+type UpdateWorkspaceNameParams struct {
+	ID   string
+	Name string
+}
+
+func (q *Queries) UpdateWorkspaceName(ctx context.Context, arg UpdateWorkspaceNameParams) (AccessWorkspace, error) {
+	row := q.db.QueryRow(ctx, updateWorkspaceName, arg.ID, arg.Name)
+	var i AccessWorkspace
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.Kind,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const upsertPendingUserTOTP = `-- name: UpsertPendingUserTOTP :one
 INSERT INTO access.user_totp (
     user_id,
@@ -982,6 +2363,67 @@ func (q *Queries) UpsertPendingUserTOTP(ctx context.Context, arg UpsertPendingUs
 		&i.ConfirmedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertProjectPermissionOverride = `-- name: UpsertProjectPermissionOverride :one
+INSERT INTO access.project_permission_overrides (
+    id,
+    workspace_id,
+    project_id,
+    user_id,
+    permission,
+    effect,
+    reason,
+    expires_at,
+    granted_by
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+ON CONFLICT (workspace_id, project_id, user_id, permission) DO UPDATE
+SET
+    effect = EXCLUDED.effect,
+    reason = EXCLUDED.reason,
+    expires_at = EXCLUDED.expires_at,
+    granted_by = EXCLUDED.granted_by
+RETURNING id, workspace_id, project_id, user_id, permission, effect, reason, expires_at, granted_by, created_at
+`
+
+type UpsertProjectPermissionOverrideParams struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   string
+	UserID      string
+	Permission  string
+	Effect      string
+	Reason      string
+	ExpiresAt   *time.Time
+	GrantedBy   string
+}
+
+func (q *Queries) UpsertProjectPermissionOverride(ctx context.Context, arg UpsertProjectPermissionOverrideParams) (AccessProjectPermissionOverride, error) {
+	row := q.db.QueryRow(ctx, upsertProjectPermissionOverride,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.UserID,
+		arg.Permission,
+		arg.Effect,
+		arg.Reason,
+		arg.ExpiresAt,
+		arg.GrantedBy,
+	)
+	var i AccessProjectPermissionOverride
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.UserID,
+		&i.Permission,
+		&i.Effect,
+		&i.Reason,
+		&i.ExpiresAt,
+		&i.GrantedBy,
+		&i.CreatedAt,
 	)
 	return i, err
 }

@@ -135,6 +135,20 @@ export function buildCommandItems({
       onSelect: () => onNavigateTarget('/settings?tab=notifications'),
     },
     {
+      id: 'nav-team',
+      group: '设置',
+      title: '团队与成员',
+      subtitle: '管理团队空间、多用户账户、邀请链接、成员组与项目权限预览',
+      onSelect: () => onNavigateTarget('/settings?tab=team'),
+    },
+    {
+      id: 'nav-security',
+      group: '设置',
+      title: '账户与安全',
+      subtitle: '修改密码、TOTP 两步验证、在线会话与安全审计日志',
+      onSelect: () => onNavigateTarget('/settings?tab=security'),
+    },
+    {
       id: 'act-theme',
       group: '外观',
       title: '切换深色 / 浅色主题',

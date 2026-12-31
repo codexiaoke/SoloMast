@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useToastStore } from '../../../../../shared/hooks/use-toast';
+import { selectable } from './certificate-model';
 import type { EditProps } from './fields';
 import { problem, useChange } from './hosting';
 import { normalize, webError } from './website-model';
 
 export function useSiteSubmit(
   { v, item, items, apps, secret }: EditProps & { secret: string },
-  readOnly: boolean,
   close: () => void,
 ) {
   const [error, setError] = useState('');
@@ -18,23 +18,30 @@ export function useSiteSubmit(
   const canPublish =
     !item &&
     v.kind === 'site' &&
-    (v.tls === 'acme' || v.tls === 'auto') &&
+    (v.tls === 'certificate' || v.tls === 'auto') &&
     !!v.deviceId &&
     items.some(
       (r) =>
         r.spec.kind === 'gateway' &&
         r.spec.deviceId === v.deviceId &&
         r.state === 'running' &&
-        r.applied === r.revision &&
-        (v.tls !== 'acme' || r.spec.port === 80),
+        r.applied === r.revision,
     ) &&
     apps.devices.some((d) => d.id === v.deviceId && d.online && d.allowed);
 
   const toast = useToastStore((s) => s.show);
   function submit(publish = false) {
-    if (readOnly || pending) return;
+    if (pending) return;
     const spec = normalize(v);
     const issue = webError(spec);
+    if (
+      site &&
+      spec.tls === 'certificate' &&
+      !items.some((r) => r.id === spec.certificateId && selectable(r, spec.hosts ?? []))
+    ) {
+      setError('请选择有效且覆盖全部域名的证书。');
+      return;
+    }
     if (issue) {
       setError(issue);
       return;
@@ -53,7 +60,6 @@ export function useSiteSubmit(
         id: item?.id,
         revision: item?.revision,
         spec,
-        privateKey: v.kind === 'certificate' ? secret : undefined,
         password: site ? secret : undefined,
       },
       {
@@ -65,8 +71,8 @@ export function useSiteSubmit(
                 onSuccess: (res) =>
                   toast(
                     res.state === 'running'
-                      ? v.tls === 'acme'
-                        ? '证书已签发，网站已发布'
+                      ? v.tls === 'certificate'
+                        ? '网站已启用 HTTPS 并发布'
                         : '网站已发布，Caddy 将自动申请证书'
                       : '草稿已保存，发布未成功，请检查网站状态。',
                   ),

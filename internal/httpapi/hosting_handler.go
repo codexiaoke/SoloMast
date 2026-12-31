@@ -39,7 +39,11 @@ func publicHosting(rows []ingress.Record, compact bool) ([]api.HostingRecord, er
 			expires = r.TLSExpires.UTC().Format(time.RFC3339)
 			hosts = r.Active.Hosts
 		}
-		out = append(out, api.HostingRecord{TlsExpires: expires, TlsState: r.TLSState, TlsHosts: hosts, TlsRenew: r.Active.AutoRenew, Id: r.ID, Spec: spec, Revision: r.Revision, Applied: r.Applied, UpdatedAt: r.Updated.UTC().Format(time.RFC3339), Author: r.Author, State: r.State})
+		var renewAt string
+		if r.TLSRetry != nil {
+			renewAt = r.TLSRetry.UTC().Format(time.RFC3339)
+		}
+		out = append(out, api.HostingRecord{ActiveCertificateId: r.Active.CertificateID, ActiveDeviceId: r.Active.DeviceID, ActiveTls: r.Active.TLS, ActiveHosts: r.Active.Hosts, Events: r.Info.Events, Challenges: r.Info.Challenges, RenewAt: renewAt, InstalledFingerprint: r.Info.Installed, TlsExpires: expires, TlsState: r.TLSState, TlsHosts: hosts, TlsRenew: r.Active.AutoRenew, Id: r.ID, Spec: spec, Revision: r.Revision, Applied: r.Applied, UpdatedAt: r.Updated.UTC().Format(time.RFC3339), Author: r.Author, State: r.State})
 	}
 	return out, nil
 }
@@ -72,6 +76,13 @@ func (h *apiHandler) ChangeHosting(ctx context.Context, req api.ChangeHostingReq
 	}
 	b := req.Body
 	c := ingress.Change{Action: string(b.Action), ID: b.Id, Revision: b.Revision, Version: b.Version, PrivateKey: b.PrivateKey, Password: b.Password}
+	c.UnlockDNS = func() error {
+		actor, err := h.vaultActor(ctx, req.WorkspaceId, true)
+		if err != nil {
+			return err
+		}
+		return h.connections.Vault.RequireUnlocked(ctx, actor)
+	}
 	if b.Spec != nil {
 		raw, err := json.Marshal(b.Spec)
 		if err != nil {

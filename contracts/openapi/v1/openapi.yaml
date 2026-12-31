@@ -494,6 +494,29 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/auth/password:
+    post:
+      operationId: changePassword
+      summary: Change the signed-in user's password and optionally revoke other active sessions
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Password updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangePasswordResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/v1/workspaces:
     get:
       operationId: listWorkspaces
@@ -509,6 +532,843 @@ paths:
                 $ref: '#/components/schemas/WorkspaceListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+    post:
+      operationId: createWorkspace
+      summary: Create a shared team workspace owned by the current user
+      tags:
+        - workspaces
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkspaceRequest'
+      responses:
+        '201':
+          description: Created team workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}:
+    patch:
+      operationId: updateWorkspace
+      summary: Rename a workspace
+      tags:
+        - workspaces
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkspaceRequest'
+      responses:
+        '200':
+          description: Updated workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteWorkspace
+      summary: Dissolve a team workspace (owner only)
+      tags:
+        - workspaces
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '204':
+          description: Team workspace deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/convert-to-team:
+    post:
+      operationId: convertWorkspaceToTeam
+      summary: Upgrade a personal workspace in place into a team workspace and provision a fresh personal space
+      tags:
+        - workspaces
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvertWorkspaceToTeamRequest'
+      responses:
+        '200':
+          description: Upgraded team workspace and fresh personal workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvertWorkspaceToTeamResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/transfer-ownership:
+    post:
+      operationId: transferWorkspaceOwnership
+      summary: Transfer ownership of a team workspace to another active member
+      tags:
+        - workspaces
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferWorkspaceOwnershipRequest'
+      responses:
+        '204':
+          description: Ownership transferred
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/members:
+    get:
+      operationId: listWorkspaceMembers
+      summary: List members of a workspace
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Workspace members
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceMemberListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: addWorkspaceMember
+      summary: Add an existing active user to a team workspace
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddWorkspaceMemberRequest'
+      responses:
+        '201':
+          description: Added workspace member
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceMemberItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/members/{userId}:
+    patch:
+      operationId: updateWorkspaceMemberRole
+      summary: Update a workspace member's role
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkspaceMemberRoleRequest'
+      responses:
+        '204':
+          description: Member role updated
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: removeWorkspaceMember
+      summary: Remove a member from a team workspace and revoke workspace grants
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Removal handover summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberRemovalHandoverResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/invitations:
+    get:
+      operationId: listWorkspaceInvitations
+      summary: List invitations created for a team workspace
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Invitation list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceInvitationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createWorkspaceInvitation
+      summary: Create a single-use invitation link for a team workspace
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkspaceInvitationRequest'
+      responses:
+        '201':
+          description: Invitation created with one-time raw token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateWorkspaceInvitationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/workspaces/{workspaceId}/invitations/{invitationId}:
+    delete:
+      operationId: revokeWorkspaceInvitation
+      summary: Revoke a pending workspace invitation
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: invitationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Invitation revoked
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/invitations/{token}:
+    get:
+      operationId: getInvitationPreview
+      summary: Preview safe non-secret metadata for a workspace invitation link
+      tags:
+        - team
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Invitation preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationPreviewResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/invitations/{token}/accept:
+    post:
+      operationId: acceptWorkspaceInvitation
+      summary: Accept a workspace invitation using an existing session or by registering a new account
+      tags:
+        - team
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptWorkspaceInvitationRequest'
+      responses:
+        '200':
+          description: Workspace joined
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptWorkspaceInvitationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/groups:
+    get:
+      operationId: listMemberGroups
+      summary: List collaborator member groups in a workspace
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Member groups
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberGroupListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createMemberGroup
+      summary: Create a collaborator member group
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertMemberGroupRequest'
+      responses:
+        '201':
+          description: Created member group
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberGroupItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/groups/{groupId}:
+    patch:
+      operationId: updateMemberGroup
+      summary: Update a member group name and description
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertMemberGroupRequest'
+      responses:
+        '200':
+          description: Updated member group
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberGroupItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteMemberGroup
+      summary: Delete a member group and revoke its project role bindings
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Member group deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/groups/{groupId}/members:
+    put:
+      operationId: setMemberGroupMembers
+      summary: Replace the member list of a workspace group
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetMemberGroupMembersRequest'
+      responses:
+        '200':
+          description: Updated member group
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberGroupItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/access:
+    get:
+      operationId: getProjectAccess
+      summary: Get project RBAC role assignments, overrides, and catalog
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Project access summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectAccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/role-assignments:
+    post:
+      operationId: createProjectRoleAssignment
+      summary: Bind a user or member group to a built-in project role
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProjectRoleAssignmentRequest'
+      responses:
+        '201':
+          description: Created role assignment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectRoleAssignmentItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/role-assignments/{assignmentId}:
+    delete:
+      operationId: deleteProjectRoleAssignment
+      summary: Revoke a project role assignment
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Role assignment revoked
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/permission-overrides:
+    put:
+      operationId: upsertProjectPermissionOverride
+      summary: Grant or explicitly deny a specific project permission for one member
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertProjectPermissionOverrideRequest'
+      responses:
+        '200':
+          description: Saved permission override
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectPermissionOverrideItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/permission-overrides/{overrideId}:
+    delete:
+      operationId: deleteProjectPermissionOverride
+      summary: Remove a per-user project permission override
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: overrideId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Permission override deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/projects/{projectId}/permission-preview:
+    post:
+      operationId: previewProjectPermissions
+      summary: Preview before-and-after effective permissions for a member on a project
+      tags:
+        - team
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewProjectPermissionsRequest'
+      responses:
+        '200':
+          description: Permission preview result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewProjectPermissionsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/admin/users:
+    get:
+      operationId: listAdminUsers
+      summary: List all local user accounts (super admin only)
+      tags:
+        - team
+      responses:
+        '200':
+          description: User account list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createAdminUser
+      summary: Create a new member or temporary local account (super admin only)
+      tags:
+        - team
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: Created user account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/admin/users/{userId}:
+    patch:
+      operationId: updateAdminUser
+      summary: Update account profile, role, active state, or expiry (super admin only)
+      tags:
+        - team
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: Updated user account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/admin/users/{userId}/reset-password:
+    post:
+      operationId: resetAdminUserPassword
+      summary: Reset a user's password and revoke all active sessions (super admin only)
+      tags:
+        - team
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetUserPasswordRequest'
+      responses:
+        '204':
+          description: Password reset and sessions revoked
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/workspaces/{workspaceId}/audit-logs:
+    get:
+      operationId: listAuditLogs
+      summary: List redacted security audit logs for a workspace
+      tags:
+        - auth
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - name: actionPrefix
+          in: query
+          schema:
+            type: string
+        - name: result
+          in: query
+          schema:
+            $ref: '#/components/schemas/AuditResult'
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Paginated security audit logs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/workspaces/{workspaceId}/ideas:
     get:
       operationId: listIdeas
@@ -8427,6 +9287,11 @@ components:
           $ref: '#/components/schemas/UserRole'
         isActive:
           type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+        mustChangePassword:
+          type: boolean
         totpEnabled:
           type: boolean
         createdAt:
@@ -8678,6 +9543,33 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuthSession'
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - currentPassword
+        - newPassword
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+        revokeOtherSessions:
+          type: boolean
+          default: true
+    ChangePasswordResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - revokedOtherSessions
+      properties:
+        revokedOtherSessions:
+          type: integer
+          format: int64
     WorkspaceListResponse:
       type: object
       additionalProperties: false
@@ -8688,6 +9580,882 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Workspace'
+    CreateWorkspaceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: string
+          maxLength: 64
+    UpdateWorkspaceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+    ConvertWorkspaceToTeamRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
+    ConvertWorkspaceToTeamResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - workspace
+        - newPersonalWorkspace
+      properties:
+        workspace:
+          $ref: '#/components/schemas/Workspace'
+        newPersonalWorkspace:
+          $ref: '#/components/schemas/Workspace'
+    TransferWorkspaceOwnershipRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - targetUserId
+      properties:
+        targetUserId:
+          type: string
+    WorkspaceMemberItem:
+      type: object
+      additionalProperties: false
+      required:
+        - userId
+        - username
+        - displayName
+        - accountRole
+        - workspaceRole
+        - isActive
+        - mustChangePassword
+        - groupIds
+        - joinedAt
+      properties:
+        userId:
+          type: string
+        username:
+          type: string
+        displayName:
+          type: string
+        accountRole:
+          $ref: '#/components/schemas/UserRole'
+        workspaceRole:
+          $ref: '#/components/schemas/WorkspaceRole'
+        isActive:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+        mustChangePassword:
+          type: boolean
+        groupIds:
+          type: array
+          items:
+            type: string
+        joinedAt:
+          type: string
+          format: date-time
+    WorkspaceMemberListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceMemberItem'
+    AddWorkspaceMemberRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        userId:
+          type: string
+        username:
+          type: string
+        role:
+          $ref: '#/components/schemas/WorkspaceRole'
+    MemberRemovalHandoverResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - removedUserId
+        - removedGroups
+        - removedRoleAssignments
+        - removedOverrides
+      properties:
+        removedUserId:
+          type: string
+        removedGroups:
+          type: integer
+        removedRoleAssignments:
+          type: integer
+        removedOverrides:
+          type: integer
+    UpdateWorkspaceMemberRoleRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+      properties:
+        role:
+          $ref: '#/components/schemas/WorkspaceRole'
+    WorkspaceInvitationItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - role
+        - accountRole
+        - targetUsername
+        - note
+        - status
+        - expiresAt
+        - createdBy
+        - createdByName
+        - createdAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        role:
+          $ref: '#/components/schemas/WorkspaceRole'
+        accountRole:
+          $ref: '#/components/schemas/UserRole'
+        targetUsername:
+          type: string
+        note:
+          type: string
+        status:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        accountExpiresAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        createdByName:
+          type: string
+        acceptedAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    WorkspaceInvitationListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceInvitationItem'
+    CreateWorkspaceInvitationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          $ref: '#/components/schemas/WorkspaceRole'
+        accountRole:
+          $ref: '#/components/schemas/UserRole'
+        targetUsername:
+          type: string
+          maxLength: 64
+        note:
+          type: string
+          maxLength: 300
+        expiresInHours:
+          type: integer
+          minimum: 1
+          maximum: 720
+        accountExpiresAt:
+          type: string
+          format: date-time
+    CreateWorkspaceInvitationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - invitation
+        - token
+        - invitePath
+      properties:
+        invitation:
+          $ref: '#/components/schemas/WorkspaceInvitationItem'
+        token:
+          type: string
+        invitePath:
+          type: string
+    InvitationPreviewResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - workspaceName
+        - role
+        - accountRole
+        - targetUsername
+        - note
+        - invitedBy
+        - expiresAt
+        - valid
+        - status
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        workspaceName:
+          type: string
+        role:
+          $ref: '#/components/schemas/WorkspaceRole'
+        accountRole:
+          $ref: '#/components/schemas/UserRole'
+        targetUsername:
+          type: string
+        note:
+          type: string
+        invitedBy:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        accountExpiresAt:
+          type: string
+          format: date-time
+        valid:
+          type: boolean
+        status:
+          type: string
+    AcceptWorkspaceInvitationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          maxLength: 64
+        displayName:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+          maxLength: 128
+    AcceptWorkspaceInvitationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - workspace
+        - user
+        - createdAccount
+      properties:
+        workspace:
+          $ref: '#/components/schemas/Workspace'
+        user:
+          $ref: '#/components/schemas/AuthUser'
+        createdAccount:
+          type: boolean
+    MemberGroupItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspaceId
+        - name
+        - description
+        - memberUserIds
+        - assignedProjectCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        memberUserIds:
+          type: array
+          items:
+            type: string
+        assignedProjectCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    MemberGroupListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberGroupItem'
+    UpsertMemberGroupRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        description:
+          type: string
+          maxLength: 300
+    SetMemberGroupMembersRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - userIds
+      properties:
+        userIds:
+          type: array
+          items:
+            type: string
+    ProjectSubjectType:
+      type: string
+      enum:
+        - user
+        - group
+    ProjectRole:
+      type: string
+      enum:
+        - lead
+        - developer
+        - operator
+        - tester
+        - guest
+    ProjectRoleAssignmentItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - projectId
+        - subjectType
+        - subjectId
+        - subjectLabel
+        - role
+        - grantedBy
+        - createdAt
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+        subjectType:
+          $ref: '#/components/schemas/ProjectSubjectType'
+        subjectId:
+          type: string
+        subjectLabel:
+          type: string
+        role:
+          $ref: '#/components/schemas/ProjectRole'
+        expiresAt:
+          type: string
+          format: date-time
+        grantedBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    PermissionEffect:
+      type: string
+      enum:
+        - allow
+        - deny
+    ProjectPermissionOverrideItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - projectId
+        - userId
+        - username
+        - displayName
+        - permission
+        - effect
+        - reason
+        - grantedBy
+        - createdAt
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+        userId:
+          type: string
+        username:
+          type: string
+        displayName:
+          type: string
+        permission:
+          type: string
+        effect:
+          $ref: '#/components/schemas/PermissionEffect'
+        reason:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        grantedBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    RoleCatalogItem:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - label
+        - description
+        - permissions
+      properties:
+        role:
+          $ref: '#/components/schemas/ProjectRole'
+        label:
+          type: string
+        description:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+    PermissionCatalogItem:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - label
+        - category
+        - sensitive
+        - description
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        category:
+          type: string
+        sensitive:
+          type: boolean
+        description:
+          type: string
+    ProjectAccessResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - projectId
+        - visibility
+        - assignments
+        - overrides
+        - roles
+        - permissions
+      properties:
+        projectId:
+          type: string
+        visibility:
+          type: string
+        assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectRoleAssignmentItem'
+        overrides:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectPermissionOverrideItem'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleCatalogItem'
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionCatalogItem'
+    CreateProjectRoleAssignmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - subjectType
+        - subjectId
+        - role
+      properties:
+        subjectType:
+          $ref: '#/components/schemas/ProjectSubjectType'
+        subjectId:
+          type: string
+        role:
+          $ref: '#/components/schemas/ProjectRole'
+        expiresAt:
+          type: string
+          format: date-time
+    UpsertProjectPermissionOverrideRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - userId
+        - permission
+        - effect
+      properties:
+        userId:
+          type: string
+        permission:
+          type: string
+        effect:
+          $ref: '#/components/schemas/PermissionEffect'
+        reason:
+          type: string
+          maxLength: 300
+        expiresAt:
+          type: string
+          format: date-time
+    PreviewProjectPermissionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - targetUserId
+      properties:
+        targetUserId:
+          type: string
+        hypotheticalVisibility:
+          type: string
+        addAssignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateProjectRoleAssignmentRequest'
+        removeAssignmentIds:
+          type: array
+          items:
+            type: string
+        addOverrides:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpsertProjectPermissionOverrideRequest'
+        removeOverrideIds:
+          type: array
+          items:
+            type: string
+        removeFromGroupIds:
+          type: array
+          items:
+            type: string
+        addToGroupIds:
+          type: array
+          items:
+            type: string
+    PermissionSourceItem:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - label
+        - effect
+      properties:
+        kind:
+          type: string
+        label:
+          type: string
+        effect:
+          type: string
+        reason:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    PermissionDecisionItem:
+      type: object
+      additionalProperties: false
+      required:
+        - permission
+        - label
+        - category
+        - sensitive
+        - allowed
+        - sources
+      properties:
+        permission:
+          type: string
+        label:
+          type: string
+        category:
+          type: string
+        sensitive:
+          type: boolean
+        allowed:
+          type: boolean
+        deniedBy:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionSourceItem'
+    PermissionEvaluationItem:
+      type: object
+      additionalProperties: false
+      required:
+        - canView
+        - visibilitySource
+        - decisions
+      properties:
+        canView:
+          type: boolean
+        visibilitySource:
+          type: string
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionDecisionItem'
+    PermissionPreviewChangeItem:
+      type: object
+      additionalProperties: false
+      required:
+        - permission
+        - label
+        - before
+        - after
+        - summary
+      properties:
+        permission:
+          type: string
+        label:
+          type: string
+        before:
+          type: boolean
+        after:
+          type: boolean
+        summary:
+          type: string
+    PreviewProjectPermissionsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - targetUserId
+        - targetUsername
+        - targetDisplayName
+        - workspaceRole
+        - before
+        - after
+        - changes
+      properties:
+        targetUserId:
+          type: string
+        targetUsername:
+          type: string
+        targetDisplayName:
+          type: string
+        workspaceRole:
+          $ref: '#/components/schemas/WorkspaceRole'
+        before:
+          $ref: '#/components/schemas/PermissionEvaluationItem'
+        after:
+          $ref: '#/components/schemas/PermissionEvaluationItem'
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionPreviewChangeItem'
+    AdminUserItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - username
+        - displayName
+        - role
+        - isActive
+        - mustChangePassword
+        - totpEnabled
+        - workspaceCount
+        - activeSessionCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        displayName:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        isActive:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+        mustChangePassword:
+          type: boolean
+        totpEnabled:
+          type: boolean
+        workspaceCount:
+          type: integer
+        activeSessionCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AdminUserListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserItem'
+    CreateUserRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 64
+        displayName:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        role:
+          $ref: '#/components/schemas/UserRole'
+        expiresAt:
+          type: string
+          format: date-time
+        workspaceId:
+          type: string
+        workspaceRole:
+          $ref: '#/components/schemas/WorkspaceRole'
+    UpdateUserRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        displayName:
+          type: string
+          maxLength: 100
+        role:
+          $ref: '#/components/schemas/UserRole'
+        isActive:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+        clearExpiry:
+          type: boolean
+    ResetUserPasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - newPassword
+      properties:
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+    AuditResult:
+      type: string
+      enum:
+        - success
+        - denied
+        - failed
+    AuditLogEntry:
+      type: object
+      required:
+        - id
+        - action
+        - targetType
+        - targetId
+        - result
+        - ipAddr
+        - details
+        - createdAt
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        operationId:
+          type: string
+        actorId:
+          type: string
+        actorUsername:
+          type: string
+        actorDisplayName:
+          type: string
+        action:
+          type: string
+        targetType:
+          type: string
+        targetId:
+          type: string
+        result:
+          $ref: '#/components/schemas/AuditResult'
+        ipAddr:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+    AuditLogPage:
+      type: object
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogEntry'
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
     IdeaStatus:
       type: string
       enum:
@@ -16641,11 +18409,52 @@ components:
         version:
           type: string
           x-go-type-skip-optional-pointer: true
+        accountId:
+          type: string
+          description: Omit for the workspace-managed Let's Encrypt account, or specify an existing ACME account ID.
+          x-go-type-skip-optional-pointer: true
+        authorityId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        validation:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        validationDeviceId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        dnsZone:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        connectionRevision:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+        algorithm:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        issuer:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        fingerprint:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        hsts:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        hstsSubdomains:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        http3:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        tlsPolicy:
+          type: string
+          x-go-type-skip-optional-pointer: true
         acmeEmail:
           type: string
           x-go-type-skip-optional-pointer: true
         acmeTerms:
           type: boolean
+          description: Confirms acceptance of the CA terms. Required for managed ACME certificates and new custom accounts.
           x-go-type-skip-optional-pointer: true
         autoRenew:
           type: boolean
@@ -16756,6 +18565,36 @@ components:
           type: integer
         applied:
           type: integer
+        activeCertificateId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        installedFingerprint:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        activeDeviceId:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        activeTls:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        renewAt:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        activeHosts:
+          type: array
+          items:
+            type: string
+          x-go-type-skip-optional-pointer: true
+        events:
+          type: array
+          items:
+            type: string
+          x-go-type-skip-optional-pointer: true
+        challenges:
+          type: array
+          items:
+            type: string
+          x-go-type-skip-optional-pointer: true
         tlsExpires:
           type: string
           x-go-type-skip-optional-pointer: true
@@ -16799,6 +18638,10 @@ components:
             - preview
             - apply
             - renew
+            - issue
+            - verify
+            - deployCertificate
+            - editCertificate
             - stop
             - inspect
             - remove

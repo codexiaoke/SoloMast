@@ -353,16 +353,131 @@ func (h *apiHandler) ListWorkspaces(
 	return generated.ListWorkspaces200JSONResponse{Items: items}, nil
 }
 
+// ChangePassword verifies the current password, updates the hash, and optionally revokes other sessions.
+func (h *apiHandler) ChangePassword(
+	ctx context.Context,
+	request generated.ChangePasswordRequestObject,
+) (generated.ChangePasswordResponseObject, error) {
+	svc, err := h.requireAccessService()
+	if err != nil {
+		return nil, err
+	}
+	actor, ok := actorFromContext(ctx)
+	if !ok {
+		return nil, apperr.Unauthenticated("UNAUTHENTICATED", "Authentication required.")
+	}
+	if request.Body == nil {
+		return nil, apperr.InvalidArgument("INVALID_REQUEST", "Request body is required.")
+	}
+	revokeOthers := true
+	if request.Body.RevokeOtherSessions != nil {
+		revokeOthers = *request.Body.RevokeOtherSessions
+	}
+	res, err := svc.ChangePassword(ctx, actor, access.ChangePasswordInput{
+		CurrentPassword:    request.Body.CurrentPassword,
+		NewPassword:        request.Body.NewPassword,
+		RevokeOtherSession: revokeOthers,
+		Meta:               requestMetaFromContext(ctx),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return generated.ChangePassword200JSONResponse{
+		RevokedOtherSessions: res.RevokedOtherSessions,
+	}, nil
+}
+
+// ListAuditLogs returns paginated redacted security audit log entries for a workspace.
+func (h *apiHandler) ListAuditLogs(
+	ctx context.Context,
+	request generated.ListAuditLogsRequestObject,
+) (generated.ListAuditLogsResponseObject, error) {
+	svc, err := h.requireAccessService()
+	if err != nil {
+		return nil, err
+	}
+	actor, ok := actorFromContext(ctx)
+	if !ok {
+		return nil, apperr.Unauthenticated("UNAUTHENTICATED", "Authentication required.")
+	}
+	wsID, err := id.ParseWorkspace(request.WorkspaceId)
+	if err != nil {
+		return nil, apperr.InvalidArgument("INVALID_WORKSPACE_ID", "Invalid workspace.")
+	}
+	filter := access.ListAuditLogsFilter{
+		WorkspaceID:  wsID,
+		ActionPrefix: derefString(request.Params.ActionPrefix),
+		Query:        derefString(request.Params.Q),
+		Limit:        derefInt(request.Params.Limit),
+		Offset:       derefInt(request.Params.Offset),
+	}
+	if request.Params.Result != nil {
+		r := access.AuditResult(*request.Params.Result)
+		filter.Result = &r
+	}
+	page, err := svc.ListAuditLogs(ctx, actor, filter)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]generated.AuditLogEntry, len(page.Items))
+	for i, entry := range page.Items {
+		details := entry.Details
+		if details == nil {
+			details = map[string]any{}
+		}
+		dto := generated.AuditLogEntry{
+			Id:         entry.ID.String(),
+			Action:     entry.Action,
+			TargetType: entry.TargetType,
+			TargetId:   entry.TargetID,
+			Result:     generated.AuditResult(entry.Result),
+			IpAddr:     entry.IPAddr,
+			Details:    details,
+			CreatedAt:  entry.CreatedAt,
+		}
+		if !entry.WorkspaceID.IsZero() {
+			s := entry.WorkspaceID.String()
+			dto.WorkspaceId = &s
+		}
+		if !entry.OperationID.IsZero() {
+			s := entry.OperationID.String()
+			dto.OperationId = &s
+		}
+		if !entry.ActorID.IsZero() {
+			s := entry.ActorID.String()
+			dto.ActorId = &s
+		}
+		if entry.ActorUsername != "" {
+			s := entry.ActorUsername
+			dto.ActorUsername = &s
+		}
+		if entry.ActorDisplayName != "" {
+			s := entry.ActorDisplayName
+			dto.ActorDisplayName = &s
+		}
+		items[i] = dto
+	}
+	return generated.ListAuditLogs200JSONResponse{
+		Items:  items,
+		Total:  page.Total,
+		Limit:  page.Limit,
+		Offset: page.Offset,
+	}, nil
+}
+
 func toAuthUserDTO(u access.User, totpEnabled bool) generated.AuthUser {
+	mustChange := u.MustChangePassword
 	return generated.AuthUser{
-		Id:          u.ID.String(),
-		Username:    u.Username,
-		DisplayName: u.DisplayName,
-		Role:        generated.UserRole(u.Role),
-		IsActive:    u.IsActive,
-		TotpEnabled: totpEnabled,
-		CreatedAt:   u.CreatedAt,
-		UpdatedAt:   u.UpdatedAt,
+		Id:                 u.ID.String(),
+		Username:           u.Username,
+		DisplayName:        u.DisplayName,
+		Role:               generated.UserRole(u.Role),
+		IsActive:           u.IsActive,
+		ExpiresAt:          u.ExpiresAt,
+		MustChangePassword: &mustChange,
+		TotpEnabled:        totpEnabled,
+		CreatedAt:          u.CreatedAt,
+		UpdatedAt:          u.UpdatedAt,
 	}
 }
 

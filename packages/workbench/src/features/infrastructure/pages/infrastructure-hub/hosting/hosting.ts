@@ -71,7 +71,9 @@ export function problem(error: unknown) {
     HOSTING_INVALID: '请检查名称、地址、目录和端口。代理目标需要协议、主机和端口。',
     HOSTING_CHANGED: '名称、域名或端口已占用，或另有修改。请刷新后重试。',
     HOSTING_LINK: '请检查关联资源。发布前先启用依赖，停用或移除前先解除网站引用。',
-    HOSTING_ACME: '证书申请或启用失败，请核对全部域名的解析、80 端口和设备版本。',
+    HOSTING_ACME:
+      '签发失败。HTTP 验证请检查域名解析和 80 端口，DNS 验证请检查 TXT 记录或服务连接。',
+    VAULT_LOCKED: '请先在密钥管理中解锁保险库。',
     HOSTING_CAPABILITY: '请检查网关能力、证书有效期和域名覆盖范围。',
     HOSTING_DNS: '请核对区域、服务连接和写入权限。若请求超时，请先检查服务商处的记录。',
     HOSTING_DNS_CONFLICT: '已有同名冲突记录，未执行修改。请先在服务商处核对。',
