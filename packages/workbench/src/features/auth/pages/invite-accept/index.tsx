@@ -89,7 +89,7 @@ export function InviteAcceptPage({ token }: InviteAcceptPageProps) {
     <div className="flex min-h-dvh items-center justify-center bg-[var(--sm-bg-shell)] p-4">
       <SurfaceCard className="w-full max-w-md space-y-4 p-6">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--sm-accent)]/15 text-[var(--sm-accent)]">
+          <div className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--sm-accent-fill)] text-[var(--sm-accent-text)]">
             <BrandMarkIcon size={16} />
           </div>
           <div>
@@ -99,7 +99,7 @@ export function InviteAcceptPage({ token }: InviteAcceptPageProps) {
         </div>
 
         {loadError ? (
-          <div className="rounded-[var(--sm-radius-md)] border border-[var(--sm-danger)]/40 bg-[var(--sm-bg-well)] p-3 text-[12.5px] text-[var(--sm-danger)]">
+          <div className="rounded-[var(--sm-radius-md)] border border-[var(--sm-danger-border)] bg-[var(--sm-bg-well)] p-3 text-[12.5px] text-[var(--sm-danger-text)]">
             {loadError}
           </div>
         ) : !preview ? (
@@ -136,7 +136,7 @@ export function InviteAcceptPage({ token }: InviteAcceptPageProps) {
                   ，点击下方按钮即可直接加入该团队空间。
                 </p>
                 {submitError ? (
-                  <div className="text-[12px] text-[var(--sm-danger)]">{submitError}</div>
+                  <div className="text-[12px] text-[var(--sm-danger-text)]">{submitError}</div>
                 ) : null}
                 <Button
                   className="w-full"
@@ -177,7 +177,7 @@ export function InviteAcceptPage({ token }: InviteAcceptPageProps) {
                   />
                 </div>
                 {submitError ? (
-                  <div className="text-[12px] text-[var(--sm-danger)]">{submitError}</div>
+                  <div className="text-[12px] text-[var(--sm-danger-text)]">{submitError}</div>
                 ) : null}
                 <Button
                   className="w-full"

@@ -137,8 +137,8 @@ export function GroupEditorDrawer({
                     className={cn(
                       'cursor-pointer rounded-full border px-2.5 py-1 text-[12px] transition-colors',
                       selected
-                        ? 'border-[var(--sm-accent)] bg-[var(--sm-accent)]/15 font-medium text-[var(--sm-text)]'
-                        : 'border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-surface)] text-[var(--sm-text-muted)] hover:text-[var(--sm-text)]',
+                        ? 'border-[var(--sm-accent-border)] bg-[var(--sm-accent-fill)] font-medium text-[var(--sm-accent-text)]'
+                        : 'border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-elevated)] text-[var(--sm-text-muted)] hover:text-[var(--sm-text)]',
                     )}
                   >
                     {selected ? '✓ ' : '+ '}

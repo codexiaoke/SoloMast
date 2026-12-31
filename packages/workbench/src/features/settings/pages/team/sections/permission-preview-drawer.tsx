@@ -144,7 +144,7 @@ export function PermissionPreviewDrawer({
           </div>
 
           {result.changes.length > 0 ? (
-            <div className="space-y-1.5 rounded-[var(--sm-radius-md)] border border-[var(--sm-warn)]/40 bg-[var(--sm-bg-well)] p-3 text-[12px]">
+            <div className="space-y-1.5 rounded-[var(--sm-radius-md)] border border-[var(--sm-tint-amber-border)] bg-[var(--sm-bg-well)] p-3 text-[12px]">
               <div className="font-semibold text-[var(--sm-text)]">
                 模拟变更影响（{result.changes.length} 项权限将变化）
               </div>

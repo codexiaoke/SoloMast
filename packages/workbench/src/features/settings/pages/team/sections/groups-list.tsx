@@ -44,6 +44,8 @@ export function GroupsList({
       <div className="flex flex-wrap items-center gap-2">
         <input
           aria-label="搜索成员组"
+          name="team-group-search"
+          autoComplete="off"
           type="search"
           className={`${TEAM_INPUT_CLS} max-w-64`}
           placeholder="搜索成员组名称或说明"
@@ -121,7 +123,7 @@ export function GroupsList({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-[var(--sm-danger)]"
+                      className="text-[var(--sm-danger-text)]"
                       onClick={() =>
                         mut.deleteGroupMut.mutate(grp.id, {
                           onSuccess: () => showToast(`已删除成员组「${grp.name}」`),

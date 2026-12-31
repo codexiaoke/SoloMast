@@ -181,12 +181,12 @@ export function MemberInviteDrawer({
           </div>
 
           {latestLink ? (
-            <div className="space-y-2 rounded-[var(--sm-radius-md)] border border-[var(--sm-accent)]/40 bg-[var(--sm-bg-well)] p-3">
+            <div className="space-y-2 rounded-[var(--sm-radius-md)] border border-[var(--sm-accent-border)] bg-[var(--sm-bg-well)] p-3">
               <div className="text-[12px] font-medium text-[var(--sm-text)]">
                 一次性邀请链接（仅展示一次，请立即发送给协作者）
               </div>
               <div className="flex items-center gap-2">
-                <code className="sm-mono min-w-0 flex-1 truncate rounded bg-[var(--sm-bg-surface)] px-2 py-1.5 text-[11.5px] text-[var(--sm-text)]">
+                <code className="sm-mono min-w-0 flex-1 truncate rounded bg-[var(--sm-bg-elevated)] px-2 py-1.5 text-[11.5px] text-[var(--sm-text)]">
                   {latestLink}
                 </code>
                 <Button

@@ -151,7 +151,7 @@ export function ProjectRbacPanel({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-[var(--sm-danger)]"
+                  className="text-[var(--sm-danger-text)]"
                   onClick={() =>
                     mut.deleteAssignmentMut.mutate(
                       { projectId: activeProjectId, assignmentId: a.id },
@@ -216,7 +216,7 @@ export function ProjectRbacPanel({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-[var(--sm-danger)]"
+                  className="text-[var(--sm-danger-text)]"
                   onClick={() =>
                     mut.deleteOverrideMut.mutate(
                       { projectId: activeProjectId, overrideId: o.id },

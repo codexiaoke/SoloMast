@@ -78,6 +78,8 @@ export function InvitationsList({
       <div className="flex flex-wrap items-center gap-2">
         <input
           aria-label="搜索邀请记录"
+          name="team-invitation-search"
+          autoComplete="off"
           type="search"
           className={`${TEAM_INPUT_CLS} max-w-64`}
           placeholder="搜索备注、目标用户名或邀请人"
@@ -161,7 +163,7 @@ export function InvitationsList({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-[var(--sm-danger)]"
+                      className="text-[var(--sm-danger-text)]"
                       onClick={() =>
                         mut.revokeInvitationMut.mutate(inv.id, {
                           onSuccess: () => showToast('已撤销邀请链接'),

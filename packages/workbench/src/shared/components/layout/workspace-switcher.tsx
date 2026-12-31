@@ -71,7 +71,7 @@ export function WorkspaceSwitcher({
             className={cn(
               'flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[10.5px] font-semibold',
               isTeam
-                ? 'bg-[var(--sm-accent)]/15 text-[var(--sm-accent)]'
+                ? 'bg-[var(--sm-accent-fill)] text-[var(--sm-accent-text)]'
                 : 'bg-[var(--sm-bg-pill)] text-[var(--sm-text-muted)]',
             )}
           >
@@ -82,7 +82,7 @@ export function WorkspaceSwitcher({
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
-          <span className="rounded bg-[var(--sm-bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--sm-text-muted)]">
+          <span className="rounded bg-[var(--sm-bg-pill)] px-1.5 py-0.5 text-[10px] text-[var(--sm-text-muted)]">
             {isTeam ? '团队' : '个人'}
           </span>
           <ChevronIcon
@@ -96,7 +96,7 @@ export function WorkspaceSwitcher({
       {open ? (
         <div
           role="menu"
-          className="absolute left-2 right-2 top-[calc(100%-2px)] z-40 rounded-[var(--sm-radius-md)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-surface)] p-1 shadow-[var(--sm-shadow-pop)]"
+          className="absolute left-2 right-2 top-[calc(100%-2px)] z-[70] rounded-[var(--sm-radius-lg)] border border-[var(--sm-hairline-strong)] bg-[var(--sm-bg-elevated)] p-1 shadow-[var(--sm-shadow-dialog)]"
         >
           <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--sm-text-muted)]">
             切换工作空间（{workspaces.length}）
@@ -136,7 +136,7 @@ export function WorkspaceSwitcher({
                 setOpen(false);
                 onManageTeams();
               }}
-              className="flex w-full cursor-pointer items-center gap-1.5 rounded-[6px] px-2 py-1.5 text-left text-[11.5px] font-medium text-[var(--sm-accent)] hover:bg-[var(--sm-bg-hover)]"
+              className="flex w-full cursor-pointer items-center gap-1.5 rounded-[6px] px-2 py-1.5 text-left text-[11.5px] font-medium text-[var(--sm-accent-text)] hover:bg-[var(--sm-bg-hover)]"
             >
               <UsersIcon size={13} />
               <span>管理团队空间与成员</span>

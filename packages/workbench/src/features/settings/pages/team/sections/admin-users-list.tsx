@@ -60,6 +60,8 @@ export function AdminUsersList({
       <div className="flex flex-wrap items-center gap-2">
         <input
           aria-label="搜索本地账户"
+          name="admin-user-search"
+          autoComplete="off"
           type="search"
           className={`${TEAM_INPUT_CLS} max-w-64`}
           placeholder="搜索用户名或昵称"
@@ -161,7 +163,11 @@ export function AdminUsersList({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className={u.isActive ? 'text-[var(--sm-danger)]' : 'text-[var(--sm-ok)]'}
+                      className={
+                        u.isActive
+                          ? 'text-[var(--sm-danger-text)]'
+                          : 'text-[var(--sm-tint-emerald-fg)]'
+                      }
                       onClick={() =>
                         mut.updateAdminUserMut.mutate(
                           { userId: u.id, body: { isActive: !u.isActive } },

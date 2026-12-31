@@ -55,7 +55,7 @@ export function WorkspaceStatusStrip({
           <Button
             size="sm"
             variant="ghost"
-            className="text-[var(--sm-danger)]"
+            className="text-[var(--sm-danger-text)]"
             onClick={() => {
               if (!window.confirm(`确定解散团队空间「${activeWs?.name}」？此操作不可撤销。`)) {
                 return;
