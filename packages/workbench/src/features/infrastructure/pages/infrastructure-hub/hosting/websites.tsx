@@ -6,6 +6,7 @@ import { Button } from '../../../../../shared/components/ui/button';
 import { PopoverSelect } from '../../../../../shared/components/ui/popover-select';
 import { EmptyState, SegmentedControl } from '../../../../../shared/components/ui/surface-card';
 import { muted, useStoreIndex } from '../apps/store';
+import { CertificateCenter } from './certificate-center';
 import { Editor, type EditTarget } from './editor';
 import { engines, type Item, problem, useHosting } from './hosting';
 import { Status } from './operations';
@@ -82,10 +83,12 @@ export function Websites({
               onChange={choose}
             />
           )}
-          <Button disabled={!apps || !query.data} onClick={create}>
-            <PlusIcon size={14} />
-            {views[view].action}
-          </Button>
+          {view !== 'certificates' && (
+            <Button disabled={!apps || !query.data} onClick={create}>
+              <PlusIcon size={14} />
+              {views[view].action}
+            </Button>
+          )}
         </>
       }
     >
@@ -112,6 +115,8 @@ export function Websites({
         <EmptyState title="无法读取网站资源" description={problem(error)} />
       ) : !apps || !query.data ? (
         <p className={muted}>正在读取网站资源…</p>
+      ) : view === 'certificates' ? (
+        <CertificateCenter items={items} apps={apps} openSite={(r) => go('sites', r.id)} />
       ) : (
         <>
           {view === 'sites' && (device || apps.devices.length === 1) && (

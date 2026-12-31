@@ -47,7 +47,7 @@ export function Operations({ item, host, edit }: { item: Item; host?: string; ed
   return (
     <div className="flex flex-wrap justify-end gap-1">
       <Button size="sm" variant="ghost" disabled={busy} onClick={edit}>
-        {kind === 'certificate' ? '查看' : '配置'}
+        配置
       </Button>
       {deploy && (!active || item.applied !== item.revision || item.state !== 'running') && (
         <Button

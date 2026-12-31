@@ -6,7 +6,6 @@ import { normalize, webError } from './website-model';
 
 export function useSiteSubmit(
   { v, item, items, apps, secret }: EditProps & { secret: string },
-  readOnly: boolean,
   close: () => void,
 ) {
   const [error, setError] = useState('');
@@ -32,7 +31,7 @@ export function useSiteSubmit(
 
   const toast = useToastStore((s) => s.show);
   function submit(publish = false) {
-    if (readOnly || pending) return;
+    if (pending) return;
     const spec = normalize(v);
     const issue = webError(spec);
     if (issue) {
@@ -53,7 +52,6 @@ export function useSiteSubmit(
         id: item?.id,
         revision: item?.revision,
         spec,
-        privateKey: v.kind === 'certificate' ? secret : undefined,
         password: site ? secret : undefined,
       },
       {

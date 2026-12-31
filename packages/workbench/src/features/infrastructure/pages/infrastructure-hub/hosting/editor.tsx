@@ -62,15 +62,10 @@ function Form({ item, initial, items, apps, close }: Props) {
   };
   const site = v.kind === 'site';
   const gateway = v.kind === 'gateway';
-  const [replaceCert, replace] = useState(false);
-  const readOnly = v.kind === 'certificate' && !!item && !replaceCert;
-  const title =
-    (readOnly ? '查看' : item ? '配置' : gateway ? '配置' : v.kind === 'domain' ? '登记' : '创建') +
-    kinds[v.kind];
+  const title = (item || gateway ? '配置' : v.kind === 'domain' ? '登记' : '创建') + kinds[v.kind];
   const props = { v, item, apps, items, patch, secret, setSecret };
   const { error, setError, save, deploy, pending, canPublish, submit } = useSiteSubmit(
     props,
-    readOnly,
     close,
   );
   return (
@@ -85,7 +80,7 @@ function Form({ item, initial, items, apps, close }: Props) {
       footer={
         <>
           <Button variant="ghost" disabled={pending} onClick={close}>
-            {readOnly ? '关闭' : '取消'}
+            取消
           </Button>
           <div className="flex min-w-0 items-center gap-3">
             {(error || save.error) && (
@@ -93,36 +88,20 @@ function Form({ item, initial, items, apps, close }: Props) {
                 {error || problem(save.error)}
               </span>
             )}
-            {readOnly && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  replace(true);
-                  patch({ pem: '' });
-                }}
-              >
-                更换证书
-              </Button>
-            )}
-            {!readOnly && (
-              <Button
-                type="submit"
-                form="hosting-edit"
-                disabled={pending}
-                variant={canPublish ? 'secondary' : 'primary'}
-              >
-                {save.isPending
-                  ? '保存中…'
-                  : canPublish
-                    ? '仅保存草稿'
-                    : site || gateway
-                      ? '保存配置'
-                      : replaceCert
-                        ? '保存新证书'
-                        : '保存'}
-              </Button>
-            )}
+            <Button
+              type="submit"
+              form="hosting-edit"
+              disabled={pending}
+              variant={canPublish ? 'secondary' : 'primary'}
+            >
+              {save.isPending
+                ? '保存中…'
+                : canPublish
+                  ? '仅保存草稿'
+                  : site || gateway
+                    ? '保存配置'
+                    : '保存'}
+            </Button>
             {canPublish && (
               <Button type="submit" form="hosting-edit" value="publish" disabled={pending}>
                 {deploy.isPending ? '正在验证域名并发布…' : '申请证书并发布'}
@@ -153,7 +132,7 @@ function Form({ item, initial, items, apps, close }: Props) {
         }}
       >
         {tab === 'basic' && (
-          <fieldset disabled={readOnly || pending} className={grid}>
+          <fieldset disabled={pending} className={grid}>
             {site && (
               <Pick
                 label="网站类型"
@@ -213,7 +192,7 @@ function Form({ item, initial, items, apps, close }: Props) {
                 <Source {...props} />
               </>
             ) : (
-              <Assets {...props} readOnly={readOnly} />
+              <Assets {...props} />
             )}
             <Input
               wide

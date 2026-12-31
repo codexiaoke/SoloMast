@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { ApiClientProvider } from '../../../../../core/api-context';
+import { covered, orderError } from './certificate-model';
 import { recordHost } from './dns-dialog';
 import {
   addresses,
@@ -282,4 +283,55 @@ it('associates exact zones and flags separate certificate and domain deadlines',
   expect(expiryText('2026-12-30', today)).toBe('已过期');
   expect(expiryText('2026-12-31', today)).toBe('今天到期');
   expect(expiryText('2027-01-01', today)).toBe('剩余 1 天');
+});
+
+it('shows separate certificate tasks and resumes the exact pending manual order', async () => {
+  await withWebsites(
+    async (calls) => {
+      await vi.waitFor(() => button('申请证书'));
+      for (const label of ['上传证书', '自签证书', 'DNS 账户', 'ACME 账户'])
+        expect(button(label)).toBeTruthy();
+      expect(document.body.textContent).not.toContain('draft-only.example.org');
+      button('继续验证').click();
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain('_acme-challenge.example.org'),
+      );
+      expect(document.body.textContent).toContain('token-value');
+      button('验证并签发').click();
+      await vi.waitFor(() =>
+        expect(calls).toEqual([{ action: 'verify', id: 'shared', revision: 4 }]),
+      );
+    },
+    [
+      {
+        id: 'shared',
+        revision: 4,
+        state: 'pending',
+        tlsState: 'pendingDNS',
+        challenges: ['_acme-challenge.example.org token-value'],
+        spec: {
+          kind: 'certificate',
+          type: 'acme',
+          validation: 'manual',
+          hosts: ['*.example.org'],
+          name: 'wildcard',
+        },
+      },
+      {
+        id: 'draft',
+        applied: 0,
+        state: 'draft',
+        spec: { kind: 'site', tls: 'acme', name: 'draft-only.example.org' },
+      },
+    ],
+    'certificates',
+  );
+});
+it('matches wildcard SANs at exactly one level and limits wildcard issuance to DNS', () => {
+  const cert = { kind: 'certificate', name: 'one', hosts: ['*.example.org'] };
+  expect(covered(cert, ['api.example.org', 'www.example.org'])).toBe(true);
+  expect(covered(cert, ['example.org'])).toBe(false);
+  expect(covered(cert, ['a.b.example.org'])).toBe(false);
+  expect(orderError(cert.hosts, 'http')).toContain('DNS');
+  expect(orderError(cert.hosts, 'manual')).toBe('');
 });
