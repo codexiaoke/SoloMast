@@ -120,7 +120,7 @@ export class PanelCookieJar {
   }
 
   private async persist(): Promise<void> {
-    if (!this.scopeKey || !this.secretStore || !this.secretStore.isEncryptionAvailable()) {
+    if (!this.scopeKey || !this.secretStore?.isEncryptionAvailable()) {
       return;
     }
     const list = Array.from(this.cookies.values());

@@ -53,7 +53,7 @@ export class WindowManager {
       title: 'SoloMast',
       titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
       ...(process.platform === 'darwin'
-        ? { trafficLightPosition: { x: 12, y: 12 } }
+        ? { trafficLightPosition: { x: 12, y: 15 } }
         : {
             titleBarOverlay: {
               color: '#00000000',

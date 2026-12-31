@@ -18,10 +18,12 @@
       .sm-desktop-drag input,
       .sm-desktop-drag select,
       .sm-desktop-drag [role="button"] { -webkit-app-region: no-drag; }
-      /* Leave clean breathing room for macOS traffic lights without adding a fake titlebar strip. */
-      html[data-desktop-platform="darwin"] aside[aria-label="一级业务域切换栏"],
-      html[data-desktop-platform="darwin"] aside[data-desktop-sidebar="true"] {
-        padding-top: 38px;
+      /* On macOS, widen L1 rail to 76px so the 52px traffic-light cluster sits cleanly centered (12px each side) without crossing the rail divider. */
+      html[data-desktop-platform="darwin"] {
+        --sm-rail-w: 76px;
+      }
+      html[data-desktop-platform="darwin"] aside[aria-label="一级业务域切换栏"] {
+        padding-top: 42px;
       }
       html[data-desktop-platform="win32"] header[data-desktop-topbar="true"] {
         padding-right: 140px;
