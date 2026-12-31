@@ -226,3 +226,20 @@ func render(r Release, raw string, params, secrets map[string]string) (appcompos
 	}
 	return plan, rendered, nil
 }
+
+// BuildIndex validates the complete publication using the same limits as a remote sync.
+func BuildIndex(releases []Release) ([]byte, error) {
+	data, err := json.Marshal(map[string][]Release{"releases": releases})
+	if err != nil {
+		return nil, err
+	}
+	normalized, err := readCatalog(data)
+	if err != nil {
+		return nil, err
+	}
+	data, err = json.Marshal(map[string][]Release{"releases": normalized})
+	if len(data) > 1<<20 {
+		return nil, invalid()
+	}
+	return data, err
+}

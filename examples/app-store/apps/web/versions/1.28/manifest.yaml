@@ -1,0 +1,8 @@
+memoryMB: 64
+diskMB: 128
+notes: 默认只允许从设备本机访问。
+parameters:
+  - key: PORT
+    label: 主机端口
+    type: port
+    default: "8080"

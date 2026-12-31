@@ -1,0 +1,5 @@
+name: Web
+category: Web 服务
+description: 基于 NGINX 的静态 HTTP 服务。
+website: https://nginx.org/
+versions: ["1.28"]

@@ -34,6 +34,8 @@ func run(ctx context.Context, args []string) error {
 		return nil
 	case "git":
 		return runGit(ctx, args[1:])
+	case "apps":
+		return runApps(args[1:], os.Stdout)
 	case "config":
 		return runConfig(ctx, args[1:])
 	case "docs":
@@ -90,6 +92,7 @@ func runMigrate(ctx context.Context, args []string) error {
 
 func printUsage() {
 	fmt.Println("Usage: solomast <command>")
+	fmt.Println("  apps index <dir>  Validate and serialize an application catalog")
 	fmt.Println("  config pull --out <dir>  Download service files and variables")
 	fmt.Println("  docs sync --project <id>  Sync tracked Markdown from HEAD via MCP")
 	fmt.Println("  version          Print SoloMast version")
