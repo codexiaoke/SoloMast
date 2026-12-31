@@ -6,7 +6,6 @@ import { useWorkspace } from '../../../../core/workspace-context';
 import { useToastStore } from '../../../../shared/hooks/use-toast';
 import {
   useInfrastructureHub,
-  useInstallAppStoreItem,
   useResolveConfigDrift,
   useUpdateFrpTunnel,
 } from '../../api/use-infrastructure';
@@ -23,7 +22,6 @@ export function useInfrastructurePage(initialTab: InfrastructureTab = 'apps') {
   const hub = useInfrastructureHub(workspace.id);
   const updateTunnel = useUpdateFrpTunnel(workspace.id);
   const resolveDrift = useResolveConfigDrift(workspace.id);
-  const installApp = useInstallAppStoreItem(workspace.id);
 
   // Sync active infrastructure view whenever the L2 sidebar switches sub-pages.
   useEffect(() => {
@@ -69,29 +67,16 @@ export function useInfrastructurePage(initialTab: InfrastructureTab = 'apps') {
     );
   };
 
-  const handleInstallApp = (appId: string, appName: string) => {
-    installApp.mutate(appId, {
-      onSuccess: () => showToast(`已安装并启动 ${appName}`),
-    });
-  };
-
-  const handleAppAction = (appName: string, actionLabel: string) => {
-    showToast(`已对 ${appName} 发起「${actionLabel}」操作`);
-  };
-
   return {
     tab,
     setTab,
     devices: hub.data?.devices ?? [],
     tunnels: hub.data?.tunnels ?? [],
     domains: hub.data?.domains ?? [],
-    apps: hub.data?.apps ?? [],
     topologyNodes: hub.data?.topologyNodes ?? [],
     topologyEdges: hub.data?.topologyEdges ?? [],
     drifts: hub.data?.drifts ?? [],
     handleUpdateTunnel,
     handleResolveDrift,
-    handleInstallApp,
-    handleAppAction,
   };
 }

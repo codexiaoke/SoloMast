@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
-  type AppStoreItem,
   type ConfigDriftRecord,
   type DomainCertRecord,
   type FrpTunnelRecord,
@@ -21,7 +20,6 @@ export interface InfrastructureHubPayload {
   devices: DeviceNode[];
   tunnels: FrpTunnelRecord[];
   domains: DomainCertRecord[];
-  apps: AppStoreItem[];
   topologyNodes: TopologyNode[];
   topologyEdges: TopologyEdge[];
   drifts: ConfigDriftRecord[];
@@ -38,7 +36,6 @@ export function useInfrastructureHub(workspaceId: string) {
         devices: wb.devices,
         tunnels: plat.frpTunnels,
         domains: plat.domains,
-        apps: plat.appStore,
         topologyNodes: plat.topologyNodes,
         topologyEdges: plat.topologyEdges,
         drifts: plat.configDrifts,
@@ -134,25 +131,6 @@ export function useResolveConfigDrift(workspaceId: string) {
     onSuccess: () => {
       // Cross-module invalidation updates Operation Timeline audit records.
       void queryClient.invalidateQueries({ queryKey: [workspaceId] });
-    },
-  });
-}
-
-/** Installs an optional v1.0 app-store component on demand (keeping 2C2G footprint lean). */
-export function useInstallAppStoreItem(workspaceId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (appId: string) => {
-      updatePlatformV1Dataset((draft) => {
-        const app = draft.appStore.find((a) => a.id === appId);
-        if (!app) return;
-        app.installed = true;
-        app.running = true;
-        app.memoryMb = app.id === 'app_gitea' ? 135 : 190;
-      });
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: infrastructureKeys.hub(workspaceId) });
     },
   });
 }

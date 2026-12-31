@@ -45,18 +45,6 @@ export interface DomainCertRecord {
   artifactVersion: string;
 }
 
-export interface AppStoreItem {
-  id: string;
-  name: string;
-  category: '网关与代理' | '数据库与缓存' | '代码托管';
-  version: string;
-  host: string;
-  installed: boolean;
-  running: boolean;
-  memoryMb: number;
-  description: string;
-}
-
 export interface TopologyNode {
   id: string;
   label: string;
@@ -149,7 +137,6 @@ export interface PlatformV1Dataset {
   modelProviders: ModelProviderRecord[];
   frpTunnels: FrpTunnelRecord[];
   domains: DomainCertRecord[];
-  appStore: AppStoreItem[];
   topologyNodes: TopologyNode[];
   topologyEdges: TopologyEdge[];
   configDrifts: ConfigDriftRecord[];
@@ -300,74 +287,6 @@ const INITIAL_PLATFORM_DATA: PlatformV1Dataset = {
       httpsStatus: 'valid',
       daysLeft: 54,
       artifactVersion: 'snapbilling:v0.8.4',
-    },
-  ],
-  appStore: [
-    {
-      id: 'app_caddy',
-      name: 'Caddy',
-      category: '网关与代理',
-      version: '2.9.1',
-      host: 'hk-vps-01',
-      installed: true,
-      running: true,
-      memoryMb: 42,
-      description: '独立反向代理、静态站托管与自动 HTTPS 证书签发。',
-    },
-    {
-      id: 'app_frp',
-      name: 'frp 服务端 / 客户端',
-      category: '网关与代理',
-      version: '0.61.1',
-      host: 'hk-vps-01 + home-mac-mini',
-      installed: true,
-      running: true,
-      memoryMb: 28,
-      description: '家庭主机长期固定域名中转与临时预览隧道。',
-    },
-    {
-      id: 'app_pg',
-      name: 'PostgreSQL 17',
-      category: '数据库与缓存',
-      version: '17.2',
-      host: 'hk-vps-01',
-      installed: true,
-      running: true,
-      memoryMb: 310,
-      description: '主面板专用库与项目隔离业务库（支持排他备份锁）。',
-    },
-    {
-      id: 'app_redis',
-      name: 'Redis',
-      category: '数据库与缓存',
-      version: '7.4.1',
-      host: 'hk-vps-01',
-      installed: true,
-      running: true,
-      memoryMb: 48,
-      description: '可选轻量缓存与速率限制存储。',
-    },
-    {
-      id: 'app_mysql',
-      name: 'MySQL 8.4',
-      category: '数据库与缓存',
-      version: '8.4.3',
-      host: 'hk-vps-01',
-      installed: false,
-      running: false,
-      memoryMb: 0,
-      description: '兼容传统项目数据库，按需一键预演安装。',
-    },
-    {
-      id: 'app_gitea',
-      name: 'Gitea（可选自托管 Git）',
-      category: '代码托管',
-      version: '1.23.1',
-      host: 'hk-vps-01',
-      installed: false,
-      running: false,
-      memoryMb: 0,
-      description: '私有源码托管与内部 Webhook 联动，默认按需安装以节省 2C2G 内存。',
     },
   ],
   topologyNodes: [
