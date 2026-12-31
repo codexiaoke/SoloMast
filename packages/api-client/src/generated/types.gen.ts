@@ -1678,6 +1678,128 @@ export type ConvertErrorToTaskRequest = {
     priority?: 'low' | 'medium' | 'high' | 'urgent';
 };
 
+export type DistributionChannel = 'stable' | 'beta' | 'alpha' | 'nightly';
+
+export type DistributionAppItem = {
+    id: string;
+    workspaceId: string;
+    projectId: string;
+    slug: string;
+    name: string;
+    summary: string;
+    publicEnabled: boolean;
+    defaultChannel: DistributionChannel;
+    minVersion: string;
+    releaseCount: number;
+    totalDownloads: number;
+    latestVersion: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type DistributionAppListResponse = {
+    items: Array<DistributionAppItem>;
+};
+
+export type CreateDistributionAppRequest = {
+    projectId: string;
+    slug: string;
+    name: string;
+    summary?: string;
+    publicEnabled?: boolean;
+    defaultChannel?: DistributionChannel;
+    minVersion?: string;
+};
+
+export type UpdateDistributionAppRequest = {
+    name?: string;
+    summary?: string;
+    publicEnabled?: boolean;
+    defaultChannel?: DistributionChannel;
+    minVersion?: string;
+};
+
+export type DistributionReleaseStatus = 'draft' | 'published' | 'paused' | 'yanked';
+
+export type DistributionPlatform = 'macos' | 'windows' | 'linux' | 'android' | 'ios' | 'universal';
+
+export type DistributionArch = 'arm64' | 'amd64' | 'universal';
+
+export type DistributionFileItem = {
+    id: string;
+    releaseId: string;
+    filename: string;
+    platform: DistributionPlatform;
+    arch: DistributionArch;
+    contentType: string;
+    sizeBytes: number;
+    sha256: string;
+    downloadCount: number;
+    downloadPath?: string;
+    createdAt: string;
+};
+
+export type DistributionReleaseItem = {
+    id: string;
+    appId: string;
+    version: string;
+    channel: DistributionChannel;
+    status: DistributionReleaseStatus;
+    rolloutPercent: number;
+    mandatory: boolean;
+    minSupportedVersion: string;
+    releaseNotes: string;
+    pauseReason: string;
+    publishedAt?: string;
+    files: Array<DistributionFileItem>;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type DistributionReleaseListResponse = {
+    items: Array<DistributionReleaseItem>;
+};
+
+export type CreateDistributionReleaseRequest = {
+    version: string;
+    channel?: DistributionChannel;
+    rolloutPercent?: number;
+    mandatory?: boolean;
+    minSupportedVersion?: string;
+    releaseNotes?: string;
+};
+
+export type UpdateDistributionReleaseRequest = {
+    status?: DistributionReleaseStatus;
+    rolloutPercent?: number;
+    mandatory?: boolean;
+    minSupportedVersion?: string;
+    releaseNotes?: string;
+    pauseReason?: string;
+};
+
+export type UpdateCheckRequest = {
+    channel?: DistributionChannel;
+    platform: DistributionPlatform;
+    arch: DistributionArch;
+    currentVersion?: string;
+    clientId?: string;
+};
+
+export type UpdateCheckResponse = {
+    updateAvailable: boolean;
+    mandatory: boolean;
+    reason: string;
+    rolloutBucket: number;
+    release?: DistributionReleaseItem;
+    file?: DistributionFileItem;
+};
+
+export type PublicDistributionPortalResponse = {
+    app: DistributionAppItem;
+    releases: Array<DistributionReleaseItem>;
+};
+
 export type TimelineEvent = {
     id: string;
     workspaceId: string;
@@ -8525,6 +8647,486 @@ export type ConvertErrorToTaskResponses = {
 };
 
 export type ConvertErrorToTaskResponse = ConvertErrorToTaskResponses[keyof ConvertErrorToTaskResponses];
+
+export type ListDistributionAppsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/distributions';
+};
+
+export type ListDistributionAppsErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+};
+
+export type ListDistributionAppsError = ListDistributionAppsErrors[keyof ListDistributionAppsErrors];
+
+export type ListDistributionAppsResponses = {
+    /**
+     * Distribution apps
+     */
+    200: DistributionAppListResponse;
+};
+
+export type ListDistributionAppsResponse = ListDistributionAppsResponses[keyof ListDistributionAppsResponses];
+
+export type CreateDistributionAppData = {
+    body: CreateDistributionAppRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/distributions';
+};
+
+export type CreateDistributionAppErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type CreateDistributionAppError = CreateDistributionAppErrors[keyof CreateDistributionAppErrors];
+
+export type CreateDistributionAppResponses = {
+    /**
+     * Created distribution app
+     */
+    201: DistributionAppItem;
+};
+
+export type CreateDistributionAppResponse = CreateDistributionAppResponses[keyof CreateDistributionAppResponses];
+
+export type DeleteDistributionAppData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        appId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/distributions/{appId}';
+};
+
+export type DeleteDistributionAppErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteDistributionAppError = DeleteDistributionAppErrors[keyof DeleteDistributionAppErrors];
+
+export type DeleteDistributionAppResponses = {
+    /**
+     * App deleted
+     */
+    204: void;
+};
+
+export type DeleteDistributionAppResponse = DeleteDistributionAppResponses[keyof DeleteDistributionAppResponses];
+
+export type UpdateDistributionAppData = {
+    body: UpdateDistributionAppRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        appId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/distributions/{appId}';
+};
+
+export type UpdateDistributionAppErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type UpdateDistributionAppError = UpdateDistributionAppErrors[keyof UpdateDistributionAppErrors];
+
+export type UpdateDistributionAppResponses = {
+    /**
+     * Updated distribution app
+     */
+    200: DistributionAppItem;
+};
+
+export type UpdateDistributionAppResponse = UpdateDistributionAppResponses[keyof UpdateDistributionAppResponses];
+
+export type ListDistributionReleasesData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        appId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/distributions/{appId}/releases';
+};
+
+export type ListDistributionReleasesErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type ListDistributionReleasesError = ListDistributionReleasesErrors[keyof ListDistributionReleasesErrors];
+
+export type ListDistributionReleasesResponses = {
+    /**
+     * Releases list
+     */
+    200: DistributionReleaseListResponse;
+};
+
+export type ListDistributionReleasesResponse = ListDistributionReleasesResponses[keyof ListDistributionReleasesResponses];
+
+export type CreateDistributionReleaseData = {
+    body: CreateDistributionReleaseRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        appId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/distributions/{appId}/releases';
+};
+
+export type CreateDistributionReleaseErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type CreateDistributionReleaseError = CreateDistributionReleaseErrors[keyof CreateDistributionReleaseErrors];
+
+export type CreateDistributionReleaseResponses = {
+    /**
+     * Created release
+     */
+    201: DistributionReleaseItem;
+};
+
+export type CreateDistributionReleaseResponse = CreateDistributionReleaseResponses[keyof CreateDistributionReleaseResponses];
+
+export type DeleteDistributionReleaseData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        appId: string;
+        releaseId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/distributions/{appId}/releases/{releaseId}';
+};
+
+export type DeleteDistributionReleaseErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type DeleteDistributionReleaseError = DeleteDistributionReleaseErrors[keyof DeleteDistributionReleaseErrors];
+
+export type DeleteDistributionReleaseResponses = {
+    /**
+     * Release deleted
+     */
+    204: void;
+};
+
+export type DeleteDistributionReleaseResponse = DeleteDistributionReleaseResponses[keyof DeleteDistributionReleaseResponses];
+
+export type UpdateDistributionReleaseData = {
+    body: UpdateDistributionReleaseRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        appId: string;
+        releaseId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/distributions/{appId}/releases/{releaseId}';
+};
+
+export type UpdateDistributionReleaseErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+    /**
+     * State or uniqueness conflict
+     */
+    409: ErrorResponse;
+};
+
+export type UpdateDistributionReleaseError = UpdateDistributionReleaseErrors[keyof UpdateDistributionReleaseErrors];
+
+export type UpdateDistributionReleaseResponses = {
+    /**
+     * Updated release
+     */
+    200: DistributionReleaseItem;
+};
+
+export type UpdateDistributionReleaseResponse = UpdateDistributionReleaseResponses[keyof UpdateDistributionReleaseResponses];
+
+export type DeleteDistributionFileData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        appId: string;
+        releaseId: string;
+        fileId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/distributions/{appId}/releases/{releaseId}/files/{fileId}';
+};
+
+export type DeleteDistributionFileErrors = {
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type DeleteDistributionFileError = DeleteDistributionFileErrors[keyof DeleteDistributionFileErrors];
+
+export type DeleteDistributionFileResponses = {
+    /**
+     * Artifact deleted
+     */
+    204: void;
+};
+
+export type DeleteDistributionFileResponse = DeleteDistributionFileResponses[keyof DeleteDistributionFileResponses];
+
+export type PreviewDistributionUpdateData = {
+    body: UpdateCheckRequest;
+    path: {
+        /**
+         * Workspace TypeID (wks_...)
+         */
+        workspaceId: string;
+        appId: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspaceId}/distributions/{appId}/check-update-preview';
+};
+
+export type PreviewDistributionUpdateErrors = {
+    /**
+     * Invalid request input
+     */
+    400: ErrorResponse;
+    /**
+     * Missing, expired, or revoked authentication credentials
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the target resource
+     */
+    403: ErrorResponse;
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type PreviewDistributionUpdateError = PreviewDistributionUpdateErrors[keyof PreviewDistributionUpdateErrors];
+
+export type PreviewDistributionUpdateResponses = {
+    /**
+     * Update preview result
+     */
+    200: UpdateCheckResponse;
+};
+
+export type PreviewDistributionUpdateResponse = PreviewDistributionUpdateResponses[keyof PreviewDistributionUpdateResponses];
+
+export type GetPublicDistributionPortalData = {
+    body?: never;
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/public/distributions/{slug}';
+};
+
+export type GetPublicDistributionPortalErrors = {
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type GetPublicDistributionPortalError = GetPublicDistributionPortalErrors[keyof GetPublicDistributionPortalErrors];
+
+export type GetPublicDistributionPortalResponses = {
+    /**
+     * Public portal view
+     */
+    200: PublicDistributionPortalResponse;
+};
+
+export type GetPublicDistributionPortalResponse = GetPublicDistributionPortalResponses[keyof GetPublicDistributionPortalResponses];
+
+export type CheckPublicDistributionUpdateData = {
+    body?: never;
+    path: {
+        slug: string;
+    };
+    query: {
+        channel?: DistributionChannel;
+        platform: DistributionPlatform;
+        arch: DistributionArch;
+        currentVersion?: string;
+        clientId?: string;
+    };
+    url: '/api/v1/public/distributions/{slug}/update';
+};
+
+export type CheckPublicDistributionUpdateErrors = {
+    /**
+     * Target resource does not exist or is not visible in the workspace
+     */
+    404: ErrorResponse;
+};
+
+export type CheckPublicDistributionUpdateError = CheckPublicDistributionUpdateErrors[keyof CheckPublicDistributionUpdateErrors];
+
+export type CheckPublicDistributionUpdateResponses = {
+    /**
+     * Update check decision
+     */
+    200: UpdateCheckResponse;
+};
+
+export type CheckPublicDistributionUpdateResponse = CheckPublicDistributionUpdateResponses[keyof CheckPublicDistributionUpdateResponses];
 
 export type ListTimelineEventsData = {
     body?: never;

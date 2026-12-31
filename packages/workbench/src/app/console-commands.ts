@@ -72,6 +72,13 @@ export function buildCommandItems({
       onSelect: () => onNavigateTarget('/ideas'),
     },
     {
+      id: 'nav-releases',
+      group: '项目',
+      title: '制品与分发',
+      subtitle: '多平台安装包分发、灰度发布、熔断撤回与自动更新接口',
+      onSelect: () => onNavigateTarget('/releases'),
+    },
+    {
       id: 'nav-feedback',
       group: '项目',
       title: '用户反馈',

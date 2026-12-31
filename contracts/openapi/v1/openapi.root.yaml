@@ -190,6 +190,23 @@ paths:
   /api/v1/workspaces/{workspaceId}/errors/{issueId}/convert-task:
     $ref: "./paths/errtrack.yaml#/convertTask"
 
+  /api/v1/workspaces/{workspaceId}/distributions:
+    $ref: "./paths/artifacts.yaml#/apps"
+  /api/v1/workspaces/{workspaceId}/distributions/{appId}:
+    $ref: "./paths/artifacts.yaml#/appById"
+  /api/v1/workspaces/{workspaceId}/distributions/{appId}/releases:
+    $ref: "./paths/artifacts.yaml#/releases"
+  /api/v1/workspaces/{workspaceId}/distributions/{appId}/releases/{releaseId}:
+    $ref: "./paths/artifacts.yaml#/releaseById"
+  /api/v1/workspaces/{workspaceId}/distributions/{appId}/releases/{releaseId}/files/{fileId}:
+    $ref: "./paths/artifacts.yaml#/releaseFileById"
+  /api/v1/workspaces/{workspaceId}/distributions/{appId}/check-update-preview:
+    $ref: "./paths/artifacts.yaml#/updatePreview"
+  /api/v1/public/distributions/{slug}:
+    $ref: "./paths/artifacts.yaml#/publicPortal"
+  /api/v1/public/distributions/{slug}/update:
+    $ref: "./paths/artifacts.yaml#/publicUpdateCheck"
+
   /api/v1/workspaces/{workspaceId}/timeline:
     $ref: "./paths/timeline.yaml#/timeline"
 

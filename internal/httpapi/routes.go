@@ -12,6 +12,7 @@ import (
 	"solomast/internal/access"
 	"solomast/internal/agents"
 	"solomast/internal/appstore"
+	"solomast/internal/artifacts"
 	"solomast/internal/configs"
 	"solomast/internal/connections"
 	"solomast/internal/delivery"
@@ -47,6 +48,7 @@ type Deps struct {
 	Feedback          *feedback.Service
 	Notify            *notify.Service
 	ErrTrack          *errtrack.Service
+	Artifacts         *artifacts.Service
 	Web               fs.FS
 	Version           string
 	Logger            *slog.Logger
@@ -114,6 +116,7 @@ func NewServer(deps Deps) http.Handler {
 		notify:          deps.Notify,
 		errtrack:        deps.ErrTrack,
 		errtrackLimiter: newFeedbackRateLimiter(),
+		artifacts:       deps.Artifacts,
 		version:         version,
 		db:              deps.DB,
 		clock:           clk,
@@ -166,6 +169,20 @@ func NewServer(deps Deps) http.Handler {
 		r.With(requireSessionHTTP(deps.Access, logger)).Handle("/api/v1/events/stream", sseBroker)
 	} else {
 		r.Handle("/api/v1/events/stream", sseBroker)
+	}
+
+	// Artifact distribution streaming binary upload & public download endpoints.
+	if deps.Artifacts != nil {
+		if deps.Access != nil {
+			r.With(requireSessionHTTP(deps.Access, logger)).Post(
+				"/api/v1/workspaces/{workspaceId}/distributions/{appId}/releases/{releaseId}/files",
+				handleUploadDistributionFile(deps.Artifacts, logger, deps.TrustProxyHeaders),
+			)
+		}
+		r.Get(
+			"/api/v1/public/distributions/{slug}/files/{fileId}/download",
+			handleDownloadPublicDistributionFile(deps.Artifacts, logger),
+		)
 	}
 
 	// Remote Streamable HTTP MCP gateway (explicitly separated from management API).
@@ -236,6 +253,18 @@ func gitRequestLimit(w http.ResponseWriter, r *http.Request) int64 {
 	}
 	workspace, rest, _ := strings.Cut(ws, "/")
 	collection, tail, _ := strings.Cut(rest, "/")
+	if collection == "distributions" {
+		appID, tail2, _ := strings.Cut(tail, "/")
+		res2, rest2, _ := strings.Cut(tail2, "/")
+		releaseID, suffix, _ := strings.Cut(rest2, "/")
+		if res2 == "releases" && r.Method == http.MethodPost && suffix == "files" &&
+			id.ValidDistributionApp(appID) && id.ValidDistributionRelease(releaseID) {
+			if _, err := id.ParseWorkspace(workspace); err == nil {
+				return 0
+			}
+		}
+		return defaultLimit
+	}
 	if collection != "repositories" {
 		return defaultLimit
 	}
