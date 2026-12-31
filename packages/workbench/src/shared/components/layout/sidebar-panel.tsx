@@ -1,3 +1,4 @@
+import { useDesktopBridge } from '../../../core/desktop-context';
 import type { ProjectModuleKey } from '../../../core/project-space-types';
 import type {
   GitHostSidebarStatus,
@@ -52,6 +53,7 @@ export function SidebarPanel({
   onCollapse,
   showDomainSwitcher = false,
 }: SidebarPanelProps) {
+  const desktop = useDesktopBridge();
   const activeProject = activeProjectId
     ? projects.find((item) => item.id === activeProjectId)
     : undefined;
@@ -71,7 +73,7 @@ export function SidebarPanel({
   const { top, settings } = buildPrimaryPillars(pausedTaskCount);
   const allPillars = [...top, settings];
   const currentPillar = allPillars.find((p) => p.id === activeDomain) ?? top[0];
-  const items = getDomainSidebarItems(activeDomain, pausedTaskCount);
+  const items = getDomainSidebarItems(activeDomain, pausedTaskCount, Boolean(desktop));
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--sm-bg-sidebar)] text-[var(--sm-text)]">
       {showDomainSwitcher ? (

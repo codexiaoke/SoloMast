@@ -2,12 +2,17 @@ import { createRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 
 import { NotificationSettingsPage } from '../features/notifications';
-import { AgentCredentialsPage, ConfigurationPage, SettingsHubPage } from '../features/settings';
+import {
+  AgentCredentialsPage,
+  ConfigurationPage,
+  DesktopClientSettingsPage,
+  SettingsHubPage,
+} from '../features/settings';
 import { rootRoute } from './__root';
 
 const settingsSearchSchema = z.object({
   tab: z
-    .enum(['connections', 'secrets', 'agent-credentials', 'configs', 'notifications'])
+    .enum(['connections', 'secrets', 'agent-credentials', 'configs', 'notifications', 'desktop'])
     .optional()
     .default('secrets'),
   configScope: z.string().optional().catch(undefined),
@@ -25,6 +30,7 @@ export const settingsRoute = createRoute({
     if (tab === 'configs')
       return <ConfigurationPage projectId={projectId ?? ''} selected={configScope ?? 'project'} />;
     if (tab === 'notifications') return <NotificationSettingsPage />;
+    if (tab === 'desktop') return <DesktopClientSettingsPage />;
     return <SettingsHubPage initialTab={tab} />;
   },
 });

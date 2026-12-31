@@ -152,6 +152,7 @@ export function resolveRouteContext(
       connections: { key: 'settings-connections', title: '服务连接' },
       configs: { key: 'settings-configs', title: '配置中心' },
       notifications: { key: 'settings-notifications', title: '通知渠道' },
+      desktop: { key: 'settings-desktop', title: '客户端' },
     };
     const hit = setMap[tab] ?? { key: 'settings-secrets', title: '密钥管理' };
     return { domain: 'settings', activeKey: hit.key, title: hit.title, subtitle: '设置' };

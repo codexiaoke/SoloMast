@@ -18,7 +18,6 @@ import {
 import { ConsoleShellSkeleton } from '../shared/components/ui/skeleton';
 import { useThemeModeStore } from '../shared/hooks/use-theme-mode';
 import { buildCommandItems, resolveRouteContext } from './console-navigation';
-import { DesktopHostControl } from './desktop-host-drawer';
 
 /** Root layout synchronizing real auth gating, SSE updates, L1 pillars, and L2 sidebar. */
 export function ConsoleLayout() {
@@ -156,7 +155,8 @@ export function ConsoleLayout() {
           tab === 'connections' ||
           tab === 'configs' ||
           tab === 'agent-credentials' ||
-          tab === 'notifications'
+          tab === 'notifications' ||
+          tab === 'desktop'
             ? tab
             : 'secrets';
         void navigate({ to: '/settings', search: { tab: validTab } });
@@ -260,12 +260,7 @@ export function ConsoleLayout() {
       activeProjectTab={ctx.activeProjectTab}
       topbarTitle={currentRepo?.name ?? ctx.title}
       topbarSubtitle={ctx.subtitle}
-      topbarExtra={
-        <>
-          <DesktopHostControl />
-          <NotificationBell workspaceId={workspace.id} onNavigate={navigateTarget} />
-        </>
-      }
+      topbarExtra={<NotificationBell workspaceId={workspace.id} onNavigate={navigateTarget} />}
       pausedTaskCount={summary.data?.pausedTaskCount ?? 0}
       projects={projects}
       devices={devices}

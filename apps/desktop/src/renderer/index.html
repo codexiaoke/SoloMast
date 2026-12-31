@@ -18,15 +18,9 @@
       .sm-desktop-drag input,
       .sm-desktop-drag select,
       .sm-desktop-drag [role="button"] { -webkit-app-region: no-drag; }
-      /* On macOS, widen L1 rail to 76px so the 52px traffic-light cluster sits cleanly centered (12px each side) without crossing the rail divider. */
-      html[data-desktop-platform="darwin"] {
-        --sm-rail-w: 76px;
-      }
-      html[data-desktop-platform="darwin"] aside[aria-label="一级业务域切换栏"] {
-        padding-top: 42px;
-      }
-      html[data-desktop-platform="win32"] header[data-desktop-topbar="true"] {
-        padding-right: 140px;
+      /* Keep Windows titleBarOverlay controls clear of right-aligned actions in the 38px desktop header. */
+      html[data-desktop-platform="win32"] header[data-desktop-titlebar="true"] {
+        padding-right: 144px;
       }
     </style>
   </head>
