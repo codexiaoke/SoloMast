@@ -2,13 +2,22 @@ package httpapi_test
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"github.com/jackc/pgx/v5"
 	"io"
 	"log/slog"
+	"math/big"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"solomast/internal/access"
 	accesspg "solomast/internal/access/pgstore"
@@ -27,7 +36,8 @@ import (
 
 type webFleet struct {
 	appFleet
-	ports []proto.Row
+	ports      []proto.Row
+	tlsActions []string
 }
 
 func (f *webFleet) Operate(_ context.Context, _ devices.Key, frame proto.Frame) (proto.Frame, error) {
@@ -41,6 +51,14 @@ func (f *webFleet) Operate(_ context.Context, _ devices.Key, frame proto.Frame) 
 	}
 	if e := json.Unmarshal(frame.Data, &plan); e != nil {
 		return proto.Frame{}, e
+	}
+	switch frame.Destination {
+	case "proof", "clearProof", "renew":
+		f.tlsActions = append(f.tlsActions, frame.Destination)
+		if frame.Destination == "renew" && (plan.Revision != 1 || plan.CheckCertificate() != nil || plan.Spec.Content != "" || plan.Spec.Hosts[0] != "example.com") {
+			return proto.Frame{}, errors.New("renewed unapproved draft")
+		}
+		return proto.Frame{Content: "ready"}, nil
 	}
 	if frame.Destination == "stop" {
 		return proto.Frame{Content: "stopped"}, nil
@@ -68,7 +86,8 @@ func TestHosting(t *testing.T) {
 	host := id.NewDevice().String()
 	fleet := &webFleet{appFleet: appFleet{host: devices.Host{ID: host, Online: true, Snapshot: proto.Snapshot{Apps: true, Docker: true}}}}
 	apps := &appstore.Service{Fleet: fleet, Cipher: cipher}
-	hosting := &ingress.Service{Apps: apps, Cipher: cipher, Store: &ingresspg.Store{Pool: pool, Audit: store.InsertAuditLogTx}}
+	webStore := &ingresspg.Store{Pool: pool, Audit: store.InsertAuditLogTx}
+	hosting := &ingress.Service{Apps: apps, Cipher: cipher, Store: webStore}
 	srv := httpapi.NewServer(httpapi.Deps{Access: svc, Apps: apps, Hosting: hosting, Devices: &devices.Service{}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	type m = map[string]any
 	boot := doJSON(t, srv, "POST", "/api/v1/auth/bootstrap", m{"username": "webadmin", "password": "web-passphrase-2026"}, nil)
@@ -160,6 +179,69 @@ func TestHosting(t *testing.T) {
 	run("stop", saved.Id, 3, 200)
 	run("remove", saved.Id, 3, 200)
 	run("remove", cert.Id, 1, 200)
+	fleet.fail = false
+	leaf, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKCS8PrivateKey(leaf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var issueCount int
+	reject := true
+	var due time.Time
+	webStore.Schedule = func(_ context.Context, _ pgx.Tx, _, _ string, when time.Time) error { due = when; return nil }
+	hosting.Issue = func(_ context.Context, _ *ecdsa.PrivateKey, _ webspec.Spec, stage func([]webspec.HTTPProof) error) (string, string, error) {
+		issueCount++
+		if err := stage([]webspec.HTTPProof{{Host: "example.com", Token: "challengeTokenDemo", Value: "challengeTokenDemo.challengeResponse"}}); err != nil {
+			return "", "", err
+		}
+		if reject {
+			return "", "", errors.New("CA did not validate")
+		}
+		tmpl := &x509.Certificate{SerialNumber: big.NewInt(int64(issueCount)), DNSNames: []string{"example.com"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Duration(90*24+issueCount) * time.Hour)}
+		certDER, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &leaf.PublicKey, leaf)
+		if err != nil {
+			return "", "", err
+		}
+		return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER})), string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})), nil
+	}
+	free := m{"kind": "site", "type": "static", "name": "free", "deviceId": host, "hosts": []string{"example.com"}, "content": "old", "tls": "acme", "forceHttps": true, "autoRenew": true, "acmeEmail": "admin@example.com", "acmeTerms": true}
+	web := request(m{"action": "save", "spec": free}, 200)
+	run("preview", web.Id, 1, 200)
+	if issueCount != 0 {
+		t.Fatal("ordered during preview")
+	}
+	run("apply", web.Id, 1, 409)
+	if strings.Join(fleet.tlsActions, ",") != "proof,clearProof" {
+		t.Fatal("challenge was not removed on failure")
+	}
+	reject = false
+	run("apply", web.Id, 1, 200)
+	run("apply", web.Id, 1, 200)
+	if issueCount != 2 || due.IsZero() {
+		t.Fatalf("certificate orders=%d, due=%v", issueCount, due)
+	}
+	firstDue := due
+	free["hosts"] = []string{"draft.example.com"}
+	free["content"] = "pending"
+	request(m{"action": "save", "spec": free, "id": web.Id, "revision": 1}, 200)
+	if err := hosting.RenewDue(t.Context(), workspace, web.Id, due); err != nil {
+		t.Fatal(err)
+	}
+	if issueCount != 3 || fleet.last.Destination != "renew" {
+		t.Fatal("missing renewal")
+	}
+	res := doJSON(t, srv, "GET", address, nil, cookies)
+	if strings.Contains(res.Body.String(), "PRIVATE KEY") || !strings.Contains(res.Body.String(), `"tlsHosts":["example.com"]`) || !strings.Contains(res.Body.String(), `"tlsState":"valid"`) {
+		t.Fatal("unexpected public TLS state")
+	}
+	run("stop", web.Id, 2, 200)
+	if err := hosting.RenewDue(t.Context(), workspace, web.Id, firstDue); err != nil || issueCount != 3 {
+		t.Fatal("renewed a stopped site")
+	}
+	run("remove", web.Id, 2, 200)
 	run("stop", gateway.Id, 1, 200)
 	run("remove", gateway.Id, 1, 200)
 }

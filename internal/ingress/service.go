@@ -17,7 +17,10 @@ import (
 
 // Record keeps an editable revision and the last confirmed device version separate.
 type Record struct {
+	Schedule                             bool
 	ID, State, Author, Secret, Operation string
+	TLSExpires, TLSRetry                 *time.Time
+	TLSState, TLSOwner                   string
 	Revision, Applied                    int
 	Updated                              time.Time
 	Spec, Active                         webspec.Spec
@@ -38,6 +41,9 @@ type Result struct {
 
 // Store verifies the observed workspace snapshot before persisting a change.
 type Store interface {
+	Account(context.Context, appstore.Actor, string, string) (string, error)
+	Certificate(context.Context, appstore.Actor, string) (Certificate, error)
+	SaveCertificate(context.Context, appstore.Actor, string, Certificate) error
 	List(context.Context, appstore.Actor) ([]Record, error)
 	Versions(context.Context, appstore.Actor, string, int) ([]Record, error)
 	Write(context.Context, appstore.Actor, []Record, Record, string) error
@@ -45,6 +51,7 @@ type Store interface {
 
 // Service shares the owner's authorized app devices and credentials cipher.
 type Service struct {
+	Issue  IssueCertificate
 	Store  Store
 	Apps   *appstore.Service
 	Cipher *crypto.EnvelopeCipher
@@ -268,7 +275,7 @@ func (s *Service) Change(ctx context.Context, a appstore.Actor, c Change) (Resul
 			return Result{}, err
 		}
 		item.State = "removed"
-	case "preview", "apply", "stop", "inspect", "logs":
+	case "preview", "apply", "stop", "inspect", "logs", "renew":
 		return s.operate(ctx, a, c.Action, item, all)
 	default:
 		return Result{}, invalid()

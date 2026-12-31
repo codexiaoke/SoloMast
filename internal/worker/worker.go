@@ -42,12 +42,13 @@ type Config struct {
 
 // Runner coordinates River background job processing and transactional enqueueing.
 type Runner struct {
-	client          *river.Client[pgx.Tx]
-	logger          *slog.Logger
-	researchWorkers *researchWorker
-	notifyWorkers   *notifyWorker
-	genericWorkers  *genericTaskWorker
-	gitWorker       *gitImportWorker
+	renewWorker          *renewWorker
+	client               *river.Client[pgx.Tx]
+	logger               *slog.Logger
+	researchWorkers      *researchWorker
+	notifyWorkers        *notifyWorker
+	genericWorkers       *genericTaskWorker
+	gitWorker            *gitImportWorker
 	backupWorker         *gitBackupWorker
 	mirrorWorker         *gitMirrorWorker
 	webhookWorker        *gitWebhookWorker
@@ -85,6 +86,8 @@ func New(cfg Config) (*Runner, error) {
 
 	gitWorker := &gitImportWorker{taskWorkerBase: taskWorkerBase{logger: logger}}
 	workers := river.NewWorkers()
+	renewals := &renewWorker{}
+	river.AddWorker(workers, renewals)
 	backupWorker := &gitBackupWorker{}
 	river.AddWorker(workers, backupWorker)
 	mirrorWorker := &gitMirrorWorker{}
@@ -115,12 +118,13 @@ func New(cfg Config) (*Runner, error) {
 	}
 
 	return &Runner{
-		client:          client,
-		logger:          logger,
-		researchWorkers: rWorker,
-		notifyWorkers:   nWorker,
-		genericWorkers:  gWorker,
-		gitWorker:       gitWorker,
+		renewWorker:          renewals,
+		client:               client,
+		logger:               logger,
+		researchWorkers:      rWorker,
+		notifyWorkers:        nWorker,
+		genericWorkers:       gWorker,
+		gitWorker:            gitWorker,
 		backupWorker:         backupWorker,
 		mirrorWorker:         mirrorWorker,
 		webhookWorker:        webhookWorker,

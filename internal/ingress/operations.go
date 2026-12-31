@@ -2,16 +2,13 @@ package ingress
 
 import (
 	"context"
-	"encoding/json"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"solomast/internal/appstore"
-	"solomast/internal/devices"
 	"solomast/internal/platform/apperr"
-	proto "solomast/internal/platform/deviceproto"
 	"solomast/internal/platform/id"
 	"solomast/internal/platform/webspec"
 )
@@ -159,12 +156,14 @@ func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, 
 			return result, err
 		}
 	}
-	if action != "apply" {
+	if action == "renew" {
+		g := gatewayFor(all, v.DeviceID)
+		if r.Applied == 0 || r.Active.TLS != "acme" || g.Applied == 0 || g.Active.Port != 80 || g.Active.Engine == "caddy" {
+			return result, linked()
+		}
+		p.Spec, p.Revision, p.Gateway = r.Active, r.Applied, g.Active
+	} else if action != "apply" {
 		p.Spec = webspec.Spec{Kind: v.Kind, DeviceID: v.DeviceID}
-	}
-	raw, e := json.Marshal(p)
-	if e != nil || len(raw) > 1200<<10 {
-		return result, invalid()
 	}
 	if action != "logs" {
 		r.Operation = id.NewOperation().String()
@@ -175,7 +174,22 @@ func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, 
 	// Keep the acknowledgement even if the operator closes the tab.
 	op, cancel := context.WithTimeout(context.WithoutCancel(ctx), 265*time.Second)
 	defer cancel()
-	out, dispatch := s.Apps.Fleet.Operate(op, devices.Key{Workspace: a.Workspace.String(), ID: v.DeviceID}, proto.Frame{Action: "hosting", RootAccess: true, Target: r.ID, Destination: action, Data: raw})
+	var expires, due time.Time
+	if p.Spec.TLS == "acme" {
+		expires, due, e = s.obtain(op, a, &p, action == "renew" && r.TLSState != "failed")
+		if e != nil {
+			return result, s.tlsFailure(ctx, a, r, action == "renew")
+		}
+	}
+	out, dispatch := s.sendPlan(op, a, p, action)
+	if action == "renew" {
+		if dispatch != nil || out.Content != "ready" {
+			return result, s.tlsFailure(ctx, a, r, true)
+		}
+		r.activatedTLS(a, p.Spec, expires, due)
+		result.State = "renewed"
+		return result, s.finish(ctx, a, r)
+	}
 	if action == "logs" {
 		result.Text = out.Content
 		return result, dispatch
@@ -197,9 +211,12 @@ func (s *Service) operate(ctx context.Context, a appstore.Actor, action string, 
 	default:
 		r.State = "unknown"
 	}
-	finish, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer stop()
-	if e = s.Store.Write(finish, a, nil, r, "finish"); e != nil {
+	if action == "apply" && r.State == "running" && p.Spec.TLS == "acme" {
+		r.activatedTLS(a, p.Spec, expires, due)
+	} else if r.State == "stopped" || r.State == "missing" || action == "apply" && r.State == "running" {
+		r.TLSOwner, r.TLSExpires, r.TLSRetry, r.TLSState = "", nil, nil, ""
+	}
+	if e = s.finish(ctx, a, r); e != nil {
 		return result, e
 	}
 	result.State = r.State

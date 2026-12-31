@@ -19,13 +19,14 @@ import (
 
 // Store writes version and audit events together.
 type Store struct {
-	Pool  *pgxpool.Pool
-	Audit func(context.Context, pgx.Tx, access.AuditEntry) error
+	Schedule func(context.Context, pgx.Tx, string, string, time.Time) error
+	Pool     *pgxpool.Pool
+	Audit    func(context.Context, pgx.Tx, access.AuditEntry) error
 }
 
 // List excludes file bodies and secrets even when checking publication dependencies.
 func (s *Store) List(ctx context.Context, a appstore.Actor) ([]ingress.Record, error) {
-	rows, e := s.Pool.Query(ctx, `SELECT r.id,r.state,r.revision,r.applied,r.operation,r.updated_at,v.author,v.spec-'content'-'pem',coalesce(p.spec-'content'-'pem','{}'::jsonb)
+	rows, e := s.Pool.Query(ctx, `SELECT r.id,r.state,r.revision,r.applied,r.operation,r.updated_at,v.author,v.spec-'content'-'pem',coalesce(p.spec-'content'-'pem','{}'::jsonb),r.tls_expires,r.tls_state,r.tls_owner,r.tls_retry
  FROM ingress.resources r JOIN ingress.versions v ON (v.workspace_id,v.id,v.revision)=(r.workspace_id,r.id,r.revision)
  LEFT JOIN ingress.versions p ON (p.workspace_id,p.id,p.revision)=(r.workspace_id,r.id,r.applied)
  WHERE r.workspace_id=$1 AND r.state<>'removed' ORDER BY r.updated_at DESC,r.id`, a.Workspace)
@@ -34,7 +35,7 @@ func (s *Store) List(ctx context.Context, a appstore.Actor) ([]ingress.Record, e
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ingress.Record, error) {
 		var r ingress.Record
-		e := row.Scan(&r.ID, &r.State, &r.Revision, &r.Applied, &r.Operation, &r.Updated, &r.Author, &r.Spec, &r.Active)
+		e := row.Scan(&r.ID, &r.State, &r.Revision, &r.Applied, &r.Operation, &r.Updated, &r.Author, &r.Spec, &r.Active, &r.TLSExpires, &r.TLSState, &r.TLSOwner, &r.TLSRetry)
 		return r, e
 	})
 }
@@ -65,9 +66,14 @@ func (s *Store) Write(ctx context.Context, a appstore.Actor, before []ingress.Re
 			return apperr.Forbidden("HOSTING_OWNER", "Workspace owner required.")
 		}
 		if action == "finish" {
-			res, err := tx.Exec(ctx, `UPDATE ingress.resources SET state=$4,applied=$5,operation='',updated_at=now() WHERE workspace_id=$1 AND id=$2 AND operation=$3 AND operation<>''`, a.Workspace, r.ID, r.Operation, r.State, r.Applied)
+			res, err := tx.Exec(ctx, `UPDATE ingress.resources SET state=$4,applied=$5,operation='',updated_at=now(),tls_expires=$6,tls_state=$7,tls_owner=$8,tls_retry=$9 WHERE workspace_id=$1 AND id=$2 AND operation=$3 AND operation<>''`, a.Workspace, r.ID, r.Operation, r.State, r.Applied, r.TLSExpires, r.TLSState, r.TLSOwner, r.TLSRetry)
 			if err != nil {
 				return err
+			}
+			if r.Schedule && r.TLSRetry != nil && s.Schedule != nil {
+				if err = s.Schedule(ctx, tx, a.Workspace.String(), r.ID, *r.TLSRetry); err != nil {
+					return err
+				}
 			}
 			if res.RowsAffected() != 1 {
 				return ingress.Conflict()
@@ -107,7 +113,16 @@ func (s *Store) Write(ctx context.Context, a appstore.Actor, before []ingress.Re
 				}
 			}
 		}
-		return s.Audit(ctx, tx, access.AuditEntry{WorkspaceID: a.Workspace, ActorID: a.User, TargetType: r.Spec.Kind, TargetID: r.ID, Action: "hosting." + action + "." + r.State, Result: access.AuditResultSuccess})
+		if action == "remove" {
+			if _, err := tx.Exec(ctx, `DELETE FROM ingress.site_tls WHERE workspace_id=$1 AND site_id=$2`, a.Workspace, r.ID); err != nil {
+				return err
+			}
+		}
+		outcome := access.AuditResultSuccess
+		if action == "finish" && (r.State == "failed" || r.TLSState == "failed" || r.State == "unknown") {
+			outcome = access.AuditResultFailed
+		}
+		return s.Audit(ctx, tx, access.AuditEntry{WorkspaceID: a.Workspace, ActorID: a.User, TargetType: r.Spec.Kind, TargetID: r.ID, Action: "hosting." + action + "." + r.State, Result: outcome})
 	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {

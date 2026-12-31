@@ -33,7 +33,13 @@ func publicHosting(rows []ingress.Record, compact bool) ([]api.HostingRecord, er
 				r.State = "unknown"
 			}
 		}
-		out = append(out, api.HostingRecord{Id: r.ID, Spec: spec, Revision: r.Revision, Applied: r.Applied, UpdatedAt: r.Updated.UTC().Format(time.RFC3339), Author: r.Author, State: r.State})
+		var expires string
+		var hosts []string
+		if r.TLSExpires != nil {
+			expires = r.TLSExpires.UTC().Format(time.RFC3339)
+			hosts = r.Active.Hosts
+		}
+		out = append(out, api.HostingRecord{TlsExpires: expires, TlsState: r.TLSState, TlsHosts: hosts, TlsRenew: r.Active.AutoRenew, Id: r.ID, Spec: spec, Revision: r.Revision, Applied: r.Applied, UpdatedAt: r.Updated.UTC().Format(time.RFC3339), Author: r.Author, State: r.State})
 	}
 	return out, nil
 }
