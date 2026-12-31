@@ -30,7 +30,11 @@ schemas:
       deviceId: { type: string, x-go-type-skip-optional-pointer: true }
       node: { type: string, x-go-type-skip-optional-pointer: true }
       peer: { type: string }
-      state: { type: string, enum: [stopped, pending, listening, failed, offline, mismatch, exhausted, unconfigured] }
+      state:
+        {
+          type: string,
+          enum: [stopped, pending, listening, failed, offline, mismatch, exhausted, unconfigured],
+        }
       enabled: { type: boolean }
       version: { type: integer }
       binding: { type: string }
@@ -62,7 +66,8 @@ schemas:
       allowTun: { type: boolean, x-go-type-skip-optional-pointer: true }
       deviceName: { type: string }
       address: { type: string }
-      state: { type: string, enum: [pending, issuing, issued, installed, revoking, revoked, expired] }
+      state:
+        { type: string, enum: [pending, issuing, issued, installed, revoking, revoked, expired] }
       inviteUntil: { type: string, format: date-time }
       validUntil: { type: string, format: date-time }
   VirtualNetworkList:
@@ -82,7 +87,21 @@ schemas:
     type: object
     required: [action]
     properties:
-      action: { type: string, enum: [create, invite, revoke, remove, enableRelay, disableRelay, setRelayLimits, installRelay] }
+      action:
+        {
+          type: string,
+          enum:
+            [
+              create,
+              invite,
+              revoke,
+              remove,
+              enableRelay,
+              disableRelay,
+              setRelayLimits,
+              installRelay,
+            ],
+        }
       policy: { $ref: "#/schemas/RelayPolicy" }
       name: { type: string, maxLength: 80, x-go-type-skip-optional-pointer: true }
       cidr: { type: string, maxLength: 32, x-go-type-skip-optional-pointer: true }
