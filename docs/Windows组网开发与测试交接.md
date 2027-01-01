@@ -4,16 +4,31 @@
 
 > 请在 Windows 原生环境接手 SoloMast 内网穿透与虚拟组网。先读仓库根目录的 [AGENTS.md](../AGENTS.md) 和本文，核对基线，直接开发、补回归测试并实测。先跑通普通用户下的双网络转发和桌面操作，再验证管理员部署的 Helper 与 Wintun，最后验证双中继和可用的异地 P2P。遇到缺失的权限、设备或节点，标出对应未测项，继续完成其余任务。每项功能验证、检查差异后单独提交，最后按文末模板交接。不要上传凭据或擅自发布安装包。
 
-**功能基线**为 `b81039f5a1a47525efcf50bd1a2b19aa0b5dd162`。在此之后还有交接文档提交。先运行以下 PowerShell 命令，已有更新提交时保留它们。
+**功能基线**为 `b81039f5a1a47525efcf50bd1a2b19aa0b5dd162`。从 [GitHub 仓库](https://github.com/codexiaoke/SoloMast/tree/main) 获取最新交接文档和代码。以下命令在 Windows PowerShell 中执行。
+
+首次拉取时，在计划存放仓库的目录执行。保留 LF 换行，以便 Git Bash 直接运行构建脚本并应用补丁。
+
+```powershell
+git clone --config core.autocrlf=false --branch main https://github.com/codexiaoke/SoloMast.git SoloMast
+if ($LASTEXITCODE -ne 0) { throw '克隆失败，请检查仓库地址和本机 Git 设置' }
+Set-Location -LiteralPath ./SoloMast
+```
+
+已有仓库时直接进入仓库根目录，先核对 `git remote get-url origin` 指向 `codexiaoke/SoloMast`。以下步骤从 GitHub 获取基线并首次创建 Windows 开发分支，保留已有本地分支和提交。
 
 ```powershell
 git status --short --branch
+if (git status --porcelain) { throw '请先保留当前工作区的修改，或在新目录克隆' }
+git fetch origin refs/heads/main:refs/remotes/origin/main
+if ($LASTEXITCODE -ne 0) { throw '无法获取交接分支' }
+git merge-base --is-ancestor b81039f5a1a47525efcf50bd1a2b19aa0b5dd162 origin/main
+if ($LASTEXITCODE -ne 0) { throw '未确认组网基线，请核对远端分支和克隆深度' }
+git switch --no-track -c feat/windows-mesh-validation origin/main
+if ($LASTEXITCODE -ne 0) { throw '请核对已有工作分支，不要覆盖本地提交' }
 git log -4 --oneline
-git merge-base --is-ancestor b81039f5a1a47525efcf50bd1a2b19aa0b5dd162 HEAD
-if ($LASTEXITCODE -ne 0) { throw '请先取得包含组网基线的完整代码并核对分支' }
 ```
 
-如果拿到的是交接压缩包，先按包内《开始交接》从 `solomast.bundle` 克隆到空目录。已有工作区缺少基线时，另开目录保留原有工作。首次开发在核对后的提交上执行 `git switch -c feat/windows-mesh-validation`。交接包已建好该分支时直接使用。不要在两个目录同时启动同一账户的设备后台。
+继续已有开发时执行 `git switch feat/windows-mesh-validation`，核对当前分支与 `origin/main` 的差异。不要在两个目录同时启动同一账户的设备后台。
 
 | 当前证据                                                                                                        | 还需 Windows 验证                                                    |
 | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -236,11 +251,12 @@ Windows 版本 / 架构 / 实机或虚拟机 / 普通权限或管理员
 仍缺哪些设备、权限或测试环境
 ```
 
-从交接包克隆的 `origin` 指向本地文件。不要向它推送。保留本地 `main` 为交接基线，在功能分支上用下列命令导出本轮提交。若使用其他起点或分支名，则相应替换引用。只把结果包与脱敏报告通过用户指定的渠道交还。
+交接前核对本轮提交和差异。用户授权推送后，将工作分支推送到 GitHub，回报分支链接、最终提交和脱敏测试结果。不要直接改写远端 `main` 或强制推送。
 
 ```powershell
 git status --short --branch
-git log --oneline main..feat/windows-mesh-validation
-git bundle create ../windows-mesh-result.bundle refs/heads/feat/windows-mesh-validation ^refs/heads/main
-git bundle verify ../windows-mesh-result.bundle
+git log --oneline origin/main..HEAD
+git diff --check origin/main...HEAD
 ```
+
+确认当前分支为 `feat/windows-mesh-validation` 后，使用 `git push -u origin feat/windows-mesh-validation`。若没有推送权限，保留本地提交并说明阻塞原因。
