@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,6 +25,27 @@ import (
 
 // Only the direct connector uses this switch. Relay upstreams keep reaching the same service.
 func directLink(t *testing.T, addr, target string) func() {
+	return relayLink(t, addr, target, new(atomic.Int64))
+}
+
+type delayedWriter struct {
+	ctx   context.Context
+	conn  net.Conn
+	delay *atomic.Int64
+}
+
+func (w delayedWriter) Write(buf []byte) (int, error) {
+	if lag := time.Duration(w.delay.Load()); lag > 0 {
+		select {
+		case <-time.After(lag):
+		case <-w.ctx.Done():
+			return 0, w.ctx.Err()
+		}
+	}
+	return w.conn.Write(buf)
+}
+
+func relayLink(t *testing.T, addr, target string, delay *atomic.Int64) func() {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp4", addr)
@@ -47,8 +69,8 @@ func directLink(t *testing.T, addr, target string) func() {
 				defer func() { _ = up.Close() }()
 				stop := context.AfterFunc(ctx, func() { _ = up.Close(); _ = c.Close() })
 				defer stop()
-				wg.Go(func() { _, _ = io.Copy(c, up); _ = c.Close() })
-				_, _ = io.Copy(up, c)
+				wg.Go(func() { _, _ = io.Copy(delayedWriter{ctx, c, delay}, up); _ = c.Close() })
+				_, _ = io.Copy(delayedWriter{ctx, up, delay}, c)
 			})
 		}
 	})

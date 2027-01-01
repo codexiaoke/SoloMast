@@ -72,6 +72,9 @@ func runMesh(ctx context.Context, args []string, out io.Writer) error {
 				if p.NextHopMS > 0 {
 					_, _ = fmt.Fprintf(out, " next-hop=%.3fms", p.NextHopMS)
 				}
+				if q := p.Quality; q != nil {
+					_, _ = fmt.Fprintf(out, " quality=%s switches=%d onward=%t", q.Reason, q.Switches, q.Onward)
+				}
 				_, _ = fmt.Fprintf(out, " changed=%s sampled=%s\n", p.ChangedAt.Format(time.RFC3339), p.SampledAt.Format(time.RFC3339))
 			}
 		}

@@ -2,6 +2,7 @@ package meshspec
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/netip"
 	"net/url"
@@ -75,6 +76,35 @@ func (g Grant) InterfaceName() string {
 
 // LocalTarget binds the service to loopback only.
 func (g Grant) LocalTarget() string { return fmt.Sprintf("127.0.0.1:%d", g.LocalPort) }
+
+// RelayEnvironment binds the specialized client's comparison to the exact approved endpoints.
+// Legacy profiles without the enrollment order keep native routing.
+func (g Grant) RelayEnvironment(env []string, observe bool) []string {
+	dst, err := netip.ParseAddrPort(g.Destination)
+	if err != nil || len(g.RelayIDs) < 2 || len(g.Peers) != len(g.RelayIDs)+1 || !g.Valid() {
+		return env
+	}
+	relays := make(map[string]string, len(g.RelayIDs))
+	seen := map[string]bool{g.Peers[0]: true}
+	for i, name := range g.RelayIDs {
+		peer := g.Peers[i+1]
+		key := "sm-" + name
+		if !strings.HasPrefix(peer, "tcp://") || seen[peer] || relays[key] != "" {
+			return env
+		}
+		seen[peer] = true
+		relays[key] = peer
+	}
+	raw, err := json.Marshal(struct {
+		Target  string            `json:"target"`
+		Relays  map[string]string `json:"relays"`
+		Observe bool              `json:"observe"`
+	}{dst.Addr().String(), relays, observe})
+	if err != nil {
+		return env
+	}
+	return append(env, "SOLOMAST_RELAY_POLICY="+string(raw))
+}
 
 // Config produces a closed set of options for the selected mode.
 func (g Grant) Config(tun, p2p bool) ([]byte, error) {

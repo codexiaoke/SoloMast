@@ -1,0 +1,308 @@
+--- a/easytier-core/src/peers/conn/peer.rs
++++ b/easytier-core/src/peers/conn/peer.rs
+@@ -367,6 +367,20 @@
+             }
+         }
+         ret
++    }
++
++    pub(crate) fn relay_sample(
++        &self,
++        endpoint: &url::Url,
++        key: &[u8],
++    ) -> Option<(uuid::Uuid, std::time::Instant, u32)> {
++        // Multiple live transports make the path actually carrying a flow ambiguous.
++        let mut live = self.conns.iter().filter(|conn| !conn.is_closed());
++        let conn = live.next()?;
++        if live.next().is_some() {
++            return None;
++        }
++        conn.relay_sample(endpoint, key)
+     }
+
+     pub fn has_live_conns(&self) -> bool {
+--- a/easytier-core/src/peers/conn/peer_conn.rs
++++ b/easytier-core/src/peers/conn/peer_conn.rs
+@@ -365,6 +365,7 @@
+ }
+
+ pub struct PeerConn {
++    relay_probe: Option<(url::Url, super::peer_conn_ping::RelayProbe)>,
+     conn_id: PeerConnId,
+     origin: PeerConnectionOrigin,
+
+@@ -480,6 +481,7 @@
+         let my_encrypt_algo = flags.encryption_algorithm;
+
+         PeerConn {
++            relay_probe: None,
+             conn_id,
+             origin,
+
+@@ -1752,6 +1754,31 @@
+         );
+     }
+
++    pub(super) fn relay_sample(
++        &self,
++        endpoint: &url::Url,
++        key: &[u8],
++    ) -> Option<(uuid::Uuid, std::time::Instant, u32)> {
++        let (remote, probe) = self.relay_probe.as_ref()?;
++        if remote != endpoint || self.is_closed() {
++            return None;
++        }
++        // A credential client initially sees SharedNode until the OSPF
++        // node keys arrive. Recheck membership on each fresh observation.
++        if key != self.noise_handshake_result.as_ref()?.remote_static_pubkey {
++            return None;
++        }
++        let network = &self.context.network_name();
++        let trusted =
++            self.context
++                .is_pubkey_trusted_with_source(key, network, TrustedKeySource::OspfNode);
++        if !trusted || self.context.is_credential_trusted(key, network) {
++            return None;
++        }
++        let (at, us) = probe.load()?;
++        Some((self.conn_id, at, us))
++    }
++
+     pub fn start_pingpong(&mut self) {
+         let mut pingpong = PeerConnPinger::new(
+             self.my_peer_id,
+@@ -1769,6 +1796,20 @@
+         pingpong.fast_ping = self.fast_ping.clone();
+         if self.origin == PeerConnectionOrigin::UdpHolePunch {
+             pingpong.enable_udp_failover();
++        } else if self.origin == PeerConnectionOrigin::Manual
++            && self.noise_handshake_result.is_some()
++            && let Some(remote) = self
++                .tunnel_info
++                .as_ref()
++                .and_then(|t| t.remote_addr.clone())
++        {
++            let remote: url::Url = remote.into();
++            if crate::peers::route::peer_ospf_route::managed_relay(&remote) {
++                let probe = Arc::new(crossbeam_utils::atomic::AtomicCell::new(None));
++                pingpong.relay_probe = Some(probe.clone());
++                self.relay_probe = Some((remote, probe));
++                pingpong.max_interval = Duration::from_secs(1);
++            }
+         }
+
+         let close_event_notifier = self.close_event_notifier.clone();
+--- a/easytier-core/src/peers/conn/peer_conn_ping.rs
++++ b/easytier-core/src/peers/conn/peer_conn_ping.rs
+@@ -176,7 +176,11 @@
+     }
+ }
+
++pub(super) type RelayProbe =
++    Arc<crossbeam_utils::atomic::AtomicCell<Option<(std::time::Instant, u32)>>>;
++
+ pub struct PeerConnPinger {
++    pub(super) relay_probe: Option<RelayProbe>,
+     pub(super) fast_ping: Arc<AtomicBool>,
+     udp_failover: bool,
+     my_peer_id: PeerId,
+@@ -189,7 +193,7 @@
+     context: ArcPeerContext,
+     network_name: String,
+     liveness: PeerConnLiveness,
+-    max_interval: Duration,
++    pub(super) max_interval: Duration,
+ }
+
+ impl std::fmt::Debug for PeerConnPinger {
+@@ -220,6 +224,7 @@
+             my_peer_id,
+             fast_ping: Arc::new(AtomicBool::new(false)),
+             udp_failover: false,
++            relay_probe: None,
+             peer_id,
+             sink,
+             latency_stats,
+@@ -370,6 +375,9 @@
+                 if let PingResponse::Pong(lat) = response {
+                     let rtt_us = *lat as u32;
+                     self.latency_stats.record_latency(rtt_us);
++                    if let Some(sample) = &self.relay_probe {
++                        sample.store(Some((std::time::Instant::now(), rtt_us)));
++                    }
+                     let max_delay_us = queue_delay_estimate.record(Instant::now(), rtt_us);
+                     self.sink.set_max_queue_delay_us(max_delay_us);
+                 }
+@@ -379,6 +387,9 @@
+                 loss_rate_stats_1.record_latency(0);
+                 loss_counter.store(0, Ordering::Relaxed);
+             } else {
++                if let Some(sample) = &self.relay_probe {
++                    sample.store(None);
++                }
+                 loss_rate_stats_1.record_latency(1);
+                 loss_counter.fetch_add(1, Ordering::Relaxed);
+             }
+--- a/easytier-core/src/peers/peer_manager.rs
++++ b/easytier-core/src/peers/peer_manager.rs
+@@ -3498,6 +3498,18 @@
+
+ #[async_trait::async_trait]
+ impl RouteInterface for PeerManagerRouteInterface {
++    fn relay_sample(
++        &self,
++        id: PeerId,
++        endpoint: &url::Url,
++        key: &[u8],
++    ) -> Option<(uuid::Uuid, std::time::Instant, u32)> {
++        self.peers
++            .upgrade()?
++            .get_peer_by_id(id)?
++            .relay_sample(endpoint, key)
++    }
++
+     async fn list_peers(&self) -> Vec<PeerId> {
+         let Some(foreign_client) = self.foreign_network_client.upgrade() else {
+             return vec![];
+--- a/easytier-core/src/peers/route/mod.rs
++++ b/easytier-core/src/peers/route/mod.rs
+@@ -58,6 +58,14 @@
+
+ #[async_trait::async_trait]
+ pub trait RouteInterface {
++    fn relay_sample(
++        &self,
++        _id: PeerId,
++        _endpoint: &url::Url,
++        _key: &[u8],
++    ) -> Option<(uuid::Uuid, std::time::Instant, u32)> {
++        None
++    }
+     async fn list_peers(&self) -> Vec<PeerId>;
+     fn my_peer_id(&self) -> PeerId;
+     fn need_periodic_requery_peers(&self) -> bool {
+--- a/easytier-core/src/peers/route/peer_ospf_route.rs
++++ b/easytier-core/src/peers/route/peer_ospf_route.rs
+@@ -80,6 +80,10 @@
+     },
+ };
+
++#[path = "relay_quality.rs"]
++mod relay_quality;
++pub(crate) use relay_quality::managed_relay;
++
+ pub type Version = u32;
+
+ // the cost (latency between two peers) is i32, i32::MAX is large enough.
+@@ -210,6 +214,7 @@
+ // computed with SyncedRouteInfo snapshot. used to get next hop.
+ #[derive(Debug)]
+ pub struct OspfRouteTable {
++    quality: Option<parking_lot::Mutex<relay_quality::Selection>>,
+     peer_infos: DashMap<PeerId, RoutePeerInfo>,
+     next_hop_map: NextHopMap,
+     // Both policies use the same topology and peer metadata. Only the
+@@ -226,6 +231,7 @@
+ impl OspfRouteTable {
+     pub fn new() -> Self {
+         OspfRouteTable {
++            quality: relay_quality::selection(),
+             peer_infos: DashMap::with_shard_amount(small_map_shard_amount()),
+             next_hop_map: DashMap::with_shard_amount(small_map_shard_amount()),
+             least_cost_next_hops: DashMap::with_shard_amount(small_map_shard_amount()),
+@@ -419,6 +425,7 @@
+
+     fn gen_next_hop_map_with_least_hop(
+         &self,
++        lookup: &OspfRouteSnapshotLookup<'_>,
+         graph: &PeerGraph,
+         start_node: &NodeIndex,
+         version: Version,
+@@ -463,6 +470,7 @@
+         // Step 3: second Dijkstra on subgraph, choose least-cost among shortest-hop paths.
+         Self::gen_next_hop_map_with_least_cost(
+             &self.next_hop_map,
++            self.quality.as_ref().map(|q| (q, lookup)),
+             &subgraph,
+             &start_node_idx.unwrap(),
+             version,
+@@ -471,6 +479,10 @@
+
+     fn gen_next_hop_map_with_least_cost(
+         hops: &NextHopMap,
++        quality: Option<(
++            &parking_lot::Mutex<relay_quality::Selection>,
++            &OspfRouteSnapshotLookup<'_>,
++        )>,
+         graph: &PeerGraph,
+         start_node: &NodeIndex,
+         version: Version,
+@@ -486,13 +498,20 @@
+         let (costs, next_hops) = dijkstra_with_first_hop(graph, *start_node, |e| *e.weight());
+
+         for (dst, (next_hop, path_len)) in next_hops.iter() {
+-            let info = OspfNextHopInfo {
++            let mut info = OspfNextHopInfo {
+                 next_hop_peer_id: *graph.node_weight(*next_hop).unwrap(),
+                 path_latency: (*costs.get(dst).unwrap() % AVOID_RELAY_COST) as i32,
+                 path_len: *path_len,
+                 version,
+             };
+             let dst_peer_id = *graph.node_weight(*dst).unwrap();
++            if let Some((state, lookup)) = quality
++                && relay_quality::is_target(lookup, dst_peer_id)
++            {
++                state
++                    .lock()
++                    .rebuild(graph, *start_node, *dst, lookup, &mut info);
++            }
+             hops.entry(dst_peer_id)
+                 .and_modify(|x| {
+                     if x.version < version {
+@@ -541,7 +560,7 @@
+             return;
+         }
+
+-        self.gen_next_hop_map_with_least_hop(&graph, &start_node, version);
++        self.gen_next_hop_map_with_least_hop(&lookup, &graph, &start_node, version);
+
+         for entry in &snapshot.peer_infos {
+             if self
+@@ -554,6 +573,7 @@
+
+         Self::gen_next_hop_map_with_least_cost(
+             &self.least_cost_next_hops,
++            None,
+             &graph,
+             &start_node,
+             version,
+@@ -4487,6 +4507,18 @@
+         loop {
+             if service_impl.update_my_infos().await {
+                 session_mgr.sync_now("update_my_infos");
++            }
++
++            if let Some(quality) = &service_impl.route_table.quality {
++                let report = {
++                    let interface = service_impl.interface.lock().await;
++                    interface
++                        .as_ref()
++                        .and_then(|iface| quality.lock().poll(&service_impl.route_table, iface))
++                };
++                if let Some(report) = report {
++                    report.publish().await;
++                }
+             }
+
+             if service_impl.cost_calculator_need_update() {
+--- a/easytier/src/easytier-core.rs
++++ b/easytier/src/easytier-core.rs
+@@ -34,7 +34,7 @@
+ #[tokio::main(flavor = "current_thread")]
+ async fn main() -> std::process::ExitCode {
+     if std::env::args().nth(1).as_deref() == Some("--solomast-client-version") {
+-        println!("solomast-udp-failover-v1");
++        println!("solomast-relay-quality-v2");
+         return std::process::ExitCode::SUCCESS;
+     }
+     core::main().await

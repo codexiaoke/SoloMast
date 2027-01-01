@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/netip"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"sync/atomic"
@@ -15,12 +16,56 @@ import (
 
 // NetworkPath describes a route to a single virtual destination, not application health.
 type NetworkPath struct {
-	State     string    `json:"state"`
-	Hops      int       `json:"hops,omitempty"`
-	Relay     string    `json:"relay,omitempty"`
-	NextHopMS float64   `json:"nextHopMs,omitempty"`
-	SampledAt time.Time `json:"sampledAt"`
-	ChangedAt time.Time `json:"changedAt"`
+	Quality   *RelayQuality `json:"quality,omitempty"`
+	State     string        `json:"state"`
+	Hops      int           `json:"hops,omitempty"`
+	Relay     string        `json:"relay,omitempty"`
+	NextHopMS float64       `json:"nextHopMs,omitempty"`
+	SampledAt time.Time     `json:"sampledAt"`
+	ChangedAt time.Time     `json:"changedAt"`
+}
+
+// RelayQuality reports only decisions made by this client for the current service.
+type RelayQuality struct {
+	Reason   string `json:"reason"`
+	Switches uint32 `json:"switches"`
+	Onward   bool   `json:"onward"`
+}
+
+func (p *NetworkPath) readQuality(dir string, now time.Time) {
+	p.Quality = nil
+	if p.State != "relay" || p.Hops != 2 || p.Relay == "" {
+		return
+	}
+	// A stale or partially written receipt must never describe the next route.
+	const name = "relay-quality.json"
+	if info, err := os.Lstat(filepath.Join(dir, name)); err != nil || !info.Mode().IsRegular() {
+		return
+	}
+	f, err := os.OpenInRoot(dir, name)
+	if err != nil {
+		return
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 256 || now.Before(info.ModTime()) || now.Sub(info.ModTime()) > 4*time.Second {
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(f, 257))
+	var receipt struct {
+		Relay    string  `json:"relay"`
+		Reason   string  `json:"reason"`
+		Switches *uint32 `json:"switches"`
+		Onward   *bool   `json:"onward"`
+	}
+	if err != nil || len(raw) > 256 || json.Unmarshal(raw, &receipt) != nil ||
+		receipt.Relay != p.Relay || receipt.Switches == nil || receipt.Onward == nil {
+		return
+	}
+	switch receipt.Reason {
+	case "single", "sampling", "steady", "confirming", "cooldown", "switched":
+		p.Quality = &RelayQuality{Reason: receipt.Reason, Switches: *receipt.Switches, Onward: *receipt.Onward}
+	}
 }
 
 type coreRoute struct {
@@ -110,7 +155,9 @@ func (g meshGrant) readPath(ctx context.Context, cli, rpc, dir string) NetworkPa
 	if cmd.Wait() != nil || err != nil || len(data) > maxRoutes || json.Unmarshal(data, &rows) != nil {
 		return unknown
 	}
-	return g.route(rows)
+	path := g.route(rows)
+	path.readQuality(dir, time.Now())
+	return path
 }
 
 func (p NetworkPath) observed(last *NetworkPath, now time.Time) *NetworkPath {

@@ -209,7 +209,7 @@ func (s *LocalControlServer) runNetwork(ctx context.Context, g meshGrant, ready 
 	}
 	cmd := exec.CommandContext(ctx, s.meshPath, "--state-dir", dir, "--disable-env-parsing", "--rpc-portal", rpcAddr, "--rpc-portal-whitelist", whitelist, "-c", path) //nolint:gosec // G204: Both executable and arguments are selected by the daemon.
 	cmd.Dir = dir
-	cmd.Env = coreEnvironment(dir)
+	cmd.Env = meshspec.Grant(g).RelayEnvironment(coreEnvironment(dir), sample != nil)
 	if reservation != nil {
 		_ = reservation.Close()
 	}

@@ -36,7 +36,11 @@ func (s *meshService) runCore(ctx context.Context, g meshspec.Grant, req meshspe
 	// This IPv4 portal cannot be reached from its IPv6-only allowlist. Never delegate management to the user.
 	args := []string{"--state-dir", dir, "--disable-env-parsing", "--rpc-portal", addr, "--rpc-portal-whitelist", "::1/128", "-c", cfg}
 	cmd := s.coreCommand(ctx, dir, args)
-	if cmd == nil || cmd.Start() != nil {
+	if cmd == nil {
+		return
+	}
+	cmd.Env = g.RelayEnvironment(cmd.Env, false)
+	if cmd.Start() != nil {
 		return
 	}
 	done := make(chan struct{})

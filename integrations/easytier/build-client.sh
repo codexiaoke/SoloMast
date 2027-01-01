@@ -18,6 +18,8 @@ tar -xf "$out/source.tar" -C "$out"
 rm "$out/source.tar"
 cd "$out"
 git apply --no-index --whitespace=error "$here/udp-failover.patch"
+git apply --no-index --whitespace=error "$here/relay-quality.patch"
+cp "$here/relay_quality.rs" easytier-core/src/peers/route/
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) SOLOMAST_WINDOWS_TUN=1 ;;
   Linux) export RUSTFLAGS="${RUSTFLAGS:--C debuginfo=0}" ;;
@@ -31,7 +33,7 @@ fi
 # EasyTier gates its TCP port-forwarding gateway behind the socks5 build feature.
 cargo build --locked --profile "$profile" -p easytier --bin easytier-core --no-default-features \
   --features management,tun,ring-crypto,socks5
-test "$("$core" --solomast-client-version)" = solomast-udp-failover-v1
+test "$("$core" --solomast-client-version)" = solomast-relay-quality-v2
 if [ "${SOLOMAST_WINDOWS_TUN:-0}" = 1 ]; then
   "$core" --solomast-managed-tun --version
 else
