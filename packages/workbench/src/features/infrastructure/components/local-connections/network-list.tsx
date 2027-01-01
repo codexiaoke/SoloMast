@@ -4,6 +4,7 @@ import { Badge } from '../../../../shared/components/ui/badge';
 import { Button } from '../../../../shared/components/ui/button';
 import { SectionHeader, SurfaceCard } from '../../../../shared/components/ui/surface-card';
 
+import { RouteStatus } from './route-status';
 import { TunnelCheck } from './tunnel-check';
 
 const labels = {
@@ -156,30 +157,5 @@ export function NetworkList({
         })
       )}
     </SurfaceCard>
-  );
-}
-
-function RouteStatus({ path }: { path: NonNullable<LocalNetwork['path']> }) {
-  const label = {
-    direct: 'P2P 直连',
-    relay: '经中继',
-    unreachable: '目标暂无路由，正在重试',
-    unknown: '暂时无法读取路径',
-  }[path.state];
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
-      <Badge
-        tone={path.state === 'direct' ? 'accent' : path.state === 'relay' ? 'neutral' : 'warn'}
-      >
-        {label}
-        {path.relay && ` · ${path.relay}`}
-      </Badge>
-      {path.hops && <span>{path.hops} 跳</span>}
-      {path.nextHopMs && <span>下一跳 {path.nextHopMs} ms</span>}
-      <span className="text-[var(--sm-text-muted)]">
-        路径变化 {new Date(path.changedAt).toLocaleString()} · 采样{' '}
-        {new Date(path.sampledAt).toLocaleTimeString()}
-      </span>
-    </div>
   );
 }

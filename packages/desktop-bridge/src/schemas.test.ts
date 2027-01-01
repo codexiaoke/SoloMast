@@ -6,6 +6,7 @@ import {
   CloneRepositoryInputSchema,
   ConnectNetworkInputSchema,
   CreateLocalPreviewInputSchema,
+  LocalNetworkSchema,
   NetworkInvitationInputSchema,
   OpenExternalUrlInputSchema,
   PanelUrlSchema,
@@ -14,6 +15,27 @@ import {
 } from './index';
 
 describe('desktop-bridge domain schemas', () => {
+  it('accepts bounded relay decisions and paths from older daemons', () => {
+    const at = '2026-12-31T00:00:00Z';
+    const schema = LocalNetworkSchema.shape.path;
+    const path = { state: 'relay', hops: 2, relay: 'east', sampledAt: at, changedAt: at };
+    const quality = { reason: 'confirming', switches: 2, onward: true };
+    expect(schema.parse(path)).toEqual(path);
+    expect(schema.parse({ ...path, quality })?.quality).toEqual(quality);
+    for (const invalid of [
+      { reason: 'raw error' },
+      { switches: -1 },
+      { switches: 4294967296 },
+      { switches: 0.5 },
+      { onward: 'true' },
+      { endpoint: 'private' },
+    ]) {
+      expect(schema.safeParse({ ...path, quality: { ...quality, ...invalid } }).success).toBe(
+        false,
+      );
+    }
+  });
+
   it('accepts http(s) URLs and rejects unsafe protocols for external and panel links', () => {
     expect(OpenExternalUrlInputSchema.safeParse({ url: 'https://example.com' }).success).toBe(true);
     expect(OpenExternalUrlInputSchema.safeParse({ url: 'file:///etc/passwd' }).success).toBe(false);

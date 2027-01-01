@@ -37,6 +37,14 @@ export const LocalNetworkSchema = ActiveLocalShareSchema.extend({
         .regex(/^[a-zA-Z0-9-]{1,29}$/)
         .optional(),
       nextHopMs: z.number().positive().optional(),
+      quality: z
+        .object({
+          reason: z.enum(['single', 'sampling', 'steady', 'confirming', 'cooldown', 'switched']),
+          switches: z.number().int().nonnegative().max(4294967295),
+          onward: z.boolean(),
+        })
+        .strict()
+        .optional(),
       sampledAt: z.string().datetime(),
       changedAt: z.string().datetime(),
     })

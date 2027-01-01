@@ -155,6 +155,7 @@ it('defaults to local registration, publishes explicitly and controls only the s
         relay: 'east',
         hops: 2,
         nextHopMs: 0.32,
+        quality: { reason: 'cooldown', switches: 1, onward: false },
         sampledAt: expiresAt,
         changedAt: expiresAt,
       },
@@ -223,6 +224,9 @@ it('defaults to local registration, publishes explicitly and controls only the s
   );
   expect(document.body.textContent).toContain('经中继 · east');
   expect(document.body.textContent).toContain('下一跳 0.32 ms');
+  expect(document.body.textContent).toContain('切换冷却中，当前中继故障时仍可换路');
+  expect(document.body.textContent).toContain('本次连接因延迟切换 1 次');
+  expect(document.body.textContent).toContain('仅比较本机到中继的往返时间');
   document.querySelector<HTMLInputElement>('input[aria-label="为 工作网 启用 UDP 打洞"]')?.click();
   document.querySelector<HTMLInputElement>('input[aria-label="查看 工作网 的连接路径"]')?.click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('仅在受信单用户电脑上使用'));
